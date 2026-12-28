@@ -44,6 +44,8 @@ export class SemanticContext {
         this.symbolByNode = new WeakMap();
         /** La declaración de cada estructura, por su símbolo. */
         this.structures = new Map();
+        /** Los métodos de cada estructura: su símbolo, por el de ella y por su nombre. */
+        this.methods = new Map();
         this.references = [];
         this.errors = [];
 
@@ -75,15 +77,47 @@ export class SemanticContext {
         return new Map([...this.structures].filter(([, { location }]) => visible.has(location?.sourceId)));
     }
 
+    /** Los métodos con un nombre, en todo el programa: a cuál se llama se sabe al ejecutar. */
+    methodsNamed(name) {
+        return [...this.methods.values()].flatMap(methods => methods.get(name) ?? []);
+    }
+
+    /**
+     * Los métodos con un nombre de las estructuras que puede usar un archivo: su símbolo.
+     *
+     * @returns {any[]}
+     */
+    methodsFrom(sourceId, name) {
+        return [...this.structuresFrom(sourceId).keys()].flatMap(structure => this.methods.get(structure)?.get(name) ?? []);
+    }
+
     /**
      * Una estructura del programa con ese campo y el archivo donde está, la vea o no
      * quien pregunta. Sin varios archivos, null: se ven todas.
      */
     findStructureWith(field) {
+        return this.#findStructure((_symbol, { fields }) => fields.some(item => item.field.name === field));
+    }
+
+    /** Lo mismo, con ese método. */
+    findStructureWithMethod(name) {
+        return this.#findStructure(symbol => this.methods.get(symbol)?.has(name) === true);
+    }
+
+    #findStructure(accepts) {
         const [symbol, { location }] = this.linkage == null ? [null, {}]
-            : [...this.structures].find(([, { fields }]) => fields.some(item => item.field.name === field)) ?? [null, {}];
+            : [...this.structures].find(([key, declaration]) => accepts(key, declaration)) ?? [null, {}];
 
         return symbol === null ? null : { name: symbol.name, file: this.linkage.sourceName(location.sourceId) };
+    }
+
+    /** Si un archivo puede llamar a una función del programa con ese nombre. */
+    hasFunction(name, sourceId) {
+        const symbol = this.globalScope.resolveOwn(name);
+        const visible = this.linkage?.visibleFrom(sourceId ?? this.linkage.rootId);
+
+        return symbol?.hasKind(SemanticSymbolKind.FUNCTION) === true &&
+            (visible === undefined || symbol.declarations.some(({ node }) => visible.has(node.location?.sourceId)));
     }
 
     recordScope(node, scope = this.currentScope) {

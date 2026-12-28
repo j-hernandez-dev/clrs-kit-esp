@@ -41,8 +41,11 @@ function expectsType(node, parent, getSymbol) {
     switch (parent?.type) {
         case N.STRUCTURE_DECLARATION:
         case N.STRUCTURE_FIELD:
+        case N.METHOD_HEADER:
         case N.FIELD_ACCESS:
             return true;
+        case N.METHOD_CALL:
+            return parent.object === node;
         case N.FUNCTION_CALL:
             return parent.arguments[0] === node &&
                 (typeArgument(parent, getSymbol) != null || namesLibrary(parent.identifier, getSymbol, MemoryFunctionName.OFFSET));

@@ -6,7 +6,8 @@ import * as Tokens from "../../lexer/tokens/Index.js";
  *              | ( llamada | "(" expresion ")" ) seleccion { seleccion }
  *              | identificador { "[" expresion "]" } { seleccion }
  *
- * De lo que da una llamada o un paréntesis sólo se puede cambiar un campo.
+ * De lo que da una llamada, también la de un método, o un paréntesis sólo se puede cambiar un
+ * campo.
  *
  * @param {any} parser
  */
@@ -34,6 +35,7 @@ export function registerAssignmentRules(parser) {
             }
           ]);
           parser.AT_LEAST_ONE(() => parser.SUBRULE(parser.fieldSelection));
+          requirePlace(parser);
         }
       },
       // Al final: una llamada también empieza con un identificador.
@@ -46,9 +48,17 @@ export function registerAssignmentRules(parser) {
             parser.CONSUME(Tokens.RBracket);
           });
           parser.MANY2(() => parser.SUBRULE2(parser.fieldSelection));
+          requirePlace(parser);
         }
       }
     ]);
   });
 
+}
+
+/** Lo que da un método no es un sitio donde guardar nada: falta su campo. */
+function requirePlace(parser) {
+  if (parser.LA(0).tokenType === Tokens.RParen) {
+    parser.CONSUME(Tokens.Dot);
+  }
 }

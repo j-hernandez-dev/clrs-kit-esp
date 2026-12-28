@@ -34,6 +34,7 @@ export class DiagramVisitor extends DiagramASTVisitor {
         this.registerHandlers({
             [NodeTypes.ASSIGNMENT]: this.visitStatement,
             [NodeTypes.FUNCTION_CALL]: this.visitStatement,
+            [NodeTypes.METHOD_CALL]: this.visitStatement,
             [NodeTypes.WRITE_STATEMENT]: this.visitStatement,
             [NodeTypes.READ_STATEMENT]: this.visitStatement,
             [NodeTypes.RETURN_STATEMENT]: this.visitStatement,

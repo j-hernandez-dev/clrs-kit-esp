@@ -1,25 +1,29 @@
+import { RECEIVER_NAME } from "../../ast/declarations/MethodHeaderNode.js";
 import { indentationWidth, isEmptyFunctionHeader } from "../../lexer/Indentation.js";
 import {
     Dot, Else, For, Identifier, If, LParen, NumberLiteral, StringLiteral, UnterminatedBlockComment, UnterminatedString, While
 } from "../../lexer/tokens/Index.js";
-import { isAssignment, isField, readCalls, readParameters, readStatements } from "./SourceStatements.js";
+import { isAssignment, isField, isMethodHeader, readCalls, readParameters, readStatements } from "./SourceStatements.js";
 
 export const NameKind = Object.freeze({
     FUNCTION: "function",
     VARIABLE: "variable",
     PARAMETER: "parameter",
     STRUCTURE: "structure",
-    FIELD: "field"
+    FIELD: "field",
+    METHOD: "method"
 });
 
 /**
  * @typedef {object} SourceName un nombre que declara el programa
  * @property {string} name
  * @property {string} kind uno de `NameKind`
- * @property {string[]} parameters los de una función, con sus `[]`
+ * @property {string[]} parameters los de una función o un método, con sus `[]`
  * @property {string} [label] un parámetro con sus `[]`
- * @property {SourceName} [owner] la función de un parámetro, o la estructura de un campo
+ * @property {SourceName} [owner] la función de un parámetro, o la estructura de un campo o un método
+ * @property {boolean} [isReceiver] si es `este`, que no se escribe entre los parámetros
  * @property {SourceName[]} [fields] los de una estructura
+ * @property {SourceName[]} [methods] los de una estructura
  * @property {string} [valueType] el tipo de un campo
  * @property {string} [file] el archivo incluido que lo declara
  * @property {import("chevrotain").IToken} token dónde se declara
@@ -91,11 +95,14 @@ export class SourceReading {
         return next?.tokenType === LParen && next.startLine === word.startLine;
     }
 
-    /** Si una palabra empieza una línea que sólo es `Nombre(a, b)`: una llamada o el encabezado de una función. */
+    /**
+     * Si una palabra es el nombre en una línea que sólo es `Nombre(a, b)`, o `Estructura.Nombre(a, b)`:
+     * una llamada o el encabezado de una función.
+     */
     isHeader(word) {
         const { tokens } = this.#statementOf(word);
 
-        return tokens[0] === word &&
+        return nameTokenOf(tokens) === word &&
             readParameters(tokens)?.length === readCalls(tokens).calls[0]?.arguments.length;
     }
 
@@ -120,16 +127,23 @@ export class SourceReading {
         return this.#lines[position.line - 1]?.slice(from, position.column - 1).includes("//") ?? false;
     }
 
-    /** Si un símbolo es el nombre de un campo: lo que sigue a un punto o empieza una línea de una estructura. */
-    isFieldName(token) {
-        return this.#tokenBefore(token)?.tokenType === Dot || this.#statementOf(token).field?.token === token;
+    /** Si un símbolo es el nombre de un campo o de un método: lo que sigue a un punto o empieza una línea de una estructura. */
+    isMemberName(token) {
+        return this.#dotBefore(token) !== null || this.#statementOf(token).field?.token === token;
+    }
+
+    /** El punto que va delante de un símbolo en su instrucción, o null. */
+    #dotBefore(token) {
+        const dot = this.#tokenBefore(token);
+
+        return dot?.tokenType === Dot && this.#statementOf(dot) === this.#statementOf(token) ? dot : null;
     }
 
     /**
-     * Los campos que se pueden escribir en una posición, o null si no va detrás de un
-     * punto. Detrás del de un número van sus decimales: ninguno.
+     * Los campos y los métodos que se pueden escribir en una posición, o null si no va detrás de
+     * un punto. Detrás del de un número van sus decimales: ninguno.
      */
-    fieldsAt(position) {
+    membersAt(position) {
         const word = this.wordAt(position);
         const dot = word === null
             ? this.tokens[countWhile(this.tokens, token => startsBefore(token, position)) - 1]
@@ -143,7 +157,16 @@ export class SourceReading {
         const name = owner?.tokenType === Identifier ? this.find(owner) : null;
 
         return owner?.tokenType === NumberLiteral ? []
-            : (name?.kind === NameKind.STRUCTURE ? [name] : this.structures).flatMap(({ fields }) => fields);
+            // Detrás de su nombre no hay ninguna estructura con la que llamar a un método.
+            : name?.kind === NameKind.STRUCTURE ? name.fields
+                : this.#structuresOf(name).flatMap(({ fields, methods }) => [...fields, ...methods]);
+    }
+
+    /** Las estructuras a las que puede apuntar un nombre: `este`, a la suya, y los demás, a cualquiera. */
+    #structuresOf(name) {
+        const own = name?.isReceiver ? this.structures.filter(structure => structure === name.owner.owner) : [];
+
+        return own.length > 0 ? own : this.structures;
     }
 
     /** Si lo que se escribe en una posición es el tipo de un campo. */
@@ -159,9 +182,23 @@ export class SourceReading {
             .filter(({ kind }) => kind === NameKind.STRUCTURE);
     }
 
-    /** Los campos con un nombre: puede haber uno en cada estructura. */
-    fieldsNamed(name) {
-        return this.structures.flatMap(({ fields }) => fields).filter(field => field.name === name);
+    /**
+     * A qué campos, o a qué métodos si se le llama, se refiere un símbolo: puede haber uno en
+     * cada estructura.
+     */
+    membersFor(token) {
+        const { declares } = this.#statementOf(token);
+
+        if (declares?.kind === NameKind.METHOD && declares.token === token) {
+            return [declares];
+        }
+
+        const dot = this.#dotBefore(token);
+        const owner = dot === null ? null : this.#tokenBefore(dot);
+        const structures = this.#structuresOf(owner?.tokenType === Identifier ? this.find(owner) : null);
+
+        return structures.flatMap(({ fields, methods }) => this.hasArguments(token) ? methods : fields)
+            .filter(({ name }) => name === token.image);
     }
 
     /** Si un símbolo es el nombre al que su instrucción da un valor. */
@@ -171,13 +208,13 @@ export class SourceReading {
 
     /**
      * @returns {SourceName|null} a qué nombre del programa se refiere un símbolo. Un campo
-     * puede ser de varias estructuras: ver `fieldsNamed`.
+     * puede ser de varias estructuras, y un método también: ver `membersFor`.
      */
     find(token) {
         const statement = this.#statementOf(token);
 
-        if (this.isFieldName(token)) {
-            return statement.field?.token === token ? statement.field : this.fieldsNamed(token.image)[0] ?? null;
+        if (this.isMemberName(token)) {
+            return statement.field?.token === token ? statement.field : this.membersFor(token)[0] ?? null;
         }
 
         if (statement.target?.token === token) {
@@ -185,9 +222,9 @@ export class SourceReading {
         }
 
         if (statement.declares != null) {
-            return token === statement.tokens[0]
-                ? statement.declares
-                : statement.body?.names.get(token.image) ?? null;
+            return token !== statement.tokens[0] ? statement.body?.names.get(token.image) ?? null
+                : statement.declares.kind === NameKind.METHOD ? this.structures.find(({ name }) => name === token.image) ?? null
+                    : statement.declares;
         }
 
         return this.#lookUp(token.image, scopeWithin(statement), statement.index);
@@ -256,6 +293,21 @@ export class SourceReading {
             statement.scope = open.at(-1).scope;
             this.#readStatement(statement);
         }
+
+        this.#placeMethods();
+    }
+
+    /** Un método puede ir antes que su estructura. De dos con el mismo nombre vale el primero. */
+    #placeMethods() {
+        for (const { declares } of this.statements) {
+            const structure = declares?.kind === NameKind.METHOD ? this.#program.names.get(declares.owner.name) : null;
+
+            if (structure?.kind === NameKind.STRUCTURE) {
+                declares.owner = structure;
+
+                if (!structure.methods.some(({ name }) => name === declares.name)) { structure.methods.push(declares); }
+            }
+        }
     }
 
     #readStatement(statement) {
@@ -294,7 +346,7 @@ export class SourceReading {
         }
 
         const structure = {
-            name: token.image, kind: NameKind.STRUCTURE, token, statement: header.index, parameters: [], fields: []
+            name: token.image, kind: NameKind.STRUCTURE, token, statement: header.index, parameters: [], fields: [], methods: []
         };
 
         // De dos con el mismo nombre vale la primera; la segunda es un error.
@@ -326,12 +378,19 @@ export class SourceReading {
         return header.body;
     }
 
-    #declareFunction({ tokens: [token], scope, index }, parameters) {
+    #declareFunction({ tokens, scope, index }, parameters) {
+        const token = nameTokenOf(tokens);
         const known = scope.names.get(token.image);
+        const isMethod = token !== tokens[0];
         const declared = {
-            name: token.image, kind: NameKind.FUNCTION, token, statement: index,
+            name: token.image, kind: isMethod ? NameKind.METHOD : NameKind.FUNCTION, token, statement: index,
             parameters: parameters.map(({ label }) => label)
         };
+
+        // Un método sólo se alcanza con un punto: no es un nombre del programa.
+        if (isMethod) {
+            return Object.assign(declared, { owner: { name: tokens[0].image } });
+        }
 
         if (known == null) {
             scope.names.set(token.image, declared);
@@ -469,13 +528,22 @@ class Scope {
 }
 
 function functionBody(header, parameters, indent) {
-    const owner = header.declares ?? { name: header.tokens[0].image };
-    const body = new Scope(header.scope, indent, null, parameters.map(({ token, label }) => ({
-        name: token.image, kind: NameKind.PARAMETER, token, label, owner, statement: header.index, parameters: []
-    })));
+    const [first] = header.tokens;
+    const owner = header.declares ?? { name: nameTokenOf(header.tokens).image };
+    const describe = (token, label, name = token.image) =>
+        ({ name, kind: NameKind.PARAMETER, token, label, owner, statement: header.index, parameters: [] });
+    const body = new Scope(header.scope, indent, null, [
+        ...(isMethodHeader(header.tokens) ? [{ ...describe(first, RECEIVER_NAME, RECEIVER_NAME), isReceiver: true }] : []),
+        ...parameters.map(({ token, label }) => describe(token, label))
+    ]);
 
     body.owner = owner;
     return body;
+}
+
+/** El nombre que declara un encabezado: en `Persona.CumplirAnios()`, el del método. */
+function nameTokenOf(tokens) {
+    return tokens[isMethodHeader(tokens) ? 2 : 0];
 }
 
 /** El ámbito en que se leen los nombres de una instrucción: en un `para`, el del ciclo. */

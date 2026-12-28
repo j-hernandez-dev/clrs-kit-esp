@@ -21,7 +21,7 @@ export class FieldAccessNode extends ASTNode {
     }
 }
 
-/** El nombre de un campo. No es un `IdentifierNode`: no se refiere a ninguna variable. */
+/** El nombre de un campo o de un método. No es un `IdentifierNode`: no se refiere a ninguna variable. */
 export class FieldNameNode extends ASTNode {
 
     /**

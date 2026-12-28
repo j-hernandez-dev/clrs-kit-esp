@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** hechos los [bloques 1 a 7](#12-bloques): los programas ya usan bloques, punteros, estructuras, propiedad, también compartida, y préstamos.
+**Estado:** hechos los [bloques 1 a 8](#12-bloques): los programas ya usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos.
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -119,8 +119,6 @@ Si falta algo, el mensaje dice qué puede ser:
 
 ### Métodos
 
-Acordado para el [bloque 8](#12-bloques); todavía no está hecho.
-
 Una estructura se compone de **campos** y, si se quiere, de **métodos**: funciones que trabajan con una estructura
 concreta, como en Go. Se declaran fuera de ella, con su nombre delante:
 
@@ -171,12 +169,19 @@ de un método, donde no se puede asignar; fuera sigue siendo un nombre cualquier
 | `Persona.F()` si `Persona` no existe | Que primero hay que declararla. |
 | `este` fuera de un método, si no hay ninguna variable así | Que sólo existe dentro de uno. |
 | `este = p` | Que `este` no se cambia. |
+| `p.Saludar`, sin paréntesis | Que un método sólo se llama. |
+| `Persona.F(p)` | Que se llama con un puntero, como `persona.F()`. |
+| `p.F()`, si `F` es una función | Que se llama así: `F(p)`. |
+| `q = este`, con propiedad | Que sólo dura lo que el método, y qué usar en su lugar. |
+| Liberar el bloque de un método en marcha | En qué línea se llamó a ese método. |
 
 **Con propiedad**, llamar a un método no entrega el bloque: `p.CumplirAnios()` no necesita `Transferir`, y `p` sigue
 siendo su dueño. `este` llega al bloque con el mismo permiso que quien llama: todo desde el dueño o desde un préstamo de
 escritura, y sólo leer desde uno de lectura. Cuenta como un [préstamo](#7-préstamos) hasta que el método termina, así que
-mientras tanto nadie puede liberar, transferir ni cambiar a su dueño. `este` tampoco se guarda en otro sitio. Con memoria
-manual es un puntero como los demás.
+mientras tanto nadie puede liberar, transferir ni cambiar a su dueño. No es exclusivo: mientras un método está en marcha, el
+programa puede seguir usando el bloque por otro camino, como en Go. `este` tampoco se guarda en otro sitio, pero se puede
+pasar a una función y prestar, y `retornar este` lo presta con el permiso de quien llamó. Con memoria manual es un puntero
+como los demás.
 
 #### Por qué un método sólo se llama
 
@@ -380,7 +385,8 @@ creado y nadie guardaba no se libera, ni termina lo que se había prestado. El p
   código termina por otro error, se muestra ése.
 - **Un préstamo sólo está en una variable o en un parámetro.** No se guarda en un campo, en una posición ni en un arreglo:
   Rust pide escribir cuánto dura, y eso queda [fuera del alcance](#13-fuera-del-alcance).
-- En un [método](#métodos), `este` cuenta como un préstamo mientras se ejecuta, con el permiso de quien llama.
+- En un [método](#métodos), `este` llega al bloque con el permiso de quien llama. Impide que termine o cambie de dueño, pero no
+  es exclusivo.
 - **Se presta también todo lo que posee el bloque.** Lo que se alcanza con uno de lectura, como `p.siguiente`, tampoco se
   puede cambiar. El bloque que lo contiene sí, salvo para quitarlo de ahí.
 - **Al pasarlo a una función** se escribe tal cual, `F(p)`: se presta a su vez, y ese préstamo termina con ella. También en
@@ -481,8 +487,8 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 | Firmas, ayuda y qué argumento es un tipo | [`MemoryCatalog.js`](../../src/standard-library/memory/MemoryCatalog.js) |
 | Un tipo sólo donde se pide | [`LibraryTypeRules.js`](../../src/semantic/LibraryTypeRules.js) |
 | `*`, `Direccion`, `Transferir`, los préstamos y los bloques compartidos donde siempre fallarían | [`PointerRules.js`](../../src/semantic/PointerRules.js) |
-| Los campos que siempre fallarían, y `Desplazamiento` | [`FieldRules.js`](../../src/semantic/FieldRules.js) |
-| Los nombres de las estructuras y el tipo de cada campo | [`SemanticBinder.js`](../../src/semantic/visitors/SemanticBinder.js) |
+| Los campos y los métodos que siempre fallarían, y `Desplazamiento` | [`FieldRules.js`](../../src/semantic/FieldRules.js) |
+| Los nombres de las estructuras y de sus métodos, `este` y el tipo de cada campo | [`SemanticBinder.js`](../../src/semantic/visitors/SemanticBinder.js) |
 | Dónde empieza cada campo y cuánto ocupa la estructura, en el editor y al ejecutar | [`StructureType.js`](../../src/language/StructureType.js) |
 | Qué puede tener la propiedad de un bloque | [`OwnerFlow.js`](../../src/semantic/OwnerFlow.js) |
 | Dónde se libera cada uno en el JavaScript | [`OwnershipInstrumentation.js`](../../src/compiler/runtime/OwnershipInstrumentation.js) |
@@ -496,8 +502,8 @@ es consecuencia de él, y el aviso distraería.
 
 ### Las estructuras en el diagrama
 
-Acordado para el [bloque 11](#12-bloques); todavía no está hecho. Hasta entonces el diagrama no dibuja las estructuras. Los
-[métodos](#métodos) llegan antes, en el bloque 8.
+Acordado para el [bloque 11](#12-bloques); todavía no está hecho. Hasta entonces el diagrama no dibuja las estructuras. Sus
+[métodos](#métodos) sí, desde el bloque 8, como cualquier función y con su nombre completo.
 
 **Botón.** En la barra del diagrama, justo a la derecha de «Crear un subproceso / función», con su icono en el banco
 común. No está en el menú que se abre al pulsar una flecha: una estructura, como una función, es una declaración.
@@ -631,6 +637,9 @@ declara en el nivel principal.
   con `Reservar` y `Liberar`, 0,4 s. Recorrer un millón de nodos prestando cada uno tarda 0,25 s más que con punteros.
 - **Un préstamo es un puntero que recuerda de qué préstamo viene.** Cada bloque cuenta cuántos lo leen y quién lo escribe.
   Al cambiarlo se miran también los bloques que lo contienen; al terminar su dueño, lo que posee.
+- **Un método en marcha no cuenta como préstamo para nadie más.** Sólo se mira al terminar un dueño. `este` recuerda con qué
+  préstamo llegó quien lo llamó, y usa ese permiso; así una recursión larga no hace más lento cada acceso. Un millón de
+  llamadas tarda lo mismo con un método que con una función.
 - **El tipo de un campo se conoce por su nombre**: `x.clave` sólo puede venir de una estructura del programa. Si todos
   los campos con ese nombre son números, se opera con ellos como con cualquier número, sin preguntar si es un puntero.
 
@@ -681,7 +690,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 5 | **Propiedad** (hecho) | `ReservarConPropiedad`, `Transferir`, `Clonar` y la liberación automática, también de listas. |
 | 6 | **Préstamos** (hecho) | `Prestar`, `PrestarMutable` y `FinalizarPrestamo`. |
 | 7 | **Propiedad compartida** (hecho) | Las cinco funciones y el aviso de ciclos. |
-| 8 | **Métodos** | `Persona.CumplirAnios()`, `este` y `p.CumplirAnios()`, también con propiedad, préstamos y entre archivos. |
+| 8 | **Métodos** (hecho) | `Persona.CumplirAnios()`, `este` y `p.CumplirAnios()`, también con propiedad, préstamos y entre archivos. |
 | 9 | **Editor** | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, con sus métodos, ayuda con el equivalente en C o Rust, renombrar campos y métodos, colores, formato y snippets. |
 | 10 | **Depurador y pruebas** | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |
 | 11 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama), y enlazar sus métodos. |

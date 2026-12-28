@@ -146,6 +146,8 @@ function quoteField({ object, field }) {
     return JSON.stringify(`${describeExpression(object)}.${field.name}`);
 }
 
+const isCall = node => node.type === NodeTypes.FUNCTION_CALL || node.type === NodeTypes.METHOD_CALL;
+
 /** Un destino que no es una variable: `nombre[índice]`, `*puntero` o `nodo.campo`. */
 export function isMemoryPlace(node) {
     return [NodeTypes.ACCESS, NodeTypes.DEREFERENCE, NodeTypes.FIELD_ACCESS].includes(node.type);
@@ -209,7 +211,9 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             [NodeTypes.DEREFERENCE]:
                 this.emitDereference,
             [NodeTypes.FIELD_ACCESS]:
-                this.emitFieldAccess
+                this.emitFieldAccess,
+            [NodeTypes.METHOD_CALL]:
+                this.emitFunctionCall
         });
     }
 
@@ -221,7 +225,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
 
         // Una llamada se emite con `await`, que admite un signo delante.
         return operator + (
-            expression.operand.type === NodeTypes.FUNCTION_CALL
+            isCall(expression.operand)
                 ? this.visit(expression.operand)
                 : this.emitPiece(expression.operand)
         );
@@ -349,6 +353,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
 
         switch (node.type) {
             case NodeTypes.FUNCTION_CALL:
+            case NodeTypes.METHOD_CALL:
                 return this.emitCall(node);
             case NodeTypes.GROUP_EXPRESSION:
                 return `(${this.emitStored(node.expression, options)})`;
@@ -393,7 +398,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         return this.locations?.literal(location) ?? "null";
     }
 
-    /** Una llamada cuyo resultado se usa y no se guarda. */
+    /** Una llamada, a una función o a un método, cuyo resultado se usa y no se guarda. */
     emitFunctionCall(expression) {
         const call = this.emitCall(expression);
 
@@ -401,6 +406,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
     }
 
     emitCall(expression) {
+        if (expression.type === NodeTypes.METHOD_CALL) { return this.emitMethodCall(expression); }
         if (!expression.identifier) {
             throw new TranspilerError(
                 "The function call does not have an identifier",
@@ -443,11 +449,22 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             : `await ${call}`;
     }
 
+    /** `p.CumplirAnios(2)`: cuál es lo dice, al ejecutar, la estructura a la que apunta `p`. */
+    emitMethodCall(expression) {
+        const { object, method, arguments: values } = expression;
+        const call = `${this.helper("callMethod")}(${[
+            this.emitFieldOwner(object), JSON.stringify(method.name), quoteExpression(object), this.emitLocation(expression),
+            ...values.map((_, index) => this.emitArgument(expression, index))
+        ].join(", ")})`;
+
+        return this.awaitCalls && !this.neverWaits(expression) ? `await ${call}` : call;
+    }
+
     /** Una función del programa recibe el valor; una de biblioteca sólo lo usa, salvo si lo guarda en un arreglo. */
     emitArgument(call, index) {
         const argument = call.arguments[index];
 
-        if (ARRAY_VALUES.get(call.identifier.name) === index && this.callsLibrary(call, LibraryModule.STANDARD)) {
+        if (call.type === NodeTypes.FUNCTION_CALL && ARRAY_VALUES.get(call.identifier.name) === index && this.callsLibrary(call, LibraryModule.STANDARD)) {
             return this.emitElement(argument);
         }
 
@@ -469,12 +486,18 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
     }
 
     neverWaits(expression) {
-        const symbol = this.identifierResolver.semanticModel?.getSymbol(expression.identifier);
-
+        const model = this.identifierResolver.semanticModel;
         // Llamar a una función propia también deja pasar a los eventos de un programa gráfico,
         // aunque sólo calcule; no si responde a uno en el acto.
-        return isSynchronousLibraryFunction(symbol) ||
-            (this.gui?.usage.requiresGui ? this.gui.synchronousFunctions : this.synchronousFunctions).has(symbol);
+        const synchronous = this.gui?.usage.requiresGui ? this.gui.synchronousFunctions : this.synchronousFunctions;
+
+        if (expression.type === NodeTypes.METHOD_CALL) {
+            return model?.methodsNamed(expression.method.name).every(symbol => synchronous.has(symbol)) === true;
+        }
+
+        const symbol = model?.getSymbol(expression.identifier);
+
+        return isSynchronousLibraryFunction(symbol) || synchronous.has(symbol);
     }
 
     /** ¿Llama a una función de esa biblioteca, y no a una propia con su nombre? */

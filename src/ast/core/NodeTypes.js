@@ -33,6 +33,7 @@ export const NodeTypes = Object.freeze({
     DEREFERENCE: "Dereference",
     FIELD_ACCESS: "FieldAccess",
     FIELD_NAME: "FieldName",
+    METHOD_CALL: "MethodCall",
 
     /**
      * =========================
@@ -54,6 +55,7 @@ export const NodeTypes = Object.freeze({
      */
     FUNCTION_DECLARATION: "FunctionDeclaration",
     PARAMETER: "Parameter",
+    METHOD_HEADER: "MethodHeader",
     STRUCTURE_DECLARATION: "StructureDeclaration",
     STRUCTURE_FIELD: "StructureField",
 

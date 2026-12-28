@@ -27,6 +27,10 @@ export class SemanticSymbol {
         this.library = library;
         this.kinds = new Set();
         this.declarations = [];
+        /** De un método, la declaración de su estructura y su nombre sin ella; de lo demás, null. */
+        this.method = null;
+        /** Si es `este`, que nadie declara. */
+        this.isReceiver = false;
 
         this.addDeclaration(kind, node);
     }

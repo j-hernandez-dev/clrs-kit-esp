@@ -19,6 +19,7 @@
  */
 
 
+import { RECEIVER_NAME } from "../declarations/MethodHeaderNode.js";
 import { ASTFactory } from "../utils/ASTFactory.js";
 import { CSTAdapter } from "../utils/CSTAdapter.js";
 import { LocationHelper } from "../utils/LocationHelper.js";
@@ -82,26 +83,21 @@ export class DeclarationVisitor {
      */
     visitFunctionDeclaration(ctx) {
 
-        const identifier =
-            CSTAdapter.token(
+        const names =
+            CSTAdapter.get(
                 ctx,
                 "Identifier"
             );
 
-        if (!identifier) {
+        if (names.length === 0) {
             throw new Error(
                 "FunctionDeclaration has no identifier"
             );
         }
 
-        const identifierLocation =
-            LocationHelper.fromTokens(
-                identifier
-            );
-
         const identifierNode = ASTFactory.identifier(
-            identifier.image,
-            identifierLocation
+            names.map(({ image }) => image).join("."),
+            LocationHelper.fromMerge(names[0], names.at(-1))
         );
 
         const parameters =
@@ -140,9 +136,26 @@ export class DeclarationVisitor {
             identifierNode,
             parameters,
             body,
-            location
+            location,
+            names.length === 1 ? null : this.createMethod(names)
         );
 
+    }
+
+    /**
+     * Lo que distingue a `Persona.CumplirAnios()` de una función.
+     *
+     * @param {any[]} names el de la estructura y el del método
+     */
+    createMethod([structure, name]) {
+        const location = LocationHelper.fromTokens(structure);
+
+        return ASTFactory.methodHeader(
+            ASTFactory.identifier(structure.image, location),
+            ASTFactory.fieldName(name.image, LocationHelper.fromTokens(name)),
+            ASTFactory.parameter(ASTFactory.identifier(RECEIVER_NAME, location), [], location),
+            LocationHelper.fromMerge(structure, name)
+        );
     }
 
     /**

@@ -208,6 +208,17 @@ try {
 
 Un programa sin propiedad, y las funciones que no pueden tenerla, se emiten como siempre.
 
+### Métodos
+
+La estructura se define con sus métodos, y cada uno es una función más que recibe primero `este`:
+
+```js
+const $clrs$0$s$… = defineStructure_clrs("Cuenta", [["saldo", Entero32]], { "Depositar": $clrs$0$f$… });
+callMethod_clrs($clrs$2$v$…, "Depositar", "ahorro", {"startLine":14, …}, 50);
+```
+
+`callMethod` busca el método en la estructura a la que apunta el puntero, cuando ya se calcularon los argumentos, y le entrega `este`. Si el bloque tiene propiedad, `este` es un uso del bloque que termina con el ámbito de la función, como un préstamo. Una llamada lleva `await` si alguno de los métodos con ese nombre puede esperar.
+
 ### Funciones que esperan
 
 `leer`, los archivos y los diálogos suspenden el programa; lo demás no. [`findSynchronousFunctions`](../../src/semantic/SynchronousFunctions.js) reúne las funciones que nunca esperan, también a través de las que llaman, y sólo las demás se emiten con `async` y `await`. Una llamada a algo que se desconoce, como un parámetro, espera por si acaso. Los programas gráficos conservan las esperas, salvo en las respuestas que GTK exige en el acto.

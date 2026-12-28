@@ -1,6 +1,6 @@
 import { indentationWidth } from "../../lexer/Indentation.js";
 import { scanTokens } from "../../lexer/Lexer.js";
-import { Assignment, Colon, Comma, Identifier, LBracket, LParen, RBracket, RParen } from "../../lexer/tokens/Index.js";
+import { Assignment, Colon, Comma, Dot, Identifier, LBracket, LParen, RBracket, RParen } from "../../lexer/tokens/Index.js";
 
 const CLOSINGS = new Map([[LParen, RParen], [LBracket, RBracket]]);
 
@@ -100,20 +100,27 @@ export function isField(tokens) {
     return tokens[0]?.tokenType === Identifier && tokens[1]?.tokenType === Colon;
 }
 
+/** `Persona.`, al comienzo de una línea que podría declarar un método. */
+export function isMethodHeader(tokens) {
+    return [Identifier, Dot, Identifier, LParen].every((type, index) => tokens[index]?.tokenType === type);
+}
+
 /**
- * Los parámetros de `Nombre(…)` si ocupa toda la instrucción, o null. Con un
- * bloque debajo es la declaración de una función; sin él, una llamada.
+ * Los parámetros de `Nombre(…)`, o de `Estructura.Nombre(…)`, si ocupa toda la instrucción,
+ * o null. Con un bloque debajo es la declaración de una función; sin él, una llamada.
  */
 export function readParameters(tokens) {
-    if (tokens[0]?.tokenType !== Identifier || tokens[1]?.tokenType !== LParen ||
-        closingIndex(tokens, 1) !== tokens.length - 1) {
+    const opening = isMethodHeader(tokens) ? 3 : 1;
+
+    if (tokens[0]?.tokenType !== Identifier || tokens[opening]?.tokenType !== LParen ||
+        closingIndex(tokens, opening) !== tokens.length - 1) {
         return null;
     }
 
     const parameters = [];
     let group = [];
 
-    for (const token of tokens.slice(2)) {
+    for (const token of tokens.slice(opening + 1)) {
         if (token.tokenType !== Comma && token !== tokens.at(-1)) {
             group.push(token);
             continue;

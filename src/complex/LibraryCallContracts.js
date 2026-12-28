@@ -22,6 +22,8 @@ export const LENGTH_VALUE = "dato de longitud";
 export const POINTER_ACCESS = "*";
 /** Lo que libera una función al terminar, que no está escrito en ninguna línea: ver `exposeReleases`. */
 export const AUTOMATIC_RELEASE = "liberación automática";
+/** La llamada a un método: a cuál se sabe al ejecutar. */
+export const METHOD_CALL = ".";
 const exact = cost => ({ low: cost, high: cost });
 const unknown = name => Cost.unknown("Biblioteca: no se demostró el tamaño del argumento de " + name + ".");
 const UNKNOWN_ROWS = Cost.unknown("Biblioteca: no se demostró cuántos elementos tienen los arreglos que contiene el argumento de " + S.COPY + ".");
@@ -156,6 +158,9 @@ export function libraryCallContract(call, facts) {
     }
     if (name === POINTER_ACCESS) {
         return exact(Cost.unknown("Biblioteca de memoria: todavía no se estudia lo que cambia un puntero."));
+    }
+    if (name === METHOD_CALL) {
+        return exact(Cost.unknown("Biblioteca de memoria: todavía no se mide la llamada a un método, que depende de la estructura."));
     }
     if (name === AUTOMATIC_RELEASE) {
         return exact(Cost.unknown("Biblioteca de memoria: todavía no se mide lo que se libera solo al terminar una función."));

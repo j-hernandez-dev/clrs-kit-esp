@@ -1,4 +1,4 @@
-import { SourceReading } from "../language/intelligence/SourceReading.js";
+import { NameKind, SourceReading } from "../language/intelligence/SourceReading.js";
 import { scanIncludeHeader } from "../language/linking/IncludeHeader.js";
 import { maskComments } from "../language/SourceComments.js";
 import { SourceText } from "../language/CommentLines.js";
@@ -33,9 +33,15 @@ export function createTargetLocator(source) {
         const location = text.locate(match.index, match.index + line.length);
 
         return Object.freeze({
-            functionName: reading.functionAt(location.startLine)?.name ?? null,
+            functionName: nameOf(reading.functionAt(location.startLine)),
             code: line,
             location
         });
     };
+}
+
+/** El nombre de una función; el de un método lleva delante el de su estructura. */
+function nameOf(declared) {
+    return declared === null ? null
+        : declared.kind === NameKind.METHOD ? `${declared.owner.name}.${declared.name}` : declared.name;
 }

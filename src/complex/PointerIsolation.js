@@ -1,8 +1,9 @@
 import { NodeTypes as T } from "../ast/core/NodeTypes.js";
+import { receivedParameters } from "../ast/declarations/MethodHeaderNode.js";
 import { walkAST } from "../ast/visitors/walkAST.js";
 import { OwnerFlow } from "../semantic/OwnerFlow.js";
 import { LibraryModule } from "../standard-library/LibraryNames.js";
-import { AUTOMATIC_RELEASE, POINTER_ACCESS } from "./LibraryCallContracts.js";
+import { AUTOMATIC_RELEASE, METHOD_CALL, POINTER_ACCESS } from "./LibraryCallContracts.js";
 import { unwrapGroup } from "./ir/SemanticExpression.js";
 
 /**
@@ -12,7 +13,8 @@ import { unwrapGroup } from "./ir/SemanticExpression.js";
  * función que los hace.
  *
  * Cada operación con punteros pasa a ser una llamada a `POINTER_ACCESS`, de costo
- * desconocido. Sin ellas es el mismo árbol; el del documento no se modifica.
+ * desconocido, y la de un método, a `METHOD_CALL`. Un método es una función que recibe
+ * también `este`. Sin nada de eso es el mismo árbol; el del documento no se modifica.
  *
  * @param {any} ast Programa.
  * @param {import("../semantic/SemanticModel.js").SemanticModel|null} [semanticModel]
@@ -26,13 +28,15 @@ export function isolatePointers(ast, semanticModel = null) {
     const call = (node, ...values) => {
         found = true;
 
-        return unknownWork(POINTER_ACCESS, node, values.map(value => rebuild(value)).filter(value => value != null));
+        return unknownWork(node.type === T.METHOD_CALL ? METHOD_CALL : POINTER_ACCESS, node,
+            values.map(value => rebuild(value)).filter(value => value != null));
     };
     let owner = null;
 
     function rebuild(node) {
         if (Array.isArray(node)) { return node.map(rebuild); }
         if (node == null || typeof node !== "object") { return node; }
+        if (node.type === T.METHOD_CALL) { return call(node, node.object, ...node.arguments); }
         if (isPointerPlace(node)) { return call(node, ...partsOf(node)); }
         if (node.type === T.ASSIGNMENT && isPointerPlace(node.left)) { return call(node, ...partsOf(node.left), node.right); }
         if (node.type === T.READ_STATEMENT && node.identifiers.some(isPointerPlace)) { return call(node, ...node.identifiers.flatMap(partsOf)); }
@@ -51,6 +55,11 @@ export function isolatePointers(ast, semanticModel = null) {
             if (key !== "location") { copy[key] = rebuild(node[key]); }
         }
         owner = previous;
+
+        if (node.method != null) {
+            found = true;
+            Object.assign(copy, { method: null, parameters: receivedParameters(copy) });
+        }
 
         return copy;
     }

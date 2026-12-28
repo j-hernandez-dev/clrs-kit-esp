@@ -96,12 +96,13 @@ export class DocumentReader {
     }
 }
 
-/** Un nombre de otro archivo. Los campos de una estructura son de la que se devuelve. */
+/** Un nombre de otro archivo. Los campos y los métodos de una estructura son de la que se devuelve. */
 function placeInFile(name, file) {
     const placed = { ...name, file };
 
     if (name.fields != null) {
         placed.fields = name.fields.map(field => ({ ...field, owner: placed }));
+        placed.methods = name.methods.map(method => ({ ...method, owner: placed }));
     }
 
     return placed;

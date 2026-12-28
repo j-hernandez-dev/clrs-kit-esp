@@ -69,6 +69,10 @@ export class StatementVisitor {
 
         }
 
+        if (CSTAdapter.has(ctx, "methodCallStatement")) {
+            return this.expressionVisitor.visitAccess(CSTAdapter.first(ctx, "methodCallStatement"));
+        }
+
         if (
             CSTAdapter.has(ctx, "functionDeclaration")
         ) {

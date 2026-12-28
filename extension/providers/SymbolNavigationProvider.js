@@ -16,9 +16,10 @@ export class CLRSSymbolNavigationProvider extends DocumentProvider {
 
     provideDefinition(document, position) {
         return this.#navigate(document, null, index => {
-            const definition = index.getDefinitionAt(toLanguagePosition(position));
+            const definitions = index.getDefinitionsAt(toLanguagePosition(position))
+                .map(({ location }) => createVSCodeLocation(this.vscode, document, location));
 
-            return definition == null ? null : createVSCodeLocation(this.vscode, document, definition.location);
+            return definitions.length > 1 ? definitions : definitions[0] ?? null;
         });
     }
 
@@ -32,7 +33,7 @@ export class CLRSSymbolNavigationProvider extends DocumentProvider {
         const item = new this.vscode.DocumentSymbol(
             symbol.name,
             symbol.detail,
-            getVSCodeSymbolKind(this.vscode, symbol.kind),
+            symbol.symbol?.method != null ? this.vscode.SymbolKind.Method : getVSCodeSymbolKind(this.vscode, symbol.kind),
             createVSCodeRange(this.vscode, document, symbol.location),
             createVSCodeRange(this.vscode, document, symbol.selectionLocation)
         );

@@ -136,11 +136,12 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
     // --- Qué salió mal ------------------------------------------------------------
 
     const countElements = count => count === 1 ? "1 elemento: el 0" : `${count} elementos: del 0 al ${count - 1}`;
-    const listFields = type => {
-        const names = type.parts.map(({ name }) => `«${name}»`);
+    const listNames = items => {
+        const quoted = [...items].map(name => `«${name}»`);
 
-        return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`;
+        return quoted.length === 1 ? quoted[0] : `${quoted.slice(0, -1).join(", ")} y ${quoted.at(-1)}`;
     };
+    const listFields = ({ fields }) => listNames(fields.keys());
 
     /** El nombre de lo que apunta, si se escribió uno. */
     const subject = name => name === null ? "El puntero" : `«${name}»`;
@@ -278,6 +279,33 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         rejectOutside(target, name, `${owner}.${field}`);
     }
 
+    /** `owner`: lo que va antes del punto, como en `rejectField`. */
+    function rejectMethod(target, method, owner) {
+        const name = owner.replace(/^\((.*)\)$/u, "$1");
+
+        if (target == null) {
+            fail(`«${name}» vale NULO: no apunta a ninguna estructura, y no se puede llamar a «${method}».`);
+        }
+        if (!isPointer(target)) {
+            fail(`«${name}» es ${values.describeKind(target)} y no tiene métodos: sólo los tiene un puntero a una estructura.`);
+        }
+
+        const { type } = requireTarget(target, name);
+
+        if (type.isPointer) {
+            fail(`«${name}» apunta a un puntero, no a una estructura. El método de aquello a lo que lleva es «(*${owner}).${method}()».`);
+        }
+        if (type.fields === null) {
+            fail(`«${name}» apunta a un elemento de «${type.name}», que no tiene métodos.`);
+        }
+        if (!type.methods.has(method)) {
+            fail(`«${name}» apunta a una estructura «${type.name}», que no tiene el método «${method}». ` +
+                (type.methods.size === 0 ? "No tiene ninguno." : `Tiene ${listNames(type.methods.keys())}.`));
+        }
+
+        rejectOutside(target, name, `${owner}.${method}()`);
+    }
+
     /** Buscar o rellenar con un valor no tiene sentido si cada elemento tiene varios. */
     function requireSimple({ type }, name) {
         if (type.fields !== null) {
@@ -319,12 +347,12 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
      * `whole`: el bloque que se reservó, si éste es sólo un campo suyo. `pointers`: los que
      * contiene, por su posición, y `mayOwn`, si alguno fue dueño de otro bloque. `holder`: de
      * uno con un solo dueño, quién lo tiene, o null mientras nadie lo guarda. `owners`: cuántos
-     * tiene uno compartido, que no está dentro de ninguno. `readers` y `writer`: sus préstamos
-     * activos, ver `createMemoryLoans`.
+     * tiene uno compartido, que no está dentro de ninguno. `readers`, `writer` y `methods`: sus
+     * préstamos activos y cuántos métodos suyos están en marcha; ver `createMemoryLoans`.
      */
     const describeBlock = ({ address, size, type, count, alignment, place, isOwned, isShared = false }, release = null) => ({
         address, size, type, count, alignment, place, release, pointers: null, whole: null, isOwned, holder: null, mayOwn: false,
-        readers: 0, writer: null, isShared, owners: isShared ? 1 : 0
+        readers: 0, writer: null, methods: 0, isShared, owners: isShared ? 1 : 0
     });
 
     function addBlock(options) {
@@ -433,7 +461,7 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
 
         if (isBorrowed(pointer)) {
             fail(`«${name}» necesita el dueño del bloque, y recibió un préstamo.` +
-                (name === names.RELEASE ? ` «${names.END_LOAN}» lo termina sin liberar el bloque.` : ""));
+                (name === names.RELEASE && !pointer.loan.isMethod ? ` «${names.END_LOAN}» lo termina sin liberar el bloque.` : ""));
         }
         if (pointer.isWeak) { fail(`«${name}» necesita un dueño del bloque, y recibió una referencia débil.`); }
         if (block.isShared) {
@@ -998,6 +1026,33 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         return lent;
     }
 
+    /** El tipo de la estructura a la que apunta, que tiene ese método. */
+    function requireMethod(target, method, name) {
+        if (isPointer(target)) {
+            const { block, index } = target;
+
+            if (block.type.methods?.has(method) && block.release === null && index >= 0 && index < block.count) { return block.type; }
+        }
+
+        return rejectMethod(target, method, name);
+    }
+
+    /**
+     * `este`: lo que recibe un método de quien lo llama. Un bloque con propiedad sigue siendo de su
+     * dueño, y hasta que el método termine nadie se lo puede quitar.
+     */
+    function receive(pointer, name, place) {
+        const { block, index } = pointer;
+
+        if (!block.isOwned) { return pointer; }
+
+        const received = new Pointer(block, index, loans.beginMethod(pointer, name, place));
+
+        received.loan.pointer = received;
+
+        return received;
+    }
+
     /** Termina el préstamo que guarda un puntero, si es suyo y sigue activo. */
     function endLoan(pointer) {
         const { loan } = pointer;
@@ -1020,6 +1075,7 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
             fail(`«${names.END_LOAN}» necesita la variable que guarda el préstamo, como en «${names.END_LOAN}(p)».`);
         }
         loans.requireActive(pointer, null);
+        if (pointer.loan.isMethod) { fail(`«${names.END_LOAN}» no termina el uso de un bloque por un método: termina con él.`); }
         loans.end(pointer.loan, place);
     }
 
@@ -1222,8 +1278,11 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         describeLoan(pointer) {
             const loan = pointer.block.release === null ? findEndingLoan(pointer) : null;
 
-            return loan === null ? null : { place: describePlace(loan.place), isPart: loan.block !== pointer.block };
+            return loan === null ? null : { place: describePlace(loan.place), isPart: loan.block !== pointer.block, isMethod: loan.isMethod };
         },
+        requireMethod,
+        receive,
+        canLend: loans.canLend,
         /** `Compartir(pointer)` */
         share(pointer) {
             requireShared(pointer, names.SHARE);

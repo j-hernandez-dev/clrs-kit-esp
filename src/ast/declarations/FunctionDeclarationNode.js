@@ -52,12 +52,17 @@ export class FunctionDeclarationNode extends ASTNode {
      * Bloque de instrucciones.
      * 
      * @param {any} location
+     *
+     * @param {import("./MethodHeaderNode.js").MethodHeaderNode|null} [method]
+     * De qué estructura es, o null si es una función normal. El nombre de un método es
+     * el completo, `Persona.CumplirAnios`, que ninguna otra cosa puede tener.
      */
     constructor(
         identifier,
         parameters = [],
         body,
-        location
+        location,
+        method = null
     ) {
 
         super(NodeTypes.FUNCTION_DECLARATION, location);
@@ -68,6 +73,8 @@ export class FunctionDeclarationNode extends ASTNode {
         this.parameters = parameters;
 
         this.body = body;
+
+        this.method = method;
 
     }
 

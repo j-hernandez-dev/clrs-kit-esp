@@ -564,22 +564,29 @@ export class ExpressionVisitor {
     }
 
     /**
-     * Los `.campo` que siguen a una expresión: cada uno se lee de lo anterior.
+     * Los `.campo` y `.Metodo()` que siguen a una expresión: cada uno se lee de lo anterior.
      *
      * @param {any} base
      * @param {any} ctx
      */
     visitFieldSelections(base, ctx) {
         return CSTAdapter.get(ctx, "fieldSelection").reduce((object, selection) => {
-            const name = CSTAdapter.token(selection, "Identifier");
+            const token = CSTAdapter.token(selection, "Identifier");
+            const name = ASTFactory.fieldName(token.image, LocationHelper.fromTokens(token));
+            const location = LocationHelper.fromMerge(object.location, LocationHelper.from(selection));
 
-            return ASTFactory.fieldAccess(
-                object,
-                ASTFactory.fieldName(name.image, LocationHelper.fromTokens(name)),
-                CSTAdapter.get(selection, "expression").map(index => this.visitExpression(index)),
-                LocationHelper.fromMerge(object.location, LocationHelper.from(selection))
-            );
+            return CSTAdapter.has(selection, "LParen")
+                ? ASTFactory.methodCall(object, name, this.visitArguments(selection), location)
+                : ASTFactory.fieldAccess(
+                    object, name, CSTAdapter.get(selection, "expression").map(index => this.visitExpression(index)), location);
         }, base);
+    }
+
+    /** Los argumentos de una llamada, de una función o de un método. */
+    visitArguments(ctx) {
+        const list = CSTAdapter.first(ctx, "argumentsList");
+
+        return list == null ? [] : CSTAdapter.get(list, "expression").map(argument => this.visitExpression(argument));
     }
 
     /**
@@ -896,32 +903,10 @@ export class ExpressionVisitor {
             identifierLocation
         );
 
-        const argumentList =
-            CSTAdapter.first(ctx, "argumentsList");
-
-        let args = [];
-
-        if (argumentList) {
-
-            const expressions =
-                CSTAdapter.get(
-                    argumentList,
-                    "expression"
-                ) ?? [];
-
-            args =
-                expressions.map(
-                    (/** @type {any} */ expr) =>
-                        this.visitExpression(expr)
-                );
-        }
-
-        const location = LocationHelper.from(ctx);
-
         return ASTFactory.functionCall(
             identifierNode,
-            args,
-            location
+            this.visitArguments(ctx),
+            LocationHelper.from(ctx)
         );
     }
 }

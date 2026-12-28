@@ -146,7 +146,8 @@ function resolveRenameContext(request) {
             )
         );
 
-    if (occurrence == null) {
+    // A qué estructura es cada llamada a un método se sabe al ejecutar; `este` es siempre `este`.
+    if (occurrence == null || occurrence.symbol.method != null || occurrence.symbol.isReceiver) {
         throw LanguageRefactoringError
             .symbolRequired();
     }

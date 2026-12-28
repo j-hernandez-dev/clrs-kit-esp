@@ -68,10 +68,14 @@ export class LanguageIntelligenceService {
             return NO_COMPLETIONS;
         }
 
-        const fields = reading.fieldsAt(position);
+        const members = reading.membersAt(position);
+        const current = reading.wordAt(position);
 
-        if (fields !== null) {
-            return describeFieldCompletions(fields);
+        if (members !== null) {
+            const completions = describeMemberCompletions(members);
+
+            // La llamada ya tiene sus paréntesis: sólo cambia el nombre.
+            return current != null && reading.hasArguments(current) ? completions.map(insertedAsReference) : completions;
         }
 
         // Una estructura sólo se escribe donde cabe un tipo.
@@ -85,7 +89,6 @@ export class LanguageIntelligenceService {
                 .map(insertedAsReference));
         }
 
-        const word = reading.wordAt(position);
         const includeEdits = planLibraryIncludes(sourceCode, position, libraries);
         const libraryTypes = Object.keys(MEMORY_TYPE_HELP).map(name => describeTypeCompletion(name, includeEdits));
         const structures = reading.structures.map(name => describeNameCompletion(name, Priority.LOCAL));
@@ -119,7 +122,7 @@ export class LanguageIntelligenceService {
         }
 
         // La llamada ya tiene sus paréntesis: sólo cambia el nombre.
-        return sortCompletions(word != null && reading.hasArguments(word)
+        return sortCompletions(current != null && reading.hasArguments(current)
             ? [...completions.values()].map(insertedAsReference)
             : [...completions.values()]);
     }
@@ -136,10 +139,10 @@ export class LanguageIntelligenceService {
             signature, documentation, location: locationOf(word)
         });
 
-        if (word.tokenType === Identifier && reading.isFieldName(word)) {
-            const fields = reading.fieldsNamed(word.image);
+        if (word.tokenType === Identifier && reading.isMemberName(word)) {
+            const members = reading.membersFor(word);
 
-            return fields.length === 0 ? null : hover(describeFieldSignature(fields), describeFields(fields));
+            return members.length === 0 ? null : hover(describeMemberSignature(members), describeMembers(members));
         }
 
         const name = word.tokenType === Identifier ? reading.find(word) : null;
@@ -149,7 +152,8 @@ export class LanguageIntelligenceService {
         }
 
         if (name != null) {
-            return hover(name.kind === NameKind.FUNCTION ? signatureOf(name) : `${KIND_LABELS[name.kind]} ${name.label ?? name.name}`,
+            return hover(name.kind === NameKind.FUNCTION ? signatureOf(name)
+                : name.isReceiver ? name.name : `${KIND_LABELS[name.kind]} ${name.label ?? name.name}`,
                 `${describeName(name)} ${describePlace(name)}`);
         }
 
@@ -231,7 +235,7 @@ function describePlace({ file, token }) {
     return `Definición: ${file == null ? "" : `${file}, `}línea ${token.startLine}.`;
 }
 
-function describeName({ kind, owner, file, fields }) {
+function describeName({ kind, owner, file, fields, isReceiver = false }) {
     switch (kind) {
         case NameKind.STRUCTURE: {
             const bytes = measureStructure(fields);
@@ -241,8 +245,10 @@ function describeName({ kind, owner, file, fields }) {
         }
         case NameKind.FUNCTION:
             return file == null ? "Función declarada en este documento." : `Función declarada en ${file}.`;
+        case NameKind.METHOD:
+            return `Método de ${owner.name}${owner.file == null ? "" : `, declarado en ${owner.file}`}.`;
         case NameKind.PARAMETER:
-            return `Parámetro de ${owner.name}.`;
+            return isReceiver ? `La estructura con la que se llamó a este método de ${owner.owner?.name}.` : `Parámetro de ${owner.name}.`;
         default:
             return "Variable declarada mediante su primera asignación; existe hasta el final de su bloque.";
     }
@@ -257,7 +263,7 @@ function measureStructure(fields) {
         : null;
 }
 
-/** La estructura entera, como se declara. */
+/** La estructura entera, como se declara, sin sus métodos. */
 function describeStructureSignature({ name, fields }) {
     return [name, ...fields.map(field => `    ${describeField(field)}`)].join("\n");
 }
@@ -266,38 +272,59 @@ function describeField({ name, valueType }) {
     return valueType === "" ? name : `${name}: ${valueType}`;
 }
 
-/** Un nombre de campo puede ser de varias estructuras, y con otro tipo en cada una. */
-function describeFieldSignature(fields) {
-    const signatures = new Set(fields.map(describeField));
+/** Un campo con su tipo, o un método con sus parámetros. */
+const describeMember = member => member.kind === NameKind.METHOD ? signatureOf(member) : describeField(member);
 
-    return signatures.size === 1 ? [...signatures][0] : fields[0].name;
+/** Los que tienen el mismo nombre pueden ser de varias estructuras, y distintos en cada una. */
+function describeMemberSignature(members) {
+    const signatures = new Set(members.map(describeMember));
+    const [first] = members;
+
+    return signatures.size > 1 ? first.name
+        : first.kind === NameKind.METHOD && members.length === 1 ? `${first.owner.name}.${signatureOf(first)}` : [...signatures][0];
 }
 
-function describeFields(fields) {
-    const describe = field => `${field.owner.name}. ${describePlace({ ...field, file: field.owner.file })}`;
+function describeMembers(members) {
+    const kind = members[0].kind === NameKind.METHOD ? "Método" : "Campo";
+    const describe = member => `${member.owner.name}. ${describePlace({ ...member, file: member.owner.file })}`;
 
-    return fields.length === 1
-        ? `Campo de ${describe(fields[0])}`
-        : `Campo de ${fields.length} estructuras:\n\n${fields.map(field =>
-            `- \`${describeField(field)}\` de ${describe(field)}`).join("\n")}`;
+    return members.length === 1
+        ? `${kind} de ${describe(members[0])}`
+        : `${kind} de ${members.length} estructuras:\n\n${members.map(member =>
+            `- \`${describeMember(member)}\` de ${describe(member)}`).join("\n")}`;
 }
 
-/** Un mismo nombre puede ser el campo de varias estructuras. */
-function describeFieldCompletions(all) {
+/** Un mismo nombre puede ser el campo, o el método, de varias estructuras. */
+function describeMemberCompletions(all) {
     const names = new Map();
 
-    for (const field of all) {
-        names.set(field.name, [...names.get(field.name) ?? [], field]);
+    for (const member of all) {
+        const key = `${member.kind}:${member.name}`;
+
+        names.set(key, [...names.get(key) ?? [], member]);
     }
 
-    return sortCompletions([...names.values()].map(fields => Object.freeze({
-        label: fields[0].name,
-        kind: LanguageCompletionKind.FIELD,
-        detail: `campo de ${[...new Set(fields.map(({ owner }) => owner.name))].join(", ")}`,
-        documentation: describeFields(fields),
-        parameters: Object.freeze([]),
-        priority: Priority.LOCAL
-    })));
+    return sortCompletions([...names.values()].map(members => {
+        const [first] = members;
+        const owners = [...new Set(members.map(({ owner }) => owner.name))].join(", ");
+        const isMethod = first.kind === NameKind.METHOD;
+
+        return Object.freeze({
+            label: first.name,
+            kind: first.kind,
+            detail: isMethod ? `${describeMemberSignature(members)} — método de ${owners}` : `campo de ${owners}`,
+            documentation: describeMembers(members),
+            parameters: Object.freeze([...commonParameters(members)]),
+            priority: Priority.LOCAL
+        });
+    }));
+}
+
+/** Los parámetros que tienen en el mismo sitio todos los métodos con un nombre: cuál es se sabe al ejecutar. */
+function commonParameters([first, ...others]) {
+    const end = first.parameters.findIndex((parameter, index) => others.some(({ parameters }) => parameters[index] !== parameter));
+
+    return end === -1 ? first.parameters : first.parameters.slice(0, end);
 }
 
 function signatureOf({ name, parameters }) {
@@ -306,6 +333,15 @@ function signatureOf({ name, parameters }) {
 
 /** La firma de la función que nombra una llamada: la del programa o la de una biblioteca. */
 function findSignature(reading, callee) {
+    if (reading.isMemberName(callee)) {
+        const methods = reading.membersFor(callee);
+        const parameters = methods.length === 0 ? [] : commonParameters(methods);
+
+        return methods.length === 0 ? null : {
+            label: signatureOf({ name: callee.image, parameters }), parameters, documentation: describeMembers(methods)
+        };
+    }
+
     const name = reading.find(callee);
 
     if (name != null) {
@@ -328,21 +364,26 @@ function findSignature(reading, callee) {
 function expectsFunction(reading, position) {
     const call = reading.callAt(position);
 
-    return call != null && FUNCTION_PARAMETERS.get(call.callee.image) === call.position && reading.find(call.callee) == null;
+    return call != null && FUNCTION_PARAMETERS.get(call.callee.image) === call.position && isLibraryCall(reading, call);
 }
 
 /** `Desplazamiento(Nodo.campo)`: antes del punto sólo cabe una estructura. */
 function expectsFieldOfStructure(reading, position) {
     const call = reading.callAt(position);
 
-    return call?.callee.image === M.OFFSET && reading.find(call.callee) == null;
+    return call?.callee.image === M.OFFSET && isLibraryCall(reading, call);
+}
+
+/** Si no llama a una función del programa con ese nombre, ni a un método. */
+function isLibraryCall(reading, { callee }) {
+    return !reading.isMemberName(callee) && reading.find(callee) == null;
 }
 
 /** Si el argumento que se escribe debe o puede ser un tipo: ver `TypeArgument`. */
 function typeArgumentAt(reading, position) {
     const call = reading.callAt(position);
 
-    return call != null && call.position === 0 && reading.find(call.callee) == null
+    return call != null && call.position === 0 && isLibraryCall(reading, call)
         ? getStandardLibraryContract(call.callee.image)?.parameters?.[0]?.type ?? null
         : null;
 }
@@ -364,7 +405,7 @@ function describeTypeCompletion(name, includeEdits) {
 }
 
 function insertedAsReference(completion) {
-    return completion.kind === LanguageCompletionKind.FUNCTION
+    return completion.kind === LanguageCompletionKind.FUNCTION || completion.kind === LanguageCompletionKind.METHOD
         ? Object.freeze({ ...completion, insertAsReference: true })
         : completion;
 }

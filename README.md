@@ -2346,6 +2346,43 @@ Principal()
 
 Los campos se colocan en el orden en que se escriben, como en C. Cada uno empieza en un múltiplo de su tamaño, así que puede quedar espacio sin usar entre ellos: un `Nodo` ocupa 16 bytes, no 12. `Tamano(Nodo)` y `Desplazamiento(Nodo.siguiente)` lo muestran.
 
+<a id="memoria-metodos"></a>
+
+## **Métodos**
+
+Una estructura puede tener sus propias funciones, como en Go. Un **método** se declara con el nombre de la estructura delante y se llama con un puntero a una. Dentro de él, `este` es la estructura con la que se llamó:
+
+```clrs-es
+incluir "clrs.lib.mem"
+
+Cuenta
+    saldo: Entero32
+
+Cuenta.Depositar(monto)
+    este.saldo = este.saldo + monto
+
+Cuenta.PuedeRetirar(monto)
+    retornar este.saldo >= monto
+
+Principal()
+    ahorro = Reservar(Cuenta)
+    ahorro.saldo = 100
+    ahorro.Depositar(50)
+    escribir ahorro.saldo, ahorro.PuedeRetirar(200)
+    Liberar(ahorro)
+```
+
+```text
+150 FALSO
+```
+
+* `ahorro.Depositar(50)` hace lo mismo que una función `Depositar(ahorro, 50)`. Así se ve a qué pertenece cada función, y dos estructuras pueden tener un método con el mismo nombre: se usa el de la estructura a la que apunta el puntero.
+* Se llama con cualquier cosa que lleve a una estructura, como `nodos[2].Mostrar()`, `x.siguiente.Mostrar()` o `Crear().Mostrar()`.
+* Un método va en el nivel principal del mismo archivo que su estructura, y no puede llamarse como uno de sus campos. Se puede usar desde los archivos que lo incluyen.
+* `este` no se escribe entre los parámetros ni recibe otro valor. Fuera de un método es un nombre cualquiera.
+* Un método sólo se llama: `ahorro.Depositar` sin paréntesis no se guarda en una variable ni se pasa a otra función.
+* Con [propiedad](#memoria-propiedad), llamar a un método no entrega el bloque. Puede cambiarlo si puede quien lo llama, y hasta que termina nadie lo puede liberar ni transferir. `retornar este` lo presta.
+
 <a id="memoria-propiedad"></a>
 
 ## **Propiedad**

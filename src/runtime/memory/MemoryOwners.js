@@ -97,9 +97,12 @@ export function createMemoryOwners({ names, values, memory }) {
      * @param {string} event qué le pasa al dueño
      * @param {string} subject cómo se llama a su bloque
      */
-    function rejectLent(event, subject, { place, isPart }) {
-        values.fail(`${[event, isPart ? "algo que posee" : subject].filter(Boolean).join(" ")} sigue prestado desde ${place}. ` +
-            "Un préstamo no puede durar más que el dueño.");
+    function rejectLent(event, subject, { place, isPart, isMethod }) {
+        const start = [event, isPart ? "algo que posee" : subject].filter(Boolean).join(" ");
+
+        values.fail(isMethod
+            ? `${start} tiene en marcha el método que se llamó en ${place}. Un método no puede durar más que el dueño.`
+            : `${start} sigue prestado desde ${place}. Un préstamo no puede durar más que el dueño.`);
     }
 
     /** Un valor que nadie guarda ya. Si dejó de ser dueño, o el préstamo ya terminó, no hace nada. */
@@ -145,6 +148,7 @@ export function createMemoryOwners({ names, values, memory }) {
                 `«${names.TRANSFER}(${name})» pasa la propiedad${target === undefined ? `, «${names.LEND}(${name})» deja usarlo` : ""} ` +
                 `y «${names.CLONE}(${name})» crea otro bloque igual.`);
         }
+        if (value.loan.isMethod) { return rejectReceiver(value, name, target); }
         if (target !== undefined) { return memory.rejectStoredLoan(); }
 
         return value.loan.isMutable
@@ -153,13 +157,29 @@ export function createMemoryOwners({ names, values, memory }) {
             : memory.lend(value, false, value.loan.place);
     }
 
+    /** `este` termina con su método: en su lugar se guarda otra cosa. */
+    function rejectReceiver(value, name, target) {
+        const ways = [
+            ...(memory.isShared(value) ? [`«${names.SHARE}(${name})» añade otro dueño`, `«${names.WEAKEN}(${name})» apunta a él sin serlo`] : []),
+            ...(target === undefined ? [`«${names.LEND}(${name})» y «${names.LEND_MUTABLE}(${name})» lo prestan`] : []),
+            `«${names.CLONE}(${name})» crea otro bloque igual`
+        ];
+
+        return values.fail(`«${name}» sólo se usa mientras dura el método, y así no se copia: ` +
+            `${ways.length === 1 ? ways[0] : `${ways.slice(0, -1).join(", ")} y ${ways.at(-1)}`}.`);
+    }
+
     /** Si es el préstamo que guarda una variable, y no algo que se alcanza con él, como `p.siguiente`. */
     const isLoan = value => value.loan?.pointer === value;
 
     /** Un argumento de una función del programa. Un préstamo se presta a su vez, y termina con la función. */
-    const passed = (value, name) => isBorrowed(value) && isLoan(value)
-        ? memory.lend(present(value, name), value.loan.isMutable, value.loan.place)
-        : unowned(value, name);
+    function passed(value, name) {
+        if (!isBorrowed(value) || !isLoan(value)) { return unowned(value, name); }
+
+        const { loan } = present(value, name);
+
+        return loan.isMethod ? memory.receive(value, name, loan.place) : memory.lend(value, loan.isMutable, loan.place);
+    }
 
     /** Lo que se guarda en un arreglo normal. */
     function outsideArray(value) {
@@ -189,6 +209,8 @@ export function createMemoryOwners({ names, values, memory }) {
         handOver(value, name, place) {
             if (isFree(value)) { return value; }
             memory.requireTarget(value, name);
+            // `este` se devuelve prestado: puede cambiar el bloque quien podía hacerlo al llamar.
+            if (value.loan?.isMethod) { return memory.lend(value, memory.canLend(value), place); }
 
             return isBorrowed(value) ? memory.passLoan(value) : memory.moveOut(value, place);
         }

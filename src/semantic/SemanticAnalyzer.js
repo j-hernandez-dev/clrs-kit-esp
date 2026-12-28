@@ -96,7 +96,10 @@ export class SemanticAnalyzer {
         checkFields(context.valueTypes, {
             ...scope,
             structuresFrom: sourceId => context.structuresFrom(sourceId),
-            findHidden: field => context.findStructureWith(field)
+            methodsOf: structure => context.methods.get(structure) ?? new Map(),
+            findHidden: field => context.findStructureWith(field),
+            findHiddenMethod: name => context.findStructureWithMethod(name),
+            findFunction: (name, sourceId) => context.hasFunction(name, sourceId)
         });
 
         const inOrder = programOrder(context.linkage);

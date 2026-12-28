@@ -59,7 +59,8 @@ function explainTransfer(call, types) {
     const [place] = call.arguments;
 
     if (place?.type !== N.IDENTIFIER && !POSITIONS.includes(place?.type)) {
-        return SemanticError.ownerExpected(place ?? call, place?.type === N.FUNCTION_CALL ? place.identifier.name : null);
+        return SemanticError.ownerExpected(place ?? call,
+            place?.type === N.FUNCTION_CALL ? place.identifier.name : place?.type === N.METHOD_CALL ? place.method.name : null);
     }
 
     return mayBeBlock(place, types)

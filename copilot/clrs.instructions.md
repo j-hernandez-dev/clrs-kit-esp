@@ -576,6 +576,12 @@ variables.
 - `x.clave` usa un campo a través del puntero `x`, y se puede encadenar:
   `x.siguiente.clave`. En un bloque de varias, `nodos[2].clave`.
 - Un campo no puede ser otra estructura ni un arreglo: guarda un `Puntero`.
+- Un método es una función con el nombre de su estructura delante, como
+  `Persona.CumplirAnios()`, en el mismo archivo y en el nivel principal. Se llama
+  con un puntero: `p.CumplirAnios()`. Dentro, `este` es ese puntero: no se escribe
+  entre los parámetros ni se le asigna nada.
+- No escribas `Persona.CumplirAnios(p)`, ni uses un método sin paréntesis para
+  guardarlo o pasarlo a otra función.
 - No existen `&`, `->`, `struct`, `new` ni variables con tipo.
 
 Un bloque de `ReservarConPropiedad` tiene un solo dueño, que es donde se guarda:

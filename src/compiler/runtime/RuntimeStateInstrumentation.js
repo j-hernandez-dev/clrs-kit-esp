@@ -2,6 +2,9 @@ import {
     NodeTypes
 } from "../../ast/core/NodeTypes.js";
 import {
+    receivedParameters
+} from "../../ast/declarations/MethodHeaderNode.js";
+import {
     normalizeJavaScriptIdentifierResolver
 } from "../JavaScriptIdentifierResolver.js";
 import {
@@ -84,7 +87,7 @@ export class RuntimeStateInstrumentation {
 
     enterFrame(declaration) {
         const parameterBindings =
-            (declaration.parameters ?? [])
+            receivedParameters(declaration)
                 .map(parameter =>
                     bindingEntry(
                         parameter.identifier

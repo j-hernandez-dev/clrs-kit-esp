@@ -1,4 +1,5 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { receivedParameters } from "../../ast/declarations/MethodHeaderNode.js";
 import { ASTVisitor } from "../../ast/visitors/ASTVisitor.js";
 import { TranspilerError } from "../../errors/TranspilerError.js";
 import { normalizeGenerationContext } from "../GenerationContext.js";
@@ -82,6 +83,8 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
                 this.functionsDeclaration,
             [NodeTypes.FUNCTION_CALL]:
                 this.functionCall,
+            [NodeTypes.METHOD_CALL]:
+                this.functionCall,
             [NodeTypes.WRITE_STATEMENT]:
                 this.writeStatement,
             [NodeTypes.READ_STATEMENT]:
@@ -111,9 +114,13 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         const list = fields
             .map(({ field, valueType }) => `[${JSON.stringify(field.name)}, ${this.identifierResolver.resolve(valueType)}]`)
             .join(", ");
+        const { semanticModel } = this.identifierResolver;
+        const methods = [...semanticModel?.methods.get(semanticModel.getSymbol(identifier)) ?? []]
+            .map(([name, symbol]) => `${JSON.stringify(name)}: ${this.identifierResolver.resolve(symbol.declarations[0].node)}`);
 
         return `const ${this.identifierResolver.resolve(identifier)} = ` +
-            `${this.expressionVisitor.helper("defineStructure")}(${JSON.stringify(identifier.name)}, [${list}]);\n`;
+            `${this.expressionVisitor.helper("defineStructure")}(${JSON.stringify(identifier.name)}, [${list}]` +
+            `${methods.length === 0 ? "" : `, { ${methods.join(", ")} }`});\n`;
     }
 
     /**
@@ -242,7 +249,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
                 statement.identifier
             );
         const parameters =
-            statement.parameters ?? [];
+            receivedParameters(statement);
 
         let instruction =
             `${this.expressionVisitor.awaitCalls ? "async " : ""}function ${identifier}(`;
@@ -442,7 +449,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
 
         this.ownership.open(declaration ?? block);
 
-        const received = (declaration?.parameters ?? []).map(({ identifier }) =>
+        const received = (declaration == null ? [] : receivedParameters(declaration)).map(({ identifier }) =>
             this.ownership.receive(identifier, this.identifierResolver.resolve(identifier)));
         const enter =
             this.runtimeState.enterBlock(statements);

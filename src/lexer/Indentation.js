@@ -212,7 +212,7 @@ export function isEmptyFunctionHeader(lines, firstLine, lastLine, tabWidth = DEF
 
     // Un encabezado no lleva cadenas: lo que parece un comentario lo es.
     return marker.trim() === EMPTY_FUNCTION_BODY_COMMENT &&
-        /^\s*[\p{L}_][\p{L}\p{N}_]*\s*\([^()]*\)\s*$/u.test(
+        /^\s*[\p{L}_][\p{L}\p{N}_]*\s*(?:\.\s*[\p{L}_][\p{L}\p{N}_]*\s*)?\([^()]*\)\s*$/u.test(
             lines.slice(firstLine - 1, lastLine).join("\n").replace(/\/\/.*|\/\*[^]*?(?:\*\/|(?![^]))/gu, "")) &&
         indentationWidth(marker, tabWidth) > indentationWidth(lines[firstLine - 1], tabWidth);
 }

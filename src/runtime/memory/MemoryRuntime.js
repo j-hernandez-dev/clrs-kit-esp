@@ -131,13 +131,22 @@ export function createMemoryRuntime({
 
             return memory.pointsToStructure(target) ? memory.pointTo(target, 0, name, label) : memory.read(target, 0, name, label);
         },
-        /** Una estructura del programa, con el tipo de cada campo. */
-        defineStructure(name, fields) {
-            const type = createStructure(name, fields);
+        /** Una estructura del programa, con el tipo de cada campo y sus métodos. */
+        defineStructure(name, fields, methods) {
+            const type = createStructure(name, fields, methods);
 
             known.add(type);
 
             return type;
+        },
+        /**
+         * `nombre.Metodo(…)`: `place` es el de la llamada. A cuál se llama depende de la
+         * estructura a la que apunte.
+         */
+        callMethod(target, method, name, place, ...args) {
+            const { methods } = memory.requireMethod(target, method, name);
+
+            return methods.get(method)(memory.receive(target, name, place), ...args);
         },
         /** `Direccion(nombre[índice]…)` */
         addressOf(target, indexes, name) {

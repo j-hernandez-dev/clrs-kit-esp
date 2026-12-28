@@ -155,8 +155,16 @@ function describeFailure({ expected, token, previousToken, ruleName = null }, to
         return describe(`«${previousToken.image}» no lleva tipo: sólo lo llevan los campos de una estructura.`);
     }
 
-    if (ruleName === "fieldSelection" && !RESERVED_WORDS.has(token.tokenType)) {
-        return describe(`Después de «.» va el nombre de un campo, pero se encontró ${formatActualToken(token)}.`);
+    if (names.has("Identifier") && nameOf(previousToken) === "Dot" && !RESERVED_WORDS.has(token.tokenType)) {
+        return describe(`Después de «.» va el nombre de un campo o de un método, pero se encontró ${formatActualToken(token)}.`);
+    }
+
+    if (names.has("Assignment") && nameOf(token) === "EndOfLine" && nameOf(tokens[position - 2]) === "Dot") {
+        const text = tokens.slice(tokens.indexOf(first), position).map(({ image }) => image).join("");
+
+        return describe(nameOf(next) === "Indent"
+            ? `Si «${text}» es un método, faltan sus paréntesis: «${text}()».`
+            : `«${text}» solo no es una instrucción. Para llamar a un método faltan sus paréntesis: «${text}()».`, first);
     }
 
     // `(*p).clave = 5` empieza así, pero también una expresión partida en dos líneas.

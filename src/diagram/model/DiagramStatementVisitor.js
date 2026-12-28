@@ -15,6 +15,7 @@ export class DiagramStatementVisitor extends DiagramASTVisitor {
         this.registerHandlers({
             [NodeTypes.ASSIGNMENT]: this.assignment,
             [NodeTypes.FUNCTION_CALL]: this.functionCall,
+            [NodeTypes.METHOD_CALL]: this.functionCall,
             [NodeTypes.WRITE_STATEMENT]: this.writeStatement,
             [NodeTypes.READ_STATEMENT]: this.readStatement,
             [NodeTypes.RETURN_STATEMENT]: this.returnStatement
@@ -34,7 +35,7 @@ export class DiagramStatementVisitor extends DiagramASTVisitor {
     }
 
     functionCall(statement, diagram) {
-        if (!statement.identifier) {
+        if (!statement.identifier && !statement.method) {
             throw DiagramGenerationError.invalidStructure(
                 "The function call does not have an identifier.",
                 statement,

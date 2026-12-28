@@ -19,6 +19,10 @@ import {
     programOrder
 } from "../../language/SourceOrder.js";
 import {
+    RECEIVER_NAME,
+    receivedParameters
+} from "../../ast/declarations/MethodHeaderNode.js";
+import {
     includeProblem
 } from "../IncludeValidation.js";
 import {
@@ -71,6 +75,9 @@ import {
  * Una estructura se ve en todo el programa, como una función. Nada más puede
  * llamarse igual en los archivos que la ven: `Nodo = Reservar(Nodo)` leería la
  * variable donde se quiso escribir la estructura.
+ *
+ * Un método es una función cuyo nombre es el completo, `Persona.CumplirAnios`. A cuál
+ * llama `p.CumplirAnios()` se sabe al ejecutar: aquí se refiere a todos los que se llaman así.
  */
 export class SemanticBinder extends ASTVisitor {
 
@@ -120,6 +127,8 @@ export class SemanticBinder extends ASTVisitor {
                 this.visitDereference,
             [NodeTypes.FIELD_ACCESS]:
                 this.visitFieldAccess,
+            [NodeTypes.METHOD_CALL]:
+                this.visitMethodCall,
             [NodeTypes.GROUP_EXPRESSION]:
                 this.visitGroup,
             [NodeTypes.ARRAY_EXPRESSION]:
@@ -420,14 +429,18 @@ export class SemanticBinder extends ASTVisitor {
     explainUndefined({ node, unit, field, isType }) {
         const structures = [...this.context.structuresFrom(unit)];
 
+        if (node.name === RECEIVER_NAME && this.context.librariesFrom(unit).has(LibraryModule.MEMORY)) {
+            return SemanticError.receiverOutsideMethod(node, structures[0]?.[0].name);
+        }
+
         return isType
             ? SemanticError.undefinedStructure(node, findSimilarName(node.name, [
                 ...structures.map(([symbol]) => symbol.name),
                 ...Object.values(MemoryTypeName)
             ]))
             : SemanticError.undefinedIdentifier(node, {
-                structure: structures.find(([, { fields }]) =>
-                    fields.some(item => item.field.name === field))?.[0].name
+                structure: structures.find(([symbol, { fields }]) =>
+                    fields.some(item => item.field.name === field) || this.context.methods.get(symbol)?.has(field))?.[0].name
             });
     }
 
@@ -546,6 +559,11 @@ export class SemanticBinder extends ASTVisitor {
             this.mark(statement);
             this.mark(statement.identifier);
 
+            if (statement.method != null) {
+                this.withUnit(statement, () => this.declareMethod(statement));
+                continue;
+            }
+
             const name = statement.identifier.name;
             const existing =
                 this.context.currentScope.resolveOwn(name);
@@ -584,6 +602,73 @@ export class SemanticBinder extends ASTVisitor {
         }
     }
 
+    /**
+     * `Persona.CumplirAnios()`: una función que sólo se alcanza con un puntero a su estructura,
+     * que está en el mismo archivo.
+     */
+    declareMethod(node) {
+        const { structure, name } = node.method;
+        const owner = this.visibleStructure(structure.name);
+        const existing = this.context.currentScope.resolveOwn(node.identifier.name);
+
+        this.mark(node.method);
+        this.mark(structure);
+        this.mark(name);
+
+        const problem = this.explainMethod(node, owner, existing);
+
+        if (problem !== null) {
+            this.context.report(problem);
+        }
+
+        // De una estructura que está en otro archivo ya se avisó: sus métodos no son estos.
+        const symbol = this.context.define(node.identifier.name, SemanticSymbolKind.FUNCTION, name);
+
+        symbol.method ??= { structure: owner, name: name.name };
+        this.context.bind(node.identifier, symbol);
+        this.context.bind(node, symbol);
+        this.context.bind(name, symbol);
+        this.region.functions.push({ node, scope: this.context.currentScope });
+
+        if (owner != null) {
+            const methods = this.context.methods.get(owner) ?? new Map();
+
+            this.context.bind(structure, owner, true);
+            this.context.methods.set(owner, methods);
+            methods.set(name.name, methods.get(name.name) ?? symbol);
+        }
+    }
+
+    /** Por qué no se puede declarar un método ahí, o null. */
+    explainMethod({ identifier, method: { structure, name } }, owner, existing) {
+        if (!this.context.librariesFrom(this.unit).has(LibraryModule.MEMORY)) {
+            return SemanticError.methodNotIncluded(identifier);
+        }
+
+        if (this.context.currentScope !== this.context.globalScope) {
+            return SemanticError.nestedMethod(identifier);
+        }
+
+        if (owner == null) {
+            return SemanticError.methodWithoutStructure(structure, name.name, findSimilarName(structure.name,
+                [...this.context.structuresFrom(this.unit).keys()].map(symbol => symbol.name)));
+        }
+
+        const declaration = this.context.structures.get(owner);
+        const file = unitOf(declaration);
+
+        if (!owner.declarations.some(({ node }) => unitOf(node) === this.unit)) {
+            return SemanticError.methodInOtherFile(identifier, structure.name, this.linkage.sourceName(file));
+        }
+
+        // De dos estructuras iguales en archivos distintos ya se avisó.
+        if (file !== this.unit) { return null; }
+
+        return declaration.fields.some(({ field }) => field.name === name.name)
+            ? SemanticError.methodNameIsField(name, structure.name)
+            : existing == null ? null : SemanticError.duplicateMethod(identifier);
+    }
+
     /** Declaración anterior de una función o una estructura cuando está en otro archivo. */
     previousDeclaration(existing, kind, identifier) {
         const previous = existing.declarations.find(
@@ -618,7 +703,7 @@ export class SemanticBinder extends ASTVisitor {
                 functionScope,
                 node.body?.statements ?? [],
                 () => {
-                    this.bindParameters(node.parameters ?? []);
+                    this.bindParameters(node);
 
                     if (node.body != null) {
                         this.mark(node.body);
@@ -628,17 +713,19 @@ export class SemanticBinder extends ASTVisitor {
         });
     }
 
-    bindParameters(parameters) {
+    bindParameters({ method = null, parameters = [] }) {
         const names = new Set();
 
-        for (const parameter of parameters) {
+        for (const parameter of receivedParameters({ method, parameters })) {
             const name = parameter.identifier.name;
 
             if (names.has(name)) {
                 this.context.report(
-                    SemanticError.duplicateParameter(
-                        parameter.identifier
-                    )
+                    method !== null && name === RECEIVER_NAME
+                        ? SemanticError.receiverDeclared(parameter.identifier)
+                        : SemanticError.duplicateParameter(
+                            parameter.identifier
+                        )
                 );
             }
 
@@ -653,6 +740,7 @@ export class SemanticBinder extends ASTVisitor {
                 parameter.identifier
             );
 
+            symbol.isReceiver ||= parameter === method?.receiver;
             this.context.bind(parameter.identifier, symbol);
             this.context.bind(parameter, symbol);
         }
@@ -673,6 +761,11 @@ export class SemanticBinder extends ASTVisitor {
         let symbol;
 
         this.mark(identifier);
+
+        // Un `para` asigna su variable dos veces: al empezar y al avanzar.
+        if (!this.context.symbolByNode.has(identifier)) {
+            this.checkReceiver(identifier, visible);
+        }
 
         if (visible == null) {
             const existing =
@@ -715,6 +808,13 @@ export class SemanticBinder extends ASTVisitor {
         this.context.bind(identifier, symbol);
 
         return symbol;
+    }
+
+    /** `este = p` cambiaría a qué se refiere el método en curso. */
+    checkReceiver(identifier, symbol) {
+        if (symbol?.isReceiver) {
+            this.context.report(SemanticError.receiverAssigned(identifier));
+        }
     }
 
     /** Busca un símbolo ya declarado entre el bloque actual y su frontera. */
@@ -967,6 +1067,7 @@ export class SemanticBinder extends ASTVisitor {
                 this.visitIndexedWrite(target);
             } else {
                 this.visit(target);
+                this.checkReceiver(target, this.context.symbolByNode.get(target));
             }
         }
     }
@@ -1023,14 +1124,29 @@ export class SemanticBinder extends ASTVisitor {
     visitFieldAccess(node) {
         this.mark(node);
         this.mark(node.field);
+        this.visitOwner(node.object, node.field.name);
+        this.visitMany(node.indexes);
+    }
 
-        if (node.object.type === NodeTypes.IDENTIFIER) {
-            this.resolveRead(node.object, { field: node.field.name });
-        } else {
-            this.visit(node.object);
+    visitMethodCall(node) {
+        this.mark(node);
+        this.mark(node.method);
+        this.visitOwner(node.object, node.method.name);
+
+        for (const symbol of this.context.methodsFrom(this.unit, node.method.name)) {
+            this.context.bind(node.method, symbol, true);
         }
 
-        this.visitMany(node.indexes);
+        this.visitMany(node.arguments);
+    }
+
+    /** Lo que va antes de un punto. `member`: lo que va después. */
+    visitOwner(object, member) {
+        if (object.type === NodeTypes.IDENTIFIER) {
+            this.resolveRead(object, { field: member });
+        } else {
+            this.visit(object);
+        }
     }
 
     visitGroup(node) {

@@ -1,9 +1,12 @@
 import { NodeTypes as N } from "../ast/core/NodeTypes.js";
+import { unwrapGroup } from "../ast/expressions/GroupExpressionNode.js";
+import { receivedParameters } from "../ast/declarations/MethodHeaderNode.js";
 import { walkAST } from "../ast/visitors/walkAST.js";
 import { LibraryModule, MemoryFunctionName as M } from "../standard-library/LibraryNames.js";
 import { isFromLibrary, namesLibrary } from "./LibraryTypeRules.js";
 import { isOnlyFunction } from "./SynchronousFunctions.js";
 
+const CALLS = new Set([N.FUNCTION_CALL, N.METHOD_CALL]);
 /** Las posiciones de todos los bloques de punteros: no se distingue de cuál es cada una. */
 const POSITIONS = Symbol("posiciones");
 
@@ -22,7 +25,7 @@ export class OwnerFlow {
     #hasWeakReferences = false;
     /** Las variables que alguna vez se transfieren, o cuyo préstamo se termina antes de tiempo. */
     #transferred = new Set();
-    /** La declaración de cada función, por su símbolo. */
+    /** La declaración de cada función, por su símbolo. Vacío si nada puede ser dueño. */
     #functions = new Map();
     /** Las que se guardan en una variable o se pasan a otra: no se sabe quién las llama. */
     #detached = new Set();
@@ -59,6 +62,7 @@ export class OwnerFlow {
             case N.FIELD_ACCESS:
                 return this.#owners.has(node.indexes.length > 0 ? POSITIONS : node.field.name);
             case N.FUNCTION_CALL:
+            case N.METHOD_CALL:
                 return this.#givesOwner(node);
             default:
                 return false;
@@ -80,7 +84,7 @@ export class OwnerFlow {
         let found = false;
 
         walkAST(declaration, node => {
-            found ||= (node.type === N.IDENTIFIER && this.isOwner(node)) || (node.type === N.FUNCTION_CALL && this.mayOwn(node));
+            found ||= (node.type === N.IDENTIFIER && this.isOwner(node)) || (CALLS.has(node.type) && this.mayOwn(node));
         });
 
         return found;
@@ -110,10 +114,14 @@ export class OwnerFlow {
     }
 
     /**
-     * Las funciones del programa a las que puede llamar: una, o todas las que se guardan en
-     * alguna variable. Si es de una biblioteca, null.
+     * Las funciones del programa a las que puede llamar: una, todas las que se guardan en
+     * alguna variable o todos los métodos con ese nombre. Si es de una biblioteca, null.
      */
-    #calledBy({ identifier }) {
+    #calledBy({ type, identifier, method }) {
+        if (type === N.METHOD_CALL) {
+            return this.model.methodsNamed(method.name).map(symbol => this.#functions.get(symbol)).filter(item => item !== undefined);
+        }
+
         const symbol = this.#symbolOf(identifier);
 
         if (isFromLibrary(symbol)) { return null; }
@@ -168,6 +176,7 @@ export class OwnerFlow {
                     flows.push({ target: owner, value: node.expression });
                     break;
                 case N.FUNCTION_CALL:
+                case N.METHOD_CALL:
                     calls.push(node);
                     break;
                 case N.IDENTIFIER:
@@ -180,14 +189,18 @@ export class OwnerFlow {
         }
 
         for (const call of calls) {
+            const isMethod = call.type === N.METHOD_CALL;
             const [first] = call.arguments;
 
-            if ([M.TRANSFER, M.END_LOAN].some(name => namesLibrary(call.identifier, getSymbol, name)) && first?.type === N.IDENTIFIER) {
+            if (!isMethod && [M.TRANSFER, M.END_LOAN].some(name => namesLibrary(call.identifier, getSymbol, name)) && first?.type === N.IDENTIFIER) {
                 this.#transferred.add(getSymbol(first));
             }
 
-            for (const { parameters } of this.#calledBy(call) ?? []) {
-                parameters.forEach(({ identifier }, index) => flows.push({ target: getSymbol(identifier), value: call.arguments[index] }));
+            const values = isMethod ? [pointerTo(call.object), ...call.arguments] : call.arguments;
+
+            for (const declaration of this.#calledBy(call) ?? []) {
+                receivedParameters(declaration).forEach(({ identifier }, index) =>
+                    flows.push({ target: getSymbol(identifier), value: values[index], isReceiver: isMethod && index === 0 }));
             }
         }
 
@@ -210,13 +223,30 @@ export class OwnerFlow {
     #solve(flows) {
         for (let pending = flows, size = -1; size !== this.#owners.size;) {
             size = this.#owners.size;
-            pending = pending.filter(({ target, value }) => {
-                const isOwner = target != null && this.mayOwn(value);
+            pending = pending.filter(({ target, value, isReceiver = false }) => {
+                // Con una referencia débil también se llama a un método, y mientras dura no se libera su bloque.
+                const isOwner = target != null && ((isReceiver && this.#hasWeakReferences) || this.mayOwn(value));
 
                 if (isOwner) { this.#owners.add(target); }
 
                 return !isOwner;
             });
         }
+    }
+}
+
+/** El puntero con el que se llega a la estructura de un método: en `nodos[2].F()`, `nodos`. */
+function pointerTo(object) {
+    const node = unwrapGroup(object);
+
+    switch (node.type) {
+        case N.DEREFERENCE:
+            return node.pointer;
+        case N.ACCESS:
+            return node.identifier;
+        case N.FIELD_ACCESS:
+            return { ...node, indexes: [] };
+        default:
+            return node;
     }
 }

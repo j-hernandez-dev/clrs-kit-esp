@@ -7,6 +7,9 @@
  * uno solo de escritura. El de escritura se puede prestar a su vez: mientras tanto espera,
  * igual que el dueño.
  *
+ * Un método en marcha usa el bloque con el permiso de quien lo llamó, y sin quitárselo a nadie:
+ * sólo impide que el bloque termine o cambie de dueño antes que él.
+ *
  * @param {{
  *   names: Record<string, string>,
  *   fail: (message: string) => void,
@@ -14,15 +17,18 @@
  * }} options
  *
  * @typedef {{
- *   block: any, isMutable: boolean, parent: Loan|null, place: any, end: { place: any }|null, pointer: any
+ *   block: any, isMutable: boolean, parent: Loan|null, place: any, end: { place: any }|null, pointer: any, isMethod: boolean
  * }} Loan
- * `parent`: el préstamo del que salió, si no lo dio el dueño. `end`: dónde terminó.
+ * `parent`: el préstamo del que salió, si no lo dio el dueño. `end`: dónde terminó. `isMethod`: es
+ * el uso de un método, que dura lo que él.
  * `pointer`: el puntero que lo guarda. Lo que se alcanza con él, como `p.siguiente`, tiene el
  * mismo préstamo y otro puntero.
  */
 export function createMemoryLoans({ names, fail, describePlace }) {
     /** Los que no han terminado. */
     const active = new Set();
+    /** Los usos de los métodos en marcha. */
+    const methods = new Set();
     let mutables = 0;
 
     /** El préstamo del que salió uno, si sigue activo; si no, el anterior que lo esté. */
@@ -32,6 +38,9 @@ export function createMemoryLoans({ names, fail, describePlace }) {
 
         return loan.parent;
     }
+
+    /** Con qué préstamo llega quien llamó a un método; null, si es el dueño. */
+    const findCaller = loan => loan?.isMethod ? findParent(loan) : loan;
 
     function comesFrom(loan, origin) {
         for (let item = loan; item !== null; item = findParent(item)) {
@@ -76,6 +85,18 @@ export function createMemoryLoans({ names, fail, describePlace }) {
     }
 
     const findReader = block => [...active].find(loan => !loan.isMutable && loan.block === block);
+    /** Un préstamo de ese bloque o un método suyo en marcha, o null. */
+    const findDirect = block => block.writer ??
+        (block.readers > 0 ? findReader(block) : block.methods > 0 ? [...methods].find(loan => loan.block === block) : null);
+
+    /** Lo mismo, de algo que posee un bloque. */
+    function findPart(block) {
+        for (const loan of block.mayOwn ? methods : []) {
+            if (isInside(loan.block, block)) { return loan; }
+        }
+
+        return findInside(block);
+    }
 
     /** Lo que impide cambiar un bloque: también cuentan los préstamos de los bloques que lo contienen. */
     function findBlocker(block, loan) {
@@ -96,12 +117,18 @@ export function createMemoryLoans({ names, fail, describePlace }) {
             ? `Algo que posee ${name === null ? "este bloque" : quote(name)}`
             : name === null ? "Este bloque" : quote(name);
 
+        if (loan.isMethod) {
+            fail(`${subject} tiene en marcha el método que se llamó en ${describePlace(loan.place)}. ` +
+                "Hasta que termine no se puede transferir ni liberar.");
+        }
+
         fail(`${subject} está prestado para ${loan.isMutable ? "escribir" : "leer"} desde ${describePlace(loan.place)}. ` +
             `Mientras dure ese préstamo no se puede ${loan.isMutable ? "usar de otra forma" : "cambiar, transferir ni liberar"}.`);
     }
 
     function rejectReadOnly({ block, loan }, name) {
-        const subject = name === null ? "Este préstamo es"
+        const subject = loan.isMethod ? "El método se llamó con un préstamo"
+            : name === null ? "Este préstamo es"
             : loan.block === block ? `${quote(name)} es un préstamo` : `A ${quote(name)} se llega con un préstamo`;
 
         fail(`${subject} de lectura, que no permite cambiar el bloque. Para eso está «${names.LEND_MUTABLE}».`);
@@ -113,14 +140,14 @@ export function createMemoryLoans({ names, fail, describePlace }) {
      * @param {string|null} name cómo se escribió, si se sabe
      */
     function guard(pointer, isWrite, name) {
-        const { block, loan } = pointer;
+        const { block } = pointer;
+        const loan = findCaller(pointer.loan);
 
-        if (loan !== null) { requireActive(pointer, name); }
+        if (pointer.loan !== null) { requireActive(pointer, name); }
+        if (isWrite && pointer.loan?.isMutable === false) { rejectReadOnly(pointer, name); }
         if (active.size === 0) { return; }
 
         if (isWrite) {
-            if (loan?.isMutable === false) { rejectReadOnly(pointer, name); }
-
             const blocker = findBlocker(block, loan);
 
             if (blocker !== null) { rejectConflict(blocker, name); }
@@ -139,16 +166,24 @@ export function createMemoryLoans({ names, fail, describePlace }) {
         guard,
         requireActive,
         rejectConflict,
-        /** Un préstamo de ese bloque, o null. */
-        findDirect: block => block.writer ?? (block.readers > 0 ? findReader(block) : null),
-        /** Si hay algo prestado de un bloque compartido, o de lo que contiene. */
-        hasShared: () => [...active].some(({ block }) => isWithinShared(block)),
+        findDirect,
+        /** Si nada impide un préstamo de escritura. */
+        canLend(pointer) {
+            const { block } = pointer;
+            const loan = findCaller(pointer.loan);
+
+            // Uno de lectura se lo impide a sí mismo.
+            return findBlocker(block, loan) === null && findInside(block, { origin: loan }) === null;
+        },
+        /** Si hay algo prestado, o en uso por un método, de un bloque compartido o de lo que contiene. */
+        hasShared: () => [...active, ...methods].some(({ block }) => isWithinShared(block)),
         /** Un préstamo de un bloque o de algo que posee: mientras dure, no puede terminar ni cambiar de dueño. */
-        findLoan: block => active.size === 0 ? null : block.writer ?? (block.readers > 0 ? findReader(block) : findInside(block)),
+        findLoan: block => active.size + methods.size === 0 ? null : findDirect(block) ?? findPart(block),
 
         /** @returns {Loan} todavía sin `pointer` */
         begin(pointer, isMutable, place) {
-            const { block, loan } = pointer;
+            const { block } = pointer;
+            const loan = findCaller(pointer.loan);
 
             guard(pointer, isMutable, null);
 
@@ -156,7 +191,7 @@ export function createMemoryLoans({ names, fail, describePlace }) {
 
             if (inside !== null) { rejectConflict(inside, null, { isPart: true }); }
 
-            const started = { block, isMutable, parent: loan, place, end: null, pointer: null };
+            const started = { block, isMutable, parent: loan, place, end: null, pointer: null, isMethod: false };
 
             active.add(started);
             if (isMutable) {
@@ -169,10 +204,35 @@ export function createMemoryLoans({ names, fail, describePlace }) {
             return started;
         },
 
+        /**
+         * Empieza un método del bloque. Sólo hace falta que quien lo llama lo pueda leer.
+         *
+         * @returns {Loan} todavía sin `pointer`
+         */
+        beginMethod(pointer, name, place) {
+            const { block, loan } = pointer;
+
+            guard(pointer, false, name);
+
+            // Su `parent` nunca es otro método: así una recursión larga no alarga cada acceso.
+            const started = { block, isMutable: loan?.isMutable ?? true, parent: findCaller(loan), place, end: null, pointer: null, isMethod: true };
+
+            methods.add(started);
+            block.methods += 1;
+
+            return started;
+        },
+
         end(loan, place) {
             const { block, isMutable } = loan;
 
             loan.end = { place };
+            if (loan.isMethod) {
+                methods.delete(loan);
+                block.methods -= 1;
+
+                return;
+            }
             active.delete(loan);
             if (!isMutable) {
                 block.readers -= 1;

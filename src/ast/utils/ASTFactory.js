@@ -11,6 +11,7 @@ import { AccessNode } from "../expressions/AccessNode.js";
 import { UnaryNode } from "../expressions/UnaryNode.js";
 import { DereferenceNode } from "../expressions/DereferenceNode.js";
 import { FieldAccessNode, FieldNameNode } from "../expressions/FieldAccessNode.js";
+import { MethodCallNode } from "../expressions/MethodCallNode.js";
 import { ArrayExpressionNode } from "../expressions/ArrayExpressionNode.js";
 
 import { ProgramNode } from "../core/ProgramNode.js";
@@ -26,6 +27,7 @@ import { ReadNode } from "../statements/ReadNode.js";
 import { WriteNode } from "../statements/WriteNode.js";
 
 import { FunctionDeclarationNode } from "../declarations/FunctionDeclarationNode.js";
+import { MethodHeaderNode } from "../declarations/MethodHeaderNode.js";
 import { ParameterNode } from "../declarations/ParameterNode.js";
 import { StructureDeclarationNode, StructureFieldNode } from "../declarations/StructureDeclarationNode.js";
 
@@ -173,6 +175,12 @@ export class ASTFactory {
      * @param {string} name
      * @param {any} location
      */
+    static methodHeader(structure, name, receiver, location) {
+        return new MethodHeaderNode(structure, name, receiver, location);
+    }
+    static methodCall(object, method, args, location) {
+        return new MethodCallNode(object, method, args, location);
+    }
     static fieldName(name, location) {
         return new FieldNameNode(name, location);
     }
@@ -264,7 +272,7 @@ export class ASTFactory {
      * @param {any} body
      * @param {any} location
      */
-    static functionDeclaration(identifier, parameters, body, location) {
+    static functionDeclaration(identifier, parameters, body, location, method = null) {
 
         const locationPar = identifier
             ? {
@@ -290,7 +298,8 @@ export class ASTFactory {
             identifier,
             fixedParams,
             body,
-            location
+            location,
+            method
         );
     }
 

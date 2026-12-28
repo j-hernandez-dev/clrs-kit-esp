@@ -226,6 +226,12 @@ function visitNode(node, path, diagnostics, ancestors) {
             visitExpressionArray(node.indexes, `${path}.indexes`, diagnostics, ancestors);
             break;
 
+        case NodeTypes.METHOD_CALL:
+            visitExpression(node.object, `${path}.object`, diagnostics, ancestors);
+            visitExpectedType(node.method, NodeTypes.FIELD_NAME, `${path}.method`, diagnostics, ancestors);
+            visitExpressionArray(node.arguments, `${path}.arguments`, diagnostics, ancestors);
+            break;
+
         case NodeTypes.ASSIGNMENT:
             visitAssignable(node.left, `${path}.left`, diagnostics, ancestors);
             visitExpression(node.right, `${path}.right`, diagnostics, ancestors);
@@ -293,6 +299,12 @@ function visitNode(node, path, diagnostics, ancestors) {
         case NodeTypes.PARAMETER:
             visitIdentifier(node.identifier, `${path}.identifier`, diagnostics, ancestors);
             visitDimensions(node.dimensions, `${path}.dimensions`, diagnostics, ancestors);
+            break;
+
+        case NodeTypes.METHOD_HEADER:
+            visitIdentifier(node.structure, `${path}.structure`, diagnostics, ancestors);
+            visitExpectedType(node.name, NodeTypes.FIELD_NAME, `${path}.name`, diagnostics, ancestors);
+            visitExpectedType(node.receiver, NodeTypes.PARAMETER, `${path}.receiver`, diagnostics, ancestors);
             break;
 
         case NodeTypes.STRUCTURE_DECLARATION:
@@ -392,6 +404,10 @@ function validateIf(node, path, diagnostics, ancestors) {
 
 function validateFunction(node, path, diagnostics, ancestors) {
     visitIdentifier(node.identifier, `${path}.identifier`, diagnostics, ancestors);
+
+    if (node.method != null) {
+        visitExpectedType(node.method, NodeTypes.METHOD_HEADER, `${path}.method`, diagnostics, ancestors);
+    }
 
     if (requireArray(node.parameters, `${path}.parameters`, diagnostics, node)) {
         node.parameters.forEach((parameter, index) => {

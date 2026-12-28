@@ -56,7 +56,9 @@ export class DiagramExpressionVisitor
             [NodeTypes.DEREFERENCE]:
                 this.dereference,
             [NodeTypes.FIELD_ACCESS]:
-                this.fieldAccess
+                this.fieldAccess,
+            [NodeTypes.METHOD_CALL]:
+                this.methodCall
         });
     }
 
@@ -187,6 +189,10 @@ export class DiagramExpressionVisitor
 
     fieldAccess({ object, field, indexes }) {
         return `${this.visit(object)}.${field.name}` + this.positions(indexes);
+    }
+
+    methodCall({ object, method, arguments: values }) {
+        return `${this.visit(object)}.${method.name}(${values.map(value => this.visit(value)).join(", ")})`;
     }
 
     positions(indexes) {

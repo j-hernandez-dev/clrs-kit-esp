@@ -84,7 +84,7 @@ export class CLRSLanguageIntelligenceProvider extends DocumentProvider {
             )];
         }
 
-        if (completion.kind === LanguageCompletionKind.FUNCTION && !completion.insertAsReference) {
+        if ([LanguageCompletionKind.FUNCTION, LanguageCompletionKind.METHOD].includes(completion.kind) && !completion.insertAsReference) {
             item.insertText = new this.vscode.SnippetString(createFunctionSnippet(completion));
             item.command = { command: "editor.action.triggerParameterHints", title: "Mostrar ayuda de parámetros" };
         }
@@ -140,6 +140,8 @@ function getCompletionItemKind({ CompletionItemKind }, kind) {
             return CompletionItemKind.Struct;
         case LanguageCompletionKind.FIELD:
             return CompletionItemKind.Field;
+        case LanguageCompletionKind.METHOD:
+            return CompletionItemKind.Method;
         case LanguageCompletionKind.KEYWORD:
             return CompletionItemKind.Keyword;
         default:

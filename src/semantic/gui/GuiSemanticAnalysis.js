@@ -13,6 +13,7 @@ const immediateEvents = new Set(Object.values(GUI_COMPONENTS).flatMap(component 
 
 export function analyzeGuiSemantics(ast, context) {
     const model = { getSymbol: node => context.symbolByNode.get(node) ?? null,
+        methodsNamed: name => context.methodsNamed(name),
         librariesFrom: () => context.librariesFrom(), linkage: context.linkage };
     const usage = detectGuiUsage(ast, model);
     const callbacks = new WeakMap();

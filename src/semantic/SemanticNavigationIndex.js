@@ -111,6 +111,18 @@ export class SemanticNavigationIndex {
             : this.getDefinition(symbol);
     }
 
+    /** Todas las que pueden ser: la llamada a un método se refiere a los de cualquier estructura. */
+    getDefinitionsAt(position) {
+        const found = this.findOccurrence(position);
+
+        return Object.freeze(
+            this.localOccurrences
+                .filter(({ node }) => node === found?.node)
+                .map(({ symbol }) => this.getDefinition(symbol))
+                .filter(definition => definition != null)
+        );
+    }
+
     getReferences(
         symbol,
         options = {}
@@ -237,6 +249,11 @@ function buildIndex(semanticModel) {
                     symbol,
                     occurrence
                 );
+            }
+
+            // `este` no está escrito donde nace: ahí está el nombre de la estructura.
+            if (symbol.isReceiver) {
+                continue;
             }
 
             symbolOccurrences.push(
@@ -455,7 +472,7 @@ function buildScopeSymbols(
         const definition =
             definitionBySymbol.get(symbol);
 
-        if (definition == null) {
+        if (definition == null || symbol.isReceiver) {
             continue;
         }
 

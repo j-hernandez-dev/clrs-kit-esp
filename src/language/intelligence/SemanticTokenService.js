@@ -12,7 +12,8 @@ export const SemanticTokenType = Object.freeze({
     PARAMETER: "parameter",
     TYPE: "type",
     STRUCTURE: "struct",
-    FIELD: "property"
+    FIELD: "property",
+    METHOD: "method"
 });
 export const SemanticTokenModifier = Object.freeze({
     DECLARATION: "declaration",
@@ -27,7 +28,8 @@ const TYPES_BY_KIND = Object.freeze({
     [NameKind.VARIABLE]: SemanticTokenType.VARIABLE,
     [NameKind.PARAMETER]: SemanticTokenType.PARAMETER,
     [NameKind.STRUCTURE]: SemanticTokenType.STRUCTURE,
-    [NameKind.FIELD]: SemanticTokenType.FIELD
+    [NameKind.FIELD]: SemanticTokenType.FIELD,
+    [NameKind.METHOD]: SemanticTokenType.METHOD
 });
 const TOKENS_BY_SNAPSHOT = new WeakMap();
 const JAVASCRIPT_GLOBALS = new Set(JAVASCRIPT_GLOBAL_SYMBOLS);
@@ -63,9 +65,9 @@ export class SemanticTokenService {
 function describeToken(reading, token) {
     const name = reading.find(token);
 
-    // Un campo lo es aunque ninguna estructura lo tenga todavía.
-    if (name == null && reading.isFieldName(token)) {
-        return createToken(token, SemanticTokenType.FIELD, []);
+    // Un campo o un método lo es aunque ninguna estructura lo tenga todavía.
+    if (name == null && reading.isMemberName(token)) {
+        return createToken(token, reading.hasArguments(token) ? SemanticTokenType.METHOD : SemanticTokenType.FIELD, []);
     }
 
     if (name != null) {

@@ -208,12 +208,13 @@ test("el ejemplo y los mensajes del README son los reales", async () => {
     const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8").replaceAll("\r\n", "\n");
     const section = /\n<a id="biblioteca-memoria"><\/a>\n([^]*?)\n---\n/u.exec(readme)[1];
     const blocks = [...section.matchAll(/```(\S+)\n([^]*?)\n```/gu)].map(([, language, text]) => ({ language, text }));
-    const [, example, pointers, list, owned, borrowed, shared] = blocks.filter(({ language }) => language === "clrs-es").map(({ text }) => text);
-    const [output, misfit, swapped, keys, released, shown, counted, stale, notice] = blocks.filter(({ language }) => language === "text").map(({ text }) => text.split("\n"));
-    const [normal, swap, linked, owners, lent, several, leaked, used, wrong] = await Promise.all([
+    const [, example, pointers, list, methods, owned, borrowed, shared] = blocks.filter(({ language }) => language === "clrs-es").map(({ text }) => text);
+    const [output, misfit, swapped, keys, balance, released, shown, counted, stale, notice] = blocks.filter(({ language }) => language === "text").map(({ text }) => text.split("\n"));
+    const [normal, swap, linked, account, owners, lent, several, leaked, used, wrong] = await Promise.all([
         run(example),
         run(pointers),
         run(list),
+        run(methods),
         run(owned),
         run(borrowed),
         run(shared),
@@ -226,6 +227,7 @@ test("el ejemplo y los mensajes del README son los reales", async () => {
     assert.deepEqual([normal.output, normal.errors], [output, []]);
     assert.deepEqual([swap.output, swap.errors], [swapped, []]);
     assert.deepEqual([linked.output, linked.errors], [keys, []]);
+    assert.deepEqual([account.output, account.errors], [balance, []]);
     assert.deepEqual([owners.output, owners.errors], [released, []]);
     assert.deepEqual([lent.output, lent.errors], [shown, []]);
     assert.deepEqual([several.output, several.errors], [counted, []]);

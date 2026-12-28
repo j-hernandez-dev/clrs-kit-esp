@@ -20,7 +20,8 @@ const EXPRESSION_NODE_TYPES = Object.freeze([
     NodeTypes.ACCESS,
     NodeTypes.UNARY,
     NodeTypes.DEREFERENCE,
-    NodeTypes.FIELD_ACCESS
+    NodeTypes.FIELD_ACCESS,
+    NodeTypes.METHOD_CALL
 ]);
 
 const ASSIGNABLE_NODE_TYPES = Object.freeze([
@@ -39,6 +40,7 @@ const EXECUTABLE_NODE_TYPES = Object.freeze([
     NodeTypes.READ_STATEMENT,
     NodeTypes.WRITE_STATEMENT,
     NodeTypes.FUNCTION_CALL,
+    NodeTypes.METHOD_CALL,
     NodeTypes.FUNCTION_DECLARATION
 ]);
 
@@ -49,6 +51,7 @@ const VALIDATED_NODE_TYPES = Object.freeze([
     ...EXPRESSION_NODE_TYPES,
     ...EXECUTABLE_NODE_TYPES,
     NodeTypes.PARAMETER,
+    NodeTypes.METHOD_HEADER,
     NodeTypes.FIELD_NAME,
     NodeTypes.STRUCTURE_DECLARATION,
     NodeTypes.STRUCTURE_FIELD

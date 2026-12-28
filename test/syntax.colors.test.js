@@ -23,7 +23,7 @@ const PIECES = [
  * `endsArgument`: después hay una coma o un paréntesis que cierra. `isField`: antes hay un punto.
  */
 function expectedScope({ image, tokenType: { name } }, next, { endsArgument, isField }) {
-    if (isField) { return "variable.other.property."; }
+    if (isField) { return next?.image === "(" ? "entity.name.function.member." : "variable.other.property."; }
     if (image === ".") { return "punctuation.accessor."; }
     if (KEYWORDS.test(image)) { return "keyword.control."; }
     if (/^(?:y|o|no)$/u.test(image)) { return "keyword.operator.logical."; }

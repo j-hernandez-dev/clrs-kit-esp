@@ -66,6 +66,7 @@ Son de `clrs.lib.mem`; sus reglas están en [su diseño](../memory/library-3.0.m
 
 - **Declaración.** Un nombre solo en su línea con algo debajo empieza una estructura (`startsStructure`); no lleva palabra reservada porque ninguna instrucción empieza así. `StructureDeclarationNode` vive en `ProgramNode.structures`, fuera de `statements`, igual que las inclusiones: quien recorre lo que se ejecuta no la encuentra.
 - **Uso.** `FieldAccessNode` guarda lo que va antes del punto (`object`), el campo y los índices que lo siguen: `pila.datos[0]` es un solo nodo. El nombre del campo es un `FieldNameNode` y no un `IdentifierNode`, para que nadie lo confunda con una variable.
+- **Métodos.** `Persona.CumplirAnios()` es un `FunctionDeclarationNode` cuyo nombre es el completo, `Persona.CumplirAnios`, que ninguna otra cosa puede tener: por eso el diagrama, la cobertura o el depurador lo tratan como a cualquier función. Su `method` (`MethodHeaderNode`) guarda la estructura, el nombre solo y `este` (`receiver`), que no está en `parameters` porque no se escribe; `receivedParameters` da todos. La llamada es un `MethodCallNode`, y no un `FunctionCallNode`, porque su nombre no dice qué función es: el análisis semántico la refiere a todos los métodos que se llaman así (`methodsNamed`), y cuál es se decide al ejecutar.
 - **`y` y `o`.** Son operadores, salvo con un punto delante o con `:` detrás. El lexer los entrega entonces como identificadores, así que el resto del proyecto no los distingue de otro nombre.
 
 ### Inclusión de archivos

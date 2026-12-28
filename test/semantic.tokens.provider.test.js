@@ -52,7 +52,7 @@ test("codifica tipos y modificadores según la leyenda de VS Code", () => {
     assert.deepEqual(
         provider.legend.tokenTypes,
         [
-            "function", "variable", "parameter", "type", "struct", "property",
+            "function", "variable", "parameter", "type", "struct", "property", "method",
             "keyword", "class", "operator", "enumMember", "string"
         ]
     );
@@ -81,8 +81,8 @@ test("codifica tipos y modificadores según la leyenda de VS Code", () => {
         }).entries,
         [
             [0, 0, 4, 1, 1],
-            [1, 3, 11, 6, 0],
-            [1, 15, 6, 9, 0]
+            [1, 3, 11, 7, 0],
+            [1, 15, 6, 10, 0]
         ]
     );
     // Una estructura y su campo comparten la leyenda con los requisitos.

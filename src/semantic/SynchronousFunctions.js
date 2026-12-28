@@ -10,7 +10,7 @@ import { SemanticSymbolKind as Kind } from "./SemanticSymbol.js";
  * más rápido, y algunos eventos gráficos no admiten otras.
  *
  * @param {any} ast
- * @param {{ getSymbol: (node: any) => any }} model
+ * @param {{ getSymbol: (node: any) => any, methodsNamed: (name: string) => any[] }} model
  * @param {{ usesGui?: boolean }} [options] `usesGui`: si pueden llamar a las funciones gráficas que no esperan
  * @returns {Map<any, { calls: Set<any> }>} por símbolo, las funciones propias a las que llama cada una
  */
@@ -28,6 +28,9 @@ export function findSynchronousFunctions(ast, model, { usesGui = true } = {}) {
 
         if (node.type === N.READ_STATEMENT) {
             functions.delete(own);
+        } else if (node.type === N.METHOD_CALL && functions.has(own)) {
+            // Podría ser cualquiera de los que se llaman así.
+            for (const symbol of model.methodsNamed(node.method.name)) { functions.get(own).calls.add(symbol); }
         } else if (node.type === N.FUNCTION_CALL && functions.has(own)) {
             const symbol = model.getSymbol(node.identifier);
             const gui = resolvedGuiDefinition(node, model);

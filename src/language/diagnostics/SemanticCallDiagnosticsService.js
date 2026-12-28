@@ -83,8 +83,10 @@ function createUnusedLibraryDiagnostics({ ast, semanticModel }) {
             .map(({ symbol }) => symbol.library)
     );
 
-    // `*p` y `p.campo` son de la biblioteca de memoria, aunque no nombren nada de ella.
-    if ([...semanticModel.valueTypes?.dereferences ?? [], ...semanticModel.valueTypes?.fieldAccesses ?? []].some(isOwn)) {
+    const { dereferences = [], fieldAccesses = [], methodCalls = [] } = semanticModel.valueTypes ?? {};
+
+    // `*p`, `p.campo` y `p.Metodo()` son de la biblioteca de memoria, aunque no nombren nada de ella.
+    if ([...dereferences, ...fieldAccesses, ...methodCalls].some(isOwn)) {
         used.add(LibraryModule.MEMORY);
     }
 
@@ -164,7 +166,7 @@ function createUnusedDiagnostics(graph, isTests) {
                     SemanticCallDiagnosticCode
                         .UNUSED_FUNCTION,
                 message:
-                    `La función «${vertex.name}» no es alcanzable desde el flujo global ni desde ${ENTRY_FUNCTION_NAME}.`,
+                    `${vertex.symbol.method == null ? "La función" : "El método"} «${vertex.name}» no es alcanzable desde el flujo global ni desde ${ENTRY_FUNCTION_NAME}.`,
                 severity:
                     LanguageDiagnosticSeverity
                         .HINT,

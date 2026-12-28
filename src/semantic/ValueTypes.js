@@ -52,6 +52,8 @@ export class ValueTypes {
     fieldAccesses = [];
     /** Las llamadas del programa. */
     calls = [];
+    /** Las llamadas a métodos, cada una con el nodo que la contiene. */
+    methodCalls = [];
     /** Lo que se asigna a cada nombre, lo que devuelve cada función y lo que guarda cada arreglo. */
     #values = new Map();
     #returns = new Map();
@@ -63,6 +65,8 @@ export class ValueTypes {
     #types = new Map();
     /** Lo que puede haber en los campos con cada nombre, sean de la estructura que sean. */
     #fields = new Map();
+    /** Los métodos con cada nombre, por su símbolo: a cuál se llama se sabe al ejecutar. */
+    #methods = new Map();
 
     /**
      * @param {any} ast
@@ -109,6 +113,8 @@ export class ValueTypes {
                 return node.indexes.length === 1 ? this.typeOfItems(node.identifier) : UNKNOWN;
             case N.FIELD_ACCESS:
                 return node.indexes.length === 0 ? this.typeOfField(node.field.name) : UNKNOWN;
+            case N.METHOD_CALL:
+                return (this.#methods.get(node.method.name) ?? []).reduce((type, method) => type | this.#typeOfResult(method), 0) || UNKNOWN;
             default:
                 return UNKNOWN;
         }
@@ -165,6 +171,12 @@ export class ValueTypes {
             case N.FUNCTION_CALL:
                 this.calls.push(node);
                 break;
+            case N.METHOD_CALL:
+                this.methodCalls.push({ node, parent });
+                break;
+            case N.METHOD_HEADER:
+                add(this.#methods, node.name.name, this.getSymbol(node.name));
+                break;
             case N.IDENTIFIER: {
                 const symbol = this.getSymbol(node);
 
@@ -196,6 +208,7 @@ export class ValueTypes {
             case N.BINARY_EXPRESSION:
             case N.LOGICAL_NOT:
             case N.FUNCTION_DECLARATION:
+            case N.METHOD_HEADER:
             case N.PARAMETER:
                 return true;
             case N.ASSIGNMENT:
@@ -256,6 +269,10 @@ export class ValueTypes {
     #typeOfName(node) {
         const symbol = this.getSymbol(node);
 
+        if (symbol?.isReceiver) {
+            return POINTER;
+        }
+
         // Una estructura no es un valor: ver `checkLibraryTypes`.
         if (symbol == null || this.#late.has(node) || symbol.hasKind(Kind.PARAMETER) || symbol.hasKind(Kind.STRUCTURE)) {
             return UNKNOWN;
@@ -284,8 +301,12 @@ export class ValueTypes {
             return RETURN_TYPES.get(getStandardLibraryContract(symbol.name)?.returnType) ?? UNKNOWN;
         }
 
-        // Una función que termina sin `retornar` da NULO.
-        return symbol.hasKind(Kind.VARIABLE) ? UNKNOWN : (this.#types.get(this.#returns.get(symbol)) ?? 0) | NULL;
+        return symbol.hasKind(Kind.VARIABLE) ? UNKNOWN : this.#typeOfResult(symbol);
+    }
+
+    /** Lo que devuelve una función del programa. Una que termina sin `retornar` da NULO. */
+    #typeOfResult(symbol) {
+        return (this.#types.get(this.#returns.get(symbol)) ?? 0) | NULL;
     }
 
     #typeOfBinary({ operator, left, right }) {

@@ -112,6 +112,17 @@
           }
         },
         {
+          "match": "(\\.)\\s*([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.clrs"
+            },
+            "2": {
+              "name": "entity.name.function.member.clrs"
+            }
+          }
+        },
+        {
           "match": "(\\.)\\s*([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
             "1": {

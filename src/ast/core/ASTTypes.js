@@ -107,6 +107,15 @@
  */
 
 /**
+ * @typedef {ASTNodeBase & {
+ *   type: "MethodCall",
+ *   object: ASTExpression,
+ *   method: FieldNameNode,
+ *   arguments: ASTExpression[]
+ * }} MethodCallNode
+ */
+
+/**
  * @typedef {
  *   IdentifierNode |
  *   LiteralNode |
@@ -117,7 +126,8 @@
  *   ArrayExpressionNode |
  *   AccessNode |
  *   DereferenceNode |
- *   FieldAccessNode
+ *   FieldAccessNode |
+ *   MethodCallNode
  * } ASTExpression
  */
 
@@ -202,11 +212,25 @@
  */
 
 /**
+ * `receiver` es `este`, que no se escribe.
+ *
+ * @typedef {ASTNodeBase & {
+ *   type: "MethodHeader",
+ *   structure: IdentifierNode,
+ *   name: FieldNameNode,
+ *   receiver: ParameterNode
+ * }} MethodHeaderNode
+ */
+
+/**
+ * `method`: de qué estructura es, si es un método.
+ *
  * @typedef {ASTNodeBase & {
  *   type: "FunctionDeclaration",
  *   identifier: IdentifierNode,
  *   parameters: ParameterNode[],
- *   body: BlockNode
+ *   body: BlockNode,
+ *   method?: MethodHeaderNode|null
  * }} FunctionDeclarationNode
  */
 
@@ -220,6 +244,7 @@
  *   ReadNode |
  *   WriteNode |
  *   FunctionCallNode |
+ *   MethodCallNode |
  *   FunctionDeclarationNode
  * } ASTStatement
  */
@@ -264,6 +289,7 @@
  *   ASTExpression |
  *   ASTStatement |
  *   ParameterNode |
+ *   MethodHeaderNode |
  *   FieldNameNode |
  *   StructureFieldNode |
  *   StructureDeclarationNode

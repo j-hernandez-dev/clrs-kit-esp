@@ -6,7 +6,8 @@ import { pick } from "./RandomPrograms.js";
  * El modelo no libera nada: cada vez que hace falta, busca qué bloques tienen algún dueño, sea una
  * variable u otro bloque que también exista. Así, los que se poseen entre sí no desaparecen nunca.
  * Si el programa libera de más o de menos, `MemoriaEnUso` no coincide. Los
- * préstamos son una lista, y cada acceso la recorre entera buscando uno que lo impida.
+ * préstamos son una lista, y cada acceso la recorre entera buscando uno que lo impida. Un método
+ * en marcha está en otra: sólo impide que su bloque termine o cambie de dueño.
  *
  * Cada instrucción se prueba antes en una copia del estado, para que casi todas sean correctas.
  */
@@ -21,16 +22,17 @@ const FAILURES = [
     ["moved", /ya no tiene su bloque: se transfirió/u],
     ["released", /ya se liberó|bloque que se liberó/u],
     ["cycle", /dentro de sí mismo/u],
+    ["receiver", /sólo se usa mientras dura el método/u],
     ["choose", /sólo tiene un dueño|así no se copia/u],
     ["left", /dejó de ser dueño|no es suya/u],
     ["ended", /es un préstamo que terminó/u],
     ["outlived", /no puede durar más que el dueño/u],
     ["readonly", /de lectura, que no permite cambiar/u],
-    ["lent", /Mientras dure ese préstamo/u],
+    ["lent", /Mientras dure ese préstamo|Hasta que termine no se puede/u],
     ["exclusive", /préstamo de escritura, y sólo puede haber uno/u],
     ["stored", /Un préstamo sólo se guarda en una variable/u],
     ["notOwner", /necesita (?:el|un) dueño del bloque|sólo el dueño del bloque puede|débil, que no tiene la propiedad/u],
-    ["notLoan", /necesita la variable que guarda el préstamo/u],
+    ["notLoan", /necesita la variable que guarda el préstamo|no termina el uso de un bloque/u],
     ["null", /vale NULO|recibió NULO/u]
 ];
 
@@ -54,12 +56,13 @@ export const describeFailure = message => FAILURES.find(([, pattern]) => pattern
  * Las variables de cada bloque de código abierto. `pending`: lo que ya se evaluó y nadie guarda
  * todavía. `loose`: lo que dio una llamada y sólo se usa en esa instrucción. `ending`: lo que está
  * terminando a la vez. `blocks`: los que existían al empezar la instrucción. `loans`: los
- * préstamos que no han terminado.
+ * préstamos que no han terminado. `methods`: el uso de su bloque por cada método en marcha.
  *
- * Una variable guarda un bloque, si es su único dueño, o uno de estos: `loan`, un préstamo;
+ * Una variable guarda un bloque, si es su único dueño, o uno de estos: `loan`, un préstamo, o
+ * el uso de un método si es `isMethod`;
  * `share`, uno de los dueños de un bloque compartido; `weak`, una referencia débil.
  */
-const createState = () => ({ globals: {}, frames: [], pending: [], loose: [], ending: [], lost: [], blocks: [], loans: [], output: [] });
+const createState = () => ({ globals: {}, frames: [], pending: [], loose: [], ending: [], lost: [], blocks: [], loans: [], methods: [], output: [] });
 
 /** `transfers`: cuántas variables lo han transferido. El puntero de cada una deja de servir. */
 function createBlock(state, kind, key, slots, isShared = false) {
@@ -116,7 +119,9 @@ const sharesOf = (state, block) => [...rootsOf(state), ...[...findBlocks(state)]
     .filter(value => isShare(value) && !value.isEnded && value.block === block);
 
 const findVariable = ({ globals, frames }, name) => (frames.at(-1)?.findLast(scope => name in scope) ?? globals)[name];
-const isEnded = (state, loan) => !state.loans.includes(loan);
+/** Lo que impide que un bloque termine. */
+const usesOf = ({ loans, methods }) => [...loans, ...methods];
+const isEnded = (state, loan) => !usesOf(state).includes(loan);
 
 /** De qué préstamos salió uno, él incluido. */
 function originsOf(loan) {
@@ -138,7 +143,7 @@ function requireAccess(state, block, loan, isWrite) {
 }
 
 /** Un bloque con un solo dueño no cambia de manos si hay algo prestado de él o de lo que posee. */
-const isLent = (state, block) => state.loans.some(loan => isPartOf(loan.block, block));
+const isLent = (state, block) => usesOf(state).some(loan => isPartOf(loan.block, block));
 
 /** Si con un cambio dejaría de existir algo prestado. `change` lo hace y devuelve cómo deshacerlo. */
 function losesLent(state, change) {
@@ -148,7 +153,7 @@ function losesLent(state, change) {
 
     undo();
 
-    return state.loans.some(({ block }) => before.has(block) && !after.has(block));
+    return usesOf(state).some(({ block }) => before.has(block) && !after.has(block));
 }
 
 /** El bloque al que se llega con un valor, que tiene que existir. */
@@ -205,7 +210,35 @@ function lend(state, { value, loan }, isMutable) {
     return lent;
 }
 
-const endLoan = (state, loan) => { state.loans = state.loans.filter(item => item !== loan); };
+function endLoan(state, loan) {
+    state.loans = state.loans.filter(item => item !== loan);
+    state.methods = state.methods.filter(item => item !== loan);
+}
+
+/** Un método, o una función que recibe `este`, empieza a usar un bloque con el permiso de quien llama. */
+function use(state, { value, loan }) {
+    const block = enter(state, value);
+
+    requireAccess(state, block, loan, false);
+
+    const used = { kind: "loan", isMethod: true, block, isMutable: loan?.isMutable ?? true, parent: loan };
+
+    state.methods.push(used);
+
+    return used;
+}
+
+/** El valor con el que se calculó algo antes, por si mientras tanto dejó de servir. */
+function hold({ value, loan }) {
+    const pointer = isShare(value) ? value : blockOf(value);
+    const transfers = pointer?.transfers;
+
+    return state => {
+        if (value === null) { return; }
+        if (loan !== null && isEnded(state, loan)) { fail("ended"); }
+        if (loan === null && !isWeak(value) && pointer.transfers !== transfers) { fail("moved"); }
+    };
+}
 
 /** Terminan varios valores a la vez: primero los préstamos, y después los dueños, uno a uno. */
 function finish(state, values) {
@@ -222,7 +255,7 @@ function finish(state, values) {
 
         const after = findBlocks(state);
 
-        isLost ||= state.loans.some(({ block }) => before.has(block) && !after.has(block));
+        isLost ||= usesOf(state).some(({ block }) => before.has(block) && !after.has(block));
     }
     if (isLost) { fail("outlived"); }
 }
@@ -333,6 +366,7 @@ const copyOf = place => ({
         if (value === null || isWeak(value)) { return value; }
         enter(state, value);
         if (!isLoan(value)) { fail("choose"); }
+        if (value.isMethod) { return isArgument ? use(state, { value, loan }) : fail("receiver"); }
         if (isStored) { fail("stored"); }
         // Una función recibe también uno de escritura, prestado a su vez.
         if (loan.isMutable && !isArgument) { fail("exclusive"); }
@@ -341,16 +375,39 @@ const copyOf = place => ({
     }
 });
 
-const call = (target, values) => ({
-    text: `${target.name}(${values.map(({ text }) => text).join(", ")})`,
+/** El puntero de un método se lee antes que sus argumentos, pero si una variable ya no sirve se nota después. */
+function reachLater(state, place) {
+    try {
+        const found = reach(state, place);
+
+        return { found, check: hold(found) };
+    } catch (error) {
+        if (!(error instanceof Failure) || place.path.length > 0) { throw error; }
+
+        return { found: null, check: () => { throw error; } };
+    }
+}
+
+/** `place`: si es un método, el puntero con el que se llama. */
+const call = (target, values, place = null) => ({
+    text: `${place === null ? "" : `${textOf(place)}.`}${target.name}(${values.map(({ text }) => text).join(", ")})`,
     run(state) {
         const start = state.pending.length;
+        const { found, check } = place === null ? { found: null, check: () => {} } : reachLater(state, place);
 
         for (const value of values) { state.pending.push(value.run(state, { isArgument: true })); }
+        check(state);
+
+        const receiver = [];
+
+        if (found !== null) {
+            requireBlock(state, found.value, STEPS[0]);
+            receiver.push(["este", { value: use(state, found), isMoved: false }]);
+        }
 
         const received = state.pending.splice(start);
 
-        state.frames.push([Object.fromEntries(target.parameters.map((name, index) => [name, { value: received[index], isMoved: false }]))]);
+        state.frames.push([Object.fromEntries([...receiver, ...target.parameters.map((name, index) => [name, { value: received[index], isMoved: false }])])]);
 
         const result = runAll(target.body, state) ?? { value: null };
 
@@ -420,17 +477,13 @@ const write = (place, value) => ({
         // filas de `a.uno[0][1]` las recorre después.
         const start = last.kind === "pair" ? path.findLastIndex(({ kind }) => kind !== "pair") + 1 : path.length - 1;
         const early = start === 0 ? null : reach(state, { name, path: path.slice(0, start) });
-        const pointer = isShare(early?.value) ? early.value : blockOf(early?.value ?? null);
-        const transfers = pointer?.transfers;
+        const check = early === null ? () => {} : hold(early);
 
         state.pending.push(value.run(state, { isStored: true }));
 
         let found = early ?? reach(state, { name, path: [] });
 
-        if (early !== null && early.value !== null) {
-            if (early.loan !== null && isEnded(state, early.loan)) { fail("ended"); }
-            if (early.loan === null && !isWeak(early.value) && pointer.transfers !== transfers) { fail("moved"); }
-        }
+        check(state);
         for (const step of path.slice(start, -1)) { found = walk(state, found, step); }
 
         const block = requireBlock(state, found.value, last);
@@ -513,6 +566,7 @@ const endEarly = name => ({
     run(state) {
         const { value, loan } = reach(state, { name, path: [] });
 
+        if (loan?.isMethod) { fail("notLoan"); }
         if (loan !== null) { endLoan(state, loan); } else if (value !== null) { fail("notLoan"); }
     }
 });
@@ -606,6 +660,17 @@ const repeat = (name, count, body) => ({
     }
 });
 
+/** Lo que devuelve `retornar este`: un préstamo de escritura si nada lo impide. */
+function lendAll(state, found) {
+    try {
+        return lend(state, found, true);
+    } catch (error) {
+        if (!(error instanceof Failure)) { throw error; }
+
+        return lend(state, found, false);
+    }
+}
+
 /** Una variable de la función entrega lo que tiene; una global, no. */
 const giveBack = (value, globalName) => ({
     lines: [`retornar ${value.text}`],
@@ -620,6 +685,7 @@ const giveBack = (value, globalName) => ({
         if (found === null || isWeak(found)) { return { value: found }; }
         // Los préstamos de lo que entrega terminan con la función, y no lo impiden.
         enter(state, found);
+        if (found.isMethod) { return { value: lendAll(state, { value: found, loan: found }) }; }
         Object.assign(variable, { value: null, isMoved: true });
 
         return { value: found };
@@ -715,7 +781,8 @@ class CaseGenerator {
 
         const { body, failure } = this.#main(functions);
         const texts = [...functions, { name: `Caso${this.name}`, parameters: [], body }]
-            .map(({ name, parameters, body: statements }) => `\n${name}(${parameters.join(", ")})\n${indent(linesOf(statements)).join("\n")}\n`);
+            .map(({ name, isMethod, parameters, body: statements }) =>
+                `\n${isMethod ? "Nodo." : ""}${name}(${parameters.join(", ")})\n${indent(linesOf(statements)).join("\n")}\n`);
 
         return { functions: texts.join(""), failure };
     }
@@ -762,12 +829,13 @@ class CaseGenerator {
 
     #function(name, functions) {
         const parameters = Array.from({ length: this.#integer(3) }, () => this.#name());
-        const context = { scopes: [new Set(parameters)], functions: [...functions], isMain: false, moved: new Set() };
+        const isMethod = this.#chance(0.5);
+        const context = { scopes: [new Set(isMethod ? ["este", ...parameters] : parameters)], functions: [...functions], isMain: false, moved: new Set() };
         const body = Array.from({ length: 1 + this.#integer(5) }, () => this.#statement(context, 0));
 
         body.push(this.#chance(0.8) ? this.#return(context) : giveBack(maybeNothing));
 
-        return { name, parameters, body };
+        return { name, isMethod, parameters, body };
     }
 
     #return(context) {
@@ -814,8 +882,9 @@ class CaseGenerator {
 
     #call(context) {
         const target = pick(this.random, context.functions);
+        const place = this.#place(context);
 
-        return call(target, target.parameters.map(() => this.#value(context)));
+        return call(target, target.parameters.map(() => this.#value(context)), target.isMethod ? place : null);
     }
 
     #statement(context, depth) {
@@ -855,7 +924,8 @@ class CaseGenerator {
     }
 
     #assignment(context) {
-        const visible = this.#visible(context).filter(name => name !== this.globalName);
+        // `este` no se puede asignar.
+        const visible = this.#visible(context).filter(name => name !== this.globalName && name !== "este");
         const value = this.#value(context);
         const name = visible.length > 0 && this.#chance(0.6) ? pick(this.random, visible) : this.#name();
 

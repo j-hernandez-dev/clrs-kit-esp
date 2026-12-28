@@ -311,6 +311,12 @@ export class SemanticError extends LanguageError {
             `«${text}» es el campo de una estructura, y es de «${LibraryModule.MEMORY}». Para usarlo`);
     }
 
+    /** `nodo.Metodo()`, igual. */
+    static methodCallNotIncluded(node, text) {
+        return missingMemoryLibrary(node, ".",
+            `«${text}» llama a un método de una estructura, y es de «${LibraryModule.MEMORY}». Para usarlo`);
+    }
+
     /** `Reservar(Nodo)` sin que exista `Nodo`. */
     static undefinedStructure(node, similar = null) {
         return structureError(node, "CLRS_UNDEFINED_STRUCTURE",
@@ -401,6 +407,94 @@ export class SemanticError extends LanguageError {
     static fieldExpected(node) {
         return structureError(node, "CLRS_FIELD_EXPECTED",
             `«${MemoryFunctionName.OFFSET}» necesita una estructura y uno de sus campos, como en «${MemoryFunctionName.OFFSET}(Nodo.clave)».`);
+    }
+
+    /** `Persona.F()` con su cuerpo, en un archivo que no ve la biblioteca de memoria. */
+    static methodNotIncluded(node) {
+        return missingMemoryLibrary(node, node.name,
+            `Los métodos son de «${LibraryModule.MEMORY}». Para declarar «${node.name}»`);
+    }
+
+    /** `node`: el nombre que va antes del punto. */
+    static methodWithoutStructure(node, method, similar) {
+        return structureError(node, "CLRS_UNDEFINED_STRUCTURE",
+            `«${method}» sería un método de «${node.name}», pero no hay ninguna estructura que se llame así.` + suggestion(similar));
+    }
+
+    static nestedMethod(node) {
+        return structureError(node, "CLRS_INVALID_METHOD",
+            `Un método se declara en el nivel principal del archivo: «${node.name}» va sin sangría.`);
+    }
+
+    static methodInOtherFile(node, structure, file) {
+        return structureError(node, "CLRS_INVALID_METHOD",
+            `Los métodos de una estructura van en su mismo archivo, y «${structure}» está en ${file}. ` +
+            "Aquí puedes usar una función que reciba un puntero a ella.");
+    }
+
+    static methodNameIsField(node, structure) {
+        return structureError(node, "CLRS_INVALID_METHOD",
+            `«${node.name}» ya es un campo de «${structure}». El método necesita otro nombre.`);
+    }
+
+    static duplicateMethod(node) {
+        return structureError(node, "CLRS_DUPLICATE_METHOD", `El método «${node.name}» ya fue declarado.`);
+    }
+
+    /** `Persona.F(este)` */
+    static receiverDeclared(node) {
+        return structureError(node, "CLRS_INVALID_RECEIVER",
+            "«este» no se escribe entre los parámetros: un método siempre lo tiene.");
+    }
+
+    /** `este = p` */
+    static receiverAssigned(node) {
+        return structureError(node, "CLRS_INVALID_RECEIVER",
+            "«este» es la estructura con la que se llamó al método, y no se cambia. Usa otra variable.");
+    }
+
+    /** `structure`: alguna que vea el archivo, para el ejemplo. */
+    static receiverOutsideMethod(node, structure = "Nodo") {
+        return structureError(node, "CLRS_INVALID_RECEIVER",
+            `«este» sólo existe dentro de un método, como «${structure}.Mostrar()».`);
+    }
+
+    /** `functionName`: la función del programa que se llama igual, si hay una. */
+    static unknownMethod(node, { similar = null, call = null } = {}) {
+        return structureError(node, "CLRS_UNKNOWN_METHOD",
+            `Ninguna estructura tiene el método «${node.name}».` +
+            (call === null ? suggestion(similar) : ` Hay una función que se llama así: «${call}».`));
+    }
+
+    /** Un método de una estructura que está en un archivo que éste no ve. */
+    static hiddenMethod(node, { name, file }) {
+        return structureError(node, "CLRS_UNKNOWN_METHOD",
+            `El método «${node.name}» es de la estructura «${name}» de ${file}, que este archivo no incluye.`);
+    }
+
+    /** `p.edad()` */
+    static fieldIsNotMethod(node, owner) {
+        return structureError(node, "CLRS_UNKNOWN_METHOD",
+            `«${node.name}» es un campo, no un método: se usa sin paréntesis, como «${owner}.${node.name}».`);
+    }
+
+    /** `p.Saludar`, sin paréntesis. */
+    static methodIsNotValue(node, owner) {
+        return structureError(node, "CLRS_METHOD_NOT_CALLED",
+            `«${node.name}» es un método, y sólo se puede llamar: «${owner}.${node.name}()». No se guarda ni se pasa a otra función.`);
+    }
+
+    /** `Persona.Saludar()` como una llamada. `isStatement`: podría ser una declaración a la que le falta el cuerpo. */
+    static methodOfStructure(node, method, { isStatement = false } = {}) {
+        return structureError(node, "CLRS_INVALID_METHOD",
+            `«${node.name}» es una estructura, y sus métodos se llaman con un puntero a una, como «${variableFor(node.name)}.${method}()».` +
+            (isStatement ? " Para declarar uno, sus instrucciones van debajo con sangría." : ""));
+    }
+
+    /** `x.F()` de algo que nunca es un puntero. */
+    static methodOfValue(node, owner, kinds) {
+        return structureError(node, "CLRS_INVALID_METHOD",
+            `«${owner}» es ${kinds} y no tiene métodos: sólo los tiene un puntero a una estructura.`);
     }
 
     /**

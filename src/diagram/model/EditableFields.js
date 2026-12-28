@@ -1,3 +1,6 @@
+import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { ASTFactory } from "../../ast/utils/ASTFactory.js";
+import { LocationHelper } from "../../ast/utils/LocationHelper.js";
 import { forLoopStep } from "../../ast/statements/ForNode.js";
 import { DIAGRAM_EDITABLE_FIGURES, DIAGRAM_STRUCTURAL_FIGURES } from "../editing/DiagramEditSchema.js";
 
@@ -13,6 +16,10 @@ const forNodes = statement => ({
     step: [forLoopStep(statement)].filter(step => step != null)
 });
 
+/** `p.CumplirAnios`, sin sus paréntesis: ocupa el lugar del nombre de una función. */
+const methodName = ({ object, method }) => ASTFactory.fieldAccess(object, method, [],
+    LocationHelper.fromMerge(object.location, method.location));
+
 const FIELD_NODES = Object.freeze({
     [DIAGRAM_EDITABLE_FIGURES.RETURN]: ({ expression }) => ({ expression: [expression] }),
     [DIAGRAM_EDITABLE_FIGURES.ASSIGNMENT]: ({ left, right }) => ({ target: [left], expression: [right] }),
@@ -25,7 +32,8 @@ const FIELD_NODES = Object.freeze({
     [DIAGRAM_EDITABLE_FIGURES.FOR_TO]: forNodes,
     [DIAGRAM_EDITABLE_FIGURES.FOR_DOWNTO]: forNodes,
     [DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL]: statement => ({
-        identifier: [statement.identifier], arguments: statement.arguments ?? []
+        identifier: [statement.type === NodeTypes.METHOD_CALL ? methodName(statement) : statement.identifier],
+        arguments: statement.arguments ?? []
     }),
     [DIAGRAM_STRUCTURAL_FIGURES.FUNCTION_DECLARATION]: ({ identifier, parameters }) => ({
         identifier: [identifier], parameters: parameters ?? []

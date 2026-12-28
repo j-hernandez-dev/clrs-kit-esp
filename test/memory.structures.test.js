@@ -116,7 +116,7 @@ test("declarar mal una estructura explica qué falta y dónde", () => {
         ["Nodo\n    a: Entero8\n    escribir 5", onlyFields, 3, 5],
         ["Nodo\n    para: Entero8", "«para» es una palabra reservada de CLRS y no puede usarse como nombre.", 2, 5],
         ["F(x: Nodo)\n    retornar x", "«x» no lleva tipo: sólo lo llevan los campos de una estructura.", 1, 4],
-        ["x = a.", "Después de «.» va el nombre de un campo, pero se encontró el final de la línea.", 1, 6],
+        ["x = a.", "Después de «.» va el nombre de un campo o de un método, pero se encontró el final de la línea.", 1, 6],
         ["x = a.si", "«si» es una palabra reservada de CLRS y no puede usarse como nombre.", 1, 7],
         ["leer (a)", "Un valor se guarda en una variable, en una posición o en un campo.", 1, 8],
         ["x = 1\n(3 + 2) * 5", "Una línea que empieza con «(» no es una instrucción. Si continúa la expresión anterior, enciérrala toda entre paréntesis.", 2, 1]
@@ -694,7 +694,7 @@ test("tras el punto se sugieren campos, y las estructuras sólo donde cabe un ti
         sourceCode: "incluir \"./lib/lista.clrs\"\nx.", snapshot: { sourceCode: "", sourcePath: MAIN }
     });
 
-    assert.deepEqual(reading.fieldsNamed("clave").map(({ owner }) => [owner.name, owner.file]), [["Nodo", "lib/lista.clrs"]]);
+    assert.deepEqual(reading.structures.flatMap(({ fields }) => fields).filter(({ name }) => name === "clave").map(({ owner }) => [owner.name, owner.file]), [["Nodo", "lib/lista.clrs"]]);
 });
 
 test("el esquema muestra los campos dentro de la estructura, que se puede renombrar", () => {

@@ -29,6 +29,8 @@ export function describeExpression(node) {
             return `(${describeExpression(node.expression)})`;
         case N.FUNCTION_CALL:
             return `${node.identifier.name}(${list(node.arguments)})`;
+        case N.METHOD_CALL:
+            return `${describeExpression(node.object)}.${node.method.name}(${list(node.arguments)})`;
         case N.ARRAY_EXPRESSION:
             return `[${list(node.elements)}]`;
         case N.UNARY:
