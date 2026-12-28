@@ -43,7 +43,7 @@ export function getTestTagCompletions({ sourceCode, sourcePath = null }, offset)
 
     const start = Math.max(comment.startOffset + 2, sourceCode.lastIndexOf("\n", offset - 1) + 1);
     const written = sourceCode.slice(start, offset);
-    const mark = /^[\s*]*(@\p{L}*)$/u.exec(written)?.[1];
+    const mark = /^\s*(@\p{L}*)$/u.exec(written)?.[1];
 
     if (mark != null) {
         return TEST_TAGS_LABEL.startsWith(mark) ? [{
@@ -52,7 +52,7 @@ export function getTestTagCompletions({ sourceCode, sourcePath = null }, offset)
         }] : [];
     }
 
-    const [, previous, typed] = /^[\s*]*@etiquetas\s+(?:(.*),)?\s*([^,\s]*)$/u.exec(written) ?? [];
+    const [, previous, typed] = /^\s*@etiquetas\s+(?:(.*),)?\s*([^,\s]*)$/u.exec(written) ?? [];
 
     if (typed == null) {
         return [];

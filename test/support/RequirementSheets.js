@@ -138,10 +138,9 @@ class Sheet {
 
     #comment() {
         const margin = pick(this.random, ["", "", "    ", "\t"]);
-        const hasStars = this.#chance(0.4);
-        const lines = this.#lines.map(line => hasStars ? `${margin} * ${line}`.trimEnd() : line === "" ? "" : margin + line);
+        const lines = this.#lines.map(line => line === "" ? "" : margin + line);
 
-        return [`${margin}${hasStars ? "/**" : "/*"}`, ...lines, `${margin}${hasStars ? " */" : "*/"}`, ""]
+        return [`${margin}/*`, ...lines, `${margin}*/`, ""]
             .join(this.#chance(0.3) ? "\r\n" : "\n");
     }
 }

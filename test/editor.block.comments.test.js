@@ -33,10 +33,6 @@ function pressEnter(lines, after = "") {
     return [...lines, indentation + (rule?.action.appendText ?? "")];
 }
 
-function type(lines, text) {
-    return [...lines.slice(0, -1), lines.at(-1) + text];
-}
-
 test("la configuración declara ambos tipos de comentario", () => {
     assert.deepEqual(configuration.comments, {
         lineComment: "//",
@@ -52,39 +48,11 @@ test("cada regla de Enter tiene la forma que VS Code lee de este archivo", () =>
     }
 });
 
-test("Enter continúa un comentario «/**» con « * » y lo cierra alineado", () => {
-    let lines = ["/** nota"];
-    lines = pressEnter(lines);
-    assert.deepEqual(lines, ["/** nota", " * "]);
-    lines = pressEnter(type(lines, "dos"));
-    assert.deepEqual(lines, ["/** nota", " * dos", " * "]);
-    lines = [...lines.slice(0, -1), " */"];
-    lines = pressEnter(lines);
-    assert.deepEqual(lines, ["/** nota", " * dos", " */", ""]);
+test("Enter conserva la sangría de un comentario y entra un nivel tras una marca de requisitos", () => {
+    for (const line of ["/*", "    /*", "    texto", "    */", "/* nota */"]) {
+        assert.equal(pressEnter([line]).at(-1), /^ */u.exec(line)[0], line);
+    }
 
-    // Dentro de un bloque conserva la sangría de la apertura.
-    assert.deepEqual(pressEnter(["        /**"]), ["        /**", "         * "]);
-    // Con «/*» el contenido va sin asteriscos.
-    assert.deepEqual(pressEnter(["    /*"]), ["    /*", "    "]);
-    assert.deepEqual(pressEnter(["    /**", "     * a", "     */"]).at(-1), "    ");
-});
-
-test("Enter conserva la sangría interior y entra un nivel tras una marca de requisitos", () => {
-    const next = line => pressEnter([" * antes", line]).at(-1);
-
-    assert.equal(next(" *     #version 1.0"), " *     ");
-    assert.equal(next(" *         - elemento"), " *         ");
-    assert.equal(next(" * #id RF-001"), " * ");
-    assert.equal(next(" * #titulo gestion"), " *     ");
-    assert.equal(next(" *     #entradas"), " *         ");
-    assert.equal(next(" *     #extra Mi atributo"), " *         ");
-    assert.equal(next(" *     #extra Ejercicios:"), " *         ");
-    assert.equal(next(" * #cabecera Campo:Dato"), " *     ");
-    // Con el valor en la misma línea no hace falta entrar.
-    assert.equal(next(" *     #extra Costo:Bajo"), " *     ");
-    assert.equal(next(" * #descripcion Ordena."), " * ");
-
-    // Sin asteriscos, la sangría propia de la línea ya se conserva.
     assert.equal(pressEnter(["#titulo gestion"]).at(-1), "    ");
     assert.equal(pressEnter(["    #entradas"]).at(-1), "        ");
     assert.equal(pressEnter(["    #version 1.0"]).at(-1), "    ");
@@ -102,12 +70,11 @@ test("Enter no altera código, comentarios cerrados ni comentarios de línea", (
         "    escribir 2 *",
         "/* cerrado */",
         "x = 1 /* al final del código",
-        "    * texto */"
+        "    texto */"
     ]) {
         const indentation = /^[ \t]*/u.exec(line)[0];
         assert.equal(pressEnter([line]).at(-1), indentation, line);
     }
-    assert.equal(pressEnter(["x = 1", " * no es comentario"]).at(-1), " ");
     // Sólo continúa un comentario de línea al partirlo.
     assert.equal(pressEnter(["    // nota"]).at(-1), "    ");
     assert.equal(pressEnter(["    // una"], " nota").at(-1), "    // ");

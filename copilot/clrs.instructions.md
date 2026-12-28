@@ -22,8 +22,8 @@ la asistencia de IA y procede de la implementación y las pruebas de CLRS Kit.
 - Los bloques se delimitan mediante sangría, normalmente cuatro espacios. No
   se escriben palabras de cierre.
 - Una línea puede contener un comentario iniciado por `//`.
-- Un comentario de bloque va entre `/*` y `*/` y puede ocupar varias líneas.
-  No se anida: termina en el primer `*/`. Sus líneas interiores no afectan la
+- Un comentario de bloque va entre `/*` y `*/` y puede ocupar varias líneas,
+  sin asteriscos al principio de cada una. No se anida: termina en el primer `*/`. Sus líneas interiores no afectan la
   sangría. No escribas código después del `*/` que cierra un comentario de
   varias líneas; continúa en la línea siguiente.
 - Los identificadores comienzan con una letra ASCII o `_` y continúan con

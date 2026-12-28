@@ -34,8 +34,8 @@ test("las líneas interiores de un comentario no abren ni cierran bloques, sin i
         "  y menos adentro */",
         "            s = s + A[i]",
         "        /*",
-        "         * estilo con asteriscos",
-        "         */",
+        "        con la sangría del bloque",
+        "        */",
         "    retornar s"
     ], [
         "SUMA(A[])",
@@ -103,8 +103,8 @@ test("el código antes de abrir un comentario de varias líneas se admite", () =
 test("una función vacía con su marcador sigue siendo válida junto a comentarios", () => {
     assertSameStructure([
         "/*",
-        " * Pendiente de implementar.",
-        " */",
+        "Pendiente de implementar.",
+        "*/",
         "PENDIENTE()",
         "    // Subproceso sin instrucciones",
         "/* comentario después */",

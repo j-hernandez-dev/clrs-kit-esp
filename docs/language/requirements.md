@@ -65,7 +65,7 @@ Una marca abarca su línea y todas las que tienen **más sangría** debajo; se
 cierra en la primera línea con la misma o menos. No hay marca de cierre.
 
 - La sangría se mide en columnas del archivo, con tabulaciones de cuatro, como
-  en el lexer. Los `*` del margen (`/**`, ` * `) cuentan como espacios.
+  en el lexer.
 - El contenido escrito junto a `/*` está a la altura del comentario; una
   etiqueta seguida de otra marca está al nivel de ésta.
 - Dentro de una fila todo es texto, también `#`. Si una línea empieza con una
@@ -249,7 +249,6 @@ solo dentro de un comentario.
 - Si la marca quedaría como texto de otra por su sangría, al aceptarla se coloca
   en su nivel (`reindent`).
 - Una línea en blanco sólo ofrece algo si se pide con `Ctrl+Espacio`.
-- El texto insertado repite el `*` del margen, que VS Code no copia.
 - Después de una etiqueta con valores se escribe el espacio con el comando
   `type`: así responde sólo este proveedor. `triggerSuggest` mostraría también
   los fragmentos de código.

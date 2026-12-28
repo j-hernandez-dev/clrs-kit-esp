@@ -18,14 +18,13 @@ const LABELS_WITH_ID = ["id", "implementa", "verifica", "dependencias"];
  *   isBlank: boolean, labels: readonly string[], hasTextAfter: boolean }} BaseContext
  *   `typed` es lo escrito entre los dos desplazamientos y `labels`, las
  *   etiquetas de las demás líneas del comentario.
- * @typedef {{ linePrefix: string, reindent: { startOffset: number, endOffset: number, newText: string }|null }} Placement
- *   `linePrefix` es lo que va antes de la marca en su línea; `reindent` lo
- *   corrige si quedaría como texto de otra.
+ * @typedef {{ startOffset: number, endOffset: number, newText: string }|null} Reindent
+ *   Corrige la sangría de la marca, si quedaría como texto de otra.
  * @typedef {BaseContext & { kind: "mark", isInSection: boolean, acceptsColumns: boolean,
- *   placement: Placement, tablePlacement: Placement }} MarkContext
- *   Una marca, con su símbolo. `tablePlacement` es para `#titulo` y
+ *   reindent: Reindent, tableReindent: Reindent }} MarkContext
+ *   Una marca, con su símbolo. `tableReindent` es para `#titulo` y
  *   `#cabecera`, que van a la altura de la tabla y no a la de sus filas.
- * @typedef {BaseContext & { kind: "value"|"id", label: string, ids: readonly string[], linePrefix?: string,
+ * @typedef {BaseContext & { kind: "value"|"id", label: string, ids: readonly string[],
  *   titles?: readonly string[] }} ValueContext
  *   El valor de `label`. `ids` son los identificadores que ya nombra y
  *   `titles`, los títulos del requisito.
@@ -79,8 +78,8 @@ export function findRequirementContext(source, offset) {
             isInSection: section != null,
             acceptsColumns: table != null && !others.some(mark => mark.section === table && isColumns(mark.line)) &&
                 !before.some(mark => mark.section === table && isRow(mark.line)),
-            placement: placeMark(text, lineStart, startOffset, row),
-            tablePlacement: placeMark(text, lineStart, startOffset, section ?? row)
+            reindent: placeMark(text, lineStart, startOffset, row),
+            tableReindent: placeMark(text, lineStart, startOffset, section ?? row)
         };
     }
 
@@ -103,7 +102,6 @@ export function findRequirementContext(source, offset) {
     if (!LABELS_WITH_ID.includes(label)) {
         return {
             ...base, kind: "value", label, typed: value, startOffset: offset - value.length, ids: [],
-            linePrefix: source.slice(lineStart, startOffset),
             titles: others.flatMap(({ line }) => /^#titulo\s+(.+)$/u.exec(line.text)?.[1] ?? [])
         };
     }
@@ -179,16 +177,14 @@ function findTable(marks, indent) {
         : null;
 }
 
-/** Lo que va antes de la marca: lo suyo o, dentro de otra, lo de esa otra. */
+/** Dentro de otra marca, la sangría de esa otra. */
 function placeMark(text, lineStart, startOffset, owner) {
-    const linePrefix = owner == null
-        ? text.source.slice(lineStart, startOffset)
-        : text.source.slice(text.lineStart(owner.offset), owner.offset);
+    const indentation = owner == null ? null : text.source.slice(text.lineStart(owner.offset), owner.offset);
 
-    // Junto a `/*` no hay un prefijo que copiar.
-    return owner == null || !/^[\s*]*$/u.test(linePrefix)
-        ? { linePrefix: text.source.slice(lineStart, startOffset), reindent: null }
-        : { linePrefix, reindent: { startOffset: lineStart, endOffset: startOffset, newText: linePrefix } };
+    // Junto a `/*` no hay una sangría que copiar.
+    return indentation == null || indentation.trim() !== ""
+        ? null
+        : { startOffset: lineStart, endOffset: startOffset, newText: indentation };
 }
 
 function rowLines(lines, row) {

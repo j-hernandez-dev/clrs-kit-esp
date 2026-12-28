@@ -14,7 +14,7 @@ const KEYWORDS = /^(?:si|sino|mientras|para|hasta|bajahasta|paso|incluir|retorna
 const PIECES = [
     "si", "sino", "sino si", "mientras", "para", "hasta", "bajahasta", "paso", "retornar", "escribir", "leer", "y", "o", "no", "VERDAD", "FALSO", "NULO",
     "a", "yo", "no_es", "total_2", "Longitud", "Principal", "Doble", "AfirmarIgual", "Reservar", "Entero32", ".clave", ".y", ".Longitud", "0", "12", "3.14", "1e5", "2.5E-3", "7e+2",
-    "\"\"", "\"hola\"", "\"C:\\\\\"", "\"dijo \\\"no\\\"\"", "\"a\\nb\\\\n\"", "\"// y /* no */\"", "/* si 1 */", "/** dos\n * líneas */", "// y \"nada\"\n",
+    "\"\"", "\"hola\"", "\"C:\\\\\"", "\"dijo \\\"no\\\"\"", "\"a\\nb\\\\n\"", "\"// y /* no */\"", "/* si 1 */", "/* dos\n   líneas */", "// y \"nada\"\n",
     "=", "==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "^", "%", "(", ")", "[", "]", ","
 ];
 

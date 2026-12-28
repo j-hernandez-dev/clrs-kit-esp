@@ -209,9 +209,9 @@ CLRS admite comentarios de una sola línea mediante `//` y comentarios de bloque
 escribir "Hola"
 
 /*
- * Un comentario de bloque
- * puede ocupar varias líneas.
- */
+Un comentario de bloque
+puede ocupar varias líneas.
+*/
 total = 10 /* también dentro de una línea */ + 5
 ```
 
@@ -219,7 +219,7 @@ total = 10 /* también dentro de una línea */ + 5
 - Las líneas interiores de un comentario no afectan la sangría de los bloques, sin importar su columna.
 - Después del `*/` que cierra un comentario de varias líneas no puede escribirse código en la misma línea; continúa en la línea siguiente.
 - Un `/*` sin cerrar o un `*/` sin apertura se informan como errores.
-- `Shift+Alt+A` alterna un comentario de bloque sobre la selección. Al pulsar `Enter` en un comentario que empieza con `/**`, la nueva línea continúa con ` * `; en uno que empieza con `/*`, conserva la sangría.
+- `Shift+Alt+A` alterna un comentario de bloque sobre la selección. Al pulsar `Enter` dentro de uno, la nueva línea conserva la sangría.
 
 ## **Variables y tipos de datos**
 

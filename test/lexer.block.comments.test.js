@@ -36,9 +36,9 @@ test("los comentarios de bloque se descartan en una o varias líneas", () => {
     assert.deepEqual(images("/**/x = /***/ 3"), ["x", "=", "3"]);
     assert.deepEqual(images([
         "/*",
-        " * Encabezado",
-        " * con asteriscos",
-        " */",
+        "Encabezado",
+        "de varias líneas",
+        "*/",
         "x = 1"
     ].join("\n")), ["x", "=", "1"]);
     assert.deepEqual(images("/* a\r\n b */ y"), ["y"]);
@@ -51,7 +51,7 @@ test("las líneas posteriores a un comentario de varias líneas conservan su ubi
     assert.equal(x.startColumn, 12);
     assert.equal(one.startLine, 3);
 
-    const tokens = tokenize("/*\n *\n */\nescribir 1");
+    const tokens = tokenize("/*\n\n*/\nescribir 1");
     const keyword = tokens.find(token => token.image === "escribir");
     assert.equal(keyword.startLine, 4);
     assert.equal(keyword.startColumn, 1);
@@ -86,7 +86,7 @@ test("un programa con comentarios de bloque tiene la misma estructura que sin el
     ].join("\n");
     const commented = [
         "/*",
-        " * Suma los elementos de A.",
+        " Suma los elementos de A.",
         " */",
         "incluir \"clrs.lib.std\" /* antes de la firma */",
         "SUMA(A[]) /* firma */",

@@ -84,7 +84,7 @@ test("las etiquetas son del comentario que precede a la prueba", () => {
     const tagsOf = comment => read(`${comment}\nProbarX()\n    x = 1\n`).tests[0].tags;
 
     assert.deepEqual(tagsOf("/*\nComprueba el orden.\n@etiquetas humo\n*/"), ["humo"]);
-    assert.deepEqual(tagsOf("/**\n * @etiquetas humo,red-local , humo\n */"), ["humo", "red-local"]);
+    assert.deepEqual(tagsOf("/*\n    @etiquetas humo,red-local , humo\n*/"), ["humo", "red-local"]);
     // Entre el comentario y la prueba puede haber otros.
     assert.deepEqual(tagsOf("/* @etiquetas humo */\n\n// nota\n/* @etiquetas lenta */"), ["humo", "lenta"]);
     assert.deepEqual(tagsOf("/* correo@etiquetas humo */"), []);
@@ -200,7 +200,7 @@ const labels = (marked, sourcePath) => suggest(marked, sourcePath).map(item => i
 
 test("en un comentario se sugieren la marca y las etiquetas que ya usa el archivo", () => {
     assert.deepEqual(labels("/* @|"), ["@etiquetas"]);
-    assert.deepEqual(labels("/**\n * Nota.\n * @eti|\n */"), ["@etiquetas"]);
+    assert.deepEqual(labels("/*\nNota.\n@eti|\n*/"), ["@etiquetas"]);
     // Son palabras libres: sólo se proponen las que ya usa otra prueba del archivo.
     const used = "/* @etiquetas lenta, examen */\nx = 1\n/* @etiquetas Red, lenta */\nx = 1\n";
     assert.deepEqual(labels("/* @etiquetas |*/"), []);

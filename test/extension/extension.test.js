@@ -2357,9 +2357,8 @@ suite("CLRS Kit Extension Host", () => {
             }
             assert.equal(read(), text + expected);
         };
-        await type("/**", "\n * ");
-        await type("/**\n * #titulo gestion", "\n *     ");
-        await type("/**\n *     #version 1.0", "\n *     ");
+        await type("    /*", "\n    ");
+        await type("/*\n    #version 1.0", "\n    ");
         await type("/*\n#titulo gestion", "\n    ");
         await close();
     });

@@ -274,7 +274,7 @@ function createVSCodeApi() {
 
 test("formatear cualquier programa conserva lo que dice, sus comentarios y es estable", () => {
     const random = createRandom(31);
-    const comments = ["// nota", "/* una */", "/* dos\n   * tres\n   */", "/**\n * título\n *   sangrada\n */"];
+    const comments = ["// nota", "/* una */", "/* dos\n   tres\n   */", "/*\ntítulo\n  sangrada\n*/"];
     const withoutLocations = ast => JSON.stringify(ast, (key, value) => key === "location" ? undefined : value);
     const commentsOf = source => findCommentRanges(source)
         .map(({ startOffset, endOffset }) => source.slice(startOffset, endOffset).replace(/\r?\n\s*/gu, "\n").trimEnd());

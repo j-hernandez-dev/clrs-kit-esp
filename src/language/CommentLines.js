@@ -1,7 +1,6 @@
 /**
- * Líneas de un comentario de bloque, sin sus delimitadores ni los `*` que
- * decoran el margen. La sangría se mide en columnas del archivo, con las
- * mismas tabulaciones que el lexer, y un `*` de adorno cuenta como un espacio.
+ * Líneas de un comentario de bloque, sin sus delimitadores. La sangría se mide
+ * en columnas del archivo, con las mismas tabulaciones que el lexer.
  *
  * @typedef {{ text: string, offset: number, indent: number }} CommentLine
  *   `text` no lleva espacios alrededor y está vacío en una línea en blanco.
@@ -88,7 +87,7 @@ export class SourceText {
  */
 export function readCommentLines(text, { startOffset, endOffset }, isMark = () => false) {
     const start = startOffset + 2;
-    const content = blankDecoration(text.source.slice(start, endOffset - 2));
+    const content = text.source.slice(start, endOffset - 2);
     const lines = [];
     let offset = start;
 
@@ -129,20 +128,4 @@ function openingIndent(first, rest, commentIndent, isMark) {
     return next != null && isMark(first) && isMark(next)
         ? next.indent
         : commentIndent;
-}
-
-/** Sustituye por espacios los `*` de `/**`, del margen y de `**\/`. */
-function blankDecoration(content) {
-    const body = content
-        .replace(/^\*+/u, blank)
-        .replace(/(?<=^|\s)\*+$/u, blank);
-    const decorated = /^[^\r\n]*[\r\n]\s*\*(?:\s|$)/u.test(body);
-
-    return decorated
-        ? body.replace(/^[ \t]*\*+(?=\s|$)/gmu, blank)
-        : body;
-}
-
-function blank(match) {
-    return match.replace(/\S/gu, " ");
 }

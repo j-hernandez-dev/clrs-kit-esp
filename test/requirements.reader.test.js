@@ -118,8 +118,6 @@ test("la ficha no depende del estilo del comentario", () => {
         tables.map(({ title, columns, rows }) => [title, columns, rows.map(row => [row.attribute, row.value])])
     ]);
     const styles = {
-        "asteriscos al margen": `/**\n${EXAMPLE.map(line => ` * ${line}`.trimEnd()).join("\n")}\n */`,
-        "asteriscos y tabuladores": `/*\n${EXAMPLE.map(line => ` * ${line.replaceAll("    ", "\t")}`).join("\n")}\n **/`,
         "tabuladores": comment(EXAMPLE.map(line => line.replaceAll("    ", "\t")).join("\n")),
         "dentro de una función": `Ordenar(A)\n    /*\n${EXAMPLE.map(line => `    ${line}`).join("\n")}\n    */\n`,
         "sangría de dos espacios": comment(EXAMPLE.map(line => line.replaceAll("    ", "  ")).join("\n")),
@@ -220,7 +218,7 @@ test("el texto de una fila se lee tal cual, aunque tenga símbolos reservados", 
 
 test("los comentarios ordinarios quedan fuera", () => {
     const sources = [
-        "/* Ordena A. */", "// nota #id", "/**\n * Suma dos números.\n * @param a el primero\n * @returns la suma\n */",
+        "/* Ordena A. */", "// nota #id", "/*\nSuma dos números.\n@param a el primero\n@returns la suma\n*/",
         "/* #descripcion Suma. */", "/* #titulo Gestión\n#cabecera a:b */", "/*\n#1 en ventas\n#nota al margen\n@version 2\n*/", "/* escribe a ana@id.mx */",
         "texto = \"/* #id RF-001 */\"", "// /* #id RF-001 */"
     ];
@@ -230,6 +228,11 @@ test("los comentarios ordinarios quedan fuera", () => {
     }
 });
 
+test("un asterisco dentro de un comentario es texto, también delante de una etiqueta", () => {
+    assert.deepEqual(readRequirementComments("/*\n* #id RF-001\n* #requisito Ordenar\n*/\nx = 1\n"), NOTHING);
+    assert.equal(requirementOf(comment("#id RF-001\n#requisito Uno\n#descripcion\n    * dos")).description[0].text, "* dos");
+});
+
 test("un comentario sin cerrar no se lee: ya es un error del programa", () => {
     assert.deepEqual(readRequirementComments("/*\n#id RF-001\nSumar(a)\n    retornar a").warnings, []);
 });
@@ -237,7 +240,7 @@ test("un comentario sin cerrar no se lee: ya es un error del programa", () => {
 test("#proyecto y los enlaces se leen con su ubicación", () => {
     const source = "/* #proyecto Ordenamiento de secuencias */\n" +
         "/*\n Ordena en su lugar.\n #implementa RF-001\n #implementa RNF-001\n*/\nOrdenar(A)\n    retornar A\n" +
-        "/** #verifica RF-001 */\nProbarOrdenar()\n    escribir 1\n";
+        "/* #verifica RF-001 */\nProbarOrdenar()\n    escribir 1\n";
     const { projects, links, requirements, warnings } = readRequirementComments(source);
 
     assert.deepEqual([requirements, warnings], [[], []]);
@@ -371,9 +374,7 @@ test("cada error de escritura tiene su aviso en el lugar exacto", () => {
     ];
 
     for (const [body, ...expected] of cases) {
-        for (const source of [comment(body), `/*\n${body.split("\n").map(line => ` * ${line}`).join("\n")}\n */`]) {
-            assert.deepEqual(warningsOf(source), expected, source);
-        }
+        assert.deepEqual(warningsOf(comment(body)), expected, body);
     }
 
     assert.deepEqual(warningsOf("// #implementa RF-001\n"), [["LINE_COMMENT", "#implementa RF-001"]]);
@@ -457,7 +458,7 @@ test("se colorean las etiquetas, los títulos, los símbolos y los identificador
     ];
 
     assert.deepEqual(tokensOf(comment(body)), expected);
-    assert.deepEqual(tokensOf(`/**\r\n${body.split("\n").map(line => ` * ${line}`).join("\r\n")}\r\n */`), expected);
+    assert.deepEqual(tokensOf(comment(body).replaceAll("\n", "\r\n")), expected);
     assert.deepEqual(tokensOf("/* #proyecto Curso */\n/*\nNota #verifica\n#verifica RF-001:fallida\n*/"), [
         ["keyword", "#proyecto"], ["keyword", "#verifica"], ["enumMember", "RF-001"], ["operator", ":"], ["string", "fallida"]
     ]);

@@ -7,6 +7,8 @@ import {
 
 const { HEADER, TABLE, ROW, PROJECT, LINK } = RequirementLabelRole;
 const MAX_ID = 999;
+/** Una línea nueva dentro de la marca. VS Code repite la sangría de la actual. */
+const BELOW = "\n\t";
 
 /**
  * Ayuda para escribir los comentarios de requisitos: autocompletado, texto al
@@ -133,7 +135,7 @@ function declarationsOf(project, id) {
 }
 
 function markCompletions(context) {
-    const { labels, isInSection, acceptsColumns, placement, tablePlacement, hasTextAfter } = context;
+    const { labels, isInSection, acceptsColumns, reindent, tableReindent, hasTextAfter } = context;
     const has = role => labels.some(name => REQUIREMENT_LABELS.get(name)?.role === role);
     const isRequirement = labels.includes("id") || labels.includes("requisito");
     const offered = [...REQUIREMENT_LABELS].filter(([name, { role, repeatable }]) => {
@@ -150,39 +152,33 @@ function markCompletions(context) {
         return has(LINK) ? role === LINK : !has(PROJECT) && (name === "id" || [LINK, PROJECT].includes(role));
     });
 
-    return offered.map(([name, definition]) => {
-        const { linePrefix, reindent } = definition.role === TABLE ? tablePlacement : placement;
-
-        return {
-            // Al empezar, `#id` escribe las tres etiquetas obligatorias.
-            ...labelCompletion(name, definition, { linePrefix, hasTextAfter, isNew: name === "id" && !isRequirement }),
-            reindent
-        };
-    });
+    return offered.map(([name, definition]) => ({
+        // Al empezar, `#id` escribe las tres etiquetas obligatorias.
+        ...labelCompletion(name, definition, { hasTextAfter, isNew: name === "id" && !isRequirement }),
+        reindent: definition.role === TABLE ? tableReindent : reindent
+    }));
 }
 
-function labelCompletion(name, { title, form, help, values }, { linePrefix, hasTextAfter, isNew }) {
+function labelCompletion(name, { title, form, help, values }, { hasTextAfter, isNew }) {
     const expectsId = ["id", "implementa", "verifica", "dependencias"].includes(name);
     const suggestNext = !hasTextAfter && (expectsId || values.length > 0);
     const space = suggestNext ? "" : " ";
-    const next = below(linePrefix);
     let insertText = `#${name}`;
 
     if (name === "extra" && !hasTextAfter) {
         insertText += " ${1:Nombre}:${2:Valor}";
     } else if (name === "cabecera" && !hasTextAfter) {
-        insertText += ` \${1:Atributo}:\${2:Valor}${next}`;
+        insertText += ` \${1:Atributo}:\${2:Valor}${BELOW}`;
     } else if (!hasTextAfter) {
         insertText += {
             [RequirementValueForm.LINE]: space,
-            [RequirementValueForm.TEXT]: next,
-            [RequirementValueForm.LIST]: `${next}-${space}`
+            [RequirementValueForm.TEXT]: BELOW,
+            [RequirementValueForm.LIST]: `${BELOW}-${space}`
         }[form];
     }
 
     if (isNew && !hasTextAfter) {
-        const line = `\n${continuation(linePrefix)}`;
-        insertText = `#id$1${line}#requisito \${2:Nombre}${line}#descripcion${next}\${3:Texto}`;
+        insertText = `#id$1\n#requisito \${2:Nombre}\n#descripcion${BELOW}\${3:Texto}`;
     }
 
     return {
@@ -195,7 +191,7 @@ function labelCompletion(name, { title, form, help, values }, { linePrefix, hasT
     };
 }
 
-function valueCompletions({ label, titles = [], linePrefix = "", hasTextAfter }) {
+function valueCompletions({ label, titles = [], hasTextAfter }) {
     const { title, values } = REQUIREMENT_LABELS.get(label) ?? { title: "", values: [] };
 
     if (label !== "titulo") {
@@ -208,7 +204,7 @@ function valueCompletions({ label, titles = [], linePrefix = "", hasTextAfter })
         label: value,
         detail: "Título sugerido",
         documentation: "Es sólo una sugerencia: puedes escribir cualquier otro.",
-        insertText: hasTextAfter ? value : value + below(linePrefix)
+        insertText: hasTextAfter ? value : value + BELOW
     }));
 }
 
@@ -232,18 +228,4 @@ function idCompletions({ label, ids }, project) {
     return [...offered].map(([id, { name, fileName }]) => ({
         kind: "id", label: id, detail: name ?? "", documentation: fileName, insertText: id
     }));
-}
-
-/**
- * Una línea nueva dentro de la marca. VS Code repite los espacios iniciales de
- * la línea, pero no el `*` del margen ni lo que le sigue.
- */
-function below(linePrefix) {
-    const prefix = continuation(linePrefix);
-
-    return `\n${prefix}${prefix === "" ? "\t" : "    "}`;
-}
-
-function continuation(linePrefix) {
-    return /^\s*\*\s*$/u.test(linePrefix) ? linePrefix.trimStart() : "";
 }

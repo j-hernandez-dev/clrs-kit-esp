@@ -74,7 +74,7 @@ test("localiza comentarios de línea y de bloque con las reglas del lexer", () =
 });
 
 test("enmascara sólo los comentarios de bloque sin mover posiciones", () => {
-    const source = "x = 1 /* a\r\n * b */ // c\nF(/* G( */ 2)";
+    const source = "x = 1 /* a\r\n   b */ // c\nF(/* G( */ 2)";
     const masked = maskComments(source, ["block"]);
 
     assert.equal(masked.length, source.length);
@@ -86,7 +86,7 @@ test("identifica las líneas que continúan un comentario de bloque", () => {
     assert.deepEqual([...findBlockCommentContinuationLines([
         "x = 1",
         "/*",
-        " * dos",
+        " dos",
         "",
         " */ // fin",
         "y = 2 /* uno */",
@@ -101,12 +101,12 @@ test("identifica las líneas que continúan un comentario de bloque", () => {
 test("el formateador conserva los comentarios de bloque y alinea su interior", () => {
     const source = [
         "/*",
-        " * Suma los elementos.",
+        " Suma los elementos.",
         " */",
         "SUMA(A[])   /* firma */",
         "  s=0 // acumulador",
         "  /* comentario",
-        "   * con asteriscos",
+        "   sigue debajo",
         "   */",
         "  para i=0 hasta Longitud(A)-1",
         "      s=s+A[i]   /* a */*2/* b *//2",
@@ -117,12 +117,12 @@ test("el formateador conserva los comentarios de bloque y alinea su interior", (
 
     assert.equal(formatTwice(source), [
         "/*",
-        " * Suma los elementos.",
+        " Suma los elementos.",
         " */",
         "SUMA(A[])  /* firma */",
         "    s = 0  // acumulador",
         "    /* comentario",
-        "     * con asteriscos",
+        "     sigue debajo",
         "     */",
         "    para i = 0 hasta Longitud(A) - 1",
         "        s = s + A[i] /* a */ * 2 /* b */ / 2",
@@ -136,7 +136,7 @@ test("el interior se desplaza también hacia la izquierda y con tabulaciones", (
     const source = [
         "Principal()",
         "            /* muy adentro",
-        "             * segunda",
+        "             segunda",
         "  poca sangría */",
         "    escribir 1"
     ].join("\n");
@@ -144,20 +144,20 @@ test("el interior se desplaza también hacia la izquierda y con tabulaciones", (
     assert.equal(formatTwice(source), [
         "Principal()",
         "    /* muy adentro",
-        "     * segunda",
+        "     segunda",
         "poca sangría */",
         "    escribir 1"
     ].join("\n"));
     assert.equal(formatTwice([
         "Principal()",
         "  /* nota",
-        "   * dos",
+        "   dos",
         "   */",
         "  escribir 1"
     ].join("\n"), { insertSpaces: false }), [
         "Principal()",
         "\t/* nota",
-        "\t * dos",
+        "\t dos",
         "\t */",
         "\tescribir 1"
     ].join("\n"));
@@ -260,7 +260,7 @@ function edit(source, intent) {
 }
 
 test("la sangría deducida para el diagrama ignora el interior de los comentarios", () => {
-    const source = ["/*", " * nota", " */", "Principal()", "    escribir 1"].join("\n");
+    const source = ["/*", "nota", "*/", "Principal()", "    escribir 1"].join("\n");
     const edge = findEntity(source, entity =>
         entity.identity?.entityType === "edge" &&
         entity.identity.editable === true &&

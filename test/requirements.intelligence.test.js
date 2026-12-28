@@ -78,7 +78,7 @@ const REQUIREMENT = "/*\n#id RF-001\n#requisito Uno\n#descripcion Dos.\n";
 test("al empezar un comentario se ofrece de qué puede tratar", async () => {
     const starts = ["#id", "#proyecto", "#implementa", "#verifica"];
 
-    for (const source of ["/* #| */", "/*\n#|\n*/", "/**\n * #|", "/*\n#|\n\nOrdenar(A)\n    retornar A\n"]) {
+    for (const source of ["/* #| */", "/*\n#|\n*/", "    /*\n    #|", "/*\n#|\n\nOrdenar(A)\n    retornar A\n"]) {
         assert.deepEqual(await labelsOf(source), starts, source);
     }
 
@@ -152,12 +152,12 @@ test("las dependencias ofrecen los requisitos que aún no nombran", async () => 
     }
 });
 
-test("lo que se inserta es válido en cualquier estilo de comentario", async () => {
+test("lo que se inserta es válido, y conserva la sangría del comentario", async () => {
     assert.equal(await accept("/*\n#|\n*/", "#id"), "/*\n#id \n#requisito Nombre\n#descripcion\n    Texto\n*/");
-    assert.equal(await accept("/**\n * #|\n */", "#id"), "/**\n * #id \n * #requisito Nombre\n * #descripcion\n *     Texto\n */");
+    assert.equal(await accept("  /*\n  #|\n  */", "#id"), "  /*\n  #id \n  #requisito Nombre\n  #descripcion\n      Texto\n  */");
     assert.equal(await accept(`${REQUIREMENT}#titulo Gestión\n    #|\n*/`, "#entradas"), `${REQUIREMENT}#titulo Gestión\n    #entradas\n        - \n*/`);
-    assert.equal(await accept(" /**\n  * #id RF-001\n  * #titulo uno\n  *     #|\n  */", "#extra"),
-        " /**\n  * #id RF-001\n  * #titulo uno\n  *     #extra Nombre:Valor\n  */");
+    assert.equal(await accept("  /*\n  #id RF-001\n  #titulo uno\n      #|\n  */", "#extra"),
+        "  /*\n  #id RF-001\n  #titulo uno\n      #extra Nombre:Valor\n  */");
     assert.equal(await accept(`${REQUIREMENT}#titulo |\n*/`, "Gestión"), `${REQUIREMENT}#titulo Gestión\n    \n*/`);
     // La cabecera pasa a la altura de su título y deja el cursor en la primera fila.
     assert.equal(await accept(`${REQUIREMENT}#titulo Gestión\n    #|\n*/`, "#cabecera"),
@@ -171,8 +171,8 @@ test("una marca escrita con demasiada sangría se coloca en su nivel", async () 
     const source = `${REQUIREMENT}#titulo Gestión\n    #fuente\n        Libro\n        #|\n*/`;
     assert.equal(await accept(source, "#estado"), `${REQUIREMENT}#titulo Gestión\n    #fuente\n        Libro\n    #estado \n*/`);
     assert.equal(await accept(source, "#titulo"), `${REQUIREMENT}#titulo Gestión\n    #fuente\n        Libro\n#titulo \n*/`);
-    assert.equal(await accept("/**\n * #id RF-001\n * #descripcion\n *     Texto\n *     #|\n */", "#requisito"),
-        "/**\n * #id RF-001\n * #descripcion\n *     Texto\n * #requisito \n */");
+    assert.equal(await accept("  /*\n  #id RF-001\n  #descripcion\n      Texto\n      #|\n  */", "#requisito"),
+        "  /*\n  #id RF-001\n  #descripcion\n      Texto\n  #requisito \n  */");
     // Junto a la apertura no hay una sangría que copiar.
     assert.equal(await accept("/* #id RF-001\n     #|\n*/", "#requisito"), "/* #id RF-001\n     #requisito \n*/");
 });
