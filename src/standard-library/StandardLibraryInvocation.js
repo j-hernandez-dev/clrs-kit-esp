@@ -22,6 +22,10 @@ const WITH_EFFECTS = new Set([
 export const PURE_STANDARD_FUNCTIONS = Object.freeze(
     CLRS_STANDARD_LIBRARY_NAMES.filter(name => !WITH_EFFECTS.has(name))
 );
+/** Lo mismo de `clrs.lib.mem`: miran la memoria sin cambiarla. */
+export const PURE_MEMORY_FUNCTIONS = Object.freeze([
+    M.SIZE, M.COMPARE, M.FIND, M.IN_USE, M.PEAK, M.COUNT_OWNERS, M.IS_ALIVE
+]);
 export const SYNCHRONOUS_STANDARD_FUNCTIONS = Object.freeze(
     [...CLRS_STANDARD_LIBRARY_NAMES, ...Object.values(T), ...Object.values(M)].filter(name => !ASYNC_IMPLEMENTATIONS.has(name))
 );

@@ -68,9 +68,14 @@ function terminateRuntimeDebug_${programKey}() {
 `;
 }
 
-/** `multiFile`: el programa tiene varios archivos, y cada punto es de uno. Con uno solo no se menciona. */
-export function buildRuntimeDebugger(programKey, { multiFile = false } = {}) {
-    return `${buildRuntimeDebugExpressions(programKey)}function matchesRuntimeHitCondition_${programKey}(
+/**
+ * @param {string} programKey
+ * @param {{ multiFile?: boolean, memory?: boolean }} [options]
+ * `multiFile`: el programa tiene varios archivos, y cada punto es de uno. Con uno solo no se menciona.
+ * `memory`: puede tener punteros.
+ */
+export function buildRuntimeDebugger(programKey, { multiFile = false, memory = false } = {}) {
+    return `${buildRuntimeDebugExpressions(programKey, { memory })}function matchesRuntimeHitCondition_${programKey}(
     condition,
     count
 ) {

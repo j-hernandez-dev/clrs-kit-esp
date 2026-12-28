@@ -21,12 +21,16 @@
  *   createLoans: typeof import("./MemoryLoans.js").createMemoryLoans,
  *   createManager: typeof import("./MemoryManager.js").createMemoryManager,
  *   createOwners: typeof import("./MemoryOwners.js").createMemoryOwners,
- *   sourceNames?: ReadonlyArray<string>|null
+ *   createInspection: typeof import("./MemoryInspection.js").createMemoryInspection,
+ *   sourceNames?: ReadonlyArray<string>|null,
+ *   canRecover?: boolean
  * }} options
  * `rules`: las de cualquier programa. `sourceNames`: los archivos de un programa enlazado.
+ * `canRecover`: ver `createMemoryOwners`.
  */
 export function createMemoryRuntime({
-    names, typeNames, floorName, rules, createTypes, createStructure, createSpace, createLoans, createManager, createOwners, sourceNames = null
+    names, typeNames, floorName, rules, createTypes, createStructure, createSpace, createLoans, createManager, createOwners, createInspection,
+    sourceNames = null, canRecover = false
 }) {
     const MAXIMUM_PLACES = 10;
     // Primero la clase: preguntarle a un número por una propiedad es mucho más lento.
@@ -40,7 +44,10 @@ export function createMemoryRuntime({
     /** Los tipos de la biblioteca y las estructuras del programa. */
     const known = new Set(Object.values(types));
     const memory = createManager({ names, values: base, createSpace, createLoans, describePlace, group });
-    const owners = createOwners({ names, values: base, memory });
+    const owners = createOwners({ names, values: base, memory, canRecover });
+    const { describePointer, inspect } = createInspection({
+        values: base, memory, describePlace, countBytes: bytes => bytes === 1 ? "1 byte" : `${group(bytes)} bytes`
+    });
 
     const sourceOf = place => sourceNames?.[place?.sourceIndex] ?? null;
 
@@ -185,6 +192,12 @@ export function createMemoryRuntime({
         /** Lo que un `para` suma o resta a su variable en cada vuelta. */
         advance: (value, step) => isPointer(value) ? memory.move(value, step, null, { isLoop: true }) : value + step,
         isEqual: (left, right) => left === right || (isPointer(left) && isPointer(right) && memory.isSame(left, right)),
+        // Lo que dice una prueba de dos punteros que no son iguales. Ver `createTestingValues`.
+        describePointer,
+        explainPointers: (expected, actual) => (memory.areTogether(expected, actual)
+            ? "Son dos sitios distintos del mismo bloque."
+            : `El esperado se reservó en ${describePlace(expected.block.place)} y el obtenido, en ${describePlace(actual.block.place)}.`) +
+            ` Dos punteros son iguales si apuntan al mismo sitio: «${names.COMPARE}» compara lo que contienen.`,
         /** `<`, `>`, `<=` y `>=` */
         compare(left, operator, right) {
             const arePointers = isPointer(left) && isPointer(right);
@@ -336,5 +349,5 @@ export function createMemoryRuntime({
         ].join("\n");
     }
 
-    return { values, types, functions, describeUnreleased };
+    return { values, types, functions, describeUnreleased, inspect, protect: owners.protect };
 }

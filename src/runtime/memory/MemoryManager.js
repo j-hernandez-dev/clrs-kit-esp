@@ -71,7 +71,7 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
 
         get address() { return this.block.address + this.index * this.block.type.size; }
 
-        /** Como se escribe en CLRS. Lo que ya no sirve sólo lo enseña el depurador. */
+        /** Como se escribe en CLRS. */
         toString() {
             const cause = this.block.release?.cause;
 
@@ -185,6 +185,26 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
                 return `Este puntero dejó de ser dueño de su bloque ${describeLeaving(release)}.`;
             default:
                 return `Este bloque ya se liberó ${describeRelease(block)}. Se había reservado en ${describePlace(place)}.`;
+        }
+    }
+
+    /** Lo mismo en pocas palabras, para el depurador, o null si el puntero sirve. */
+    function describeEnd({ block, loan }) {
+        if (loan !== null && loan.end !== null) {
+            return `préstamo terminado${loan.end.place === null ? "" : ` en ${describePlace(loan.end.place)}`}`;
+        }
+
+        switch (block.release?.cause) {
+            case undefined:
+                return null;
+            case Cause.RESIZED:
+                return `bloque anterior a «${names.RESIZE}», en ${describePlace(block.release.place)}`;
+            case Cause.MOVED:
+                return `transferido en ${describePlace(block.release.place)}`;
+            case Cause.LEFT:
+                return `dejó de ser dueño ${describeLeaving(block.release)}`;
+            default:
+                return `liberado ${describeRelease(block)}`;
         }
     }
 
@@ -1079,15 +1099,58 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         loans.end(pointer.loan, place);
     }
 
+    // --- Lo que deja a medias un error ---------------------------------------------------
+
+    /**
+     * Cuántos dueños de cada bloque no están guardados en ningún sitio, y qué préstamos tampoco.
+     *
+     * @param {Pointer[]} held los que guardan las variables y las instrucciones sin terminar
+     */
+    function findLoose(held) {
+        const owners = new Map();
+        const discount = pointer => {
+            const { block } = pointer;
+
+            // Uno con un solo dueño ya sabe si está guardado, salvo que lo tenga una instrucción.
+            if (isOwner(pointer) && block.release === null && (block.isShared || block.holder === null)) { owners.set(block, owners.get(block) - 1); }
+        };
+
+        for (const block of live) {
+            if (block.isOwned) { owners.set(block, block.isShared ? block.owners : block.holder === null ? 1 : 0); }
+        }
+        for (const block of live) { forEachOwner(block, discount); }
+        held.forEach(discount);
+
+        return { owners, loans: loans.findLoose(new Set(held)) };
+    }
+
+    /** Termina lo que no guarda nadie, salvo lo que ya estaba así antes. */
+    function endLoose({ owners, loans: started }, before) {
+        for (const loan of started) {
+            if (!before.loans.includes(loan)) { loans.end(loan, null); }
+        }
+        for (const [block, count] of owners) {
+            const extra = count - (before.owners.get(block) ?? 0);
+
+            if (extra > 0) {
+                if (block.isShared) { block.owners -= extra; }
+                if (!block.isShared || block.owners === 0) { releaseAll(block, Cause.ENDED); }
+            }
+        }
+    }
+
     // --- Dos punteros ------------------------------------------------------------------
 
     /** El mismo sitio del mismo bloque: una estructura y su primer campo empiezan juntos. */
-    const isSame = (left, right) => wholeOf(left.block) === wholeOf(right.block) && left.address === right.address;
+    const isSame = (left, right) => areTogether(left, right) && left.address === right.address;
+
+    /** Si apuntan al mismo bloque. */
+    const areTogether = (left, right) => wholeOf(left.block) === wholeOf(right.block);
 
     /** Los bytes que hay entre dos punteros del mismo bloque: su signo los ordena. */
     function span(left, right) {
         for (const pointer of [left, right]) { requireTarget(pointer, null); }
-        if (wholeOf(left.block) !== wholeOf(right.block)) {
+        if (!areTogether(left, right)) {
             fail("Los dos punteros son de bloques distintos: sólo se puede medir u ordenar dentro del mismo.");
         }
 
@@ -1293,6 +1356,8 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         countOwners,
         isAlive,
         findCycles,
+        findLoose,
+        endLoose,
         isShared: ({ block }) => block.isShared,
         isManual: value => isPointer(value) && !value.block.isOwned,
         rejectManualHolder,
@@ -1307,6 +1372,7 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         /** Si una variable dejó de tener su bloque con `Transferir`. */
         isMoved: ({ block }) => block.release?.cause === Cause.MOVED,
         isSame,
+        areTogether,
         span,
         distance,
         copy,
@@ -1319,8 +1385,15 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
 
             return count * type.size;
         },
-        /** Los bloques sin liberar. */
+        /** Los bloques sin liberar, en el orden en que se reservaron. */
         blocks: () => [...live],
+        describeEnd,
+        /** Lo que hay en una parte de un elemento, sin comprobar nada; `undefined` si no tiene valor. */
+        peek(block, position, { type, offset }) {
+            const address = block.address + position * block.type.size + offset;
+
+            return hasValue(address) ? load(block, type, address) : undefined;
+        },
         /** `inUse` y `peak` cuentan los bytes pedidos, no los que ocupa el redondeo. */
         measure: () => ({ ...space.measure(), inUse, peak }),
         holes: space.holes

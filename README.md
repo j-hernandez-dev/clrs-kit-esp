@@ -2575,6 +2575,10 @@ El editor avisa de los que siempre ocurrirían, antes de ejecutar: usar un bloqu
 
 Tras un punto, el editor sugiere los campos y los métodos de la estructura a la que apunta esa variable, y **Cambiar nombre** (<kbd>F2</kbd>) los renombra en todo el archivo. Los fragmentos `estructura`, `metodo`, `listaenlazada`, `listapropiedad`, `recorrerlista` y `recorrerprestada` escriben lo más habitual.
 
+Al depurar, cada puntero dice a qué apunta, como `0x1010 → Nodo`, y se puede desplegar para ver lo que hay ahí y seguir por una lista nodo a nodo. Si ya no sirve, dice por qué: `0x1010 (liberado en la línea 7)`. También se ve quién es el dueño y qué está prestado. El apartado **Memoria** enseña los bytes en uso, el máximo y la lista de bloques, con la línea donde se reservó cada uno. Las condiciones de los puntos de interrupción admiten `p.clave == 5`, `*p > 3` o `MemoriaEnUso() > 100`.
+
+En las [pruebas](#biblioteca-pruebas), cada caso empieza con la memoria vacía, y `AfirmarIgual` considera iguales dos punteros que apuntan al mismo sitio. `AfirmarIgual(0, MemoriaEnUso())` comprueba que no quedó nada sin liberar, también después de un error que atrapa `AfirmarError`.
+
 Si el programa termina bien y quedan bloques sin liberar, lo avisa con la línea donde se reservó cada uno. No cambia el resultado del programa, y ocurre igual al exportarlo:
 
 ```text

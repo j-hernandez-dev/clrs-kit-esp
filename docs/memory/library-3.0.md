@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** hechos los [bloques 1 a 9](#12-bloques): los programas ya usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos, y el editor los entiende.
+**Estado:** hechos los [bloques 1 a 10](#12-bloques): los programas ya usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos, y el editor, el depurador y las pruebas los entienden.
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -365,9 +365,9 @@ Qué hace cada función con un bloque que tiene dueño:
 | `Transferir(p)` o `Clonar(p)` de uno manual | Que no tiene dueño, y cómo se copia y se libera. |
 | Quedarse sin memoria | Cuánto pidió, cuánto usa ya el programa y cuánto puede usar. |
 
-Queda un caso sin cubrir. Si un error ocurre a mitad de una instrucción, como en `F(Crear(1), A[-1])`, lo que ya se había
-creado y nadie guardaba no se libera, ni termina lo que se había prestado. El programa termina ahí, así que sólo lo notaría una prueba que atrapa el error con
-`AfirmarError` y después mide la memoria: se verá en el bloque 10.
+Un error puede ocurrir a mitad de una instrucción, como en `F(Crear(1), A[i])`. Lo que ya se había creado o prestado no lo guarda
+nadie todavía. Normalmente el programa termina ahí. Si lo atrapa `AfirmarError`, eso se libera y sus préstamos terminan, como
+en Rust. Lo que ya tenía quien la llamó se conserva. Un bloque de la memoria manual sigue reservado, como en C.
 
 ## 7. Préstamos
 
@@ -507,6 +507,7 @@ de cada instrucción avisada, y ninguna llega a escribirse.
 | Qué tiene cada variable en cada punto, para los avisos | [`MemoryFlow.js`](../../src/semantic/MemoryFlow.js) y [`MemoryFacts.js`](../../src/semantic/MemoryFacts.js) |
 | Qué dice cada aviso | [`MemoryDiagnosticsService.js`](../../src/language/diagnostics/MemoryDiagnosticsService.js) |
 | A qué estructura apunta lo que se está escribiendo | [`StructureReading.js`](../../src/language/intelligence/StructureReading.js) |
+| A qué apunta cada puntero y qué bloques hay, para el depurador | [`MemoryInspection.js`](../../src/runtime/memory/MemoryInspection.js) |
 | Qué puede tener la propiedad de un bloque | [`OwnerFlow.js`](../../src/semantic/OwnerFlow.js) |
 | Dónde se libera cada uno en el JavaScript | [`OwnershipInstrumentation.js`](../../src/compiler/runtime/OwnershipInstrumentation.js) |
 | Las variables dueñas y las que tienen un préstamo, al ejecutar | [`MemoryOwners.js`](../../src/runtime/memory/MemoryOwners.js) |
@@ -516,6 +517,35 @@ de cada instrucción avisada, y ninguna llega a escribirse.
 
 El aviso de lo que queda sin liberar sólo sale si el programa termina bien. Después de un error, lo que falte por liberar
 es consecuencia de él, y el aviso distraería.
+
+### En el depurador y en las pruebas
+
+Cada puntero se lee en una línea, y lo que ya no sirve explica por qué, con las palabras de los errores:
+
+| Caso | Qué se ve |
+| --- | --- |
+| Memoria manual | `0x1000 → Entero32[5]`, `0x1008 → Entero32[5], elemento 2`, `0x1020 → campo «clave»` |
+| Dueño, y dueño de uno compartido | `0x1010 → Nodo (dueño)`, `0x1010 → Nodo (uno de sus 2 dueños)` |
+| Préstamo y referencia débil | `0x1010 → Nodo (préstamo, para leer)`, `0x1010 → Nodo (referencia débil)` |
+| `este` | `0x1010 → Nodo (en uso por el método, para escribir)` |
+| Ya no sirve | `0x1010 (liberado en la línea 7)`, `(transferido en la línea 7)`, `(préstamo terminado)` |
+| Después del último elemento | `0x1014 (justo después de Entero32[5])` |
+
+- **Al desplegarlo** se ve lo que se escribiría en el programa: `p[0]`, `p[1]`… desde donde apunta, o sus campos. Lo que no se
+  ha escrito dice «sin valor».
+- **El apartado «Memoria»** está en todas las funciones: los bytes en uso, el máximo y los bloques en el orden en que se
+  reservaron, con su línea, sus dueños y si están prestados. Al desplegar uno se ve entero.
+- **De mucha memoria llega una parte:** 100 elementos de cada bloque, los 100 últimos bloques y unos 2000 valores en total. Una
+  parada con 50 000 bloques tarda unos 20 ms.
+- **Mirar no cambia nada** ni comprueba los préstamos. Una condición de un punto de interrupción sí sigue las reglas del
+  programa: `a.clave` de un bloque transferido da su error.
+- **Dos punteros son iguales** en `AfirmarIgual`, `AfirmarDistinto` y `AfirmarContiene` si lo son con `==`. Si no, el mensaje
+  dice a qué apunta cada uno y dónde se reservó.
+- **Cada caso empieza con la memoria vacía**, porque el programa entero se carga de nuevo.
+
+El contenido de los bloques viaja aparte de las variables, y cada puntero dice cuál es el suyo. Así una lista larga o un
+ciclo se despliegan nodo a nodo sin repetirse. [`memory.debug`](../../test/memory.debug.test.js) lo comprueba con el
+depurador que lleva el programa, y compara lo que da cada condición con lo que escribe el programa.
 
 ### Las estructuras en el diagrama
 
@@ -709,7 +739,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 7 | **Propiedad compartida** (hecho) | Las cinco funciones y el aviso de ciclos. |
 | 8 | **Métodos** (hecho) | `Persona.CumplirAnios()`, `este` y `p.CumplirAnios()`, también con propiedad, préstamos y entre archivos. |
 | 9 | **Editor** (hecho) | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, con sus métodos, ayuda con el equivalente en C o Rust, renombrar campos y métodos, colores, formato y snippets. |
-| 10 | **Depurador y pruebas** | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |
+| 10 | **Depurador y pruebas** (hecho) | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |
 | 11 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama), y enlazar sus métodos. |
 | 12 | **Complejidad** | El costo de las 27 funciones y el de los métodos, contando todos los que se pueden elegir si varios se llaman igual, y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |
 | 13 | **Cierre** | Ejemplos, instrucciones de Copilot, documentación, rendimiento y revisión completa. |

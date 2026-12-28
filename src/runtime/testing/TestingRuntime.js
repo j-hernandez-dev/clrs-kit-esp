@@ -16,16 +16,19 @@
  *   describeError: (error: unknown) => string,
  *   isTestProgram?: boolean,
  *   isCancellation?: (error: unknown) => boolean,
- *   recover?: () => void
+ *   recover?: () => void,
+ *   protect?: () => () => void
  * }} options
  * `names`: nombres públicos de las funciones.
  * `describeError`: el mensaje que CLRS muestra por un error.
  * `isTestProgram`: lo ejecuta el ejecutor de pruebas y no una persona, así
  * que `leer` nunca espera y lo escrito tiene un límite.
  * `recover`: avisa de que el error recibido ya no detiene el programa.
+ * `protect`: antes de llamar a lo que puede fallar; lo que devuelve termina lo que el error dejó a medias.
  */
 export function createTestingRuntime({
-    names, values, describeError, isTestProgram = false, isCancellation = () => false, recover = () => {}
+    names, values, describeError, isTestProgram = false, isCancellation = () => false, recover = () => {},
+    protect = () => () => {}
 }) {
     const OUTPUT_LIMIT = 1000000;
     const { kindOf, describeKind, describe, functionName, itemAt, findDifference, explain } = values;
@@ -161,6 +164,7 @@ export function createTestingRuntime({
                 `o [] si no recibe ninguno: ${example}.`);
         }
 
+        const restore = protect();
         let result;
 
         try {
@@ -172,6 +176,7 @@ export function createTestingRuntime({
                 throw error;
             }
             recover();
+            restore();
 
             return describeError(error);
         }

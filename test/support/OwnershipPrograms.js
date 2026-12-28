@@ -62,7 +62,7 @@ export const describeFailure = message => FAILURES.find(([, pattern]) => pattern
  * el uso de un método si es `isMethod`;
  * `share`, uno de los dueños de un bloque compartido; `weak`, una referencia débil.
  */
-const createState = () => ({ globals: {}, frames: [], pending: [], loose: [], ending: [], lost: [], blocks: [], loans: [], methods: [], output: [] });
+const createState = () => ({ globals: {}, frames: [], pending: [], loose: [], ending: [], blocks: [], loans: [], methods: [], output: [] });
 
 /** `transfers`: cuántas variables lo han transferido. El puntero de cada una deja de servir. */
 function createBlock(state, kind, key, slots, isShared = false) {
@@ -93,8 +93,8 @@ function* ownedBy(value) {
 const ownedByAny = value => [...ownedBy(value)];
 
 /** Lo que tienen las variables y lo que está de paso. */
-const rootsOf = ({ globals, frames, pending, loose, ending, lost }) =>
-    [...[globals, ...frames.flat()].flatMap(scope => Object.values(scope).map(({ value }) => value)), ...pending, ...loose, ...ending, ...lost];
+const rootsOf = ({ globals, frames, pending, loose, ending }) =>
+    [...[globals, ...frames.flat()].flatMap(scope => Object.values(scope).map(({ value }) => value)), ...pending, ...loose, ...ending];
 
 /** Los bloques que existen: se descarta una y otra vez el que no tiene ningún dueño. */
 function findBlocks(state) {
@@ -734,8 +734,7 @@ vacio = NULO
  * @param {number} count cuántos casos independientes
  * @returns {{ source: string, output: string[], lost: number }}
  * `output`: lo que escribe, con los errores resumidos por `describeFailure`. `lost`: los bloques
- * que se quedan sin liberar, porque se poseen entre sí o porque nadie los guardaba cuando un error
- * detuvo un caso.
+ * que se quedan sin liberar, porque se poseen entre sí.
  */
 export function createOwnershipProgram(random, count) {
     const state = createState();
@@ -812,11 +811,9 @@ class CaseGenerator {
                 context.scopes = names;
             }
             if (failure !== null && body.at(-1) === statement) {
-                // Un error termina las variables, no lo que se estaba calculando.
-                this.state.lost.push(...this.state.pending.filter(value => value !== null));
-                this.state.loose.concat(this.state.frames.flat().flatMap(scope => Object.values(scope).map(({ value }) => value)))
-                    .filter(isLoan).forEach(loan => endLoan(this.state, loan));
-                Object.assign(this.state, { frames: [], pending: [], loose: [] });
+                // Un error termina las variables y, como lo atrapa una prueba, también lo que se estaba
+                // calculando. Las globales no guardan préstamos: no queda ninguno.
+                Object.assign(this.state, { frames: [], pending: [], loose: [], loans: [], methods: [] });
 
                 return { body, failure };
             }

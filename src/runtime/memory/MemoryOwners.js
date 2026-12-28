@@ -11,17 +11,26 @@
  * @param {{
  *   names: Record<string, string>,
  *   values: ReturnType<typeof import("../../language/ValueRules.js").createValueRules>,
- *   memory: ReturnType<typeof import("./MemoryManager.js").createMemoryManager>
+ *   memory: ReturnType<typeof import("./MemoryManager.js").createMemoryManager>,
+ *   canRecover?: boolean
  * }} options
+ * `canRecover`: el programa puede seguir después de un error. Ver `protect`.
  */
-export function createMemoryOwners({ names, values, memory }) {
+export function createMemoryOwners({ names, values, memory, canRecover = false }) {
     const { isOwner, isBorrowed } = memory;
+    /** Los bloques de código que no han terminado. Sólo se apuntan si `canRecover`: cuesta tiempo en cada llamada. */
+    const open = new Set();
 
     /** Las variables de un bloque de código que pueden tener un bloque de memoria o un préstamo. */
     class OwnerScope {
         #values = new Map();
         /** Lo que dio una función y se usó sin guardarlo, como en `Crear().clave`. */
         #loose = [];
+
+        constructor() { if (canRecover) { open.add(this); } }
+
+        /** Lo que guarda ahora. */
+        get held() { return [...this.#values.values(), ...this.#loose].filter(value => !isFree(value)); }
 
         /** Una variable cambia de valor: si tenía otro bloque, se libera, y si era un préstamo, termina. */
         set(name, value) {
@@ -51,6 +60,8 @@ export function createMemoryOwners({ names, values, memory }) {
 
         /** Terminó el bloque de código, también con `retornar`. Primero, lo último que se guardó. */
         close() {
+            if (canRecover) { open.delete(this); }
+
             const values = [...this.#values].reverse();
 
             this.#values.clear();
@@ -189,7 +200,21 @@ export function createMemoryOwners({ names, values, memory }) {
                     "Guárdalo en una variable, o en un campo o una posición de un bloque con propiedad.");
     }
 
+    /** Lo que nadie guarda en este momento: ver `findLoose`. */
+    const findLoose = () => memory.findLoose([...open].flatMap(scope => scope.held));
+
     return {
+        /**
+         * Antes de llamar a lo que puede fallar. En `F(Crear(), A[-1])` nadie llega a guardar lo que
+         * da `Crear`: si el error se atrapa, lo que devuelve esta función lo libera. Lo que ya
+         * estaba así es de quien llamó y se conserva, y también lo que guardan mientras tanto
+         * las variables de otra respuesta de un programa gráfico.
+         */
+        protect() {
+            const before = findLoose();
+
+            return () => memory.endLoose(findLoose(), before);
+        },
         /** Los del nivel principal del programa, que terminan con él. */
         globalOwners: new OwnerScope(),
         openOwners: () => new OwnerScope(),

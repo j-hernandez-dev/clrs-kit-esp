@@ -1,3 +1,4 @@
+import { TestingFunctionName } from "../../standard-library/LibraryNames.js";
 import { normalizeGenerationContext } from "../GenerationContext.js";
 import { buildRuntimeControl, buildRuntimeDebugger } from "./source/RuntimeDebugSource.js";
 import {
@@ -41,8 +42,10 @@ export function buildProgramRuntime(context, { sources = null, standardFunctions
     const sourceNames = sources?.names ?? null;
     const multiFile = Array.isArray(sourceNames) && sourceNames.length > 1;
     const standardLibrary = buildStandardFunctions(standardFunctions, `values_${programKey}`);
-    const testing = buildTestingFunctions(programKey, testingFunctions, { isTestProgram });
-    const memory = buildMemoryFunctions(programKey, memoryNames, { isUsed: usesMemory, sourceNames: multiFile ? sourceNames : null });
+    const memory = buildMemoryFunctions(programKey, memoryNames, {
+        isUsed: usesMemory, sourceNames: multiFile ? sourceNames : null, canRecover: [...testingFunctions].includes(TestingFunctionName.ASSERT_ERROR)
+    });
+    const testing = buildTestingFunctions(programKey, testingFunctions, { isTestProgram, memory: memory.isUsed });
 
     return {
         dependencies: buildRuntimeDependencies(standardLibrary.imports),
@@ -54,7 +57,7 @@ export function buildProgramRuntime(context, { sources = null, standardFunctions
             buildTraceSource(programKey, { isTestProgram }) +
             buildRuntimeControl(programKey) +
             buildRuntimeState(programKey, { memory: memory.isUsed }) +
-            buildRuntimeDebugger(programKey, { multiFile }) +
+            buildRuntimeDebugger(programKey, { multiFile, memory: memory.isUsed }) +
             buildLocationTracking(programKey, { sourceNames: multiFile ? sourceNames : null }) +
             buildRuntimeLoops(programKey) +
             buildRuntimeOutput(programKey, { capturesOutput: testing.capturesOutput, isTestProgram }) +

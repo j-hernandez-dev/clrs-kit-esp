@@ -5,9 +5,14 @@
  * programas que usan `clrs.lib.tst`. No puede usar nada de este módulo.
  *
  * @param {ReturnType<typeof import("../../language/ValueRules.js").createValueRules>} rules
- * Las reglas de los valores en todo el lenguaje.
+ * Las reglas de los valores en todo el lenguaje. Las de un programa con memoria saben además
+ * cuándo son iguales dos punteros y qué decir de ellos; ver `createMemoryRuntime`.
  */
-export function createTestingValues({ kindOf, describeKind, functionName, write: writeValue }) {
+export function createTestingValues({
+    kindOf, describeKind, functionName, write: writeValue, isEqual = (left, right) => left === right,
+    // @ts-ignore: sólo existen si hay punteros.
+    describePointer, explainPointers
+}) {
     const TEXT_LIMIT = 200;
     const ITEM_LIMIT = 30;
     const DEPTH_LIMIT = 8;
@@ -17,7 +22,7 @@ export function createTestingValues({ kindOf, describeKind, functionName, write:
     /** Una posición sin valor es NULO. */
     const itemAt = (array, index) => array[index] ?? null;
 
-    const isSame = (left, right) => left === right || (Number.isNaN(left) && Number.isNaN(right));
+    const isSame = (left, right) => isEqual(left, right) || (Number.isNaN(left) && Number.isNaN(right));
 
     function quote(text) {
         return text.length > TEXT_LIMIT
@@ -60,7 +65,7 @@ export function createTestingValues({ kindOf, describeKind, functionName, write:
             return `[${items.join(", ")}]`;
         };
 
-        return write(value);
+        return kindOf(value) === "pointer" ? describePointer(value) : write(value);
     }
 
     /**
@@ -141,6 +146,7 @@ export function createTestingValues({ kindOf, describeKind, functionName, write:
                 ? null
                 : `Son de tipos distintos: se esperaba ${describeKind(expected)} y se obtuvo ${describeKind(actual)}.`;
         }
+        if (kindOf(expected) === "pointer") { return explainPointers(expected, actual); }
         if (typeof expected === "number") {
             const size = Math.max(1, Math.abs(expected), Math.abs(actual));
 

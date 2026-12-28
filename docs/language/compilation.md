@@ -181,7 +181,7 @@ El incremento de un `para` suma (`hasta`) o resta (`bajahasta`) su paso (`forSte
 - `escribir` convierte sus valores con `toText` y entrega una sola cadena a la consola. No usa el formato de Node, que daba otro sentido a `%d` y recortaba los arreglos largos.
 - Un parámetro sin argumento y una función sin `retornar` dan `null`.
 
-Las funciones de la biblioteca comprueban su primer argumento y explican qué necesitan. El depurador evalúa esas mismas funciones, no una copia: lleva las que no cambian nada (`PURE_STANDARD_FUNCTIONS`).
+Las funciones de la biblioteca comprueban su primer argumento y explican qué necesitan. El depurador evalúa esas mismas funciones, no una copia: lleva las que no cambian nada (`PURE_STANDARD_FUNCTIONS` y, con memoria, `PURE_MEMORY_FUNCTIONS`).
 
 ### Liberación automática
 

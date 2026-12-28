@@ -14,14 +14,17 @@ import {
 const describePlace = line => `la línea ${line}`;
 const group = number => String(number).replace(/\B(?=(\d{3})+$)/gu, " ");
 
-/** Una memoria vacía, sus tipos y las variables que son dueñas, como los tendrá un programa. */
-export function createMemory({ limit } = {}) {
+/**
+ * Una memoria vacía, sus tipos y las variables que son dueñas, como los tendrá un programa.
+ * `canRecover`: ver `createMemoryOwners`.
+ */
+export function createMemory({ limit, canRecover } = {}) {
     const values = createValueRules();
     const types = createMemoryTypes({ names: MemoryTypeName, floorName: StandardFunctionName.FLOOR, values, group });
     const memory = createMemoryManager({
         names: MemoryFunctionName, values, createSpace: createMemorySpace, createLoans: createMemoryLoans, describePlace, group, limit
     });
-    const owners = createMemoryOwners({ names: MemoryFunctionName, values, memory });
+    const owners = createMemoryOwners({ names: MemoryFunctionName, values, memory, canRecover });
 
     return { memory, types, owners };
 }

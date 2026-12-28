@@ -1,9 +1,9 @@
-import { NodeTypes } from "../../src/api/shared/syntax.js";
+import { describeExpression, NodeTypes, unwrapGroup } from "../../src/api/shared/syntax.js";
 import { decodeLanguageStringLiteral, parseSource } from "../../src/api/shared/language.js";
-import { PURE_STANDARD_FUNCTIONS } from "../../src/api/shared/standard-library.js";
+import { PURE_MEMORY_FUNCTIONS, PURE_STANDARD_FUNCTIONS } from "../../src/api/shared/standard-library.js";
 
 const DEBUG_BINDING = "__CLRS_DEBUG_EXPRESSION__";
-const SAFE_FUNCTIONS = new Set(PURE_STANDARD_FUNCTIONS);
+const SAFE_FUNCTIONS = new Set([...PURE_STANDARD_FUNCTIONS, ...PURE_MEMORY_FUNCTIONS]);
 const HIT_CONDITION = /^(?:(>=|<=|>|<|===|==|=|%)\s*)?(\d+)$/u;
 
 /**
@@ -110,6 +110,16 @@ function normalizeExpression(node, context) {
             return { type, name: node.name };
         case NodeTypes.ACCESS:
             return { type, name: node.identifier?.name, indexes: (node.indexes ?? []).map(normalize) };
+        // `name`, `label` y `field`: cómo se escribió cada cosa, para los mensajes del programa.
+        case NodeTypes.DEREFERENCE:
+            return { type, pointer: normalize(node.pointer), name: describeExpression(unwrapGroup(node.pointer)), label: describeExpression(node) };
+        case NodeTypes.FIELD_ACCESS:
+            return {
+                type, object: normalize(unwrapGroup(node.object)), name: describeExpression(node.object), field: node.field.name,
+                indexes: node.indexes.map(normalize)
+            };
+        case NodeTypes.METHOD_CALL:
+            throw new Error(`${context.label} no puede llamar a «${node.method.name}», porque es un método de tu programa: ejecutarlo podría cambiarlo.`);
         case NodeTypes.GROUP_EXPRESSION:
             return { type, expression: normalize(node.expression) };
         case NodeTypes.LOGICAL_NOT:

@@ -29,6 +29,17 @@ export class CLRSDebugStateStore {
             );
         const globalReference =
             this.registerVariables(globals);
+        const { memory } = state ?? {};
+        const sharedScopes = [
+            { name: "Variables globales", variablesReference: globalReference, expensive: false },
+            // Sólo en un programa que usa `clrs.lib.mem`.
+            ...(memory == null
+                ? []
+                : [{ name: "Memoria", variablesReference: this.registerVariables(memory.variables), expensive: false }])
+        ];
+
+        this.contents = memory?.contents ?? [];
+
         const runtimeFrames =
             Array.isArray(state?.frames)
                 ? state.frames
@@ -73,13 +84,7 @@ export class CLRSDebugStateStore {
                         locals
                     ),
                 expensive: false
-            });
-            scopes.push({
-                name: "Variables globales",
-                variablesReference:
-                    globalReference,
-                expensive: false
-            });
+            }, ...sharedScopes);
             this.addFrame({
                 name:
                     frame.name ??
@@ -100,12 +105,7 @@ export class CLRSDebugStateStore {
                 fallbackLocation,
             program,
             sources,
-            scopes: [{
-                name: "Variables globales",
-                variablesReference:
-                    globalReference,
-                expensive: false
-            }]
+            scopes: sharedScopes
         });
 
         return this;
@@ -145,48 +145,43 @@ export class CLRSDebugStateStore {
         );
     }
 
+    /** Quedan como llegaron hasta que alguien las abra: por la memoria se podría avanzar sin fin. */
     registerVariables(variables) {
-        const reference =
-            this.nextVariableReference++;
-        const converted =
-            variables.map(variable => {
-                const children =
-                    normalizeVariables(
-                        variable.children
-                    );
-                const childReference =
-                    children.length > 0
-                        ? this.registerVariables(
-                            children
-                        )
-                        : 0;
+        const reference = this.nextVariableReference++;
 
-                return {
-                    name: String(
-                        variable.name ?? ""
-                    ),
-                    value: String(
-                        variable.value ??
-                        "indefinido"
-                    ),
-                    type: String(
-                        variable.type ??
-                        "indefinido"
-                    ),
-                    variablesReference:
-                        childReference,
-                    // De un arreglo grande sólo llega el principio, y un último
-                    // elemento, sin índice, dice cuántos faltan.
-                    ...countChildren(children, variable.indexed === true)
-                };
-            });
-
-        this.variablesByReference.set(
-            reference,
-            converted
-        );
+        this.variablesByReference.set(reference, { received: normalizeVariables(variables), converted: null });
 
         return reference;
+    }
+
+    /** Lo que hay dentro de una variable: sus elementos o, si es un puntero, aquello a lo que apunta. */
+    openVariable({ children, indexed, target }) {
+        const content = this.contents[target];
+
+        if (content === undefined) {
+            const items = normalizeVariables(children);
+
+            return { items, isIndexed: indexed === true, reference: items.length > 0 ? this.registerVariables(items) : 0 };
+        }
+        if (!this.referencesByTarget.has(target)) {
+            this.referencesByTarget.set(target, this.registerVariables(content.items));
+        }
+
+        return { items: content.items, isIndexed: content.indexed, reference: this.referencesByTarget.get(target) };
+    }
+
+    convertVariable(variable) {
+        const { items, isIndexed, reference } = this.openVariable(variable);
+
+        return {
+            name: String(variable.name ?? ""),
+            value: String(variable.value ?? "indefinido"),
+            type: String(variable.type ?? "indefinido"),
+            variablesReference: reference,
+            // De un arreglo grande sólo llega el principio, y un último
+            // elemento, sin índice, dice cuántos faltan.
+            ...countChildren(items, isIndexed)
+        };
     }
 
     getStackFrames() {
@@ -202,7 +197,11 @@ export class CLRSDebugStateStore {
 
     /** @param {"indexed"|"named"} [filter] sólo los elementos de un arreglo, o sólo lo demás */
     getVariables(reference, filter) {
-        const variables = this.variablesByReference.get(reference) ?? [];
+        const entry = this.variablesByReference.get(reference);
+
+        if (entry === undefined) { return []; }
+
+        const variables = entry.converted ??= entry.received.map(variable => this.convertVariable(variable));
 
         return filter == null
             ? [...variables]
@@ -214,6 +213,9 @@ export class CLRSDebugStateStore {
         this.scopesByFrame = new Map();
         this.variablesByReference =
             new Map();
+        // Lo que hay en la memoria, y la referencia de lo que ya se abrió.
+        this.contents = [];
+        this.referencesByTarget = new Map();
         this.nextFrameId = 1;
         this.nextVariableReference = 1;
     }

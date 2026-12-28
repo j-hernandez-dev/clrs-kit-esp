@@ -1,4 +1,5 @@
 import { createStructureType } from "../../../language/StructureType.js";
+import { createMemoryInspection } from "../../../runtime/memory/MemoryInspection.js";
 import { createMemoryLoans } from "../../../runtime/memory/MemoryLoans.js";
 import { createMemoryManager } from "../../../runtime/memory/MemoryManager.js";
 import { createMemoryOwners } from "../../../runtime/memory/MemoryOwners.js";
@@ -17,12 +18,13 @@ import {
  *
  * @param {string} programKey
  * @param {Iterable<string>} [names] las funciones y los tipos que usa
- * @param {{ isUsed?: boolean, sourceNames?: ReadonlyArray<string>|null }} [options]
+ * @param {{ isUsed?: boolean, sourceNames?: ReadonlyArray<string>|null, canRecover?: boolean }} [options]
  * `isUsed`: hace falta aunque no use ningún nombre, porque el programa tiene `*` o campos.
+ * `canRecover`: usa `AfirmarError`, y puede seguir después de un error.
  * @returns {{ isUsed: boolean, createRuntime: (rules: string) => string, source: string }}
  * `createRuntime`: crea la memoria a partir de las reglas de los valores; ver `buildRuntimeValues`.
  */
-export function buildMemoryFunctions(programKey, names = [], { isUsed = false, sourceNames = null } = {}) {
+export function buildMemoryFunctions(programKey, names = [], { isUsed = false, sourceNames = null, canRecover = false } = {}) {
     const used = [...names];
     const memory = `memory_${programKey}`;
     const keyOf = name => Object.keys(MemoryTypeName).find(key => MemoryTypeName[key] === name);
@@ -44,7 +46,9 @@ export function buildMemoryFunctions(programKey, names = [], { isUsed = false, s
     createLoans: ${createMemoryLoans.toString()},
     createManager: ${createMemoryManager.toString()},
     createOwners: ${createMemoryOwners.toString()},
-    sourceNames: ${JSON.stringify(sourceNames)}
+    createInspection: ${createMemoryInspection.toString()},
+    sourceNames: ${JSON.stringify(sourceNames)},
+    canRecover: ${canRecover}
 });
 `,
         source: `

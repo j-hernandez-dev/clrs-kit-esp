@@ -55,7 +55,7 @@ Once funciones, con un número fijo de argumentos y sin acentos, como las de
 
 | Función | Afirma o hace |
 | --- | --- |
-| `AfirmarIgual(esperado, obtenido)` | Son iguales. En arreglos compara todo el contenido, también anidado. |
+| `AfirmarIgual(esperado, obtenido)` | Son iguales. En arreglos compara todo el contenido, también anidado. Dos [punteros](../memory/library-3.0.md) son iguales si apuntan al mismo sitio. |
 | `AfirmarDistinto(noEsperado, obtenido)` | No son iguales. |
 | `AfirmarVerdadero(condicion)` | La condición es `VERDAD`. |
 | `AfirmarFalso(condicion)` | La condición es `FALSO`. |

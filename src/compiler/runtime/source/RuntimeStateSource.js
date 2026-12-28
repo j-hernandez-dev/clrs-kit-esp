@@ -65,9 +65,12 @@ const runtimeStateChildLimit_${programKey} = 100;
 `;
 }
 
-/** `memory`: el programa puede tener punteros, que se muestran por su dirección. */
+/** `memory`: el programa puede tener punteros, que se muestran con aquello a lo que apuntan. */
 export function buildRuntimeState(programKey, { memory = false } = {}) {
-    return `function registerRuntimeGlobals_${programKey}(provider) {
+    return `${memory ? `// La memoria en la última parada; ver \`createMemoryInspection\`.
+let runtimeMemoryView_${programKey} = null;
+
+` : ""}function registerRuntimeGlobals_${programKey}(provider) {
     if (runtimeControlPath_${programKey} == null) {
         return;
     }
@@ -205,7 +208,9 @@ function updateRuntimeFrameLocation_${programKey}(location) {
 }
 
 function captureRuntimeState_${programKey}() {
-    return {
+${memory ? `    runtimeMemoryView_${programKey} = memory_${programKey}.inspect();
+
+` : ""}    return {
         globalLocation: runtimeGlobalLocation_${programKey},
         globals: captureRuntimeBindings_${programKey}(
             readRuntimeGlobalBindings_${programKey}
@@ -231,7 +236,9 @@ function captureRuntimeState_${programKey}() {
                     locals.names
                 )
             };
-        })
+        })${memory ? `,
+        // Al final: ya se conocen los punteros de todas las variables.
+        memory: runtimeMemoryView_${programKey}.finish()` : ""}
     };
 }
 
@@ -302,15 +309,18 @@ function serializeRuntimeValue_${programKey}(
     depth,
     ancestors
 ) {
-    const scalarType = {
+${memory ? `    if (values_${programKey}.kindOf(value) === "pointer") {
+        return runtimeMemoryView_${programKey}.describe(value);
+    }
+
+` : ""}    const scalarType = {
         null: "nulo",
         string: "cadena",
         number: "número",
         boolean: "booleano",
         bigint: "entero grande",
         function: "función",
-        symbol: "símbolo"${memory ? `,
-        pointer: "puntero"` : ""}
+        symbol: "símbolo"
     }[values_${programKey}.kindOf(value)];
 
     if (scalarType != null) {

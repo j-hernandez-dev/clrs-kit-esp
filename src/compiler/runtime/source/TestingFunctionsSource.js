@@ -27,13 +27,14 @@ const METHODS = Object.freeze({
  *
  * @param {string} programKey
  * @param {Iterable<string>} [names]
- * @param {{ isTestProgram?: boolean }} [options]
+ * @param {{ isTestProgram?: boolean, memory?: boolean }} [options]
  * `isTestProgram`: el programa se carga para probarlo. Lleva siempre el
  * runtime, y lo que escribe se guarda en vez de mostrarse.
+ * `memory`: usa `clrs.lib.mem`, y un error atrapado puede dejar bloques a medias.
  * @returns {{ source: string, isUsed: boolean, capturesOutput: boolean }}
  * `capturesOutput`: hay que guardar lo que escribe el programa.
  */
-export function buildTestingFunctions(programKey, names = [], { isTestProgram = false } = {}) {
+export function buildTestingFunctions(programKey, names = [], { isTestProgram = false, memory = false } = {}) {
     const used = new Set(names);
     const functions = Object.keys(METHODS).filter(name => used.has(name));
     const capturesOutput = isTestProgram || used.has(T.GET_OUTPUT);
@@ -57,7 +58,8 @@ const testing_${programKey} = (${createTestingRuntime.toString()})({
     recover: () => {
         const scope = runtimeGuiContext_${programKey}?.getStore();
         if (scope) { scope.failed = false; }
-    }
+    }${memory ? `,
+    protect: memory_${programKey}.protect` : ""}
 });
 
 ${functions.map(name => `function ${name}(...args) {

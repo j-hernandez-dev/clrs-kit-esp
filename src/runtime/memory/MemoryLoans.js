@@ -180,6 +180,9 @@ export function createMemoryLoans({ names, fail, describePlace }) {
         /** Un préstamo de un bloque o de algo que posee: mientras dure, no puede terminar ni cambiar de dueño. */
         findLoan: block => active.size + methods.size === 0 ? null : findDirect(block) ?? findPart(block),
 
+        /** Los que no han terminado y no guarda ninguna variable. */
+        findLoose: held => [...active, ...methods].filter(({ pointer }) => !held.has(pointer)),
+
         /** @returns {Loan} todavía sin `pointer` */
         begin(pointer, isMutable, place) {
             const { block } = pointer;
