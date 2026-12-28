@@ -534,7 +534,7 @@ CasosOrdenar()
 ## Biblioteca de memoria
 
 Requiere `incluir "clrs.lib.mem"`. Úsala sólo si se pide gestionar memoria: las
-variables y los arreglos normales no la necesitan. Existen exactamente estas 22
+variables y los arreglos normales no la necesitan. Existen exactamente estas 27
 funciones:
 
 - Bloques: `Reservar(tipo, cantidad)`, `ReservarEnCero(tipo, cantidad)`,
@@ -550,6 +550,9 @@ funciones:
   `Clonar(bloque)`.
 - Préstamos: `Prestar(bloque)`, `PrestarMutable(bloque)`,
   `FinalizarPrestamo(prestamo)`.
+- Propiedad compartida: `ReservarCompartido(tipo, cantidad)`,
+  `Compartir(bloque)`, `ContarReferencias(bloque)`,
+  `ReferenciaDebil(bloque)`, `EstaVigente(referencia)`.
 - Consultas: `Tamano(algo)`, `Alineacion(tipo)`,
   `Desplazamiento(Nodo.campo)`, `MemoriaEnUso()`, `PicoMemoria()`.
 
@@ -596,6 +599,16 @@ propiedad o memoria que se libere sola:
 - Para recorrer una lista sin perderla: `actual = Prestar(actual.siguiente)`.
 - No guardes un préstamo en un campo ni en un arreglo, ni devuelvas uno de una
   variable de la propia función.
+
+Un bloque de `ReservarCompartido` puede tener varios dueños. Úsalo sólo si de
+verdad los necesita, como un nodo al que llegan dos listas:
+
+- Cada dueño nuevo se crea con `Compartir(a)`: tampoco se escribe `b = a`.
+- Si dos bloques se señalan, uno de los dos sentidos es una referencia débil:
+  `padre.hijo = Compartir(hijo)` y `hijo.padre = ReferenciaDebil(padre)`. Si no,
+  nunca se liberan.
+- Una referencia débil se usa como un puntero y se copia con `=`. Antes de
+  usarla, comprueba `EstaVigente(d)` si el bloque puede haber terminado.
 
 ```clrs
 incluir "clrs.lib.mem"

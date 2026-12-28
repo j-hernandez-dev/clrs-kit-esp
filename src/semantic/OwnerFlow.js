@@ -18,6 +18,8 @@ const POSITIONS = Symbol("posiciones");
 export class OwnerFlow {
     /** Símbolos, nombres de campos, `POSITIONS` y, por su declaración, las funciones que devuelven un bloque. */
     #owners = new Set();
+    /** Una referencia débil no es dueña, pero de ella puede salir otro dueño o un préstamo. */
+    #hasWeakReferences = false;
     /** Las variables que alguna vez se transfieren, o cuyo préstamo se termina antes de tiempo. */
     #transferred = new Set();
     /** La declaración de cada función, por su símbolo. */
@@ -32,7 +34,10 @@ export class OwnerFlow {
     constructor(ast, model) {
         this.model = model;
 
-        if (model.usedFunctions(LibraryModule.MEMORY).has(M.RESERVE_OWNED)) {
+        const used = model.usedFunctions(LibraryModule.MEMORY);
+
+        this.#hasWeakReferences = used.has(M.WEAKEN);
+        if (used.has(M.RESERVE_OWNED) || used.has(M.RESERVE_SHARED)) {
             this.#solve(this.#collect(ast));
         }
     }
@@ -128,11 +133,14 @@ export class OwnerFlow {
 
         switch (call.identifier.name) {
             case M.RESERVE_OWNED:
+            case M.RESERVE_SHARED:
                 return true;
-            case M.TRANSFER:
+            case M.SHARE:
             case M.CLONE:
             case M.LEND:
             case M.LEND_MUTABLE:
+                return this.#hasWeakReferences || this.mayOwn(call.arguments[0]);
+            case M.TRANSFER:
             case M.RESIZE:
                 return this.mayOwn(call.arguments[0]);
             default:

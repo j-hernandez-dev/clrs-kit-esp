@@ -2394,7 +2394,7 @@ Bytes en uso: 0
 | `Clonar(bloque)` | Crea otro bloque igual, también con todo lo que posee. | `clone` |
 
 * El bloque se libera al terminar el bloque de código donde se creó su variable, aunque sea con `retornar` o con un error. También cuando la variable o el campo recibe otro valor, o antes, con `Liberar`.
-* Con `b = a` o `Guardar(a)` el bloque tendría dos dueños, así que es un error. Se elige entre `Transferir(a)`, `Clonar(a)` y [prestarlo](#memoria-prestamos).
+* Con `b = a` o `Guardar(a)` el bloque tendría dos dueños, así que es un error. Se elige entre `Transferir(a)`, `Clonar(a)` y [prestarlo](#memoria-prestamos). Si hacen falta varios dueños, está la [propiedad compartida](#memoria-compartida).
 * `retornar a` entrega el bloque a quien llamó, sin escribir `Transferir`.
 * Un bloque libera con él todo lo que posee. En el ejemplo, cada nodo es dueño del siguiente: soltar el primero libera la lista entera.
 * Lo que devuelve una función y nadie guarda se libera al terminar la instrucción.
@@ -2459,6 +2459,62 @@ Principal()
 * Un préstamo sólo se guarda en una variable, no en un campo ni en un arreglo.
 * `q = p` crea otro préstamo de lectura. Uno de escritura no se copia: `PrestarMutable(p)` lo presta a su vez, y mientras tanto `p` espera.
 
+<a id="memoria-compartida"></a>
+
+## **Propiedad compartida**
+
+Un bloque **compartido** puede tener varios dueños, y se libera con el último. Una **referencia débil** apunta a él sin ser su dueña. Juntos permiten que dos bloques se señalen, como un padre y su hijo:
+
+```clrs-es
+incluir "clrs.lib.mem"
+
+Persona
+    edad: Entero32
+    padre: Puntero
+    hijo: Puntero
+
+NuevaPersona(edad)
+    p = ReservarCompartido(Persona)
+    p.edad = edad
+    p.padre = NULO
+    p.hijo = NULO
+    retornar p
+
+Principal()
+    padre = NuevaPersona(50)
+    hijo = NuevaPersona(20)
+    padre.hijo = Compartir(hijo)
+    hijo.padre = ReferenciaDebil(padre)
+    escribir hijo.padre.edad, padre.hijo.edad
+    escribir "Dueños del hijo:", ContarReferencias(hijo)
+    padre = NULO
+    escribir "Dueños del hijo:", ContarReferencias(hijo)
+    escribir "¿Existe su padre?", EstaVigente(hijo.padre)
+```
+
+```text
+50 20
+Dueños del hijo: 2
+Dueños del hijo: 1
+¿Existe su padre? FALSO
+```
+
+| Función | Descripción | En Rust |
+| ------- | ----------- | ------- |
+| `ReservarCompartido(tipo, cantidad)` | Reserva un bloque que puede tener varios dueños. Si no hay memoria, el programa se detiene. | `Rc` con `RefCell` |
+| `Compartir(bloque)` | Añade un dueño. | `Rc::clone` |
+| `ContarReferencias(bloque)` | Cuántos dueños tiene. Las referencias débiles no cuentan. | `Rc::strong_count` |
+| `ReferenciaDebil(bloque)` | Apunta al bloque sin ser su dueña. | `Weak` |
+| `EstaVigente(referencia)` | `VERDAD` si el bloque de una referencia débil todavía existe. | `upgrade` |
+
+* Un dueño termina con su variable, cuando ella recibe otro valor o con `Liberar`, igual que el de un bloque con un solo dueño. También se guarda en los mismos sitios.
+* Todos los dueños pueden leer y cambiar el bloque.
+* `b = a` sigue siendo un error, para que cada dueño nuevo se vea: se elige entre `Compartir(a)`, `Transferir(a)` y `Prestar(a)`.
+* Cada bloque compartido lleva sus propios préstamos. Prestar un nodo no impide cambiar el siguiente si es compartido, porque puede tener otros dueños.
+* Una referencia débil se usa como un puntero, se copia con `=` y se guarda en cualquier sitio. Usarla cuando el bloque ya no existe es un error, y `EstaVigente` lo dice antes. `Compartir` también la acepta, y da otro dueño.
+* Dos bloques que se poseen entre sí nunca se quedan sin dueños, y no se liberan. El programa lo avisa al terminar. En el ejemplo no ocurre porque el hijo no es dueño de su padre.
+* `Clonar` crea otro bloque con un solo dueño, y añade uno a los compartidos que contiene. `Redimensionar` no los admite.
+
 ## **Errores de memoria**
 
 En C, estos errores pueden parecer que funcionan o hacer fallar el programa en otro sitio. Aquí se detienen donde ocurren:
@@ -2472,6 +2528,7 @@ En C, estos errores pueden parecer que funcionan o hacer fallar el programa en o
 * **Usar `*` con algo que no es un puntero**, o medir y ordenar punteros de bloques distintos.
 * **Dejar un bloque con dos dueños**, o usar una variable que ya transfirió el suyo.
 * **Cambiar un bloque mientras está prestado**, o que su dueño termine antes que el préstamo.
+* **Usar una referencia débil** a un bloque que ya no existe.
 
 ```text
 «datos» apunta a un bloque que se liberó en la línea 7. Se había reservado en la línea 4.

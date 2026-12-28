@@ -219,6 +219,11 @@ export function createMemoryRuntime({
         [names.RESERVE_ZEROED]: reserveWith(names.RESERVE_ZEROED, { isZeroed: true }),
         [names.RESERVE_OWNED]: reserveWith(names.RESERVE_OWNED, { isOwned: true }),
         [names.CLONE]: (place, [pointer]) => memory.clone(pointer, place),
+        [names.RESERVE_SHARED]: reserveWith(names.RESERVE_SHARED, { isShared: true }),
+        [names.SHARE]: (_place, [pointer]) => pointer == null ? null : memory.share(pointer),
+        [names.WEAKEN]: (_place, [pointer]) => pointer == null ? null : memory.weaken(pointer),
+        [names.COUNT_OWNERS]: (_place, [pointer]) => memory.countOwners(pointer),
+        [names.IS_ALIVE]: (_place, [pointer]) => memory.isAlive(pointer),
         [names.LEND]: (place, [pointer]) => memory.lend(pointer, false, place),
         [names.LEND_MUTABLE]: (place, [pointer]) => memory.lend(pointer, true, place),
         [names.END_LOAN]: (place, [pointer]) => {
@@ -276,16 +281,25 @@ export function createMemoryRuntime({
     const count = (amount, one, many) => amount === 1 ? `1 ${one}` : `${amount} ${many}`;
 
     /**
-     * El aviso al terminar, o null si no queda nada. Agrupa lo que se reservó en la misma línea.
-     * Lo que tienen las variables del programa se libera antes.
+     * El aviso al terminar, o null si no queda nada. Lo que tienen las variables del programa se
+     * libera antes. Los bloques compartidos que se poseen entre sí van aparte, porque su solución
+     * es otra.
      */
     function describeUnreleased() {
         owners.globalOwners.abandon();
 
-        const blocks = memory.blocks();
+        const cycles = memory.findCycles();
+        const notices = [
+            [memory.blocks().filter(block => !cycles.has(block)), "", `«${names.RELEASE}» libera un bloque cuando ya no se necesita.`],
+            [[...cycles], " en un ciclo", `${cycles.size === 1 ? "Un bloque compartido se posee a sí mismo" : "Son bloques compartidos que se poseen entre sí"}, ` +
+                `y nunca se queda${cycles.size === 1 ? "" : "n"} sin dueños. «${names.WEAKEN}» apunta a un bloque sin ser su dueño.`]
+        ].filter(([blocks]) => blocks.length > 0).map(notice => describeBlocks(...notice));
 
-        if (blocks.length === 0) { return null; }
+        return notices.length === 0 ? null : notices.join("\n\n");
+    }
 
+    /** Agrupa los bloques que se reservaron en la misma línea. */
+    function describeBlocks(blocks, reason, advice) {
         const places = new Map();
 
         for (const { place, count: elements, type } of blocks) {
@@ -306,10 +320,10 @@ export function createMemoryRuntime({
         });
 
         return [
-            `⚠ Quedó memoria sin liberar: ${describe({ blocks: blocks.length, bytes: memory.measure().inUse })}.`,
+            `⚠ Quedó memoria sin liberar${reason}: ${describe({ blocks: blocks.length, bytes: groups.reduce((bytes, group) => bytes + group.bytes, 0) })}.`,
             ...lines,
             ...(groups.length > MAXIMUM_PLACES ? [`  Y en ${count(groups.length - MAXIMUM_PLACES, "línea más", "líneas más")}.`] : []),
-            `  «${names.RELEASE}» libera un bloque cuando ya no se necesita.`
+            `  ${advice}`
         ].join("\n");
     }
 

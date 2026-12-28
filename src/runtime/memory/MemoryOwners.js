@@ -136,6 +136,10 @@ export function createMemoryOwners({ names, values, memory }) {
         if (Array.isArray(target)) { return outsideArray(value); }
         if (memory.isManual(target)) { memory.rejectManualHolder(); }
         memory.requireTarget(value, name);
+        if (!isBorrowed(value) && memory.isShared(value)) {
+            return values.fail(`«${name}» es dueño de un bloque compartido, y así no se copia. «${names.SHARE}(${name})» añade otro dueño` +
+                `${target === undefined ? `, «${names.LEND}(${name})» deja usarlo` : ""} y «${names.TRANSFER}(${name})» pasa el suyo.`);
+        }
         if (!isLoan(value)) {
             return values.fail(`«${name}» tiene la propiedad de su bloque, y un bloque sólo tiene un dueño. ` +
                 `«${names.TRANSFER}(${name})» pasa la propiedad${target === undefined ? `, «${names.LEND}(${name})» deja usarlo` : ""} ` +

@@ -1,10 +1,11 @@
 import { pick } from "./RandomPrograms.js";
 
 /**
- * Programas al azar con bloques que tienen un dueño y se prestan, y lo que deben escribir.
+ * Programas al azar con bloques que tienen uno o varios dueños y se prestan, y lo que deben escribir.
  *
- * El modelo no libera nada: un bloque existe mientras se llega a él desde alguna variable, como
- * en JavaScript. Si el programa libera de más o de menos, `MemoriaEnUso` no coincide. Los
+ * El modelo no libera nada: cada vez que hace falta, busca qué bloques tienen algún dueño, sea una
+ * variable u otro bloque que también exista. Así, los que se poseen entre sí no desaparecen nunca.
+ * Si el programa libera de más o de menos, `MemoriaEnUso` no coincide. Los
  * préstamos son una lista, y cada acceso la recorre entera buscando uno que lo impida.
  *
  * Cada instrucción se prueba antes en una copia del estado, para que casi todas sean correctas.
@@ -20,14 +21,15 @@ const FAILURES = [
     ["moved", /ya no tiene su bloque: se transfirió/u],
     ["released", /ya se liberó|bloque que se liberó/u],
     ["cycle", /dentro de sí mismo/u],
-    ["choose", /sólo tiene un dueño/u],
+    ["choose", /sólo tiene un dueño|así no se copia/u],
+    ["left", /dejó de ser dueño|no es suya/u],
     ["ended", /es un préstamo que terminó/u],
     ["outlived", /no puede durar más que el dueño/u],
     ["readonly", /de lectura, que no permite cambiar/u],
     ["lent", /Mientras dure ese préstamo/u],
     ["exclusive", /préstamo de escritura, y sólo puede haber uno/u],
     ["stored", /Un préstamo sólo se guarda en una variable/u],
-    ["notOwner", /necesita el dueño del bloque|sólo el dueño del bloque puede/u],
+    ["notOwner", /necesita (?:el|un) dueño del bloque|sólo el dueño del bloque puede|débil, que no tiene la propiedad/u],
     ["notLoan", /necesita la variable que guarda el préstamo/u],
     ["null", /vale NULO|recibió NULO/u]
 ];
@@ -50,34 +52,70 @@ export const describeFailure = message => FAILURES.find(([, pattern]) => pattern
 
 /**
  * Las variables de cada bloque de código abierto. `pending`: lo que ya se evaluó y nadie guarda
- * todavía. `loose`: lo que dio una llamada y sólo se usa en esa instrucción. `loans`: los
+ * todavía. `loose`: lo que dio una llamada y sólo se usa en esa instrucción. `ending`: lo que está
+ * terminando a la vez. `blocks`: los que existían al empezar la instrucción. `loans`: los
  * préstamos que no han terminado.
+ *
+ * Una variable guarda un bloque, si es su único dueño, o uno de estos: `loan`, un préstamo;
+ * `share`, uno de los dueños de un bloque compartido; `weak`, una referencia débil.
  */
-const createState = () => ({ globals: {}, frames: [], pending: [], loose: [], lost: [], loans: [], output: [] });
+const createState = () => ({ globals: {}, frames: [], pending: [], loose: [], ending: [], lost: [], blocks: [], loans: [], output: [] });
 
 /** `transfers`: cuántas variables lo han transferido. El puntero de cada una deja de servir. */
-const createBlock = (kind, key, slots) => ({ kind, key, slots, isReleased: false, transfers: 0 });
-const sizeOf = ({ kind, slots }) => kind === "node" ? 24 : slots.length * 8;
+function createBlock(state, kind, key, slots, isShared = false) {
+    const block = { kind, key, slots, isShared, isReleased: false, transfers: 0 };
 
-/** Un bloque y todo lo que posee, sin lo que ya se liberó. */
-function* ownedBy(block) {
-    if (block === null || isLoan(block) || block.isReleased) { return; }
-    yield block;
-    for (const inner of block.slots) { yield* ownedBy(inner); }
+    state.blocks.push(block);
+
+    return isShared ? createShare(block) : block;
 }
 
-/** Los bloques que existen. */
-function findBlocks({ globals, frames, pending, loose, lost }) {
-    const variables = [globals, ...frames.flat()].flatMap(scope => Object.values(scope).map(({ value }) => value));
+const createShare = block => ({ kind: "share", block, isEnded: false, transfers: 0 });
+const sizeOf = ({ kind, slots }) => kind === "node" ? 24 : slots.length * 8;
 
-    return new Set([...variables, ...pending, ...loose, ...lost].flatMap(root => [...ownedBy(root)]));
+const isLoan = value => value?.kind === "loan";
+const isShare = value => value?.kind === "share";
+const isWeak = value => value?.kind === "weak";
+/** Un bloque guardado por su único dueño. */
+const isSole = value => value !== null && !isLoan(value) && !isShare(value) && !isWeak(value);
+const blockOf = value => value === null || isSole(value) ? value : value.block;
+
+/** Un bloque y lo que posee él solo, sin lo que ya se liberó. */
+function* ownedBy(value) {
+    if (!isSole(value) || value.isReleased) { return; }
+    yield value;
+    for (const inner of value.slots) { yield* ownedBy(inner); }
+}
+
+const ownedByAny = value => [...ownedBy(value)];
+
+/** Lo que tienen las variables y lo que está de paso. */
+const rootsOf = ({ globals, frames, pending, loose, ending, lost }) =>
+    [...[globals, ...frames.flat()].flatMap(scope => Object.values(scope).map(({ value }) => value)), ...pending, ...loose, ...ending, ...lost];
+
+/** Los bloques que existen: se descarta una y otra vez el que no tiene ningún dueño. */
+function findBlocks(state) {
+    const roots = rootsOf(state);
+    let found = state.blocks.filter(({ isReleased }) => !isReleased);
+
+    for (let size = -1; size !== found.length;) {
+        const owned = new Set([...roots, ...found.flatMap(({ slots }) => slots)]
+            .filter(value => isSole(value) || (isShare(value) && !value.isEnded)).map(blockOf));
+
+        size = found.length;
+        found = found.filter(block => owned.has(block));
+    }
+
+    return new Set(found);
 }
 
 const bytesInUse = state => [...findBlocks(state)].reduce((bytes, block) => bytes + sizeOf(block), 0);
 
-const findVariable = ({ globals, frames }, name) => (frames.at(-1)?.findLast(scope => name in scope) ?? globals)[name];
+/** Los dueños de un bloque compartido. */
+const sharesOf = (state, block) => [...rootsOf(state), ...[...findBlocks(state)].flatMap(({ slots }) => slots)]
+    .filter(value => isShare(value) && !value.isEnded && value.block === block);
 
-const isLoan = value => value?.kind === "loan";
+const findVariable = ({ globals, frames }, name) => (frames.at(-1)?.findLast(scope => name in scope) ?? globals)[name];
 const isEnded = (state, loan) => !state.loans.includes(loan);
 
 /** De qué préstamos salió uno, él incluido. */
@@ -91,7 +129,7 @@ function originsOf(loan) {
 
 /** Los préstamos activos que no son con los que se llega a un bloque. */
 const othersThan = (state, loan) => state.loans.filter(item => !originsOf(loan).includes(item));
-const isPartOf = (block, container) => [...ownedBy(container)].includes(block);
+const isPartOf = (block, container) => block === container || ownedByAny(container).includes(block);
 
 /** Comprueba que se pueda leer, o cambiar, un bloque al que se llega con un préstamo, o como dueño si es null. */
 function requireAccess(state, block, loan, isWrite) {
@@ -99,36 +137,64 @@ function requireAccess(state, block, loan, isWrite) {
     if (othersThan(state, loan).some(other => isWrite ? isPartOf(block, other.block) : other.isMutable && other.block === block)) { fail("lent"); }
 }
 
-/** Un bloque sólo termina o cambia de dueño si no hay nada prestado de él ni de lo que posee. */
+/** Un bloque con un solo dueño no cambia de manos si hay algo prestado de él o de lo que posee. */
 const isLent = (state, block) => state.loans.some(loan => isPartOf(loan.block, block));
 
-/** El bloque al que llega un valor, y con qué préstamo. */
-function follow(state, value) {
+/** Si con un cambio dejaría de existir algo prestado. `change` lo hace y devuelve cómo deshacerlo. */
+function losesLent(state, change) {
+    const before = findBlocks(state);
+    const undo = change();
+    const after = findBlocks(state);
+
+    undo();
+
+    return state.loans.some(({ block }) => before.has(block) && !after.has(block));
+}
+
+/** El bloque al que se llega con un valor, que tiene que existir. */
+function enter(state, value) {
+    if (isShare(value) && !sharesOf(state, value.block).includes(value)) { fail("left"); }
+    if (!findBlocks(state).has(blockOf(value))) { fail("released"); }
+
+    return blockOf(value);
+}
+
+/** Lo que hay en un sitio y con qué préstamo se llega. Detrás de cada paso tiene que haber un bloque de esa clase. */
+function reach(state, { name, path }) {
+    const { value, isMoved } = findVariable(state, name);
+
+    if (isMoved) { fail("moved"); }
     if (isLoan(value) && isEnded(state, value)) { fail("ended"); }
 
-    return isLoan(value) ? { block: value.block, loan: value } : { block: value, loan: null };
+    return path.reduce((found, step) => walk(state, found, step), { value, loan: isLoan(value) ? value : null });
 }
 
-/** Lo que hay en un sitio. Detrás de cada paso tiene que haber un bloque de esa clase que se pueda leer. */
-function reach(state, { name, path }) {
-    const variable = findVariable(state, name);
+function walk(state, { value, loan }, step) {
+    const block = requireBlock(state, value, step);
 
-    if (variable.isMoved) { fail("moved"); }
-
-    return path.reduce((found, step) => walk(state, found, step), follow(state, variable.value));
-}
-
-function walk(state, { block, loan }, step) {
-    requireBlock(block, step);
     requireAccess(state, block, loan, false);
 
-    return { block: block.slots[step.slot], loan };
+    const inner = block.slots[step.slot];
+
+    // Un bloque compartido no depende del préstamo del que lo contiene.
+    return { value: inner, loan: isSole(inner) ? loan : null };
 }
 
-const read = (state, place) => reach(state, place).block;
+function requireBlock(state, value, { kind, slot }) {
+    if (value === null) { fail("null"); }
 
-function lend(state, { block, loan }, isMutable) {
-    if (block.isReleased) { fail("released"); }
+    const block = enter(state, value);
+
+    if (block.kind !== kind || slot >= block.slots.length) { fail("kind"); }
+
+    return block;
+}
+
+const read = (state, place) => reach(state, place).value;
+
+function lend(state, { value, loan }, isMutable) {
+    const block = enter(state, value);
+
     requireAccess(state, block, loan, isMutable);
     if (othersThan(state, loan).some(other => (isMutable || other.isMutable) && isPartOf(other.block, block))) { fail("lent"); }
 
@@ -141,18 +207,24 @@ function lend(state, { block, loan }, isMutable) {
 
 const endLoan = (state, loan) => { state.loans = state.loans.filter(item => item !== loan); };
 
-/** Terminan varios valores a la vez: primero los préstamos. */
+/** Terminan varios valores a la vez: primero los préstamos, y después los dueños, uno a uno. */
 function finish(state, values) {
+    const owners = values.filter(value => isSole(value) || isShare(value));
+    let isLost = false;
+
     values.filter(isLoan).forEach(loan => endLoan(state, loan));
-    if (values.some(value => value !== null && !isLoan(value) && !value.isReleased && isLent(state, value))) { fail("outlived"); }
-}
+    state.ending.push(...owners);
+    for (const owner of owners) {
+        const before = findBlocks(state);
 
-function requireBlock(block, { kind, slot }) {
-    if (block === null) { fail("null"); }
-    if (block.isReleased) { fail("released"); }
-    if (block.kind !== kind || slot >= block.slots.length) { fail("kind"); }
+        state.ending.splice(state.ending.indexOf(owner), 1);
+        if (isShare(owner)) { owner.isEnded = true; }
 
-    return block;
+        const after = findBlocks(state);
+
+        isLost ||= state.loans.some(({ block }) => before.has(block) && !after.has(block));
+    }
+    if (isLost) { fail("outlived"); }
 }
 
 // Expresiones ----------------------------------------------------------------------------------------
@@ -164,36 +236,40 @@ const nothing = { text: "NULO", run: () => null };
 /** Lo mismo, sin que el editor sepa que nunca hay nada. */
 const maybeNothing = { ...nothing, text: "Transferir(vacio)" };
 
+const CREATORS = { node: ["Nuevo", "NuevoCompartido"], pair: ["Par", "ParCompartido"] };
+
 /** `kind`: la función del programa que crea un bloque de esa clase, ya sin nada dentro. */
-const create = (kind, key) => ({
-    text: kind === "node" ? `Nuevo(${key})` : "Par()",
-    run: () => createBlock(kind, key, [null, null])
+const create = (kind, key, isShared = false) => ({
+    text: `${CREATORS[kind][Number(isShared)]}(${kind === "node" ? key : ""})`,
+    run: state => createBlock(state, kind, key, [null, null], isShared)
 });
 
 const transfer = place => ({
     text: `Transferir(${textOf(place)})`,
     run(state) {
-        const isVariable = place.path.length === 0;
+        const variable = place.path.length === 0 ? findVariable(state, place.name) : null;
+        const { slot } = place.path.at(-1) ?? {};
+        let parent = null;
 
-        if (isVariable && isLoan(findVariable(state, place.name).value)) { fail("notOwner"); }
+        if (variable === null) {
+            const found = reach(state, parentOf(place));
 
-        const parent = isVariable ? null : reach(state, parentOf(place));
-
-        if (parent !== null) {
-            requireBlock(parent.block, place.path.at(-1));
-            requireAccess(state, parent.block, parent.loan, true);
+            parent = requireBlock(state, found.value, place.path.at(-1));
+            requireAccess(state, parent, found.loan, true);
         }
 
-        const value = isVariable ? read(state, place) : parent.block.slots[place.path.at(-1).slot];
+        const value = parent === null ? variable.value : parent.slots[slot];
 
+        if (isLoan(value) || isWeak(value)) { fail("notOwner"); }
+        if (variable?.isMoved) { fail("moved"); }
         if (value === null) { return null; }
-        if (value.isReleased) { fail("released"); }
-        if (isLent(state, value)) { fail("lent"); }
-        if (isVariable) {
-            Object.assign(findVariable(state, place.name), { value: null, isMoved: true });
+        enter(state, value);
+        if (isSole(value) && isLent(state, value)) { fail("lent"); }
+        if (parent === null) {
+            Object.assign(variable, { value: null, isMoved: true });
             value.transfers += 1;
         } else {
-            parent.block.slots[place.path.at(-1).slot] = null;
+            parent.slots[slot] = null;
         }
 
         return value;
@@ -205,44 +281,63 @@ const borrow = (place, isMutable) => ({
     run(state) {
         const found = reach(state, place);
 
-        return found.block === null ? null : lend(state, found, isMutable);
+        return found.value === null ? null : lend(state, found, isMutable);
+    }
+});
+
+/** `Compartir` o `ReferenciaDebil`: vale desde un dueño, un préstamo u otra referencia débil. */
+const pointAgain = (place, isOwner) => ({
+    text: `${isOwner ? "Compartir" : "ReferenciaDebil"}(${textOf(place)})`,
+    run(state) {
+        const value = read(state, place);
+
+        if (value === null) { return null; }
+
+        const block = enter(state, value);
+
+        if (!block.isShared) { fail("kind"); }
+
+        return isOwner ? createShare(block) : { kind: "weak", block };
     }
 });
 
 const clone = place => ({
     text: `Clonar(${textOf(place)})`,
     run(state) {
-        const copy = block => {
-            if (block === null) { return null; }
-            if (block.isReleased) { fail("released"); }
+        // De lo compartido se añade un dueño; de lo demás se hace otro.
+        const copy = value => {
+            if (value === null || isWeak(value)) { return value; }
 
-            return createBlock(block.kind, block.key, block.slots.map(copy));
+            const block = enter(state, value);
+
+            return isShare(value) ? createShare(block) : duplicate(block);
         };
-
+        const duplicate = ({ kind, key, slots, isShared }) => createBlock(state, kind, key, slots.map(copy), isShared);
         const found = reach(state, place);
 
+        if (found.value === null) { return null; }
         // Leerlo todo es como pedirlo prestado un momento.
-        if (found.block !== null) { endLoan(state, lend(state, found, false)); }
+        endLoan(state, lend(state, found, false));
 
-        return copy(found.block);
+        return duplicate(blockOf(found.value));
     }
 });
 
-/** Un sitio sin más: sólo vale si no hay nada o es un préstamo, porque un bloque no se copia así. */
+/** Un sitio sin más. Un dueño no se copia así; un préstamo, a veces, y una referencia débil, siempre. */
 const copyOf = place => ({
     place,
     text: textOf(place),
     run(state, { isArgument = false, isStored = false } = {}) {
-        const { block, loan } = reach(state, place);
+        const { value, loan } = reach(state, place);
 
-        if (block === null) { return null; }
-        if (block.isReleased) { fail("released"); }
-        if (loan === null || place.path.length > 0) { fail("choose"); }
+        if (value === null || isWeak(value)) { return value; }
+        enter(state, value);
+        if (!isLoan(value)) { fail("choose"); }
         if (isStored) { fail("stored"); }
         // Una función recibe también uno de escritura, prestado a su vez.
         if (loan.isMutable && !isArgument) { fail("exclusive"); }
 
-        return lend(state, { block, loan }, loan.isMutable);
+        return lend(state, { value, loan }, loan.isMutable);
     }
 });
 
@@ -281,8 +376,15 @@ function runAll(statements, state) {
     for (const statement of statements) {
         const result = statement.run(state);
 
+        // Lo que se devuelve no es de nadie todavía.
+        if (result !== undefined) { state.pending.push(result.value); }
         finish(state, state.loose.splice(0));
-        if (result !== undefined) { return result; }
+        state.blocks = [...findBlocks(state)];
+        if (result !== undefined) {
+            state.pending.pop();
+
+            return result;
+        }
     }
 
     return undefined;
@@ -302,6 +404,7 @@ const assign = (name, value) => ({
         const previous = scope[name]?.value ?? null;
 
         // El préstamo anterior termina, pero el dueño anterior no puede hacerlo si está prestado.
+        scope[name] = { value: null, isMoved: false };
         if (!isLoan(previous)) { finish(state, [previous]); }
         scope[name] = { value: state.pending.pop(), isMoved: false };
         if (isLoan(previous)) { finish(state, [previous]); }
@@ -317,30 +420,34 @@ const write = (place, value) => ({
         // filas de `a.uno[0][1]` las recorre después.
         const start = last.kind === "pair" ? path.findLastIndex(({ kind }) => kind !== "pair") + 1 : path.length - 1;
         const early = start === 0 ? null : reach(state, { name, path: path.slice(0, start) });
-        const transfers = early?.block?.transfers;
+        const pointer = isShare(early?.value) ? early.value : blockOf(early?.value ?? null);
+        const transfers = pointer?.transfers;
 
         state.pending.push(value.run(state, { isStored: true }));
 
         let found = early ?? reach(state, { name, path: [] });
 
-        if (early !== null && early.block !== null) {
+        if (early !== null && early.value !== null) {
             if (early.loan !== null && isEnded(state, early.loan)) { fail("ended"); }
-            if (early.loan === null && early.block.transfers !== transfers) { fail("moved"); }
-            if (!findBlocks(state).has(early.block)) { fail("released"); }
+            if (early.loan === null && !isWeak(early.value) && pointer.transfers !== transfers) { fail("moved"); }
         }
         for (const step of path.slice(start, -1)) { found = walk(state, found, step); }
 
-        const { block, loan } = found;
+        const block = requireBlock(state, found.value, last);
         const stored = state.pending.at(-1);
 
-        requireBlock(block, last);
-        requireAccess(state, block, loan, true);
+        requireAccess(state, block, found.loan, true);
+        if (isLoan(stored)) { fail("stored"); }
 
         const previous = block.slots[last.slot];
 
-        if (isLoan(stored)) { fail("stored"); }
-        if (previous !== null && !previous.isReleased && isLent(state, previous)) { fail("lent"); }
-        if ([...ownedBy(stored)].includes(block)) { fail("cycle"); }
+        if (losesLent(state, () => {
+            block.slots[last.slot] = null;
+
+            return () => { block.slots[last.slot] = previous; };
+        })) { fail("lent"); }
+        if (ownedByAny(stored).includes(block)) { fail("cycle"); }
+        if (isShare(previous)) { previous.isEnded = true; }
         block.slots[last.slot] = state.pending.pop();
     }
 });
@@ -349,44 +456,64 @@ const write = (place, value) => ({
 const shrink = place => ({
     lines: [`${textOf(place)} = Redimensionar(${textOf(place)}, 1)`],
     run(state) {
-        const block = requireOwner(state, place);
+        const block = blockOf(requireOwner(state, place));
 
-        requireBlock(block, STEPS[2]);
+        if (block?.isShared) { fail("kind"); }
+        requireBlock(state, block, STEPS[2]);
         if (place.path.length > 0) {
             const parent = reach(state, parentOf(place));
 
-            requireAccess(state, parent.block, parent.loan, true);
+            requireAccess(state, blockOf(parent.value), parent.loan, true);
         }
         block.slots.length = 1;
     }
 });
 
-/** Lo que una función va a terminar: sólo con su dueño, y sin nada prestado de él. */
+/** Libera un bloque, o termina uno de sus dueños. Devuelve cómo deshacerlo. */
+function end(value) {
+    const parts = isShare(value) ? [value] : ownedByAny(value);
+    const key = isShare(value) ? "isEnded" : "isReleased";
+
+    for (const part of parts) { part[key] = true; }
+
+    return () => { for (const part of parts) { part[key] = false; } };
+}
+
+/** Lo que una función va a terminar: sólo un dueño, y sin que se pierda nada prestado. */
 function requireOwner(state, place) {
-    const { block, loan } = reach(state, place);
+    const { value, loan } = reach(state, place);
 
-    if (block === null) { return null; }
-    if (block.isReleased) { fail("released"); }
-    if (loan !== null) { fail("notOwner"); }
-    requireAccess(state, block, null, true);
-    if (isLent(state, block)) { fail("lent"); }
+    if (value === null) { return null; }
 
-    return block;
+    const block = enter(state, value);
+
+    if (loan !== null || isWeak(value)) { fail("notOwner"); }
+    if (isSole(value)) {
+        requireAccess(state, block, null, true);
+        if (isLent(state, block)) { fail("lent"); }
+    } else if (place.path.length > 0) {
+        requireAccess(state, blockOf(read(state, parentOf(place))), null, true);
+    }
+    if (losesLent(state, () => end(value))) { fail("lent"); }
+
+    return value;
 }
 
 const release = place => ({
     lines: [`Liberar(${textOf(place)})`],
     run(state) {
-        for (const block of [...ownedBy(requireOwner(state, place))]) { block.isReleased = true; }
+        const value = requireOwner(state, place);
+
+        if (value !== null) { end(value); }
     }
 });
 
 const endEarly = name => ({
     lines: [`FinalizarPrestamo(${name})`],
     run(state) {
-        const { block, loan } = reach(state, { name, path: [] });
+        const { value, loan } = reach(state, { name, path: [] });
 
-        if (loan !== null) { endLoan(state, loan); } else if (block !== null) { fail("notLoan"); }
+        if (loan !== null) { endLoan(state, loan); } else if (value !== null) { fail("notLoan"); }
     }
 });
 
@@ -419,7 +546,29 @@ const showKey = place => ({
         const found = reach(state, place);
 
         walk(state, found, STEPS[0]);
-        state.output.push(String(found.block.key));
+        state.output.push(String(blockOf(found.value).key));
+    }
+});
+
+const showOwners = place => ({
+    lines: [`escribir ContarReferencias(${textOf(place)})`],
+    run(state) {
+        const value = read(state, place);
+
+        if (value === null) { fail("null"); }
+        if (!isWeak(value)) { enter(state, value); }
+        if (!blockOf(value).isShared) { fail("kind"); }
+        state.output.push(String(findBlocks(state).has(value.block) ? sharesOf(state, value.block).length : 0));
+    }
+});
+
+const showAlive = place => ({
+    lines: [`escribir EstaVigente(${textOf(place)})`],
+    run(state) {
+        const value = read(state, place);
+
+        if (value !== null && !isWeak(value)) { fail("kind"); }
+        state.output.push(value !== null && findBlocks(state).has(value.block) ? "VERDAD" : "FALSO");
     }
 });
 
@@ -466,13 +615,14 @@ const giveBack = (value, globalName) => ({
         if (!isLocal) { return { value: value.run(state) }; }
 
         const variable = findVariable(state, value.place.name);
-        const { block, loan } = reach(state, value.place);
+        const found = reach(state, value.place).value;
 
+        if (found === null || isWeak(found)) { return { value: found }; }
         // Los préstamos de lo que entrega terminan con la función, y no lo impiden.
-        if (block?.isReleased) { fail("released"); }
-        Object.assign(variable, { value: null, isMoved: block !== null });
+        enter(state, found);
+        Object.assign(variable, { value: null, isMoved: true });
 
-        return { value: loan ?? block };
+        return { value: found };
     }
 });
 
@@ -498,6 +648,18 @@ Par()
     RellenarMemoria(x, NULO, 2)
     retornar x
 
+NuevoCompartido(clave)
+    x = ReservarCompartido(Nodo)
+    x.clave = clave
+    x.uno = NULO
+    x.dos = NULO
+    retornar x
+
+ParCompartido()
+    x = ReservarCompartido(Puntero, 2)
+    RellenarMemoria(x, NULO, 2)
+    retornar x
+
 vacio = NULO
 `;
 
@@ -506,7 +668,8 @@ vacio = NULO
  * @param {number} count cuántos casos independientes
  * @returns {{ source: string, output: string[], lost: number }}
  * `output`: lo que escribe, con los errores resumidos por `describeFailure`. `lost`: los bloques
- * que nadie guardaba cuando un error detuvo un caso, que se quedan sin liberar.
+ * que se quedan sin liberar, porque se poseen entre sí o porque nadie los guardaba cuando un error
+ * detuvo un caso.
  */
 export function createOwnershipProgram(random, count) {
     const state = createState();
@@ -526,11 +689,9 @@ export function createOwnershipProgram(random, count) {
         state.output.push(String(bytesInUse(state)));
     }
 
-    return {
-        source: `${text.join("\n")}\n`,
-        output: state.output,
-        lost: new Set(state.lost.flatMap(block => [...ownedBy(block)])).size
-    };
+    state.globals = {};
+
+    return { source: `${text.join("\n")}\n`, output: state.output, lost: findBlocks(state).size };
 }
 
 class CaseGenerator {
@@ -542,7 +703,7 @@ class CaseGenerator {
         this.name = name;
         this.state = state;
         this.globalName = `g${name}`;
-        this.globalValue = this.#chance(0.8) ? create("node", 100) : create("pair");
+        this.globalValue = create(this.#chance(0.8) ? "node" : "pair", 100, this.#chance(0.4));
     }
 
     create() {
@@ -640,9 +801,10 @@ class CaseGenerator {
     #value(context) {
         const kind = this.random();
 
-        if (kind < 0.25) { return create(this.#chance(0.7) ? "node" : "pair", this.#integer(90)); }
-        if (kind < 0.45) { return borrow(this.#place(context), this.#chance(0.4)); }
-        if (kind < 0.62) { return this.#transfer(context); }
+        if (kind < 0.25) { return create(this.#chance(0.7) ? "node" : "pair", this.#integer(90), this.#chance(0.4)); }
+        if (kind < 0.38) { return borrow(this.#place(context), this.#chance(0.4)); }
+        if (kind < 0.52) { return pointAgain(this.#place(context), this.#chance(0.6)); }
+        if (kind < 0.66) { return this.#transfer(context); }
         if (kind < 0.72) { return clone(this.#place(context)); }
         if (kind < 0.78) { return copyOf(this.#place(context)); }
         if (kind < 0.84 || context.functions.length === 0) { return maybeNothing; }
@@ -664,8 +826,9 @@ class CaseGenerator {
         if (kind < 0.55 && context.isMain) { return this.#shrink(context); }
         if (kind < 0.58) { return this.#guarded(context, this.#place(context), release); }
         if (kind < 0.61) { return endEarly(pick(this.random, this.#visible(context))); }
-        if (kind < 0.66) { return this.#guarded(context, this.#place(context), place => show([place])); }
-        if (kind < 0.72) { return this.#guarded(context, this.#place(context), showKey, 1); }
+        if (kind < 0.65) { return this.#guarded(context, this.#place(context), place => show([place])); }
+        if (kind < 0.69) { return this.#guarded(context, this.#place(context), showKey, 1); }
+        if (kind < 0.72 && context.isMain) { return (this.#chance(0.6) ? showOwners : showAlive)(this.#place(context)); }
         if (kind < 0.76) { return useLoose(this.#chance(0.5) ? this.#loose(context) : create("node", 1)); }
         if (kind < 0.8 && context.functions.length > 0) { return callAlone(this.#call(context)); }
         if (kind < 0.86 && !context.isMain) { return this.#inside(context, depth, body => when(this.#place(context), this.#chance(0.5), body), true); }
@@ -679,6 +842,7 @@ class CaseGenerator {
     /** Una llamada: lo demás ya está guardado en algún sitio. */
     #loose(context) {
         if (this.#chance(0.3)) { return borrow(this.#place(context), this.#chance(0.5)); }
+        if (this.#chance(0.2)) { return pointAgain(this.#place(context), true); }
 
         return this.#chance(0.5) ? clone(this.#place(context)) : this.#transfer(context);
     }

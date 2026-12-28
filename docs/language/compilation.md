@@ -202,7 +202,7 @@ try {
 - Cada bloque de código con variables que pueden ser dueñas abre su ámbito. Los nombres son distintos porque un bloque interior puede cambiar una variable de otro que lo contiene. Las variables del nivel principal usan `globalOwners`, que termina con el programa.
 - `b = a` se emite como `set("b", unowned(a, "a"))`: `unowned` detiene el programa si `a` tiene la propiedad de su bloque. Una llamada no lo necesita, porque lo que devuelve no tiene dueño todavía.
 - Lo que da una llamada y no se guarda, como en `Crear().clave`, se anota con `keep` y se libera con `settle` al terminar la instrucción.
-
+- Un bloque compartido se emite igual. Que un dueño termine no siempre lo libera: eso lo decide el gestor, que cuenta cuántos quedan.
 - Un préstamo ocupa una variable igual que un bloque, y termina con ella. `F(p)` se emite como `F(passed(p, "p"))`, que lo presta a su vez.
 - `close` puede detener el programa, si termina un dueño que sigue prestado. Si el bloque de código ya terminaba por un error, `abandon` lo libera todo sin tapar ese error. Para que la ubicación sea la de la función, y no la de quien llamó, una función así vuelve a la ubicación anterior en su propio `finally`, y no en cada `retornar`.
 

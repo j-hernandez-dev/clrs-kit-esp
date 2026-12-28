@@ -2,7 +2,7 @@ import { defineFunction, defineParameter, describeForEditor } from "../FunctionD
 import { MemoryFunctionName as M, MemoryTypeName as T } from "../LibraryNames.js";
 import { StandardLibraryReturnType } from "../StandardLibraryCatalog.js";
 
-const { VOID, NUMBER, POINTER } = StandardLibraryReturnType;
+const { VOID, NUMBER, BOOLEAN, POINTER } = StandardLibraryReturnType;
 
 /** Si el primer argumento de una función debe ser un tipo, o también puede serlo. */
 export const TypeArgument = Object.freeze({ REQUIRED: "required", ACCEPTED: "accepted" });
@@ -12,6 +12,7 @@ const TYPE = defineParameter("tipo", `Qué guarda cada elemento, como \`${T.INTE
 const COUNT = defineParameter("cantidad", "Cuántos elementos, no cuántos bytes. Sin ella, uno.");
 const BLOCK = defineParameter("bloque", "El puntero que devolvió la reserva.");
 const LENT = defineParameter("bloque", "Un bloque con propiedad, algo que posee u otro préstamo.");
+const SHARED = defineParameter("bloque", `Un bloque de \`${M.RESERVE_SHARED}\`, por medio de un dueño, un préstamo o una referencia débil.`);
 const OR_NULL = { returnLabel: "Puntero o NULO" };
 const AMOUNT = defineParameter("cantidad", "Cuántos elementos, no cuántos bytes.");
 const TARGET = defineParameter("destino", "Un puntero al primer elemento que se escribe.");
@@ -131,6 +132,33 @@ export const MEMORY_FUNCTION_DEFINITIONS = Object.freeze({
         M.END_LOAN, [defineParameter("prestamo", "La variable que guarda el préstamo.")], VOID,
         "Termina un préstamo antes que su variable, para que el dueño pueda volver a usar el bloque. Con `NULO` no hace nada. " +
         "En Rust termina solo, después de su último uso."
+    ),
+    ...defineFunction(
+        M.RESERVE_SHARED, [TYPE, COUNT], POINTER,
+        "Reserva un bloque que puede tener varios dueños. Se libera solo cuando desaparece el último, y todos pueden leerlo y " +
+        "cambiarlo. Si no hay memoria, el programa se detiene. En Rust: `Rc` con `RefCell`.\n\n" +
+        `Ejemplo: \`a = ${M.RESERVE_SHARED}(${T.INTEGER_32})\` y después \`b = ${M.SHARE}(a)\`.`,
+        { returnLabel: T.POINTER }
+    ),
+    ...defineFunction(
+        M.SHARE, [SHARED], POINTER,
+        "Añade un dueño a un bloque compartido. Con `NULO` devuelve `NULO`. En Rust: `Rc::clone`.",
+        OR_NULL
+    ),
+    ...defineFunction(
+        M.COUNT_OWNERS, [SHARED], NUMBER,
+        "Cuántos dueños tiene un bloque compartido. Las referencias débiles no cuentan. En Rust: `Rc::strong_count`."
+    ),
+    ...defineFunction(
+        M.WEAKEN, [SHARED], POINTER,
+        "Apunta a un bloque compartido sin ser su dueño, para que dos bloques puedan señalarse sin que ninguno se quede sin " +
+        "liberar. Se usa como un puntero y se copia con `=`. Con `NULO` devuelve `NULO`. En Rust: `Weak`.\n\n" +
+        `Ejemplo: \`hijo.padre = ${M.WEAKEN}(padre)\`.`,
+        OR_NULL
+    ),
+    ...defineFunction(
+        M.IS_ALIVE, [defineParameter("referencia", "Una referencia débil.")], BOOLEAN,
+        "`VERDAD` si el bloque al que apunta una referencia débil todavía existe. Con `NULO` devuelve `FALSO`. En Rust: `upgrade`."
     ),
     ...defineFunction(
         M.IN_USE, [], NUMBER,

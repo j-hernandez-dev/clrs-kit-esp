@@ -6,12 +6,13 @@ import { namesLibrary } from "./LibraryTypeRules.js";
 import { describeKinds, ValueType } from "./ValueTypes.js";
 
 const LOANS = [M.LEND, M.LEND_MUTABLE, M.END_LOAN];
+const SHARING = [M.SHARE, M.COUNT_OWNERS, M.WEAKEN, M.IS_ALIVE];
 /** Lo que nombra un sitio de la memoria. */
 const POSITIONS = [N.ACCESS, N.DEREFERENCE, N.FIELD_ACCESS];
 
 /**
- * Busca los usos de `*`, de `Direccion`, de `Transferir` y de los préstamos que
- * fallarían siempre. Lo demás se comprueba al ejecutar.
+ * Busca los usos de `*`, de `Direccion`, de `Transferir`, de los préstamos y de los
+ * bloques compartidos que fallarían siempre. Lo demás se comprueba al ejecutar.
  *
  * @param {import("./ValueTypes.js").ValueTypes} types
  * @param {{
@@ -43,8 +44,12 @@ export function checkPointers(types, { librariesFrom, report }) {
             const error = explainTransfer(call, types);
 
             if (error !== null) { report(error); }
-        } else if (place !== undefined && LOANS.some(name => namesLibrary(call.identifier, types.getSymbol, name)) && !mayBeBlock(place, types)) {
-            report(SemanticError.valueNotLent(place, describeExpression(place), describeKinds(types.typeOf(place))));
+        } else if (place !== undefined && !mayBeBlock(place, types)) {
+            const isAny = names => names.some(name => namesLibrary(call.identifier, types.getSymbol, name));
+
+            if (isAny(LOANS) || isAny(SHARING)) {
+                report(SemanticError.valueNotLent(place, describeExpression(place), describeKinds(types.typeOf(place)), { isSharing: isAny(SHARING) }));
+            }
         }
     }
 }

@@ -270,10 +270,11 @@ export class SemanticError extends LanguageError {
         );
     }
 
-    /** `Prestar(x)` de algo que nunca es un puntero. */
-    static valueNotLent(node, text, kinds) {
+    /** `Prestar(x)` o `Compartir(x)` de algo que nunca es un puntero. */
+    static valueNotLent(node, text, kinds, { isSharing = false } = {}) {
         return new SemanticError(
-            `«${text}» es ${kinds}, y sólo se prestan los bloques con propiedad.`,
+            `«${text}» es ${kinds}, y sólo ${isSharing ? "se comparten los bloques" : "se prestan los bloques con propiedad"}` +
+            `${isSharing ? ` de «${MemoryFunctionName.RESERVE_SHARED}»` : ""}.`,
             node,
             {
                 code:

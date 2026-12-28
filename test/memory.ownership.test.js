@@ -346,7 +346,7 @@ test("las variables del programa terminan con él, también las de otro archivo"
 });
 
 /** Programas al azar frente a un modelo que no libera nada. `CLRS_MEMORY_SEED` elige otra semilla. */
-test("un bloque existe mientras se llega a él desde alguna variable, también con operaciones al azar", async () => {
+test("un bloque existe mientras tenga algún dueño, también con operaciones al azar", async () => {
     const first = Number(process.env.CLRS_MEMORY_SEED ?? 1);
     const programs = Array.from({ length: 4 }, (_, index) => createOwnershipProgram(createRandom(first + index), 40));
     const results = await Promise.all(programs.map(({ source }) => run(source)));
@@ -355,7 +355,7 @@ test("un bloque existe mientras se llega a él desde alguna variable, también c
         const { output: expected, lost } = programs[index];
 
         assert.deepEqual(output.map(line => line.startsWith("! ") ? `! ${describeFailure(line)}` : line), expected, `semilla ${first + index}`);
-        assert.equal(Number(/sin liberar: (\d+) bloque/u.exec(errors[0])?.[1] ?? 0), lost, `semilla ${first + index}`);
+        assert.equal([...errors.join("\n").matchAll(/sin liberar[^:]*: (\d+) bloque/gu)].reduce((total, [, blocks]) => total + Number(blocks), 0), lost, `semilla ${first + index}`);
     });
 });
 
@@ -458,12 +458,16 @@ test("el editor señala lo que nunca se puede transferir", () => {
 });
 
 test("la complejidad no afirma nada de una función que libera lo que recibe", () => {
-    const { ast } = parseSource(`${HEADER}Consumir(x)\n    escribir 1\nContar(n)\n    para i = 1 hasta n\n        escribir i\n${main("Consumir(Crear(1))", "Contar(5)")}`);
-    const costs = new CostAnalysisVisitor().costAnalysis(ast, { semanticModel: new SemanticAnalyzer().analyze(ast) });
-    const { functions } = complexityReportBuilder.build(costs);
-    const find = name => functions.find(item => item.name === name);
+    const source = `${HEADER}Consumir(x)\n    escribir 1\nContar(n)\n    para i = 1 hasta n\n        escribir i\n${main("Consumir(Crear(1))", "Contar(5)")}`;
 
-    assert.equal(find("Consumir").worst.conclusion.notation, "No determinado");
-    assert.match(find("Consumir").worst.original.text, /lo que se libera solo al terminar una función/u);
-    assert.equal(find("Contar").worst.conclusion.notation, "Θ(n)");
+    for (const text of [source, source.replaceAll("ReservarConPropiedad", "ReservarCompartido")]) {
+        const { ast } = parseSource(text);
+        const costs = new CostAnalysisVisitor().costAnalysis(ast, { semanticModel: new SemanticAnalyzer().analyze(ast) });
+        const { functions } = complexityReportBuilder.build(costs);
+        const find = name => functions.find(item => item.name === name);
+
+        assert.equal(find("Consumir").worst.conclusion.notation, "No determinado");
+        assert.match(find("Consumir").worst.original.text, /lo que se libera solo al terminar una función/u);
+        assert.equal(find("Contar").worst.conclusion.notation, "Θ(n)");
+    }
 });

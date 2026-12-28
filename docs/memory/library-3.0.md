@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** hechos los [bloques 1 a 6](#12-bloques): los programas ya usan bloques, punteros, estructuras, propiedad y préstamos.
+**Estado:** hechos los [bloques 1 a 7](#12-bloques): los programas ya usan bloques, punteros, estructuras, propiedad, también compartida, y préstamos.
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -410,10 +410,39 @@ creado y nadie guardaba no se libera, ni termina lo que se había prestado. El p
 
 - Cada dueño se crea con `Compartir`. El bloque se libera cuando desaparece el último.
 - Todos los dueños pueden leer y escribir, como `Rc` con `RefCell`.
-- Dos nodos que se comparten entre sí nunca llegan a cero. El aviso de fugas lo distingue y propone
-  `ReferenciaDebil`.
-- Una referencia débil se usa como un puntero. Si el bloque ya no existe, es un error; `EstaVigente` lo dice
-  antes. El ejemplo es un árbol donde cada hijo apunta a su padre.
+- **Un dueño más se escribe siempre.** `b = a` y `F(a)` siguen siendo un error, que ofrece `Compartir(a)`, `Transferir(a)`
+  y `Prestar(a)`. Se guarda donde podría estar un dueño único: una variable, o un campo o una posición de un bloque con
+  propiedad.
+- **`Liberar(a)` termina ese dueño**, como `drop`, y el bloque sólo si era el último. `a` deja de servir, aunque el bloque
+  siga existiendo. `Transferir(a)` pasa ese dueño a otro sitio, y no cambia cuántos hay.
+- **Cada bloque compartido lleva sus propios préstamos**, como un `RefCell`. Los del bloque que lo contiene no le afectan,
+  porque puede tener otros dueños: con uno de lectura de un nodo se puede cambiar el siguiente, si es compartido. Quitarlo de
+  ahí sí cambia el que lo contiene.
+- Un dueño puede terminar con el bloque prestado, mientras quede otro. El último, no; tampoco si está dentro de algo que
+  se liberaría.
+- **Dos bloques que se poseen entre sí nunca se quedan sin dueños.** Guardarlos no es un error, como en Rust. El aviso de lo
+  que queda sin liberar los separa y propone `ReferenciaDebil`.
+- **Una referencia débil** se usa como un puntero. En Rust hay que pasar antes por `upgrade`; aquí basta con usarla, y si el
+  bloque ya no existe es un error. `EstaVigente` lo dice antes, y `Compartir(d)` da otro dueño. No tiene la propiedad: se
+  copia con `=` y se guarda en cualquier sitio, también en un arreglo o en un bloque manual.
+- `Clonar` hace otro bloque con un solo dueño, y añade uno a los compartidos que contiene. `Redimensionar` no los admite,
+  porque los demás dueños se quedarían con el anterior. Con `NULO`, `Compartir` y `ReferenciaDebil` dan `NULO`, y
+  `EstaVigente`, `FALSO`.
+
+El ejemplo es un padre y su hijo, que se señalan:
+
+```clrs-es
+padre.hijo = Compartir(hijo)
+hijo.padre = ReferenciaDebil(padre)
+```
+
+| Error | Qué dice el programa |
+| --- | --- |
+| `b = a` | «`a` es dueño de un bloque compartido, y así no se copia. `Compartir(a)` añade otro dueño, `Prestar(a)` deja usarlo y `Transferir(a)` pasa el suyo.» |
+| Usar un dueño que terminó | «`a` dejó de ser dueño de su bloque en la línea 9.» |
+| Usar una referencia débil a un bloque que ya no existe | «`d` apunta a un bloque que se liberó en la línea 9. Se había reservado en la línea 4. `EstaVigente` lo dice antes de usar una referencia débil.» |
+| `Compartir(a)` de uno con un solo dueño | «`Compartir` necesita un bloque compartido, y éste tiene un solo dueño. Se reserva con `ReservarCompartido`.» |
+| Terminar con bloques que se poseen entre sí | «Quedó memoria sin liberar en un ciclo: 2 bloques, 32 bytes», y dónde se reservó cada uno. |
 
 ## 9. Qué avisa el editor
 
@@ -451,7 +480,7 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 | Nombres de funciones y tipos | `MemoryFunctionName` y `MemoryTypeName`, en [`LibraryNames.js`](../../src/standard-library/LibraryNames.js) |
 | Firmas, ayuda y qué argumento es un tipo | [`MemoryCatalog.js`](../../src/standard-library/memory/MemoryCatalog.js) |
 | Un tipo sólo donde se pide | [`LibraryTypeRules.js`](../../src/semantic/LibraryTypeRules.js) |
-| `*`, `Direccion`, `Transferir` y los préstamos donde siempre fallarían | [`PointerRules.js`](../../src/semantic/PointerRules.js) |
+| `*`, `Direccion`, `Transferir`, los préstamos y los bloques compartidos donde siempre fallarían | [`PointerRules.js`](../../src/semantic/PointerRules.js) |
 | Los campos que siempre fallarían, y `Desplazamiento` | [`FieldRules.js`](../../src/semantic/FieldRules.js) |
 | Los nombres de las estructuras y el tipo de cada campo | [`SemanticBinder.js`](../../src/semantic/visitors/SemanticBinder.js) |
 | Dónde empieza cada campo y cuánto ocupa la estructura, en el editor y al ejecutar | [`StructureType.js`](../../src/language/StructureType.js) |
@@ -595,6 +624,9 @@ declara en el nivel principal.
 - **Cada dueño es un puntero distinto.** Al transferir una variable se crea otro, y el suyo recuerda dónde se transfirió.
   Por eso no hace falta comprobar nada más en cada lectura: el anterior falla como el de un bloque liberado.
 - **Un bloque sabe quién lo tiene**: una variable u otro bloque. Así se reconoce al que quedaría dentro de sí mismo.
+- **Uno compartido cuenta sus dueños**, y cada uno es un puntero que sabe quién lo guarda. No está dentro de ningún otro
+  bloque, y por eso ni los préstamos ni la búsqueda anterior pasan de él. Al terminar un dueño sólo se mira qué quedaría
+  sin liberar si algo compartido está prestado. Crear y soltar una lista cuesta lo mismo que con un solo dueño.
 - **Leer y escribir cuesta lo mismo con propiedad.** Crear y soltar listas con medio millón de nodos en total tarda 0,6 s;
   con `Reservar` y `Liberar`, 0,4 s. Recorrer un millón de nodos prestando cada uno tarda 0,25 s más que con punteros.
 - **Un préstamo es un puntero que recuerda de qué préstamo viene.** Cada bloque cuenta cuántos lo leen y quién lo escribe.
@@ -607,7 +639,8 @@ direcciones, huecos, medidas y contenido. `CLRS_MEMORY_SEED` y `CLRS_MEMORY_COUN
 [`memory.pointers`](../../test/memory.pointers.test.js) hace lo mismo con cientos de expresiones y un evaluador independiente,
 [`memory.structures`](../../test/memory.structures.test.js), con bloques de estructuras y un árbol de búsqueda, y
 [`memory.ownership`](../../test/memory.ownership.test.js), con programas enteros frente a un modelo que no libera nada: ahí
-un bloque existe mientras se llega a él desde alguna variable, y `MemoriaEnUso` debe coincidir en cada momento.
+un bloque existe mientras lo tenga alguna variable u otro bloque que también exista, y `MemoriaEnUso` debe coincidir en
+cada momento.
 
 ### Lo que demostró el prototipo
 
@@ -647,7 +680,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 4 | **Estructuras** (hecho) | Declararlas, `x.campo`, `Desplazamiento` y usarlas entre archivos. Listas y árboles manuales. |
 | 5 | **Propiedad** (hecho) | `ReservarConPropiedad`, `Transferir`, `Clonar` y la liberación automática, también de listas. |
 | 6 | **Préstamos** (hecho) | `Prestar`, `PrestarMutable` y `FinalizarPrestamo`. |
-| 7 | **Propiedad compartida** | Las cinco funciones y el aviso de ciclos. |
+| 7 | **Propiedad compartida** (hecho) | Las cinco funciones y el aviso de ciclos. |
 | 8 | **Métodos** | `Persona.CumplirAnios()`, `este` y `p.CumplirAnios()`, también con propiedad, préstamos y entre archivos. |
 | 9 | **Editor** | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, con sus métodos, ayuda con el equivalente en C o Rust, renombrar campos y métodos, colores, formato y snippets. |
 | 10 | **Depurador y pruebas** | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |

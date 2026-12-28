@@ -50,6 +50,15 @@ export function createMemoryLoans({ names, fail, describePlace }) {
         return false;
     }
 
+    /** Los compartidos no están dentro de ninguno: cada uno lleva la cuenta de sus propios préstamos. */
+    function isWithinShared(block) {
+        for (let outer = block; outer !== null; outer = outer.holder) {
+            if (outer.isShared) { return true; }
+        }
+
+        return false;
+    }
+
     /** Un préstamo activo de algo que posee un bloque. `origin`: con el que se llega a él. */
     function findInside(block, { origin = null, onlyMutable = false } = {}) {
         if (!block.mayOwn || (onlyMutable && mutables === 0)) { return null; }
@@ -130,6 +139,10 @@ export function createMemoryLoans({ names, fail, describePlace }) {
         guard,
         requireActive,
         rejectConflict,
+        /** Un préstamo de ese bloque, o null. */
+        findDirect: block => block.writer ?? (block.readers > 0 ? findReader(block) : null),
+        /** Si hay algo prestado de un bloque compartido, o de lo que contiene. */
+        hasShared: () => [...active].some(({ block }) => isWithinShared(block)),
         /** Un préstamo de un bloque o de algo que posee: mientras dure, no puede terminar ni cambiar de dueño. */
         findLoan: block => active.size === 0 ? null : block.writer ?? (block.readers > 0 ? findReader(block) : findInside(block)),
 
