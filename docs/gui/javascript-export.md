@@ -391,8 +391,9 @@ npm run test:cli:build:native
 ```
 
 La evidencia local actual de instalación y build corresponde a Windows x64
-con Node 24. Linux y macOS están declarados como matrices manuales, pero aún no
-tienen evidencia equivalente conservada.
+con Node 24. En GitHub, el 28 de diciembre de 2026, ambos ensayos pasaron también
+en Ubuntu x64 y macOS arm64, con Node 24. El de programas gráficos falla en macOS:
+véanse las [plataformas](acceptance.md#5-plataformas).
 
 Las comprobaciones deterministas, sin red ni GTK, son:
 

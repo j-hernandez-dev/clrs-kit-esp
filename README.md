@@ -2022,6 +2022,8 @@ La GUI requiere Node.js 22, 24 o 26 y GTK 4.10 o superior. Al ejecutar por prime
 
 En Windows, la distribución compatible de `node-gtk` incluye los recursos de GTK. En Linux y macOS, GTK debe estar disponible en el sistema; CLRS comprueba su disponibilidad, pero no instala paquetes del sistema. Los programas que no incluyen `"clrs.lib.gui"` no utilizan GTK.
 
+**En macOS con Apple Silicon** las interfaces gráficas pueden no abrirse: en nuestras pruebas, `node-gtk` 4.1.1 no se pudo cargar. Los programas de consola y todas las herramientas de la extensión sí funcionan.
+
 **Generar código JavaScript** crea el proyecto en `app/<nombre-del-programa>/`, junto al programa, que debe estar guardado. Los proyectos CLI incluyen `<programa>.js`, `package.json` y `package-lock.json`; los proyectos GUI añaden `prepare-packable.cjs` y `bootstrap.cjs`. Los nombres se normalizan automáticamente.
 
 Para preparar y ejecutar el proyecto:

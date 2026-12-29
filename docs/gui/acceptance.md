@@ -111,8 +111,9 @@ Los cuatro programas se abrieron en Windows y se usaron con ratón y teclado:
 | Windows 11 x64, Node 24.16.0, node-gtk 4.1.1, GTK 4.22.4 | comprobada el 22 de diciembre de 2026 |
 | Windows con Node 22 o 26 y GTK real | pendiente |
 | GTK 4.10, la versión mínima | pendiente |
-| Linux y macOS con GTK real | pendiente |
-| Windows, Linux y macOS en arm64 | pendiente |
+| Ubuntu x64 en GitHub, Node 24, GTK 4.22.4 del sistema | comprobada el 28 de diciembre de 2026: el inventario completo, en un ejecutable |
+| macOS arm64 en GitHub, Node 24, GTK 4.24.2 de Homebrew | **falla**: `node-gtk` 4.1.1 no se carga (`CLRS_GUI_DEP_NATIVE_LOAD_FAILED`), tampoco sin empaquetar |
+| Windows y Linux en arm64 | pendiente |
 
 El detalle de la combinación comprobada, con cada ensayo y lo que omitió, está en
 [library-3.0.win32-x64.node24.json](../../test/fixtures/gui/library-3.0.win32-x64.node24.json).
