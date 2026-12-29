@@ -2,7 +2,9 @@
 
 All notable changes to the "clrs-kit-esp" extension will be documented in this file.
 
-## [Unreleased]
+## [3.0.0] - 2026-12-28
+
+This version changes the language, so most programs written for 2.x need adjustments. The README has a guide to update them, with the new name of every library function.
 
 - Added block comments between `/*` and `*/`, on one line or across several. Block comments do not nest. Interior lines do not affect indentation. Code after the `*/` that closes a multi-line comment is rejected. An unclosed `/*` or a stray `*/` is reported as a lexical error at the delimiter.
 - The formatter keeps block comments, including those between tokens, and shifts interior lines with their opening line so their alignment is preserved. Completion, signature help and function detection ignore code inside block comments.

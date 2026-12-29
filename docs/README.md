@@ -8,7 +8,7 @@ interna. El manual orientado a usuarios permanece en
 | Dato | Valor actual |
 |---|---|
 | Paquete | `clrs-kit-esp` |
-| Versión | **2.2.0** |
+| Versión | **3.0.0** |
 | Lenguaje de VS Code | `clrs-es` |
 | Entrada publicada | `extension-dist/extension.js` |
 | Frontend compartido | React + Vite, en `frontend/` |

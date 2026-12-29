@@ -26,6 +26,97 @@ Si ya comenzaste y quieres saber cuál es el siguiente paso recomendado según t
 
 * **Paleta de comandos → `Abrir inicio contextual de CLRS`**
 
+<a id="actualizar-programas"></a>
+
+## **Si tienes programas de la versión 2.x**
+
+La versión 3.0.0 cambia partes del lenguaje, así que casi todos los programas anteriores necesitan ajustes. El editor marca la mayoría en el panel **Problemas**, y algunos, como crear un arreglo o agregar una biblioteca, se corrigen con una acción rápida.
+
+Este programa de la 2.x:
+
+```text
+PRINCIPAL()
+    A[0] = 3
+    A[1] = 1
+    para i = 1 bajando 0
+        escribir A[i]
+    escribir LONG(A)
+```
+
+Se escribe así en la 3.0.0:
+
+```clrs-es
+incluir "clrs.lib.std"
+
+Principal()
+    A = []
+    A[0] = 3
+    A[1] = 1
+    para i = 1 bajahasta 0
+        escribir A[i]
+    escribir Longitud(A)
+```
+
+| Qué cambia | Antes | Ahora |
+|------------|-------|-------|
+| Función principal | `PRINCIPAL()` | `Principal()`, sin parámetros |
+| Bibliotecas | Siempre disponibles | Se agregan al inicio: `incluir "clrs.lib.std"` o `incluir "clrs.lib.gui"` |
+| Nombres de sus funciones | `LONG`, `A_CAD` | `Longitud`, `ACadena` |
+| Ciclo descendente | `bajando` | `bajahasta`; el paso se escribe con `paso` |
+| Arreglos | `A[0] = 1` creaba el arreglo | Primero se crea: `A = []` |
+| Posiciones de un arreglo | Se aceptaba cualquier valor | Números enteros desde cero |
+| Variables | Visibles en toda la función | Visibles en el [bloque](#ambito-variables) donde se asignan por primera vez |
+| Llamadas | Se podían omitir argumentos o dar de más | Uno por cada parámetro |
+| Instrucciones | Varias en una línea | Una por línea |
+| Pruebas | Archivos de datos aparte | Se escriben en CLRS, en un archivo [`.prueba.clrs`](#biblioteca-pruebas) |
+
+Hay cuatro cambios que **no dan error**, pero modifican el resultado:
+
+* Una función llamada `PRINCIPAL` ya no se ejecuta sola: el programa termina sin hacer nada.
+* Dentro de una función, `A[0] = 9` cambia el arreglo del programa. Antes creaba uno local.
+* `escribir` muestra `VERDAD`, `FALSO` y `NULO`, en vez de `true`, `false` y `null`.
+* `Copiar` copia también los arreglos que hay dentro, como las filas de una matriz.
+
+**Nombres de la biblioteca estándar:**
+
+| Antes | Ahora | Antes | Ahora | Antes | Ahora |
+|-------|-------|-------|-------|-------|-------|
+| `LEER_ARCHIVO` | `LeerArchivo` | `TAN` | `Tangente` | `ES_VAC` | `EsVacia` |
+| `EXISTE_ARCHIVO` | `ExisteArchivo` | `ARC` | `Arcoseno` | `EMP_CON` | `EmpiezaCon` |
+| `PESO_ARCHIVO` | `PesoArchivo` | `ARCOCOS` | `Arcocoseno` | `TERM_CON` | `TerminaCon` |
+| `CREAR_ARCHIVO` | `CrearArchivo` | `RAD` | `ARadianes` | `AGREGA` | `Agregar` |
+| `ESCRIBIR_ARCHIVO` | `EscribirArchivo` | `GRAD` | `AGrados` | `ELIM` | `Eliminar` |
+| `ELIMINAR_ARCHIVO` | `EliminarArchivo` | `ALEAT` | `Aleatorio` | `INSER` | `Insertar` |
+| `ABS` | `Absoluto` | `PROM` | `Promedio` | `INDICE` | `IndiceDe` |
+| `MIN` | `Minimo` | `SUM` | `Suma` | `CONT` | `Contiene` |
+| `MAX` | `Maximo` | `MED` | `Mediana` | `ORDENA` | `Ordenar` |
+| `REDONDEA` | `Redondear` | `VAR` | `Varianza` | `INVER` | `Invertir` |
+| `PISO` | `Piso` | `LONG` | `Longitud` | `COPIA` | `Copiar` |
+| `RAIZ` | `RaizCuadrada` | `CAR_EN` | `CaracterEn` | `UNE` | `Unir` |
+| `RAIZCUB` | `RaizCubica` | `SUBCAD` | `Subcadena` | `ES_NUM` | `EsNumero` |
+| `EXP` | `Exponencial` | `MAYUS` | `AMayusculas` | `ES_CAD` | `EsCadena` |
+| `LOGN` | `LogaritmoN` | `MINUS` | `AMinusculas` | `ES_LOG` | `EsLogico` |
+| `LOG10` | `Logaritmo10` | `RECORTA` | `Recortar` | `A_NUM` | `ANumero` |
+| `LOG2` | `Logaritmo2` | `REEMP` | `Reemplazar` | `A_CAD` | `ACadena` |
+| `SEN` | `Seno` | `DIV` | `Dividir` | `A_LOG` | `ALogico` |
+| `COS` | `Coseno` | `ES_CAD_NUM` | `EsCadenaNumerica` | `LANZAR_ERROR` | `LanzarError` |
+
+`PI` y `E` conservan su nombre.
+
+**Nombres de la biblioteca de interfaces gráficas:** se quita el guion bajo y cada palabra empieza con mayúscula: `VENTANA_APLICACION` es `VentanaAplicacion`, y `ESTABLECER`, `Establecer`. Siete componentes tienen además un nombre nuevo:
+
+| Antes | Ahora |
+|-------|-------|
+| `ENTRADA` | `CampoEntrada` |
+| `ENTRADA_CONTRASENA` | `CampoContrasena` |
+| `ENTRADA_NUMERICA` | `CampoNumerico` |
+| `BOTON_ENLACE` | `Enlace` |
+| `CALENDARIO` | `SelectorFecha` |
+| `LISTA_VISUAL` | `CuadroLista` |
+| `VISTA_COLUMNAS` | `Tabla` |
+
+La propiedad `ayuda` se sustituye por el componente `AyudaEmergente`, y el `grupo` de `Casilla`, por `BotonRadio`. El [historial de cambios](CHANGELOG.md) describe cada uno con detalle.
+
 ## **Si jugaste BROKER.95 en una versión anterior**
 
 A partir de la versión 3.0.0, el videojuego BROKER.95 ya no forma parte de CLRS Kit Español: se distribuirá como una extensión independiente. Si instalaste la versión 2.2.0 o una anterior y jugaste BROKER.95, VS Code conserva los datos que guardó el juego. CLRS Kit 3.0.0 no los lee ni los modifica, así que se recomienda eliminarlos manualmente:
@@ -120,7 +211,7 @@ Los demás comandos se usan desde la paleta. El inicio guiado también aparece e
 
 <a id="estado-actual"></a>
 
-# **⚙️ Estado actual (versión 2.2.0)**
+# **⚙️ Estado actual (versión 3.0.0)**
 
 ## **Lenguaje de programación**
 - Analizador lexicográfico, analizador sintáctico y analizador semántico.
