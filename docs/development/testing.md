@@ -32,6 +32,7 @@ indica el módulo:
 | Diagramador | `diagram.*` |
 | Depurador y pruebas de los usuarios | `debug.*`, `testing.*` |
 | Requisitos | `requirements.*` |
+| CLRS SDK | `sdk.*`, y las de Rust, en [desarrollo del SDK](../sdk/desarrollo.md) |
 
 Las unitarias no usan red, GTK ni un navegador. GTK se sustituye por un doble;
 los procesos de Node, los archivos temporales y las señales son reales.

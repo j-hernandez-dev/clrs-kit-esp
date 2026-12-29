@@ -10,7 +10,8 @@ extensión. Su alcance y sus bloques están en el [plan](plan-4.0.md).
 | `bytecode` | Formato del bytecode | Nada |
 | `clrsc` | Compilador | `bytecode`, `catalogo` |
 | `clrs-vm` | Máquina virtual | `bytecode`, `catalogo` |
-| `clrs` | Comando para la terminal y los editores | Todas |
+| `clrs` | Comando para la terminal y los editores | Todas menos `pruebas` |
+| `pruebas` | Compara el SDK con la 3.0.0 en miles de [programas de referencia](programas-de-referencia.md) | Todas menos `clrs` |
 | `catalogo` | Funciones y tipos de las bibliotecas. Se crea en el bloque 5 | Nada |
 | `servicio-lenguaje` | Ayudas del editor, sin protocolos. Se crea en el bloque 14 | `clrsc`, `catalogo` |
 

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["bytecode", "clrs", "clrs-vm", "clrsc"]
+members = ["bytecode", "clrs", "clrs-vm", "clrsc", "pruebas"]
 
 [workspace.package]
 version = "4.0.0-dev"

@@ -1,7 +1,8 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha. El bloque 1 está programado y falta comprobarlo en GitHub. Cómo se compila y se prueba está en
-[desarrollo del SDK](desarrollo.md).
+**Estado:** en marcha, con los bloques 1 y 2 terminados. Cómo se compila y se prueba está en
+[desarrollo del SDK](desarrollo.md), y cómo se compara con la 3.0.0, en
+[programas de referencia](programas-de-referencia.md).
 
 La 4.0.0 separa el lenguaje del editor. El compilador y la ejecución pasan a ser un programa propio,
 hecho en Rust, que no necesita Node.js ni GTK. CLRS Kit, la extensión de VS Code, lo usa como lo haría
@@ -131,7 +132,7 @@ Si egui no supera el ensayo, se prueba Iced con lo mismo.
 - **La ventana es del sistema:** barra de título y botones de cerrar, maximizar y minimizar. La propiedad
   `decorada` sigue decidiendo si se muestran. El diálogo para elegir archivos también es el del sistema.
 - **El contenido es nuestro:** un solo diseño para los 48 componentes, igual en Windows y Linux.
-- **Hay un tema claro y uno oscuro**, y se usa el que tenga el sistema.
+- **Hay un tema claro y uno oscuro.** Se usa el que tenga el sistema, o el que pida `EstablecerModoTema`.
 - **El estilo es minimalista** y ya está aprobado. Colores, medidas y estados: [apariencia de la biblioteca](apariencia-gui.md).
 
 ## 7. Cómo se organiza `sdk/`
@@ -144,7 +145,7 @@ sdk/
 ├── clrs-vm/             máquina virtual
 ├── servicio-lenguaje/   autocompletado, ayudas, formato y nombres, sin saber de protocolos
 ├── clrs/                comando, LSP y DAP
-└── pruebas/             programas de referencia y sus resultados
+└── pruebas/             programas de referencia, sus resultados y la comparación
 ```
 
 ## 8. Bloques
@@ -243,4 +244,5 @@ Se vuelven a medir en los bloques 6, 8 y 14.
 
 | Pregunta | Propuesta | Antes del bloque |
 | --- | --- | ---: |
+| ¿Qué hacen `EstablecerTema` y `ObtenerTema` sin los temas de GTK? | Conservarlas para no romper programas: hay un solo diseño, y otro nombre se recuerda sin cambiar nada | 11 |
 | ¿Qué ve quien tiene macOS cuando se le actualice la extensión? | Un aviso claro de que la 4.0 no lo admite y de cómo quedarse en la 3.0 | 21 |

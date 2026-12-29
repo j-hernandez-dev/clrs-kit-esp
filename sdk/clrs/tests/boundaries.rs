@@ -25,6 +25,17 @@ const PIECES: &[(&str, &[&str])] = &[
             "servicio-lenguaje",
         ],
     ),
+    // Compara lo que hacen las demás con la 3.0.0. Ninguna la usa: no llega a quien instala el SDK.
+    (
+        "pruebas",
+        &[
+            "bytecode",
+            "catalogo",
+            "clrs-vm",
+            "clrsc",
+            "servicio-lenguaje",
+        ],
+    ),
 ];
 
 /// Dependencias externas aprobadas. Al añadir una se comprueba su licencia y las de lo que trae.

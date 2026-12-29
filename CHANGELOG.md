@@ -8,6 +8,7 @@ Work on 4.0.0 has started. The plan is in `docs/sdk/plan-4.0.md`.
 
 - The license changes from GPL-3.0-only to MIT. Versions 3.x and earlier keep their license.
 - Added the `sdk/` folder, an independent Rust project for the CLRS SDK. For now, the `clrs` command only reports its version. The extension does not use it yet.
+- Added thousands of reference programs with the exact results of 3.0.0, and a command that compares any program between 3.0.0 and the SDK.
 
 ## [3.0.0] - 2026-12-28
 

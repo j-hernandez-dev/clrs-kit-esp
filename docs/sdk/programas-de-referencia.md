@@ -1,0 +1,91 @@
+# Programas de referencia
+
+El SDK debe hacer lo mismo que la 3.0.0. Para comprobarlo hay miles de programas guardados con lo que la
+3.0.0 hace con ellos, y un comando que compara cualquier otro.
+
+## Qué se compara
+
+| Resultado | Clave | Qué es |
+| --- | --- | --- |
+| Árbol | `tree` | El árbol del programa, o `null` si tiene un error de sintaxis |
+| Errores | `errors` | Los que se encuentran antes de ejecutarlo, en orden, con su código, su texto y su posición |
+| Ejecución | `run` | Lo que escribe, el error con el que se detiene y su código de salida |
+
+Los tres son JSON, y se comparan como texto: un número escrito de otra forma o dos claves en otro orden son
+una diferencia. `run` falta en los programas que no se ejecutan, porque tienen errores o abren ventanas.
+
+- El árbol y los errores son los que da `JSON.stringify` con los objetos de la 3.0.0. De los errores se quita
+  `ruleStack`, que es de Chevrotain y no del lenguaje.
+- El programa se ejecuta con `CLRS_TEST_MODE=1` y la semilla 1, así que `Aleatorio` da siempre los mismos
+  números. No lleva el encabezado ni el tiempo que muestra la terminal.
+- Las ventanas se comparan aparte, con los programas de [aceptación](../gui/acceptance.md). Las pruebas de
+  `clrs.lib.tst` y los pasos del depurador se añadirán en los bloques 9 y 10.
+
+## Los casos guardados
+
+Están en [`sdk/pruebas/casos/`](../../sdk/pruebas/casos/), con un archivo por grupo y un programa por línea:
+
+| Grupo | Programas | Contenido |
+| --- | ---: | --- |
+| `sintaxis` | 1,400 | Programas con un error de sintaxis |
+| `lenguaje` | 1,800 | Sin bibliotecas |
+| `std`, `mem`, `tst`, `gui` | 900, 1,100, 200 y 450 | Los que usan cada biblioteca |
+| `incluir` | 400 | De varios archivos |
+
+```json
+{"id":"std/5f0c…","files":{"/p/programa.clrs":"…"},"input":"7\n3\n","tree":"85944171f73967e8","errors":[],"run":{"status":0,"output":"10\n","error":""}}
+```
+
+El primer archivo de `files` es el que se ejecuta. `fragment` marca unas líneas sueltas, como las que se
+eligen para ver su diagrama. Del árbol sólo se guarda la huella, FNV-1a de 64 bits, porque ocupa unas veinte
+veces más que su programa.
+
+Se eligieron entre los más de 23,000 programas distintos que usan las pruebas del kit, grabándolos mientras se
+ejecutaban. A ellos se añadieron cientos escritos al azar. Hay al menos un ejemplo de cada
+mensaje de error que apareció: más de 470 distintos.
+
+Quedaron fuera los que no terminan, los de más de 6,000 caracteres y los que tienen cientos de niveles, uno
+dentro de otro, y los que se llaman a sí mismos sin fin. Cuántos niveles o llamadas caben depende de la pila de
+Node, y el SDK tendrá su propio límite, con sus propias pruebas.
+
+## Comparar con el SDK
+
+```powershell
+cd sdk
+cargo run --package pruebas
+```
+
+Compara todos los casos y dice cuántos son iguales, distintos o están pendientes. `cargo test` hace lo mismo, y
+falla si algo es distinto o si falta algo que ya se dio por terminado.
+
+Cada bloque del plan añade su parte a `evaluate`, en [`lib.rs`](../../sdk/pruebas/src/lib.rs), y anota en
+`FINISHED` los resultados y grupos que termina.
+
+## Comparar cualquier programa
+
+Desde la carpeta del repositorio, con Node.js y Rust:
+
+```powershell
+node scripts/sdk/compare.mjs programa.clrs
+```
+
+```powershell
+node scripts/sdk/compare.mjs --random todas --count 200 --seed 1
+```
+
+El primero compara un programa y los archivos que incluye; `--input` indica un archivo con lo que lee. El
+segundo usa programas al azar, de seis familias: `formato`, `bloques`, `memoria`, `propiedad`, `metodos` y
+`errores`. La última rompe programas de las demás para comparar los mensajes.
+
+Si algo cambia, muestra el resultado, el lugar exacto dentro de él y la línea del programa.
+
+## Volver a calcular los resultados
+
+La 3.0.0 está congelada, así que no deberían cambiar. Sólo hace falta al guardar un resultado nuevo:
+
+```powershell
+node scripts/sdk/update-references.mjs --check
+```
+
+Con `--check` dice cuáles cambiarían, sin escribir nada. `test/sdk.references.test.js` repite una parte en cada
+ejecución de las pruebas del kit.

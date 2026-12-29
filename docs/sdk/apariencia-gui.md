@@ -31,9 +31,12 @@ El diseño es uno solo para los 48 componentes, igual en Windows y en Linux: los
 
 ## 3. Temas
 
-Hay un tema claro y uno oscuro. Se usa el del sistema, también si cambia con la ventana abierta. Un
-programa no puede elegirlo: sería una función nueva, y el lenguaje está
-[congelado](plan-4.0.md#3-reglas-del-trabajo).
+Hay un tema claro y uno oscuro. Por omisión se usa el del sistema, también si cambia con la ventana
+abierta. Un programa puede elegir con una función que ya existe: `EstablecerModoTema("claro")`,
+`"oscuro"` o `"sistema"`.
+
+`EstablecerTema(nombre)` elige hoy un tema de GTK por su nombre, y en la 4.0.0 no habrá temas de GTK. Qué
+hace entonces es una [decisión pendiente](plan-4.0.md#12-decisiones-pendientes).
 
 | Color | Dónde se usa | Claro | Oscuro |
 | --- | --- | --- | --- |
