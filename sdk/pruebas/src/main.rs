@@ -14,7 +14,7 @@ fn main() -> ExitCode {
     let arguments: Vec<_> = arguments.iter().map(String::as_str).collect();
     let result = match arguments[..] {
         [] => compare_saved_cases(),
-        ["evaluar"] => evaluate_input(),
+        ["evaluar"] => clrsc::with_deep_stack(evaluate_input),
         _ => Err("Uso: pruebas [evaluar]".to_owned()),
     };
 

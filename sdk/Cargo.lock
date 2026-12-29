@@ -7,6 +7,10 @@ name = "bytecode"
 version = "4.0.0-dev"
 
 [[package]]
+name = "catalogo"
+version = "4.0.0-dev"
+
+[[package]]
 name = "clrs"
 version = "4.0.0-dev"
 dependencies = [
@@ -20,7 +24,16 @@ version = "4.0.0-dev"
 [[package]]
 name = "clrsc"
 version = "4.0.0-dev"
+dependencies = [
+ "bytecode",
+ "catalogo",
+]
 
 [[package]]
 name = "pruebas"
 version = "4.0.0-dev"
+dependencies = [
+ "bytecode",
+ "catalogo",
+ "clrsc",
+]

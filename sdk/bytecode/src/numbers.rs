@@ -1,0 +1,77 @@
+//! Cómo se escribe un número en CLRS. Es igual en el árbol del programa y en lo que escribe al ejecutarse.
+
+/// El texto más corto que identifica un número: `3`, `0.1`, `1e+21` o `1.5e-7`.
+///
+/// Usa notación científica desde 10²¹ y por debajo de 10⁻⁶.
+pub fn number_text(value: f64) -> String {
+    if value == 0.0 {
+        return "0".to_owned();
+    }
+    if !value.is_finite() {
+        return match value {
+            _ if value.is_nan() => "NaN",
+            _ if value > 0.0 => "Infinity",
+            _ => "-Infinity",
+        }
+        .to_owned();
+    }
+
+    // Rust da las mismas cifras, las mínimas que distinguen al número, siempre como «d.ddde±n».
+    let scientific = format!("{:e}", value.abs());
+    let (mantissa, exponent) = scientific.split_once('e').expect("lleva exponente");
+    let digits = mantissa.replace('.', "");
+    let exponent: i32 = exponent.parse().expect("el exponente es un entero");
+    let sign = if value < 0.0 { "-" } else { "" };
+    let count = i32::try_from(digits.len()).expect("son como mucho 17 cifras");
+    // Cuántas cifras van antes del punto.
+    let whole = exponent + 1;
+
+    let text = if (count..=21).contains(&whole) {
+        digits + &"0".repeat(offset(whole - count))
+    } else if (1..=21).contains(&whole) {
+        let (integer, fraction) = digits.split_at(offset(whole));
+        format!("{integer}.{fraction}")
+    } else if (-5..=0).contains(&whole) {
+        format!("0.{}{digits}", "0".repeat(offset(-whole)))
+    } else {
+        let direction = if exponent < 0 { '-' } else { '+' };
+        format!("{mantissa}e{direction}{}", exponent.abs())
+    };
+
+    format!("{sign}{text}")
+}
+
+/// Una cantidad de cifras que ya se sabe que no es negativa.
+fn offset(count: i32) -> usize {
+    usize::try_from(count).expect("no es negativa")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::number_text;
+
+    #[test]
+    fn numbers_use_the_shortest_text() {
+        for (value, text) in [
+            (0.0, "0"),
+            (-0.0, "0"),
+            (3.0, "3"),
+            (-42.5, "-42.5"),
+            (0.1 + 0.2, "0.30000000000000004"),
+            (1.0 / 3.0, "0.3333333333333333"),
+            (100.0, "100"),
+            (123_456_789_012_345_680_000.0, "123456789012345680000"),
+            (1e21, "1e+21"),
+            (1.234_567_890_123_456_8e29, "1.2345678901234568e+29"),
+            (0.000_001, "0.000001"),
+            (0.000_000_15, "1.5e-7"),
+            (5e-324, "5e-324"),
+            (f64::MAX, "1.7976931348623157e+308"),
+            (f64::INFINITY, "Infinity"),
+            (f64::NEG_INFINITY, "-Infinity"),
+            (f64::NAN, "NaN"),
+        ] {
+            assert_eq!(number_text(value), text);
+        }
+    }
+}

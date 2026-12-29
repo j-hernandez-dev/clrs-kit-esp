@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 3 terminados. Cómo se compila y se prueba está en
+**Estado:** en marcha, con los bloques 1 a 4 terminados. Cómo se compila y se prueba está en
 [desarrollo del SDK](desarrollo.md), y cómo se compara con la 3.0.0, en
 [programas de referencia](programas-de-referencia.md).
 

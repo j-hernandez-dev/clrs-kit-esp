@@ -10,6 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub mod json;
+mod tree;
 
 use json::{Kind, Value};
 
@@ -60,7 +61,13 @@ impl Display for Aspect {
 }
 
 /// Lo que ya debe coincidir en todos los casos de un grupo. Crece con cada bloque del plan.
-const FINISHED: &[(Aspect, &[&str])] = &[];
+const FINISHED: &[(Aspect, &[&str])] = &[
+    (
+        Aspect::Tree,
+        &["gui", "lenguaje", "mem", "sintaxis", "std", "tst"],
+    ),
+    (Aspect::Errors, &["sintaxis"]),
+];
 
 /// Lo que da el SDK con un programa: el JSON de cada resultado, o nada si todavía no sabe obtenerlo.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -85,8 +92,28 @@ impl Results {
 }
 
 /// Lo que hace el SDK con un programa. Cada bloque del plan añade aquí su parte.
-pub fn evaluate(_program: &Program<'_>) -> Results {
-    Results::default()
+pub fn evaluate(program: &Program<'_>) -> Results {
+    let mut results = Results::default();
+    // Unir varios archivos es parte del significado del programa.
+    let [(_, source)] = program.files.as_slice() else {
+        return results;
+    };
+    let read = if program.is_fragment {
+        clrsc::read_fragment(source)
+    } else {
+        clrsc::read_program(source)
+    };
+
+    match read {
+        // Con más de un archivo, cada lugar del árbol dice en cuál está.
+        Ok(program) if tree::includes_files(&program) => {}
+        Ok(program) => results.set(Aspect::Tree, tree::tree_json(&program)),
+        Err(error) => {
+            results.set(Aspect::Tree, "null".to_owned());
+            results.set(Aspect::Errors, tree::errors_json(&error));
+        }
+    }
+    results
 }
 
 /// Un programa y lo que hizo con él la 3.0.0.

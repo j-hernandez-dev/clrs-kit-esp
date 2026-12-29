@@ -1,6 +1,13 @@
 [workspace]
 resolver = "3"
-members = ["bytecode", "clrs", "clrs-vm", "clrsc", "pruebas"]
+members = [
+    "bytecode",
+    "catalogo",
+    "clrs",
+    "clrs-vm",
+    "clrsc",
+    "pruebas",
+]
 
 [workspace.package]
 version = "4.0.0-dev"
@@ -12,6 +19,8 @@ publish = false
 
 [workspace.dependencies]
 bytecode = { path = "bytecode" }
+catalogo = { path = "catalogo" }
+clrsc = { path = "clrsc" }
 
 [workspace.lints.rust]
 # Si una pieza lo necesita, lo permite en el lugar exacto y explica por qué es seguro.

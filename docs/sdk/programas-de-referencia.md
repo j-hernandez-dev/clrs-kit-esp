@@ -58,6 +58,9 @@ cargo run --package pruebas
 Compara todos los casos y dice cuántos son iguales, distintos o están pendientes. `cargo test` hace lo mismo, y
 falla si algo es distinto o si falta algo que ya se dio por terminado.
 
+Con el bloque 4 coinciden el árbol de todos los grupos, menos `incluir`, y los errores de `sintaxis`. El árbol de
+varios archivos y los demás errores dependen del significado del programa, que es el bloque 5.
+
 Cada bloque del plan añade su parte a `evaluate`, en [`lib.rs`](../../sdk/pruebas/src/lib.rs), y anota en
 `FINISHED` los resultados y grupos que termina.
 
@@ -78,6 +81,15 @@ segundo usa programas al azar, de seis familias: `formato`, `bloques`, `memoria`
 `errores`. La última rompe programas de las demás para comparar los mensajes.
 
 Si algo cambia, muestra el resultado, el lugar exacto dentro de él y la línea del programa.
+
+Además de las seis familias, el bloque 4 se comprobó con más de 680,000 programas: los 23,000 recogidos, tal cual y
+con cambios al azar en sus símbolos, sus caracteres y su sangría. Sólo quedan estas diferencias, a propósito:
+
+| Caso | 3.0.0 | SDK |
+| --- | --- | --- |
+| Un número que no cabe en 64 bits, como `1e999` | Avisa de un error interno | «El número es demasiado grande», en su lugar |
+| Cientos de niveles, uno dentro de otro | Desde unos 160 paréntesis ya no los admite | Hasta 5000 |
+| La pista «Los nombres sólo llevan letras sin acento» con signos de escrituras poco comunes, como `Ⅷ` | No la da | La da |
 
 ## Volver a calcular los resultados
 
