@@ -2,6 +2,7 @@
 
 use std::cmp::Ordering;
 use std::io;
+use std::path::PathBuf;
 
 use bytecode::{
     Capture, Constant, Count, Function, Instruction, Operand, Program, Register, Slot, TextId,
@@ -10,13 +11,14 @@ use catalogo::values::{
     explain_argument_count, explain_index_kind, explain_not_indexable, explain_number_index,
     is_index,
 };
-use catalogo::{is_space, number_text, read_number};
+use catalogo::{find_function, is_space, number_text, read_number};
 
 use crate::array::Array;
 use crate::console::Console;
-use crate::convert::{compare, is_equal, is_true, step_up, to_number};
+use crate::convert::{add, compare, is_equal, is_true, to_number};
 use crate::error::RuntimeError;
 use crate::heap::Heap;
+use crate::library::{Context, Native, Outside, TOO_LONG, find_used, native_at};
 use crate::power::power;
 use crate::show::{push_text, value_text};
 use crate::value::{CellRef, ClosureRef, Packed, Value};
@@ -50,14 +52,33 @@ struct Frame {
     target: Register,
 }
 
-/// Ejecuta un programa hasta que termina.
-pub fn run(program: &Program, console: &mut dyn Console) -> Result<(), RuntimeError> {
-    if !program.is_valid() {
-        return Err(RuntimeError {
-            message: DAMAGED.to_owned(),
-            place: None,
-        });
+/// Lo que un programa usa de fuera.
+pub struct Environment<'a> {
+    /// Por dónde lee y escribe.
+    pub console: &'a mut dyn Console,
+    /// La carpeta donde están sus archivos. Nada, si es la del proceso.
+    pub folder: Option<PathBuf>,
+    /// Con una semilla, los números al azar son siempre los mismos.
+    pub seed: Option<u32>,
+}
+
+impl<'a> Environment<'a> {
+    /// El de un programa normal, con esa consola.
+    pub const fn new(console: &'a mut dyn Console) -> Self {
+        Self {
+            console,
+            folder: None,
+            seed: None,
+        }
     }
+}
+
+/// Ejecuta un programa hasta que termina.
+pub fn run(program: &Program, environment: Environment<'_>) -> Result<(), RuntimeError> {
+    let library = check(program).map_err(|message| RuntimeError {
+        message,
+        place: None,
+    })?;
 
     let mut heap = Heap::new();
     let texts: Vec<_> = program
@@ -80,6 +101,7 @@ pub fn run(program: &Program, console: &mut dyn Console) -> Result<(), RuntimeEr
                         Constant::Number(number) => Value::Number(*number),
                         Constant::Text(id) => texts[id.0 as usize],
                         Constant::Function(id) => Value::Function(id.0),
+                        Constant::Library(id) => Value::Library(library[usize::from(id.0)]),
                     })
                 })
                 .collect(),
@@ -91,9 +113,47 @@ pub fn run(program: &Program, console: &mut dyn Console) -> Result<(), RuntimeEr
         texts,
         heap,
         frames: Vec::new(),
-        console,
+        library,
+        console: environment.console,
+        outside: Outside::new(environment.folder, environment.seed),
     }
     .execute(&functions)
+}
+
+/// Comprueba que un programa esté completo y busca las funciones de biblioteca que usa.
+fn check(program: &Program) -> Result<Vec<u32>, String> {
+    if !program.is_valid() {
+        return Err(DAMAGED.to_owned());
+    }
+
+    let library = find_used(program)?;
+    let has_all_arguments = program
+        .functions
+        .iter()
+        .flat_map(|function| &function.code)
+        .all(|instruction| match instruction {
+            Instruction::CallLibrary {
+                function, count, ..
+            } => library_problem(library[usize::from(function.0)], *count).is_none(),
+            _ => true,
+        });
+
+    if has_all_arguments {
+        Ok(library)
+    } else {
+        Err(DAMAGED.to_owned())
+    }
+}
+
+/// Por qué no se puede llamar a una función de biblioteca con esa cantidad de argumentos.
+fn library_problem(function: u32, count: Count) -> Option<String> {
+    let name = native_at(function).name;
+    let function = find_function(name).expect("está en el catálogo");
+    let (minimum, maximum) = (function.minimum(), function.parameters.len());
+    let received = usize::from(count.0);
+
+    (!(minimum..=maximum).contains(&received))
+        .then(|| explain_argument_count(name, minimum, maximum, received))
 }
 
 struct Machine<'a> {
@@ -102,14 +162,16 @@ struct Machine<'a> {
     texts: Vec<Value>,
     heap: Heap,
     frames: Vec<Frame>,
+    /// Las funciones de biblioteca que usa el programa.
+    library: Vec<u32>,
     console: &'a mut dyn Console,
+    outside: Outside,
 }
 
 const DAMAGED: &str = "El programa compilado está dañado. Vuelve a compilarlo.";
-const TOO_LONG: &str = "El programa utilizó un valor fuera del rango permitido.";
 const TOO_MANY_CALLS: &str = "Una función se llamó a sí misma demasiadas veces. \
     Revisa si la recursión tiene un caso que la termine.";
-const TOO_MUCH_MEMORY: &str = "El programa necesita más de 4 GB de memoria. \
+pub(crate) const TOO_MUCH_MEMORY: &str = "El programa necesita más de 4 GB de memoria. \
     Revisa si algún ciclo guarda datos sin terminar nunca.";
 const END_OF_INPUT: &str = "El programa pide un valor con «leer», pero la entrada ya terminó.";
 
@@ -268,7 +330,7 @@ impl Machine<'_> {
                     let variable = registers[usize::from($variable.0)].value();
                     let step = get!($step).value();
 
-                    match step_up(&mut self.heap, variable, step) {
+                    match add(&mut self.heap, variable, step) {
                         Some(value) => set!($variable, value),
                         None => fail!(TOO_LONG),
                     }
@@ -309,6 +371,24 @@ impl Machine<'_> {
                     stack.copy_within(arguments..arguments + count, base);
                 }
                 registers = window(&mut stack, base);
+            }};
+        }
+
+        macro_rules! call_library {
+            ($target:expr, $function:expr, $first:expr, $count:expr) => {{
+                let function = native_at($function);
+
+                if let Some(value) = function.answer(&mut self.heap, row(registers, $first, $count))
+                {
+                    set!($target, value);
+                } else {
+                    make_room!();
+
+                    let arguments = row(registers, $first, $count);
+                    let value = attempt!(self.call_library(function, arguments));
+
+                    set!($target, value);
+                }
             }};
         }
 
@@ -674,7 +754,7 @@ impl Machine<'_> {
                     target,
                     callee,
                     first,
-                    ..
+                    count,
                 } => match get!(callee).value() {
                     Value::Function(function) => call!(target, function as usize, None, first),
                     Value::Closure(own) => {
@@ -682,8 +762,22 @@ impl Machine<'_> {
 
                         call!(target, function, Some(own), first);
                     }
+                    Value::Library(function) => {
+                        if library_problem(function, count).is_some() {
+                            fail!(DAMAGED);
+                        }
+                        call_library!(target, function, first, count);
+                    }
                     _ => fail!(DAMAGED),
                 },
+                Instruction::CallLibrary {
+                    target,
+                    function,
+                    first,
+                    count,
+                } => {
+                    call_library!(target, self.library[usize::from(function.0)], first, count);
+                }
                 Instruction::Return { value } => {
                     let value = get!(value);
                     let Some(frame) = self.frames.pop() else {
@@ -922,30 +1016,53 @@ impl Machine<'_> {
     /// Si lo que tiene una variable es una función que admite esa cantidad de argumentos.
     fn check_callable(&self, callee: Value, count: Count, label: TextId) -> Result<(), String> {
         let label = self.name(label);
-        let id = match callee {
-            Value::Function(id) => id,
-            Value::Closure(closure) => self.heap.closure(closure).function,
+        let own = |id: u32| {
+            let expected = usize::from(self.program.functions[id as usize].parameters);
+            let received = usize::from(count.0);
+            let name = function_name(self.program, id);
+
+            (expected != received).then(|| {
+                (
+                    name,
+                    explain_argument_count(name, expected, expected, received),
+                )
+            })
+        };
+        let problem = match callee {
+            Value::Function(id) => own(id),
+            Value::Closure(closure) => own(self.heap.closure(closure).function),
+            Value::Library(id) => {
+                library_problem(id, count).map(|problem| (native_at(id).name, problem))
+            }
             _ => {
                 return Err(format!(
                     "«{label}» no es una función, así que no se puede llamar."
                 ));
             }
         };
-        let expected = usize::from(self.program.functions[id as usize].parameters);
-        let received = usize::from(count.0);
-
-        if expected == received {
+        let Some((name, problem)) = problem else {
             return Ok(());
-        }
-
-        let name = function_name(self.program, id);
-        let problem = explain_argument_count(name, expected, expected, received);
+        };
 
         Err(if name == label {
             problem
         } else {
             format!("«{label}» contiene «{name}». {problem}")
         })
+    }
+
+    /// Llama a una función de biblioteca, que no usa registros.
+    fn call_library(&mut self, function: &Native, arguments: &[Packed]) -> Result<Value, String> {
+        let program = self.program;
+
+        function.call(
+            &mut Context {
+                heap: &mut self.heap,
+                names: &|id| function_name(program, id),
+                outside: &mut self.outside,
+            },
+            arguments,
+        )
     }
 
     // ---- Consola
@@ -1058,7 +1175,9 @@ fn explain_step(step: Value) -> String {
         Value::Boolean(_) => "fue un valor lógico".to_owned(),
         Value::Null | Value::Unset => "fue nulo".to_owned(),
         Value::Array(_) => "fue un arreglo".to_owned(),
-        Value::Function(_) | Value::Closure(_) | Value::Cell(_) => "no fue un número".to_owned(),
+        Value::Function(_) | Value::Library(_) | Value::Closure(_) | Value::Cell(_) => {
+            "no fue un número".to_owned()
+        }
     };
 
     format!("El paso del ciclo «para» debe ser un número mayor que cero; en esta vuelta {problem}.")

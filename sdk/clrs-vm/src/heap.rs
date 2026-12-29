@@ -149,6 +149,11 @@ impl Heap {
         text
     }
 
+    /// Un texto de una sola unidad, si ya existe.
+    pub fn known_letter(&self, unit: u16) -> Option<TextRef> {
+        self.letters.get(usize::from(unit)).copied().flatten()
+    }
+
     pub fn text_length(&self, text: TextRef) -> usize {
         self.texts.get(text.0).len()
     }
@@ -252,6 +257,23 @@ impl Heap {
         ArrayRef(self.arrays.add(Array::Dense(items)))
     }
 
+    /// Un arreglo que ya está hecho.
+    pub fn add_whole_array(&mut self, array: Array) -> ArrayRef {
+        self.allocated += array.size() + SLOT_SIZE;
+        ArrayRef(self.arrays.add(array))
+    }
+
+    /// Cambia un arreglo entero por otro.
+    pub fn replace_array(&mut self, array: ArrayRef, with: Array) {
+        self.allocated += with.size();
+        *self.arrays.get_mut(array.0) = with;
+    }
+
+    pub fn insert_item(&mut self, array: ArrayRef, index: usize, value: Packed) {
+        self.allocated += size_of::<Packed>();
+        self.arrays.get_mut(array.0).insert(index, value);
+    }
+
     #[inline]
     pub fn array(&self, array: ArrayRef) -> &Array {
         self.arrays.get(array.0)
@@ -337,7 +359,8 @@ impl Heap {
             | Value::Null
             | Value::Boolean(_)
             | Value::Number(_)
-            | Value::Function(_) => false,
+            | Value::Function(_)
+            | Value::Library(_) => false,
         };
 
         if is_new {

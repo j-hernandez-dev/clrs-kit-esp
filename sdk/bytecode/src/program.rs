@@ -1,6 +1,6 @@
 //! Un programa compilado.
 
-use crate::instruction::{Capture, FunctionId, Instruction, TextId};
+use crate::instruction::{Capture, FunctionId, Instruction, LibraryId, TextId};
 
 /// Un programa listo para ejecutarse.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -9,6 +9,8 @@ pub struct Program {
     pub texts: Vec<String>,
     /// Los archivos de donde sale, como se nombran en un error. Vacío si es uno solo.
     pub files: Vec<String>,
+    /// Las funciones de biblioteca que usa, por su nombre.
+    pub library: Vec<String>,
     /// Sus funciones. La primera es el programa principal.
     pub functions: Vec<Function>,
 }
@@ -45,6 +47,8 @@ pub enum Constant {
     Text(TextId),
     /// Una función que no usa variables de otra.
     Function(FunctionId),
+    /// Una función de biblioteca.
+    Library(LibraryId),
 }
 
 /// El lugar de unas instrucciones: vale desde una hasta la siguiente marca.

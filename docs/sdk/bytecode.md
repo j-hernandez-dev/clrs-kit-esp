@@ -54,6 +54,8 @@ cargo run --release --package pruebas -- ejecutar programa.clrs
   `leer_exterior`.
 - **Una función que usa variables de la que la contiene** se crea al ejecutar con `crear_funcion`. Esas variables van en
   *cajas*, que las dos comparten. Las demás funciones son siempre la misma y se llaman directamente.
+- **Las funciones de biblioteca se llaman con `llamar_biblioteca`.** No usan registros propios: reciben los argumentos y
+  dan un valor.
 - **Cada instrucción sabe de qué lugar del programa sale.** Por eso un error dice su línea y su columna, sin anotar nada
   mientras se ejecuta.
 
@@ -62,8 +64,9 @@ Las instrucciones, con lo que hace cada una, están en
 
 ## El archivo `.clrsb`
 
-Empieza por `CLRSB` y la versión del formato. Le siguen los textos, los nombres de los archivos y las funciones. Al leerlo
-se comprueba que exista todo lo que nombra: un archivo dañado da un error, no un comportamiento extraño.
+Empieza por `CLRSB` y la versión del formato. Le siguen los textos, los nombres de los archivos, los de las funciones de
+biblioteca que usa y las funciones. Al leerlo se comprueba que exista todo lo que nombra: un archivo
+dañado da un error, no un comportamiento extraño.
 
 La versión cambia cada vez que cambia una instrucción. CLRS VM sólo ejecuta la suya y, si no coincide, pide volver a
 compilar el programa.
@@ -77,6 +80,8 @@ compilar el programa.
 | `heap.rs`, `text.rs`, `array.rs` | El almacén: los textos, los arreglos y lo que recuerdan las funciones |
 | `convert.rs`, `power.rs` | Qué hace una operación con cada clase de valor |
 | `show.rs` | Cómo se escribe un valor |
+| `library.rs` | Las funciones de `clrs.lib.std`. [Cómo se ejecutan](desarrollo.md#cómo-ejecuta-clrs-vm-las-bibliotecas) |
+| `math.rs`, `collation.rs` | Los cálculos matemáticos y el orden alfabético |
 | `console.rs` | Por dónde lee y escribe un programa. Quien usa la máquina decide si es la terminal u otra cosa |
 
 - **Un valor ocupa ocho bytes.** Un número son sus propios bits, y lo demás usa combinaciones que ningún número tiene. Con
@@ -117,5 +122,9 @@ está incluido:
 | 300,000 uniones de textos | 83 ms | 26 ms |
 | 2 millones de nodos de lista | 127 ms | 189 ms |
 | Conjetura de Collatz hasta 300,000 | 541 ms | 1,254 ms |
+| Crear, ordenar y resumir un arreglo de un millón de números | 488 ms | 155 ms |
+| Ordenar, unir, cambiar y separar 200,000 cadenas | 734 ms | 574 ms |
+| 30 millones de llamadas a `Longitud` | 374 ms | 425 ms |
+| 20 millones de llamadas a `Piso`, `RaizCuadrada`, `Seno` y `Maximo` | 191 ms | 285 ms |
 
 La memoria baja de tres a diez veces: la criba usa 38 MB en lugar de 191, y Collatz, 5 en lugar de 45.

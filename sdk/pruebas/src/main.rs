@@ -9,7 +9,7 @@
 use std::io::{self, BufRead, Write};
 use std::process::ExitCode;
 
-use pruebas::{Case, check_all, evaluate, run_file, show_bytecode};
+use pruebas::{Case, check_all, run_file, show_bytecode};
 
 fn main() -> ExitCode {
     let arguments: Vec<_> = std::env::args().skip(1).collect();
@@ -53,7 +53,7 @@ fn evaluate_input() -> Result<ExitCode, String> {
         let line = line.map_err(|error| format!("no se puede leer la entrada: {error}"))?;
         let case = Case::read(&line)?;
 
-        writeln!(output, "{}", evaluate(&case.program).to_json())
+        writeln!(output, "{}", case.evaluate().to_json())
             .map_err(|error| format!("no se puede escribir la salida: {error}"))?;
     }
 

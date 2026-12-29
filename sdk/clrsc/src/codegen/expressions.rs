@@ -137,8 +137,8 @@ impl Generator<'_> {
     ) -> Generated<Operand> {
         let id = self.symbol_at(place);
 
-        if self.names.symbol(id).library.is_some() {
-            return Err(Box::new(Failure::NotYet("las bibliotecas")));
+        if let Some(function) = self.library_function(id)? {
+            return Ok(self.constant_operand(Constant::Library(function)));
         }
 
         Ok(match self.direct_function(id) {
@@ -446,6 +446,17 @@ impl Generator<'_> {
                 target,
                 function,
                 first,
+            });
+            return Ok(());
+        }
+        if let Some(function) = self.library_function(id)? {
+            let Row { first, count } = self.row(arguments, scratch)?;
+
+            self.emit(Instruction::CallLibrary {
+                target,
+                function,
+                first,
+                count,
             });
             return Ok(());
         }

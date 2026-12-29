@@ -64,6 +64,7 @@ enum ConstantKey {
     Number(u64),
     Text(u32),
     Function(u32),
+    Library(u16),
 }
 
 impl Builder {
@@ -160,6 +161,7 @@ impl Generator<'_> {
             Constant::Number(number) => ConstantKey::Number(number.to_bits()),
             Constant::Text(id) => ConstantKey::Text(id.0),
             Constant::Function(id) => ConstantKey::Function(id.0),
+            Constant::Library(id) => ConstantKey::Library(id.0),
         };
         let builder = self.builder();
         let next = ConstantId(size(builder.function.constants.len()));

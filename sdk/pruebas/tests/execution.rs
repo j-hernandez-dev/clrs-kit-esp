@@ -4,7 +4,8 @@ use std::cell::RefCell;
 use std::fmt::Write;
 use std::io;
 
-use clrs_vm::Console;
+use bytecode::{Constant, Instruction, LibraryId, Register};
+use clrs_vm::{Console, Environment};
 use clrsc::{CompileFailure, Sources, compile, with_deep_stack};
 
 struct NoFiles;
@@ -50,12 +51,14 @@ fn run_with(source: &str, input: &[&str]) -> (String, Option<(String, u32)>) {
             input: RefCell::new(input.iter().rev().map(ToString::to_string).collect()),
             output: String::new(),
         };
-        let error = clrs_vm::run(&program, &mut console).err().map(|error| {
-            (
-                error.message,
-                error.place.map_or(0, |place| place.start_line),
-            )
-        });
+        let error = clrs_vm::run(&program, Environment::new(&mut console))
+            .err()
+            .map(|error| {
+                (
+                    error.message,
+                    error.place.map_or(0, |place| place.start_line),
+                )
+            });
 
         (console.output, error)
     })
@@ -331,4 +334,88 @@ fn reading_gives_a_value_of_its_kind() {
             6
         ))
     );
+}
+
+#[test]
+fn a_list_is_sorted_as_in_a_spanish_dictionary() {
+    // Lo mismo en todos los equipos, sea cual sea su idioma.
+    assert_eq!(
+        output(
+            "incluir \"clrs.lib.std\"\n\
+             escribir Ordenar([\"ñandú\", \"nube\", \"oso\", \"Ñu\", \"él\", \"El\", \"el\", \"9\", \"10\", \"_\", \"nz\"])\n"
+        ),
+        "[\"_\", \"10\", \"9\", \"el\", \"El\", \"él\", \"nube\", \"nz\", \"ñandú\", \"Ñu\", \"oso\"]\n"
+    );
+}
+
+#[test]
+fn a_program_uses_the_files_of_its_folder() {
+    let folder = std::env::temp_dir().join(format!("clrs-carpeta-{}", std::process::id()));
+    let source = "incluir \"clrs.lib.std\"\nEscribirArchivo(\"nota.txt\", \"año \" + 1)\n";
+    let program = compile("/p/a.clrs", source, &NoFiles).unwrap();
+    let mut console = Recorded {
+        input: RefCell::new(Vec::new()),
+        output: String::new(),
+    };
+
+    std::fs::create_dir(&folder).unwrap();
+
+    let result = clrs_vm::run(
+        &program,
+        Environment {
+            console: &mut console,
+            folder: Some(folder.clone()),
+            seed: None,
+        },
+    );
+    let written = std::fs::read_to_string(folder.join("nota.txt"));
+
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(result, Ok(()));
+    assert_eq!(written.unwrap(), "año 1");
+}
+
+#[test]
+fn a_damaged_call_to_a_library_does_not_run() {
+    let source = "incluir \"clrs.lib.std\"\nescribir Piso(2.5)\nf = Piso\nescribir f(2.5)\n";
+    let run = |change: fn(&mut bytecode::Program)| {
+        let mut program = compile("/p/a.clrs", source, &NoFiles).unwrap();
+        let mut console = Recorded {
+            input: RefCell::new(Vec::new()),
+            output: String::new(),
+        };
+
+        change(&mut program);
+        clrs_vm::run(&program, Environment::new(&mut console)).map_err(|error| error.message)
+    };
+
+    assert_eq!(run(|_| {}), Ok(()));
+    assert_eq!(
+        run(|program| program.library[0] = "Techo".to_owned()).unwrap_err(),
+        "El programa usa «Techo», que no existe en esta versión de CLRS."
+    );
+
+    // `Maximo` necesita dos argumentos, y las llamadas sólo tienen uno.
+    let is_damaged = |change| run(change).unwrap_err().contains("está dañado");
+
+    assert!(is_damaged(
+        |program| program.library[0] = "Maximo".to_owned()
+    ));
+    // Tampoco si la función está en una variable y falta la instrucción que la revisa.
+    assert!(is_damaged(|program| {
+        program.library.push("Maximo".to_owned());
+        for constant in &mut program.functions[0].constants {
+            if matches!(constant, Constant::Library(_)) {
+                *constant = Constant::Library(LibraryId(1));
+            }
+        }
+        for instruction in &mut program.functions[0].code {
+            if let Instruction::CheckCallable { callee, .. } = *instruction {
+                *instruction = Instruction::Copy {
+                    target: Register(200),
+                    source: callee,
+                };
+            }
+        }
+    }));
 }

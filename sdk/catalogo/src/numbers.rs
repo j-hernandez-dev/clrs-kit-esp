@@ -16,15 +16,21 @@ pub fn number_text(value: f64) -> String {
         .to_owned();
     }
 
-    // Rust da las mismas cifras, las mínimas que distinguen al número, siempre como «d.ddde±n».
+    // Rust da las cifras mínimas que distinguen al número, siempre como «d.ddde±n».
     let scientific = format!("{:e}", value.abs());
     let (mantissa, exponent) = scientific.split_once('e').expect("lleva exponente");
-    let digits = mantissa.replace('.', "");
+    let mut digits = mantissa.replace('.', "");
     let exponent: i32 = exponent.parse().expect("el exponente es un entero");
     let sign = if value < 0.0 { "-" } else { "" };
     let count = i32::try_from(digits.len()).expect("son como mucho 17 cifras");
     // Cuántas cifras van antes del punto.
     let whole = exponent + 1;
+
+    if is_between(value.abs(), &digits, count - whole) {
+        let last = digits.pop().expect("tiene alguna cifra");
+
+        digits.push(char::from_digit(last as u32 - '1' as u32, 10).expect("no era cero"));
+    }
 
     let text = if (count..=21).contains(&whole) {
         digits + &"0".repeat(offset(whole - count))
@@ -39,6 +45,23 @@ pub fn number_text(value: f64) -> String {
     };
 
     format!("{sign}{text}")
+}
+
+/// Si un número está justo en medio de sus cifras y de las anteriores, y éstas acaban en una cifra par: `1125899906842624.25`
+/// se escribe `….2`, y Rust da `….3`. Sólo pasa con números grandes que tienen decimales.
+fn is_between(value: f64, digits: &str, decimals: i32) -> bool {
+    let (Ok(decimals @ 1..=17), Ok(digits)) = (u32::try_from(decimals), digits.parse::<u128>())
+    else {
+        return false;
+    };
+    let bits = value.to_bits();
+    let mantissa = u128::from(bits & 0x000f_ffff_ffff_ffff | 0x0010_0000_0000_0000);
+    let shift = 1075_u64.saturating_sub(bits >> 52);
+
+    // El número es `mantissa / 2 ^ shift`, y lo que está en medio, `(2 * digits - 1) / (2 * 10 ^ decimals)`.
+    digits % 2 == 1
+        && (1..=52).contains(&shift)
+        && 2 * mantissa * 10_u128.pow(decimals) == (2 * digits - 1) << shift
 }
 
 /// El número que hay escrito en un texto, o nada si tiene algo más. Los espacios de los lados no cuentan,
@@ -125,6 +148,10 @@ mod tests {
             (123_456_789_012_345_680_000.0, "123456789012345680000"),
             (1e21, "1e+21"),
             (1.234_567_890_123_456_8e29, "1.2345678901234568e+29"),
+            // Entre dos textos igual de cortos y de cercanos, el que acaba en cifra par.
+            (4_503_599_627_370_497.0 / 4.0, "1125899906842624.2"),
+            (-4_503_599_627_370_499.0 / 4.0, "-1125899906842624.8"),
+            (1_125_899_906_842_625.0 / 8.0, "140737488355328.12"),
             (0.000_001, "0.000001"),
             (0.000_000_15, "1.5e-7"),
             (5e-324, "5e-324"),

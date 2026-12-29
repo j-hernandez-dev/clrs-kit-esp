@@ -29,7 +29,7 @@ Están en [`sdk/pruebas/casos/`](../../sdk/pruebas/casos/), con un archivo por g
 | --- | ---: | --- |
 | `sintaxis` | 1,400 | Programas con un error de sintaxis |
 | `lenguaje` | 1,795 | Sin bibliotecas |
-| `std`, `mem`, `tst`, `gui` | 898, 1,100, 200 y 450 | Los que usan cada biblioteca |
+| `std`, `mem`, `tst`, `gui` | 971, 1,100, 200 y 450 | Los que usan cada biblioteca |
 | `incluir` | 400 | De varios archivos |
 
 ```json
@@ -58,8 +58,8 @@ cargo run --package pruebas
 Compara todos los casos y dice cuántos son iguales, distintos o están pendientes. `cargo test` hace lo mismo, y
 falla si algo es distinto o si falta algo que ya se dio por terminado.
 
-Con el bloque 6 coinciden el árbol y los errores de todos los grupos, y la ejecución de los programas sin biblioteca. Los
-demás se ejecutarán según se añadan las bibliotecas, en los bloques 7 a 11.
+Con el bloque 7 coinciden el árbol y los errores de todos los grupos, y la ejecución de los programas sin biblioteca y de
+los que usan `clrs.lib.std`. Los demás se ejecutarán según se añadan las otras, en los bloques 8 a 11.
 
 Cada bloque del plan añade su parte a `evaluate`, en [`lib.rs`](../../sdk/pruebas/src/lib.rs), y anota en
 `FINISHED` los resultados y grupos que termina.
@@ -77,12 +77,12 @@ node scripts/sdk/compare.mjs --random todas --count 200 --seed 1
 ```
 
 El primero compara un programa y los archivos que incluye; `--input` indica un archivo con lo que lee. El
-segundo usa programas al azar, de seis familias: `formato`, `bloques`, `memoria`, `propiedad`, `metodos` y
-`errores`. La última rompe programas de las demás para comparar los mensajes.
+segundo usa programas al azar, de siete familias: `formato`, `bloques`, `biblioteca`, `memoria`, `propiedad`,
+`metodos` y `errores`. La última rompe programas de las demás para comparar los mensajes.
 
 Si algo cambia, muestra el resultado, el lugar exacto dentro de él y la línea del programa.
 
-Además de las seis familias, los bloques 4 y 5 se comprobaron con cerca de un millón de programas: los 23,000 recogidos,
+Además de esas familias, los bloques 4 y 5 se comprobaron con cerca de un millón de programas: los 23,000 recogidos,
 tal cual y con cambios al azar en sus símbolos, sus caracteres, su sangría, sus nombres y sus líneas, y todas las
 funciones gráficas con datos de cualquier clase. Sólo quedan estas diferencias, a propósito:
 
@@ -102,6 +102,19 @@ otras, ciclos y posiciones. Estas diferencias también son a propósito:
 | Comparar una función con `<` o `>` | Comparaba el texto de su código JavaScript | Nunca es menor ni mayor |
 | La última cifra de una potencia larga, en 1 de cada 500 | La de Node.js, a veces mal redondeada: `31 ^ 31` da `1.7069174130723237e+46` | Con un exponente entero, siempre la más cercana: `1.7069174130723236e+46` |
 | Los [límites](bytecode.md#límites) de llamadas, memoria, parámetros e índices | Los de Node.js | Los del SDK, con un error que lo explica |
+
+Con `clrs.lib.std` se compararon más de 4,000 programas, con unas 150,000 llamadas de todas sus funciones, y aparte
+cuatro millones de resultados de las matemáticas. Las diferencias son éstas:
+
+| Caso | 3.0.0 | SDK |
+| --- | --- | --- |
+| `Ordenar` en un equipo que no está en español | El orden de ese idioma: en inglés, `ñandú` va antes que `nube` | Siempre el del español |
+| `Ordenar` 64 elementos o más, con números y cadenas mezclados | Un orden que puede contradecirse: `10 < "5"`, `"5" < 9` | Otro, que también puede. Con menos elementos es el mismo |
+| `f[0]`, si `f` guarda una función de biblioteca | `NULO` | El error de cualquier otra función: no tiene posiciones |
+| Sumar o unir una función como si fuera un texto, por ejemplo con `Suma` | Añadía su código JavaScript | Añade `función` |
+| `EliminarArchivo` con una carpeta, en Windows | «No hay permiso para usar…» | «… es una carpeta, no un archivo», como en Linux |
+| Un problema poco común con un archivo | Termina con un código de Node.js, como `EMFILE` | Termina con el código del sistema |
+| `AMayusculas` con cuatro letras fonéticas, como `ɷ` | No cambian | Tienen mayúscula desde la última versión de Unicode |
 
 ## Volver a calcular los resultados
 

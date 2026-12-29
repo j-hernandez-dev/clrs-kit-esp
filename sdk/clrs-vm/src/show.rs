@@ -3,6 +3,7 @@
 use catalogo::number_text;
 
 use crate::heap::Heap;
+use crate::library::native_at;
 use crate::value::{ArrayRef, Value};
 
 /// Hasta qué ancho se escribe una matriz en una sola línea.
@@ -55,6 +56,7 @@ fn push_value(
             push_quoted(&inside, text);
         }
         Value::Function(function) => push_function(names(function), text),
+        Value::Library(function) => push_function(native_at(function).name, text),
         Value::Closure(closure) => push_function(names(heap.closure(closure).function), text),
         Value::Array(array) => push_array(heap, names, array, text, open),
     }

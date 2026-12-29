@@ -4,6 +4,7 @@ import { createManualProgram } from "../../test/support/ManualPrograms.js";
 import { createMethodProgram } from "../../test/support/MethodPrograms.js";
 import { createOwnershipProgram } from "../../test/support/OwnershipPrograms.js";
 import { createProgram, createRandom, pick, programText } from "../../test/support/RandomPrograms.js";
+import { createLibraryProgram } from "./LibraryPrograms.mjs";
 
 /** Los casos independientes que lleva cada programa de memoria. */
 const MEMORY_CASES = 4;
@@ -11,6 +12,7 @@ const MEMORY_CASES = 4;
 const COMPLETE = Object.freeze({
     formato: seed => createFormattedProgram(seed, { hasInnerFunctions: seed % 2 === 0, hasStructures: seed % 3 === 0 }),
     bloques: seed => programText(createProgram(createRandom(seed))),
+    biblioteca: seed => createLibraryProgram(createRandom(seed)),
     memoria: seed => createManualProgram(createRandom(seed), MEMORY_CASES),
     propiedad: seed => createOwnershipProgram(createRandom(seed), MEMORY_CASES).source,
     metodos: seed => createMethodProgram(createRandom(seed)).source

@@ -69,6 +69,7 @@ impl Constant {
             Self::Boolean(false) => "FALSO".to_owned(),
             Self::Number(number) => number.to_string(),
             Self::Function(function) => program.name_of(function.0 as usize).to_owned(),
+            Self::Library(id) => program.library[usize::from(id.0)].clone(),
             Self::Text(id) => {
                 let content = &program.texts[id.0 as usize];
                 let start: String = content.chars().take(MAXIMUM_TEXT).collect();
@@ -96,6 +97,7 @@ mod tests {
         let program = Program {
             texts: vec!["<programa>".into(), "hola".into()],
             files: Vec::new(),
+            library: Vec::new(),
             functions: vec![Function {
                 constants: vec![Constant::Text(TextId(1)), Constant::Number(1.5)],
                 code: vec![

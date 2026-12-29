@@ -8,7 +8,7 @@ use std::error::Error;
 use std::fmt::{self, Display};
 
 use crate::FORMAT_VERSION;
-use crate::instruction::{Capture, FunctionId, Instruction, TextId};
+use crate::instruction::{Capture, FunctionId, Instruction, LibraryId, TextId};
 use crate::program::{Constant, Function, Mark, Place, Program};
 
 const SIGNATURE: &[u8] = b"CLRSB";
@@ -134,6 +134,7 @@ impl Program {
         writer.0.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
         writer.list(&self.texts, |text, writer| writer.text(text));
         writer.list(&self.files, |file, writer| writer.text(file));
+        writer.list(&self.library, |name, writer| writer.text(name));
         writer.list(&self.functions, Function::write);
         writer.0
     }
@@ -154,6 +155,7 @@ impl Program {
         let program = Self {
             texts: reader.list(Reader::text)?,
             files: reader.list(Reader::text)?,
+            library: reader.list(Reader::text)?,
             functions: reader.list(Function::read)?,
         };
 
@@ -252,6 +254,7 @@ impl Function {
         let constants = self.constants.iter().all(|constant| match constant {
             Constant::Text(id) => (id.0 as usize) < program.texts.len(),
             Constant::Function(id) => is_free(*id),
+            Constant::Library(id) => usize::from(id.0) < program.library.len(),
             Constant::Null | Constant::Boolean(_) | Constant::Number(_) => true,
         });
         let code = self.code.iter().all(|instruction| {
@@ -273,6 +276,7 @@ impl Function {
                     | Instruction::ReadCell { first, count, .. }
                     | Instruction::WriteCell { first, count, .. }
                     | Instruction::CallValue { first, count, .. }
+                    | Instruction::CallLibrary { first, count, .. }
                     | Instruction::Write { first, count } => {
                         usize::from(first.0) + usize::from(count.0) <= REGISTERS
                     }
@@ -305,6 +309,10 @@ impl Constant {
                 writer.byte(5);
                 writer.number(u64::from(id.0));
             }
+            Self::Library(id) => {
+                writer.byte(6);
+                writer.number(u64::from(id.0));
+            }
         }
     }
 
@@ -322,6 +330,7 @@ impl Constant {
             }
             4 => Self::Text(TextId(reader.narrow()?)),
             5 => Self::Function(FunctionId(reader.narrow()?)),
+            6 => Self::Library(LibraryId(reader.narrow()?)),
             _ => return Err(ReadError::Damaged),
         })
     }
@@ -347,8 +356,8 @@ fn read_capture(reader: &mut Reader<'_>) -> Result<Capture, ReadError> {
 #[cfg(test)]
 mod tests {
     use crate::instruction::{
-        Capture, CaptureId, ConstantId, Count, FunctionId, Instruction, Label, Operand, Register,
-        Slot, TextId,
+        Capture, CaptureId, ConstantId, Count, FunctionId, Instruction, Label, LibraryId, Operand,
+        Register, Slot, TextId,
     };
     use crate::program::{Constant, Function, Mark, Place, Program};
     use crate::{FORMAT_VERSION, ReadError};
@@ -369,6 +378,7 @@ mod tests {
         Program {
             texts: vec!["<programa>".into(), "ñ😀".into(), "F".into()],
             files: vec!["main.clrs".into(), "lib/util.clrs".into()],
+            library: vec!["Suma".into()],
             functions: vec![
                 Function {
                     far_slots: 2,
@@ -378,6 +388,7 @@ mod tests {
                         Constant::Boolean(false),
                         Constant::Number(-0.5e300),
                         Constant::Text(TextId(1)),
+                        Constant::Library(LibraryId(0)),
                     ],
                     code: vec![
                         Instruction::NewCell { cell: Register(3) },
@@ -410,6 +421,12 @@ mod tests {
                     captures: vec![Capture::Register(Register(3)), Capture::Far(Slot(1))],
                     constants: vec![Constant::Null],
                     code: vec![
+                        Instruction::CallLibrary {
+                            target: Register(2),
+                            function: LibraryId(0),
+                            first: Register(0),
+                            count: Count(1),
+                        },
                         Instruction::LoadCaptured {
                             target: Register(1),
                             capture: CaptureId(1),
@@ -471,7 +488,7 @@ mod tests {
 
     #[test]
     fn what_a_program_names_must_exist() {
-        let breaks: [fn(&mut Program); 8] = [
+        let breaks: [fn(&mut Program); 9] = [
             |program| program.functions.clear(),
             |program| program.functions[1].name = TextId(9),
             |program| program.functions[0].constants[4] = Constant::Text(TextId(9)),
@@ -483,6 +500,7 @@ mod tests {
                 program.functions[0].code.pop();
             },
             |program| program.functions[0].far_slots = 1,
+            |program| program.library.clear(),
             |program| {
                 program.functions[0].code[0] = Instruction::Write {
                     first: Register(200),

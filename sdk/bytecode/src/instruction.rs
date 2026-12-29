@@ -31,6 +31,10 @@ pub struct ConstantId(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FunctionId(pub u32);
 
+/// Una de las funciones de biblioteca que usa el programa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LibraryId(pub u16);
+
 /// Un texto del programa: una cadena o un nombre.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TextId(pub u32);
@@ -277,6 +281,8 @@ instructions! {
     CheckCallable = "revisar_funcion" { callee: Operand, count: Count, name: TextId }
     /// Llama a la función que tiene una variable.
     CallValue = "llamar_valor" { target: Register, callee: Operand, first: Register, count: Count }
+    /// Llama a una función de biblioteca.
+    CallLibrary = "llamar_biblioteca" { target: Register, function: LibraryId, first: Register, count: Count }
     /// Termina la función con un resultado. En el programa principal, termina el programa.
     Return = "retornar" { value: Operand }
 
@@ -434,6 +440,8 @@ numbered! {
         |capture, _| format!("capturada {capture}");
     FunctionId(u32): |id, _, program| id < program.functions.len(),
         |id, program| program.name_of(id).to_owned();
+    LibraryId(u16): |id, _, program| id < program.library.len(),
+        |id, program| program.library[id].clone();
     TextId(u32): |id, _, program| id < program.texts.len(),
         |id, program| format!("«{}»", program.texts[id]);
     Label(u32): |to, function, _| to < function.code.len(), |to, _| format!("→ {to}");

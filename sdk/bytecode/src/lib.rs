@@ -11,8 +11,8 @@ mod program;
 
 pub use file::ReadError;
 pub use instruction::{
-    Capture, CaptureId, ConstantId, Count, FunctionId, Instruction, Label, Operand, Register, Slot,
-    TextId,
+    Capture, CaptureId, ConstantId, Count, FunctionId, Instruction, Label, LibraryId, Operand,
+    Register, Slot, TextId,
 };
 pub use program::{Constant, Function, Mark, Place, Program};
 

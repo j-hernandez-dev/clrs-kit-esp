@@ -96,7 +96,26 @@ Va por pasos y se detiene en el primero que falla.
 | `codegen/builder.rs` | Los registros, las constantes y las etiquetas de la función en curso |
 | `codegen/expressions.rs`, `codegen/statements.rs` | Las instrucciones de cada expresión y de cada instrucción de CLRS |
 
-Lo que todavía no sabe ejecutar, como las bibliotecas, da `CompileFailure::NotYet`. Desaparece en el bloque 11.
+Lo que todavía no sabe ejecutar, como la memoria o las ventanas, da `CompileFailure::NotYet`. Desaparece en el bloque 11.
+
+## Cómo ejecuta CLRS VM las bibliotecas
+
+El bytecode nombra las funciones de biblioteca que usa el programa, y CLRS VM las busca al empezar. Cuántos datos recibe cada
+una está en `catalogo`; lo que hace, en [`library.rs`](../../sdk/clrs-vm/src/library.rs) y su carpeta. Una función es una
+entrada de esa tabla: su nombre, de qué clase debe ser su primer dato y el código. Las más sencillas llevan además un
+camino corto, que da el resultado sin preparar nada cuando los datos son los normales.
+
+- **Matemáticas.** Cada sistema puede dar otra última cifra en `Seno` o `LogaritmoN`. [`math.rs`](../../sdk/clrs-vm/src/math.rs)
+  tiene los mismos cálculos que usaba Node.js, así que el resultado es igual en todos los equipos, hasta la última cifra.
+- **Orden alfabético.** `Ordenar` usa siempre el del español, aunque el equipo esté en otro idioma. Los datos están en
+  `collation.bin`, que se crea con `node scripts/sdk/update-collation.mjs`. Sólo hay que repetirlo para cambiar a
+  otra versión de Unicode.
+- **Archivos.** Una ruta sin carpeta parte de la que indica `Environment`; si no indica ninguna, de aquella en la que se
+  abrió el programa.
+- **Números al azar.** Son distintos cada vez. `Environment` admite una semilla, que los repite.
+
+Parte de esto viene de otros autores. Sus licencias están en [`AVISOS.md`](../../sdk/AVISOS.md), que debe acompañar al SDK
+cuando se distribuya.
 
 ## Convenciones
 

@@ -2,13 +2,19 @@
 
 use std::fs;
 use std::io::{self, BufRead, Write};
+use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicU32, Ordering};
 
-use clrs_vm::Console;
+use catalogo::find_function;
+use clrs_vm::{Console, Environment};
 use clrsc::{CompileFailure, Sources, normalize_path};
 
 use crate::json::quote;
 use crate::{Files, Program};
+
+/// La semilla de los números al azar con la que se guardaron los resultados.
+const SEED: u32 = 1;
 
 /// El código con el que termina un programa que se detuvo por un error.
 const FAILED: u8 = 70;
@@ -31,6 +37,37 @@ impl Console for Recorded<'_> {
     }
 }
 
+/// Una carpeta vacía donde un programa puede crear archivos. Se borra al terminar.
+struct Folder(PathBuf);
+
+impl Folder {
+    /// La de un programa, si usa archivos.
+    fn for_program(program: &bytecode::Program) -> Option<Self> {
+        static COUNT: AtomicU32 = AtomicU32::new(0);
+
+        let uses_files = program
+            .library
+            .iter()
+            .any(|name| find_function(name).is_some_and(|function| function.waits));
+
+        uses_files.then(|| {
+            let number = COUNT.fetch_add(1, Ordering::Relaxed);
+            let folder =
+                std::env::temp_dir().join(format!("clrs-pruebas-{}-{number}", std::process::id()));
+
+            fs::create_dir(&folder).expect("se puede crear una carpeta temporal");
+            Self(folder)
+        })
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        // Si no se puede borrar, el sistema la quita con las demás temporales.
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 /// Lo que hace un programa al ejecutarse, en JSON. Nada, si tiene errores o usa algo que el SDK todavía no sabe hacer.
 pub fn run_json(program: &Program<'_>) -> Option<String> {
     let (path, source) = &program.files[0];
@@ -43,7 +80,14 @@ pub fn run_json(program: &Program<'_>) -> Option<String> {
 
     console.input.reverse();
 
-    let (status, error) = match clrs_vm::run(&compiled, &mut console) {
+    let folder = Folder::for_program(&compiled);
+    let environment = Environment {
+        console: &mut console,
+        folder: folder.as_ref().map(|folder| folder.0.clone()),
+        seed: Some(SEED),
+    };
+
+    let (status, error) = match clrs_vm::run(&compiled, environment) {
         Ok(()) => (0, String::new()),
         Err(error) => (FAILED, error.report(&compiled) + "\n"),
     };
@@ -127,7 +171,7 @@ fn compile_file(path: &str) -> Result<bytecode::Program, String> {
 pub fn run_file(path: &str) -> Result<ExitCode, String> {
     let program = compile_file(path)?;
     let mut terminal = Terminal(io::BufWriter::new(io::stdout()));
-    let result = clrs_vm::run(&program, &mut terminal);
+    let result = clrs_vm::run(&program, Environment::new(&mut terminal));
 
     terminal.0.flush().map_err(|error| error.to_string())?;
     Ok(match result {

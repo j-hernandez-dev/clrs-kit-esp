@@ -13,7 +13,8 @@ mod statements;
 
 use std::collections::{HashMap, HashSet};
 
-use bytecode::{FunctionId, TextId};
+use bytecode::{FunctionId, LibraryId, TextId};
+use catalogo::Library;
 
 use crate::ast::Function;
 use crate::errors::{Code, Error};
@@ -50,6 +51,7 @@ pub(crate) fn generate(meaning: &Meaning<'_>) -> Result<bytecode::Program, Failu
             ..bytecode::Program::default()
         },
         texts: HashMap::new(),
+        library: HashMap::new(),
         builders: Vec::new(),
     };
 
@@ -88,6 +90,8 @@ struct Generator<'a> {
     closures: HashSet<FunctionId>,
     program: bytecode::Program,
     texts: HashMap<String, TextId>,
+    /// Las funciones de biblioteca que ya usa.
+    library: HashMap<SymbolId, LibraryId>,
     /// La función que se genera, precedida por las que la contienen.
     builders: Vec<Builder>,
 }
@@ -167,6 +171,30 @@ impl<'a> Generator<'a> {
         self.program.texts.push(text.to_owned());
         self.texts.insert(text.to_owned(), id);
         id
+    }
+
+    /// La función de biblioteca que nombra un símbolo, si es una.
+    fn library_function(&mut self, id: SymbolId) -> Generated<Option<LibraryId>> {
+        let symbol = self.names.symbol(id);
+
+        match symbol.library {
+            None => return Ok(None),
+            Some(Library::Standard) => {}
+            Some(Library::Memory) => return Err(Box::new(Failure::NotYet("la memoria"))),
+            Some(Library::Testing) => return Err(Box::new(Failure::NotYet("las pruebas"))),
+            Some(Library::Gui) => return Err(Box::new(Failure::NotYet("las ventanas"))),
+        }
+        if let Some(&known) = self.library.get(&id) {
+            return Ok(Some(known));
+        }
+
+        let function = LibraryId(
+            u16::try_from(self.program.library.len()).expect("las bibliotecas no son tan grandes"),
+        );
+
+        self.program.library.push(symbol.name.clone());
+        self.library.insert(id, function);
+        Ok(Some(function))
     }
 
     /// El símbolo del nombre que está en un lugar. Un programa sin errores los tiene todos.

@@ -120,6 +120,15 @@ pub fn explain_index_kind(name: &str, kind: Kind, text: Option<&str>) -> String 
     )
 }
 
+/// Por qué una función de biblioteca no admite un valor. `kinds` son las clases que admite.
+pub fn explain_argument_kind(name: &str, kinds: &[Kind], received: Kind) -> String {
+    format!(
+        "«{name}» necesita {}, y recibió {}.",
+        describe_kinds(kinds),
+        received.describe()
+    )
+}
+
 /// Por qué no se puede llamar a una función con esa cantidad de argumentos. `minimum` es cuántos necesita y `maximum`,
 /// cuántos admite.
 pub fn explain_argument_count(

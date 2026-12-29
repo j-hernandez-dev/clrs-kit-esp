@@ -79,7 +79,7 @@ const FINISHED: &[(Aspect, &[&str])] = &[
             "gui", "incluir", "lenguaje", "mem", "sintaxis", "std", "tst",
         ],
     ),
-    (Aspect::Run, &["lenguaje"]),
+    (Aspect::Run, &["lenguaje", "std"]),
 ];
 
 /// Lo que da el SDK con un programa: el JSON de cada resultado, o nada si todavía no sabe obtenerlo.
@@ -124,8 +124,8 @@ impl Sources for Files<'_> {
     }
 }
 
-/// Lo que hace el SDK con un programa. Cada bloque del plan añade aquí su parte.
-pub fn evaluate(program: &Program<'_>) -> Results {
+/// Lo que hace el SDK con un programa. Cada bloque del plan añade aquí su parte. `is_run`: si también se ejecuta.
+pub fn evaluate(program: &Program<'_>, is_run: bool) -> Results {
     let mut results = Results::default();
     let (path, source) = &program.files[0];
     let (tree, errors) = if program.is_fragment {
@@ -152,7 +152,7 @@ pub fn evaluate(program: &Program<'_>) -> Results {
             ),
         ]));
 
-        if let Some(run) = execution::run_json(program) {
+        if is_run && let Some(run) = execution::run_json(program) {
             results.set(Aspect::Run, run);
         }
         return results;
@@ -229,6 +229,16 @@ impl<'a> Case<'a> {
         Aspect::ALL
             .into_iter()
             .filter(|aspect| self.expected.get(aspect.key()).is_some())
+    }
+
+    /// Lo que hace el SDK con el programa. Si la 3.0.0 no guardó qué pasa al ejecutarlo, puede no terminar nunca.
+    pub fn evaluate(&self) -> Results {
+        let is_new = self.aspects().next().is_none();
+
+        evaluate(
+            &self.program,
+            is_new || self.aspects().any(|aspect| aspect == Aspect::Run),
+        )
     }
 
     /// Compara un resultado del SDK con el que se guardó.
@@ -382,7 +392,7 @@ pub fn check_all() -> Result<Report, String> {
             let case = Case::read(line)
                 .map_err(|error| format!("{group}, línea {}: {error}", index + 1))?;
 
-            report.add(&group, &case, &evaluate(&case.program), FINISHED);
+            report.add(&group, &case, &case.evaluate(), FINISHED);
         }
     }
 

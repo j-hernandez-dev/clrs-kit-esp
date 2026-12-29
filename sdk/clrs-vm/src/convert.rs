@@ -9,7 +9,7 @@ use catalogo::{number_text, read_number};
 
 use crate::heap::Heap;
 use crate::text::Units;
-use crate::value::{ArrayRef, Value};
+use crate::value::{ArrayRef, TextRef, Value};
 
 /// Cuántos arreglos, uno dentro de otro, se escriben como texto en una operación.
 const MAXIMUM_DEPTH: usize = 1_000;
@@ -30,7 +30,7 @@ pub(crate) fn to_number(heap: &mut Heap, value: Value) -> f64 {
                 heap.units(text).push_to(&mut content);
                 read_number(&content).unwrap_or(f64::NAN)
             }
-            Value::Function(_) | Value::Closure(_) | Value::Cell(_) => f64::NAN,
+            Value::Function(_) | Value::Library(_) | Value::Closure(_) | Value::Cell(_) => f64::NAN,
             Value::Array(array) => match heap.array(array).len() {
                 0 => 0.0,
                 // Con uno solo cuenta su elemento, pero un valor lógico dentro de un arreglo no es un número.
@@ -60,7 +60,11 @@ pub(crate) fn is_true(heap: &Heap, value: Value) -> bool {
         Value::Null | Value::Unset => false,
         Value::Number(number) => number != 0.0 && !number.is_nan(),
         Value::Text(text) => heap.text_length(text) > 0,
-        Value::Array(_) | Value::Function(_) | Value::Closure(_) | Value::Cell(_) => true,
+        Value::Array(_)
+        | Value::Function(_)
+        | Value::Library(_)
+        | Value::Closure(_)
+        | Value::Cell(_) => true,
     }
 }
 
@@ -105,18 +109,33 @@ fn array_as_text(heap: &mut Heap, value: Value) -> Value {
     }
 }
 
-/// La variable de un `para` más su paso. Con números, los suma; si es un texto o un arreglo, une los dos como textos.
-/// Nada, si el resultado es demasiado largo.
-pub(crate) fn step_up(heap: &mut Heap, variable: Value, step: Value) -> Option<Value> {
-    let (left, right) = (array_as_text(heap, variable), array_as_text(heap, step));
+/// La suma que hacen la variable de un `para` y las funciones de biblioteca. Con números, los suma; si alguno es un texto
+/// o un arreglo, une los dos como textos. Nada, si el resultado es demasiado largo.
+pub(crate) fn add(heap: &mut Heap, left: Value, right: Value) -> Option<Value> {
+    let (left, right) = (array_as_text(heap, left), array_as_text(heap, right));
 
-    if !matches!(left, Value::Text(_)) && !matches!(right, Value::Text(_)) {
+    // Una función no es un número: también se une como texto.
+    let is_text = |value| {
+        matches!(
+            value,
+            Value::Text(_) | Value::Function(_) | Value::Library(_) | Value::Closure(_)
+        )
+    };
+
+    if !is_text(left) && !is_text(right) {
         return Some(Value::Number(
             to_number(heap, left) + to_number(heap, right),
         ));
     }
 
-    let [left, right] = [left, right].map(|value| match value {
+    let [left, right] = [left, right].map(|value| plain_text(heap, value));
+
+    heap.join(left, right).map(Value::Text)
+}
+
+/// Un valor como cuenta en una operación con textos, que no es como lo escribe `escribir`.
+pub(crate) fn plain_text(heap: &mut Heap, value: Value) -> TextRef {
+    match array_as_text(heap, value) {
         Value::Text(text) => text,
         value => {
             let mut content = String::new();
@@ -124,9 +143,7 @@ pub(crate) fn step_up(heap: &mut Heap, variable: Value, step: Value) -> Option<V
             push_simple(heap, value, &mut content);
             heap.add_text(Units::from(content.as_str()))
         }
-    });
-
-    heap.join(left, right).map(Value::Text)
+    }
 }
 
 /// Los elementos de un arreglo separados por comas, sin corchetes. Un NULO no ocupa nada.
@@ -156,7 +173,11 @@ fn push_simple(heap: &mut Heap, value: Value, text: &mut String) {
         Value::Number(number) => text.push_str(&number_text(number)),
         Value::Boolean(value) => text.push_str(if value { "true" } else { "false" }),
         Value::Null | Value::Unset => text.push_str("null"),
-        Value::Array(_) | Value::Function(_) | Value::Closure(_) | Value::Cell(_) => {
+        Value::Array(_)
+        | Value::Function(_)
+        | Value::Library(_)
+        | Value::Closure(_)
+        | Value::Cell(_) => {
             text.push_str("función");
         }
     }
@@ -166,7 +187,7 @@ fn push_simple(heap: &mut Heap, value: Value, text: &mut String) {
 mod tests {
     use std::cmp::Ordering;
 
-    use super::{compare, is_equal, is_true, step_up, to_number};
+    use super::{add, compare, is_equal, is_true, to_number};
     use crate::heap::Heap;
     use crate::value::Value;
 
@@ -255,12 +276,12 @@ mod tests {
     fn a_loop_can_join_texts() {
         let mut heap = Heap::new();
         let five = heap.text_value("5");
-        let joined = step_up(&mut heap, five, Value::Number(1.0)).unwrap();
+        let joined = add(&mut heap, five, Value::Number(1.0)).unwrap();
         let expected = heap.text_value("51");
 
         assert!(is_equal(&mut heap, joined, expected));
         assert_eq!(
-            step_up(&mut heap, Value::Boolean(true), Value::Number(1.0)),
+            add(&mut heap, Value::Boolean(true), Value::Number(1.0)),
             Some(Value::Number(2.0))
         );
     }

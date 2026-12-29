@@ -22,6 +22,8 @@ pub enum Value {
     Array(ArrayRef),
     /// Una función del programa.
     Function(u32),
+    /// Una función de biblioteca.
+    Library(u32),
     /// Una función del programa con las variables que toma de la que la contiene.
     Closure(ClosureRef),
     /// La caja de una variable que comparten varias funciones. El programa nunca la ve.
@@ -56,7 +58,7 @@ impl Value {
             Self::Number(_) => Kind::Number,
             Self::Text(_) => Kind::Text,
             Self::Array(_) => Kind::Array,
-            Self::Function(_) | Self::Closure(_) => Kind::Function,
+            Self::Function(_) | Self::Library(_) | Self::Closure(_) => Kind::Function,
         }
     }
 
@@ -100,6 +102,7 @@ impl Packed {
     const FUNCTION: u64 = 0xfffc;
     const CLOSURE: u64 = 0xfffd;
     const CELL: u64 = 0xfffe;
+    const LIBRARY: u64 = 0xffff;
 
     pub const UNSET: Self = Self::tagged(Self::SPECIAL, 0);
     pub const NULL: Self = Self::tagged(Self::SPECIAL, 1);
@@ -166,10 +169,18 @@ impl Packed {
             Self::TEXT => Value::Text(TextRef(self.content())),
             Self::ARRAY => Value::Array(ArrayRef(self.content())),
             Self::FUNCTION => Value::Function(self.content()),
+            Self::LIBRARY => Value::Library(self.content()),
             Self::CLOSURE => Value::Closure(ClosureRef(self.content())),
             Self::CELL => Value::Cell(CellRef(self.content())),
             _ => Value::Number(f64::from_bits(self.0)),
         }
+    }
+}
+
+impl From<f64> for Packed {
+    #[inline]
+    fn from(number: f64) -> Self {
+        Self::number(number)
     }
 }
 
@@ -184,6 +195,7 @@ impl From<Value> for Packed {
             Value::Text(TextRef(id)) => Self::tagged(Self::TEXT, id),
             Value::Array(ArrayRef(id)) => Self::tagged(Self::ARRAY, id),
             Value::Function(id) => Self::tagged(Self::FUNCTION, id),
+            Value::Library(id) => Self::tagged(Self::LIBRARY, id),
             Value::Closure(ClosureRef(id)) => Self::tagged(Self::CLOSURE, id),
             Value::Cell(CellRef(id)) => Self::tagged(Self::CELL, id),
         }
@@ -209,6 +221,7 @@ mod tests {
             Value::Text(TextRef(u32::MAX)),
             Value::Array(ArrayRef(7)),
             Value::Function(0),
+            Value::Library(58),
             Value::Closure(ClosureRef(1)),
             Value::Cell(CellRef(2)),
         ] {

@@ -5,6 +5,7 @@
 //! copian una sola vez cuando hace falta leerlo. Así, añadir letras a una cadena en un ciclo no cuesta más cada vez.
 
 use std::cmp::Ordering;
+use std::ops::Range;
 
 use crate::value::TextRef;
 
@@ -100,6 +101,74 @@ impl Units {
         }
     }
 
+    /// Una parte del texto. Si todas sus unidades caben en un byte, se guarda así.
+    pub fn slice(&self, range: Range<usize>) -> Self {
+        match self {
+            Self::Narrow(units) => Self::Narrow(units[range].into()),
+            Self::Wide(units) => {
+                let mut part = TextBuilder::default();
+
+                part.push_wide(&units[range]);
+                part.finish()
+            }
+        }
+    }
+
+    /// Si un texto está justo en esa posición.
+    pub fn has_at(&self, part: &Self, start: usize) -> bool {
+        fn is_at<T: Copy + Into<u16>, U: Copy + Into<u16>>(
+            whole: &[T],
+            part: &[U],
+            start: usize,
+        ) -> bool {
+            whole
+                .get(start..start + part.len())
+                .is_some_and(|found| same(found, part))
+        }
+
+        match (self, part) {
+            (Self::Narrow(whole), Self::Narrow(part)) => is_at(whole, part, start),
+            (Self::Narrow(whole), Self::Wide(part)) => is_at(whole, part, start),
+            (Self::Wide(whole), Self::Narrow(part)) => is_at(whole, part, start),
+            (Self::Wide(whole), Self::Wide(part)) => is_at(whole, part, start),
+        }
+    }
+
+    /// Dónde está un texto dentro de éste, desde una posición.
+    pub fn find(&self, part: &Self, start: usize) -> Option<usize> {
+        fn search<T: Copy + Into<u16>, U: Copy + Into<u16>>(
+            whole: &[T],
+            part: &[U],
+            start: usize,
+        ) -> Option<usize> {
+            let Some(&first) = part.first() else {
+                return (start <= whole.len()).then_some(start);
+            };
+            let first = first.into();
+            let last = whole.len().checked_sub(part.len())?;
+
+            (start..=last).find(|&place| {
+                whole[place].into() == first && same(&whole[place..place + part.len()], part)
+            })
+        }
+
+        match (self, part) {
+            (Self::Narrow(whole), Self::Narrow(part)) => {
+                // Así el tiempo nunca es el producto de las dos longitudes.
+                if let (Ok(ascii), Ok(part)) =
+                    (std::str::from_utf8(whole), std::str::from_utf8(part))
+                    && ascii.is_ascii()
+                {
+                    return ascii.get(start..)?.find(part).map(|place| start + place);
+                }
+                search(whole, part, start)
+            }
+            (Self::Narrow(whole), Self::Wide(part)) => search(whole, part, start),
+            (Self::Wide(whole), Self::Narrow(part)) => search(whole, part, start),
+            (Self::Wide(whole), Self::Wide(part)) => search(whole, part, start),
+        }
+    }
+
     /// El texto para la consola. La mitad de un emoji no se puede escribir: sale como `�`.
     pub fn push_to(&self, text: &mut String) {
         match self {
@@ -111,6 +180,76 @@ impl Units {
                 char::decode_utf16(units.iter().copied())
                     .map(|unit| unit.unwrap_or(char::REPLACEMENT_CHARACTER)),
             ),
+        }
+    }
+}
+
+fn same<T: Copy + Into<u16>, U: Copy + Into<u16>>(left: &[T], right: &[U]) -> bool {
+    left.iter()
+        .zip(right)
+        .all(|(&left, &right)| left.into() == right.into())
+}
+
+/// Un texto que se va escribiendo. Sólo usa dos bytes por unidad desde que hace falta.
+#[derive(Default)]
+pub(crate) struct TextBuilder {
+    narrow: Vec<u8>,
+    /// Todo el texto, si alguna unidad no cabe en un byte.
+    wide: Vec<u16>,
+}
+
+impl TextBuilder {
+    pub fn len(&self) -> usize {
+        self.narrow.len().max(self.wide.len())
+    }
+
+    /// Empieza a usar dos bytes por unidad.
+    fn widen(&mut self) -> &mut Vec<u16> {
+        self.wide.extend(self.narrow.drain(..).map(u16::from));
+        &mut self.wide
+    }
+
+    fn push_narrow(&mut self, units: &[u8]) {
+        if self.wide.is_empty() {
+            self.narrow.extend_from_slice(units);
+        } else {
+            self.wide.extend(units.iter().copied().map(u16::from));
+        }
+    }
+
+    fn push_wide(&mut self, units: &[u16]) {
+        if self.wide.is_empty() && units.iter().all(|&unit| unit <= 0xff) {
+            self.narrow
+                .extend(units.iter().map(|unit| unit.to_le_bytes()[0]));
+        } else {
+            self.widen().extend_from_slice(units);
+        }
+    }
+
+    pub fn push(&mut self, unit: u16) {
+        self.push_wide(&[unit]);
+    }
+
+    pub fn push_str(&mut self, text: &str) {
+        if text.is_ascii() {
+            self.push_narrow(text.as_bytes());
+        } else {
+            self.push_wide(&text.encode_utf16().collect::<Vec<_>>());
+        }
+    }
+
+    pub fn push_units(&mut self, units: &Units, range: Range<usize>) {
+        match units {
+            Units::Narrow(units) => self.push_narrow(&units[range]),
+            Units::Wide(units) => self.push_wide(&units[range]),
+        }
+    }
+
+    pub fn finish(self) -> Units {
+        if self.wide.is_empty() {
+            Units::Narrow(self.narrow.into())
+        } else {
+            Units::Wide(self.wide.into())
         }
     }
 }
@@ -132,7 +271,7 @@ impl From<&str> for Units {
 mod tests {
     use std::cmp::Ordering;
 
-    use super::Units;
+    use super::{TextBuilder, Units};
 
     fn shown(text: &str) -> String {
         let mut result = String::new();
@@ -160,6 +299,46 @@ mod tests {
         // Un emoji empieza por una unidad menor que la de este signo.
         assert_eq!(compare("😀", "\u{ffff}"), Ordering::Less);
         assert!(Units::from("ñ").is_same(&Units::Wide([0xf1].into())));
+    }
+
+    #[test]
+    fn a_text_is_found_wherever_it_is() {
+        for (whole, part, places) in [
+            ("banana", "ana", vec![1, 3]),
+            ("banana", "x", vec![]),
+            ("ñandú ñu", "ñ", vec![0, 6]),
+            ("a€b€", "€", vec![1, 3]),
+            ("a€bñ", "bñ", vec![2]),
+            ("corto", "bastante largo", vec![]),
+            ("ab", "€", vec![]),
+        ] {
+            let (whole, part) = (Units::from(whole), Units::from(part));
+            let mut found = Vec::new();
+
+            while let Some(place) = whole.find(&part, found.last().map_or(0, |last| last + 1)) {
+                assert!(whole.has_at(&part, place));
+                found.push(place);
+            }
+            assert_eq!(found, places);
+        }
+        assert!(!Units::from("ab").has_at(&Units::from("bc"), 1));
+    }
+
+    #[test]
+    fn a_text_grows_only_when_it_has_to() {
+        let mut builder = TextBuilder::default();
+
+        builder.push_str("añ");
+        assert_eq!(builder.len(), 2);
+        builder.push_str("€");
+        builder.push_units(&Units::from("xyz"), 1..2);
+
+        let units = builder.finish();
+
+        assert_eq!(units, Units::from("añ€y"));
+        // La parte que cabe en bytes vuelve a ocupar la mitad.
+        assert_eq!(units.slice(0..2), Units::from("añ"));
+        assert!(matches!(units.slice(3..4), Units::Narrow(_)));
     }
 
     #[test]
