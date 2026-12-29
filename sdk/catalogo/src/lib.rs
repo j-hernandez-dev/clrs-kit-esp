@@ -1,9 +1,30 @@
-//! Catálogo de las bibliotecas de CLRS, que comparten el compilador y la máquina virtual.
+//! Lo que el compilador y la máquina virtual saben de las bibliotecas y de los valores de CLRS.
 //!
-//! Por ahora sólo tiene los nombres que necesitan los mensajes de error de sintaxis.
+//! Las tablas de `standard`, `memory`, `testing` y `gui` dicen qué funciones hay, qué reciben y qué
+//! devuelven. `values` y `numbers` son del lenguaje: cómo se nombran y se escriben sus valores.
+
+mod functions;
+pub mod gui;
+pub mod memory;
+mod numbers;
+pub mod standard;
+pub mod testing;
+pub mod values;
+
+pub use functions::{Accepts, Constant, Function, Parameter, Returns};
+pub use numbers::{number_text, read_number};
+
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+/// La función que se llama sola al ejecutar un programa, si existe.
+pub const ENTRY_FUNCTION: &str = "Principal";
+
+/// Cómo se llama, dentro de un método, la estructura con la que se le llamó.
+pub const RECEIVER: &str = "este";
 
 /// Biblioteca que se incluye por su nombre, como en `incluir "clrs.lib.std"`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Library {
     /// Archivos, matemáticas, cadenas y arreglos.
     Standard,
@@ -29,6 +50,16 @@ impl Library {
         }
     }
 
+    /// Sus funciones, en el orden en que se presentan.
+    pub const fn functions(self) -> &'static [Function] {
+        match self {
+            Self::Standard => standard::FUNCTIONS,
+            Self::Gui => gui::FUNCTIONS,
+            Self::Testing => testing::FUNCTIONS,
+            Self::Memory => memory::FUNCTIONS,
+        }
+    }
+
     /// Si lo que se incluye nombra una biblioteca, exista o no, y no un archivo. No se confunden: la
     /// ruta de un archivo siempre empieza con `./`, `../` o `/`.
     pub fn is_library(path: &str) -> bool {
@@ -47,41 +78,37 @@ impl Library {
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|library| library.name() == name)
     }
-}
 
-/// Nombres de la biblioteca de memoria.
-pub mod memory {
-    /// El tipo de un entero de 32 bits.
-    pub const INTEGER_32: &str = "Entero32";
-    /// El tipo de un puntero.
-    pub const POINTER: &str = "Puntero";
-    /// La función que da la dirección de una posición.
-    pub const ADDRESS: &str = "Direccion";
-
-    /// Los tipos de un campo o de un bloque.
-    pub const TYPES: [&str; 11] = [
-        "Entero8",
-        "Entero16",
-        INTEGER_32,
-        "Natural8",
-        "Natural16",
-        "Natural32",
-        "Real32",
-        "Real64",
-        "Logico",
-        "Caracter",
-        POINTER,
-    ];
-
-    /// Si un nombre es el de un tipo de la biblioteca.
-    pub fn is_type(name: &str) -> bool {
-        TYPES.contains(&name)
+    /// La biblioteca que tiene una función o un tipo con ese nombre.
+    pub fn of(name: &str) -> Option<Self> {
+        if memory::is_type(name) {
+            Some(Self::Memory)
+        } else {
+            INDEX.get(name).map(|(library, _)| *library)
+        }
     }
 }
 
+/// La función de alguna biblioteca con ese nombre. No hay dos que se llamen igual.
+pub fn find_function(name: &str) -> Option<&'static Function> {
+    INDEX.get(name).map(|(_, function)| *function)
+}
+
+static INDEX: LazyLock<HashMap<&str, (Library, &Function)>> = LazyLock::new(|| {
+    Library::ALL
+        .into_iter()
+        .flat_map(|library| {
+            library
+                .functions()
+                .iter()
+                .map(move |function| (function.name, (library, function)))
+        })
+        .collect()
+});
+
 #[cfg(test)]
 mod tests {
-    use super::{Library, memory};
+    use super::{Library, find_function};
 
     #[test]
     fn libraries_are_found_by_their_exact_name() {
@@ -96,8 +123,24 @@ mod tests {
     }
 
     #[test]
-    fn a_structure_is_not_a_type_of_the_library() {
-        assert!(memory::is_type("Entero32") && memory::is_type("Puntero"));
-        assert!(!memory::is_type("Nodo") && !memory::is_type("entero32"));
+    fn every_name_belongs_to_one_library() {
+        let mut count = 0;
+
+        for library in Library::ALL {
+            for function in library.functions() {
+                assert_eq!(
+                    Library::of(function.name),
+                    Some(library),
+                    "{}",
+                    function.name
+                );
+                assert_eq!(find_function(function.name).unwrap().name, function.name);
+                assert!(function.minimum() <= function.parameters.len());
+                count += 1;
+            }
+        }
+        assert_eq!(count, 179);
+        assert_eq!(Library::of("Entero32"), Some(Library::Memory));
+        assert_eq!(Library::of("Nodo"), None);
     }
 }

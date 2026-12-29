@@ -9,7 +9,9 @@ Work on 4.0.0 has started. The plan is in `docs/sdk/plan-4.0.md`.
 - The license changes from GPL-3.0-only to MIT. Versions 3.x and earlier keep their license.
 - Added the `sdk/` folder, an independent Rust project for the CLRS SDK. For now, the `clrs` command only reports its version. The extension does not use it yet.
 - Added thousands of reference programs with the exact results of 3.0.0, and a command that compares any program between 3.0.0 and the SDK.
-- The SDK reads CLRS programs: tokens, indentation, grammar and syntax tree, with the same error messages and positions as 3.0.0. It reads 1,000 lines in about 3 ms. A number that does not fit in 64 bits, such as `1e999`, now gets a clear message instead of an internal error.
+- The SDK reads CLRS programs: tokens, indentation, grammar and syntax tree, with the same error messages and positions as 3.0.0. A number that does not fit in 64 bits, such as `1e999`, now gets a clear message instead of an internal error.
+- The SDK links the files of a program and finds the same errors as 3.0.0 before running it: names, scopes, calls, arrays, pointers, structures, methods and the rules of every library. It analyzes 1,000 lines in about 3.5 ms.
+- JavaScript names such as `parseInt`, `Math` or `process`, which worked in 3.0.0 only because programs ran on Node.js, do not exist in the SDK.
 
 ## [3.0.0] - 2026-12-28
 

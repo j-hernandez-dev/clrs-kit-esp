@@ -1,8 +1,8 @@
 //! Separa el texto de un programa en símbolos.
 
-use crate::errors::{Detail, Error, Phase};
+use crate::errors::{Code, Detail, Error};
 use crate::lexer_messages as messages;
-use crate::location::{Location, size, width};
+use crate::location::{FileId, Location, size, width};
 use crate::tokens::{Kind, Token};
 
 /// Los símbolos de un programa. Los comentarios de bloque van aparte: no llegan a la gramática.
@@ -27,7 +27,7 @@ enum Piece {
 }
 
 /// Lee todos los símbolos, o todos los errores si hay alguno.
-pub(crate) fn read_tokens(source: &str) -> Result<Lexed, Error> {
+pub(crate) fn read_tokens(source: &str, file: FileId) -> Result<Lexed, Error> {
     let mut lexed = Lexed::default();
     let mut details = Vec::new();
     let mut offset = 0;
@@ -43,6 +43,7 @@ pub(crate) fn read_tokens(source: &str) -> Result<Lexed, Error> {
 
             details.push(detail(
                 messages::unknown(source, offset, text),
+                file,
                 line,
                 column,
                 width(text),
@@ -58,6 +59,7 @@ pub(crate) fn read_tokens(source: &str) -> Result<Lexed, Error> {
             start: offset,
             end: offset + length,
             location: Location {
+                file,
                 start_line: line,
                 start_column: column,
                 end_line,
@@ -79,6 +81,7 @@ pub(crate) fn read_tokens(source: &str) -> Result<Lexed, Error> {
             Piece::UnclosedComment => {
                 details.push(detail(
                     messages::UNCLOSED_COMMENT.to_owned(),
+                    file,
                     line,
                     column,
                     2,
@@ -87,6 +90,7 @@ pub(crate) fn read_tokens(source: &str) -> Result<Lexed, Error> {
             Piece::StrayCommentEnd => {
                 details.push(detail(
                     messages::STRAY_COMMENT_END.to_owned(),
+                    file,
                     line,
                     column,
                     2,
@@ -95,6 +99,7 @@ pub(crate) fn read_tokens(source: &str) -> Result<Lexed, Error> {
             Piece::UnclosedText => {
                 details.push(detail(
                     messages::unclosed_text(text),
+                    file,
                     line,
                     column,
                     width(text),
@@ -109,14 +114,15 @@ pub(crate) fn read_tokens(source: &str) -> Result<Lexed, Error> {
     if details.is_empty() {
         Ok(lexed)
     } else {
-        Err(Error::several(Phase::Lexical, details))
+        Err(Error::several(Code::Lexical, details))
     }
 }
 
-fn detail(message: String, line: u32, column: u32, length: u32) -> Detail {
+fn detail(message: String, file: FileId, line: u32, column: u32, length: u32) -> Detail {
     Detail::new(
         message,
         Location {
+            file,
             start_line: line,
             start_column: column,
             end_line: line,
@@ -307,11 +313,17 @@ fn number(rest: &[u8]) -> (Piece, usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::read_tokens;
+    use super::{Lexed, read_tokens};
+    use crate::errors::Error;
+    use crate::location::FileId;
     use crate::tokens::Kind;
 
+    fn read(source: &str) -> Result<Lexed, Error> {
+        read_tokens(source, FileId::MAIN)
+    }
+
     fn kinds(source: &str) -> Vec<Kind> {
-        read_tokens(source)
+        read(source)
             .unwrap()
             .tokens
             .iter()
@@ -346,7 +358,7 @@ mod tests {
 
     #[test]
     fn columns_count_like_an_editor() {
-        let lexed = read_tokens("\"ñ😀\" x /* a\r\n */\n  z").unwrap();
+        let lexed = read("\"ñ😀\" x /* a\r\n */\n  z").unwrap();
         let places: Vec<_> = lexed
             .tokens
             .iter()
@@ -366,7 +378,7 @@ mod tests {
 
     #[test]
     fn every_lexical_error_is_reported_in_order() {
-        let error = read_tokens("x = \"a\ny = @@ + ñ */\nz /* sin cerrar").unwrap_err();
+        let error = read("x = \"a\ny = @@ + ñ */\nz /* sin cerrar").unwrap_err();
         let places: Vec<_> = error
             .details
             .iter()

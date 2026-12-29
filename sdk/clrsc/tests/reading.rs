@@ -1,7 +1,7 @@
 //! Lo que los programas de referencia no comprueban: los límites, y la forma del árbol a simple vista.
 
 use clrsc::ast::{BinaryOperator, Expression, ExpressionKind, StatementKind};
-use clrsc::{Error, MAXIMUM_LEVELS, Phase, read_fragment, read_program, with_deep_stack};
+use clrsc::{Code, Error, MAXIMUM_LEVELS, read_file, read_fragment, with_deep_stack};
 
 /// Una expresión con todos sus paréntesis: `1 + 2 * 3` es `(1 + (2 * 3))`.
 fn shape(value: &Expression) -> String {
@@ -46,7 +46,7 @@ fn shape(value: &Expression) -> String {
 }
 
 fn shape_of(expression: &str) -> String {
-    let program = read_program(&format!("x = {expression}")).unwrap();
+    let program = read_file(&format!("x = {expression}")).unwrap();
     let StatementKind::Assignment { value, .. } = &program.statements[0].kind else {
         panic!("es una asignación");
     };
@@ -105,18 +105,18 @@ fn nested(levels: usize) -> Vec<(&'static str, String)> {
 fn deep_programs_are_read_up_to_the_limit() {
     // La 3.0.0 leía desde 158 paréntesis hasta unas 4000 sumas, según cómo estuviera su pila.
     for (form, source) in nested(1_000) {
-        assert!(with_deep_stack(|| read_program(&source).is_ok()), "{form}");
+        assert!(with_deep_stack(|| read_file(&source).is_ok()), "{form}");
     }
 
     let sums = format!("x = 1{}", " + 1".repeat(MAXIMUM_LEVELS - 10));
 
-    assert!(with_deep_stack(|| read_program(&sums).is_ok()));
+    assert!(with_deep_stack(|| read_file(&sums).is_ok()));
 }
 
 #[test]
 fn deeper_programs_fail_with_a_clear_error() {
     for (form, source) in nested(100_000) {
-        let error = with_deep_stack(|| read_program(&source).unwrap_err());
+        let error = with_deep_stack(|| read_file(&source).unwrap_err());
 
         assert!(error.message.contains("demasiados niveles"), "{form}");
         assert_eq!((error.location, error.details.len()), (None, 0), "{form}");
@@ -124,7 +124,7 @@ fn deeper_programs_fail_with_a_clear_error() {
 }
 
 fn error_of(source: &str) -> Error {
-    read_program(source).unwrap_err()
+    read_file(source).unwrap_err()
 }
 
 #[test]
@@ -136,11 +136,11 @@ fn a_number_out_of_range_is_a_clear_error() {
         .map(|detail| (detail.location.start_line, detail.location.start_column))
         .collect();
 
-    assert_eq!(error.phase, Phase::Syntax);
+    assert_eq!(error.code, Code::Syntax);
     assert_eq!(places, [(2, 5), (3, 10)]);
     assert!(error.message.starts_with("El número es demasiado grande"));
     // Uno demasiado pequeño es cero, como en cualquier cálculo.
-    assert!(read_program("x = 1e-999").is_ok());
+    assert!(read_file("x = 1e-999").is_ok());
 }
 
 #[test]
@@ -165,13 +165,13 @@ fn a_fragment_keeps_the_indentation_it_had() {
     let lines = "        x = 1\n        si x\n            x = 2\n";
 
     assert_eq!(read_fragment(lines).unwrap().statements.len(), 2);
-    assert_eq!(error_of(lines).phase, Phase::Syntax);
+    assert_eq!(error_of(lines).code, Code::Syntax);
 }
 
 #[test]
 fn an_empty_program_is_valid() {
     for source in ["", "\n\n", "// nota", "  /* nota\n */  "] {
-        let program = read_program(source).unwrap();
+        let program = read_file(source).unwrap();
 
         assert_eq!(program.location, None);
         assert!(program.statements.is_empty());

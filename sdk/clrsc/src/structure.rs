@@ -4,7 +4,7 @@
 //! - Dentro de `()` y `[]` la instrucción sigue en la línea siguiente, y su sangría es libre.
 //! - Una tabulación avanza hasta la siguiente columna que sea múltiplo de cuatro.
 
-use crate::errors::{Detail, DetailData, Error, Phase};
+use crate::errors::{Code, Detail, Error};
 use crate::lexer::Lexed;
 use crate::location::Location;
 use crate::tokens::{Kind, Token};
@@ -107,7 +107,7 @@ fn change_level(
     if levels.last() == Some(&indentation) {
         Ok(())
     } else {
-        Err(unknown_level(token.location, indentation, open))
+        Err(unknown_level(token.location, indentation, &open))
     }
 }
 
@@ -326,7 +326,7 @@ fn is_blank(character: char) -> bool {
 
 fn code_after_comment(location: Location) -> Error {
     Error {
-        phase: Phase::Indentation,
+        code: Code::Indentation,
         message: format!(
             "Código después del cierre de un comentario de varias líneas en la línea {}.",
             location.start_line
@@ -341,7 +341,7 @@ fn code_after_comment(location: Location) -> Error {
     }
 }
 
-fn unknown_level(location: Location, actual: u32, expected: Vec<u32>) -> Error {
+fn unknown_level(location: Location, actual: u32, expected: &[u32]) -> Error {
     let last = expected.last().copied().unwrap_or_default();
     let others: Vec<_> = expected[..expected.len() - 1]
         .iter()
@@ -354,16 +354,15 @@ fn unknown_level(location: Location, actual: u32, expected: Vec<u32>) -> Error {
     };
 
     Error {
-        phase: Phase::Indentation,
+        code: Code::Indentation,
         message: format!("Indentación inválida en la línea {}.", location.start_line),
         location: Some(location),
-        details: vec![Detail {
-            message: format!(
+        details: vec![Detail::new(
+            format!(
                 "La sangría ocupa {actual} columnas; se esperaba un nivel abierto de {levels} columnas."
             ),
             location,
-            data: DetailData::Indentation { actual, expected },
-        }],
+        )],
     }
 }
 
@@ -371,10 +370,11 @@ fn unknown_level(location: Location, actual: u32, expected: Vec<u32>) -> Error {
 mod tests {
     use super::{add_structure, indentation_width, is_empty_function};
     use crate::lexer::read_tokens;
+    use crate::location::FileId;
     use crate::tokens::Kind;
 
     fn kinds(source: &str) -> Vec<Kind> {
-        add_structure(source, &read_tokens(source).unwrap(), false)
+        add_structure(source, &read_tokens(source, FileId::MAIN).unwrap(), false)
             .unwrap()
             .iter()
             .map(|token| token.kind)

@@ -1,10 +1,12 @@
-//! El árbol de un programa.
+//! El árbol de un archivo.
+
+mod written;
 
 use crate::location::Location;
 
-/// Un archivo completo, o un fragmento.
+/// Un archivo, o unas líneas de uno.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Program {
+pub struct File {
     /// Lo que abarca su código, o nada si está vacío.
     pub location: Option<Location>,
     /// Lo que incluye, en el orden escrito.

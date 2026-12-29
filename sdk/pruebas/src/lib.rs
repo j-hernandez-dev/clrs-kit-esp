@@ -7,11 +7,14 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::{self, Display};
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
+mod errors;
 pub mod json;
 mod tree;
 
+use clrsc::Sources;
 use json::{Kind, Value};
 
 /// Un programa, con todo lo que hace falta para analizarlo y ejecutarlo.
@@ -64,9 +67,16 @@ impl Display for Aspect {
 const FINISHED: &[(Aspect, &[&str])] = &[
     (
         Aspect::Tree,
-        &["gui", "lenguaje", "mem", "sintaxis", "std", "tst"],
+        &[
+            "gui", "incluir", "lenguaje", "mem", "sintaxis", "std", "tst",
+        ],
     ),
-    (Aspect::Errors, &["sintaxis"]),
+    (
+        Aspect::Errors,
+        &[
+            "gui", "incluir", "lenguaje", "mem", "sintaxis", "std", "tst",
+        ],
+    ),
 ];
 
 /// Lo que da el SDK con un programa: el JSON de cada resultado, o nada si todavía no sabe obtenerlo.
@@ -91,28 +101,57 @@ impl Results {
     }
 }
 
+/// Los archivos de un caso, por su ruta.
+struct Files<'a>(&'a [(Cow<'a, str>, Cow<'a, str>)]);
+
+impl Sources for Files<'_> {
+    fn find(&self, path: &str) -> Option<String> {
+        self.0
+            .iter()
+            .any(|(known, _)| known == path)
+            .then(|| path.to_owned())
+    }
+
+    fn read(&self, path: &str) -> io::Result<String> {
+        self.0
+            .iter()
+            .find(|(known, _)| known == path)
+            .map(|(_, source)| source.to_string())
+            .ok_or_else(|| io::ErrorKind::NotFound.into())
+    }
+}
+
 /// Lo que hace el SDK con un programa. Cada bloque del plan añade aquí su parte.
 pub fn evaluate(program: &Program<'_>) -> Results {
     let mut results = Results::default();
-    // Unir varios archivos es parte del significado del programa.
-    let [(_, source)] = program.files.as_slice() else {
-        return results;
-    };
-    let read = if program.is_fragment {
-        clrsc::read_fragment(source)
+    let (path, source) = &program.files[0];
+    let (tree, errors) = if program.is_fragment {
+        // Sus nombres pueden venir de las líneas que faltan.
+        match clrsc::read_fragment(source) {
+            Ok(file) => (Some(tree::fragment_json(&file)), Vec::new()),
+            Err(error) => (None, vec![error]),
+        }
     } else {
-        clrsc::read_program(source)
+        let analysis = clrsc::analyze(path, source, &Files(&program.files));
+        let paths = analysis.program.as_ref().map(tree::paths_of);
+
+        return Results(BTreeMap::from([
+            (
+                Aspect::Tree,
+                analysis
+                    .program
+                    .as_ref()
+                    .map_or_else(|| "null".to_owned(), tree::program_json),
+            ),
+            (
+                Aspect::Errors,
+                errors::errors_json(&analysis.errors, &paths.unwrap_or_default()),
+            ),
+        ]));
     };
 
-    match read {
-        // Con más de un archivo, cada lugar del árbol dice en cuál está.
-        Ok(program) if tree::includes_files(&program) => {}
-        Ok(program) => results.set(Aspect::Tree, tree::tree_json(&program)),
-        Err(error) => {
-            results.set(Aspect::Tree, "null".to_owned());
-            results.set(Aspect::Errors, tree::errors_json(&error));
-        }
-    }
+    results.set(Aspect::Tree, tree.unwrap_or_else(|| "null".to_owned()));
+    results.set(Aspect::Errors, errors::errors_json(&errors, &[]));
     results
 }
 

@@ -1,0 +1,335 @@
+//! Lo que nombra cada nombre, y dónde se puede usar.
+
+use std::collections::HashMap;
+
+use catalogo::Library;
+
+use crate::ast::Structure;
+use crate::errors::DeclaredKind;
+use crate::location::{FileId, Location};
+use crate::program::Program;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(super) struct SymbolId(usize);
+
+impl SymbolId {
+    /// Su lugar entre todos los símbolos.
+    pub const fn index(self) -> usize {
+        self.0
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct ScopeId(usize);
+
+/// Lo que nombra un nombre: una variable, una función, un parámetro, una estructura o algo de una
+/// biblioteca. Si se declara más de una vez, sigue siendo el mismo.
+#[derive(Debug)]
+pub(super) struct Symbol {
+    pub name: String,
+    /// Lo que fue al declararse por primera vez. Nada, si es de una biblioteca.
+    pub kind: Option<DeclaredKind>,
+    pub scope: ScopeId,
+    /// La biblioteca que hay que incluir para usarlo.
+    pub library: Option<Library>,
+    /// La primera de cada clase en cada archivo.
+    pub declarations: Vec<Declaration>,
+    /// Si es `este`, que nadie declara.
+    pub is_receiver: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Declaration {
+    pub kind: DeclaredKind,
+    pub location: Location,
+}
+
+impl Symbol {
+    /// Si alguna de sus declaraciones es de una clase.
+    pub fn is(&self, kind: DeclaredKind) -> bool {
+        self.declarations
+            .iter()
+            .any(|declaration| declaration.kind == kind)
+    }
+
+    /// Un nombre que siempre es esa función: ninguna asignación lo cambia.
+    pub fn is_only_function(&self) -> bool {
+        self.is(DeclaredKind::Function)
+            && !self.is(DeclaredKind::Variable)
+            && !self.is(DeclaredKind::Parameter)
+    }
+
+    /// Una estructura que se llama como otra cosa. Es un error que ya se avisó, y no hay más que decir de
+    /// sus usos.
+    pub fn is_ambiguous_structure(&self) -> bool {
+        self.is(DeclaredKind::Structure)
+            && self
+                .declarations
+                .iter()
+                .any(|declaration| declaration.kind != DeclaredKind::Structure)
+    }
+}
+
+/// Dónde se puede usar un nombre. El programa y cada función abren un ámbito; dentro, los cuerpos de `si`,
+/// `sino`, `mientras` y `para`, y el propio `para` para su variable, abren bloques.
+#[derive(Debug)]
+pub(super) struct Scope {
+    pub kind: ScopeKind,
+    pub parent: Option<ScopeId>,
+    names: HashMap<String, SymbolId>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ScopeKind {
+    /// Lo que ya existe antes del programa: las bibliotecas.
+    Environment,
+    Program,
+    Function,
+    Block,
+}
+
+/// Todos los símbolos de un programa y a cuál se refiere cada nombre escrito.
+#[derive(Debug)]
+pub(super) struct Names<'a> {
+    pub program: &'a Program,
+    symbols: Vec<Symbol>,
+    scopes: Vec<Scope>,
+    /// El símbolo de cada nombre, por el lugar donde está escrito.
+    found: HashMap<Location, SymbolId>,
+    /// Las estructuras, en el orden en que se declaran.
+    pub structures: Vec<(SymbolId, &'a Structure)>,
+    /// Los métodos de cada estructura.
+    pub methods: Vec<Method<'a>>,
+}
+
+/// Un método, por la estructura a la que pertenece.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Method<'a> {
+    pub structure: SymbolId,
+    pub name: &'a str,
+    pub symbol: SymbolId,
+    pub parameter_count: usize,
+}
+
+impl<'a> Names<'a> {
+    pub const ENVIRONMENT: ScopeId = ScopeId(0);
+    pub const PROGRAM: ScopeId = ScopeId(1);
+
+    pub fn new(program: &'a Program) -> Self {
+        let scope = |kind, parent| Scope {
+            kind,
+            parent,
+            names: HashMap::new(),
+        };
+        let mut names = Self {
+            program,
+            symbols: Vec::new(),
+            scopes: vec![
+                scope(ScopeKind::Environment, None),
+                scope(ScopeKind::Program, Some(Self::ENVIRONMENT)),
+            ],
+            found: HashMap::new(),
+            structures: Vec::new(),
+            methods: Vec::new(),
+        };
+
+        for library in Library::ALL {
+            names.add_library(library);
+        }
+        names
+    }
+
+    fn add_library(&mut self, library: Library) {
+        let types = catalogo::memory::Type::ALL
+            .into_iter()
+            .filter(|_| library == Library::Memory)
+            .map(catalogo::memory::Type::name);
+
+        for name in library
+            .functions()
+            .iter()
+            .map(|function| function.name)
+            .chain(types)
+        {
+            self.add(name, None, Self::ENVIRONMENT, Some(library));
+        }
+    }
+
+    fn add(
+        &mut self,
+        name: &str,
+        kind: Option<DeclaredKind>,
+        scope: ScopeId,
+        library: Option<Library>,
+    ) -> SymbolId {
+        let id = SymbolId(self.symbols.len());
+
+        self.symbols.push(Symbol {
+            name: name.to_owned(),
+            kind,
+            scope,
+            library,
+            declarations: Vec::new(),
+            is_receiver: false,
+        });
+        self.scopes[scope.0].names.insert(name.to_owned(), id);
+        id
+    }
+
+    /// Declara un nombre en un ámbito. Si ya estaba, añade la declaración.
+    pub fn define(
+        &mut self,
+        scope: ScopeId,
+        name: &str,
+        kind: DeclaredKind,
+        location: Location,
+    ) -> SymbolId {
+        let id = self
+            .own(scope, name)
+            .unwrap_or_else(|| self.add(name, Some(kind), scope, None));
+
+        self.declare(id, kind, location);
+        id
+    }
+
+    /// Añade una declaración a un símbolo. De las que se repiten en un archivo basta con la primera.
+    pub fn declare(&mut self, id: SymbolId, kind: DeclaredKind, location: Location) {
+        let declarations = &mut self.symbols[id.0].declarations;
+        let is_known = declarations
+            .iter()
+            .any(|known| known.kind == kind && known.location.file == location.file);
+
+        if !is_known {
+            declarations.push(Declaration { kind, location });
+        }
+    }
+
+    pub fn mark_receiver(&mut self, id: SymbolId) {
+        self.symbols[id.0].is_receiver = true;
+    }
+
+    pub fn open(&mut self, kind: ScopeKind, parent: ScopeId) -> ScopeId {
+        self.scopes.push(Scope {
+            kind,
+            parent: Some(parent),
+            names: HashMap::new(),
+        });
+        ScopeId(self.scopes.len() - 1)
+    }
+
+    pub fn scope(&self, id: ScopeId) -> &Scope {
+        &self.scopes[id.0]
+    }
+
+    pub fn symbol(&self, id: SymbolId) -> &Symbol {
+        &self.symbols[id.0]
+    }
+
+    pub const fn symbol_count(&self) -> usize {
+        self.symbols.len()
+    }
+
+    /// Apunta a qué se refiere un nombre.
+    pub fn bind(&mut self, place: Location, symbol: SymbolId) {
+        self.found.insert(place, symbol);
+    }
+
+    /// A qué se refiere el nombre que está en un lugar. Nada, si no existe.
+    pub fn at(&self, place: Location) -> Option<SymbolId> {
+        self.found.get(&place).copied()
+    }
+
+    /// Lo mismo, con el símbolo.
+    pub fn symbol_at(&self, place: Location) -> Option<&Symbol> {
+        self.at(place).map(|id| self.symbol(id))
+    }
+
+    /// Si el nombre que está en un lugar es de una biblioteca, y no uno del programa que se llama igual.
+    pub fn is_library(&self, place: Location) -> bool {
+        self.symbol_at(place)
+            .is_some_and(|symbol| symbol.library.is_some())
+    }
+
+    /// Un nombre declarado en ese ámbito, y no en uno exterior.
+    pub fn own(&self, scope: ScopeId, name: &str) -> Option<SymbolId> {
+        self.scope(scope).names.get(name).copied()
+    }
+
+    /// Los ámbitos desde uno hasta el de su función, o hasta el del programa si no está en ninguna.
+    pub fn chain(&self, scope: ScopeId) -> impl Iterator<Item = ScopeId> {
+        let mut next = Some(scope);
+
+        std::iter::from_fn(move || {
+            let current = next?;
+            let scope = self.scope(current);
+
+            next = scope.parent.filter(|_| scope.kind == ScopeKind::Block);
+            Some(current)
+        })
+    }
+
+    /// Si un archivo puede usar un símbolo: los nombres del programa, si ve alguna de sus declaraciones; los
+    /// de una biblioteca, si la incluye.
+    pub fn is_visible(&self, id: SymbolId, file: FileId) -> bool {
+        let symbol = self.symbol(id);
+
+        match symbol.library {
+            Some(library) => self.program.uses(file, library),
+            None => symbol.scope != Self::PROGRAM || self.is_declared_in_view(id, file),
+        }
+    }
+
+    /// Si alguna de sus declaraciones está en un archivo que otro ve.
+    pub fn is_declared_in_view(&self, id: SymbolId, file: FileId) -> bool {
+        self.symbol(id)
+            .declarations
+            .iter()
+            .any(|declaration| self.program.sees(file, declaration.location.file))
+    }
+
+    /// Busca hacia afuera un nombre que un archivo pueda ver. El que declara un archivo que no ve no oculta
+    /// la función de biblioteca que sí ve.
+    pub fn resolve(&self, scope: Option<ScopeId>, name: &str, file: FileId) -> Option<SymbolId> {
+        let mut next = scope;
+
+        while let Some(current) = next {
+            if let Some(id) = self.own(current, name)
+                && self.is_visible(id, file)
+            {
+                return Some(id);
+            }
+            next = self.scope(current).parent;
+        }
+        None
+    }
+
+    /// La estructura con ese nombre que ve un archivo.
+    pub fn structure(&self, name: &str, file: FileId) -> Option<SymbolId> {
+        self.own(Self::PROGRAM, name)
+            .filter(|&id| self.symbol(id).is(DeclaredKind::Structure) && self.is_visible(id, file))
+    }
+
+    /// Las estructuras que puede usar un archivo.
+    pub fn structures_from(&self, file: FileId) -> impl Iterator<Item = (SymbolId, &'a Structure)> {
+        self.structures
+            .iter()
+            .copied()
+            .filter(move |(_, structure)| self.program.sees(file, structure.location.file))
+    }
+
+    /// Los métodos de una estructura.
+    pub fn methods_of(&self, structure: SymbolId) -> impl Iterator<Item = &Method<'a>> {
+        self.methods
+            .iter()
+            .filter(move |method| method.structure == structure)
+    }
+
+    /// Los métodos con un nombre de las estructuras que puede usar un archivo.
+    pub fn methods_from(&self, file: FileId, name: &str) -> impl Iterator<Item = &Method<'a>> {
+        self.structures_from(file)
+            .filter_map(move |(structure, _)| {
+                self.methods_of(structure)
+                    .find(|method| method.name == name)
+            })
+    }
+}

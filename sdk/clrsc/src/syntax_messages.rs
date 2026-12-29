@@ -5,11 +5,10 @@
 
 mod structures;
 
-use bytecode::number_text;
-use catalogo::{Library, memory};
+use catalogo::{Library, memory, number_text};
 
-use crate::errors::{Detail, Error, Phase};
-use crate::location::Location;
+use crate::errors::{Code, Detail, Error};
+use crate::location::{FileId, Location};
 use crate::parser::{EXPRESSION, Rule, Unexpected};
 use crate::tokens::{Kind, Token};
 
@@ -36,15 +35,11 @@ const OPERATORS: &[Kind] = &[
 
 /// El error de un programa que no cabe en el árbol. No está en un lugar concreto.
 pub(crate) fn too_many_levels() -> Error {
-    Error {
-        phase: Phase::Syntax,
-        message:
-            "El programa tiene demasiados niveles, uno dentro de otro, para poder analizarlo. \
-            Divídelo en variables o funciones."
-                .to_owned(),
-        location: None,
-        details: Vec::new(),
-    }
+    Error::without_place(
+        Code::Syntax,
+        "El programa tiene demasiados niveles, uno dentro de otro, para poder analizarlo. \
+         Divídelo en variables o funciones.",
+    )
 }
 
 /// El error de unos números que no caben en 64 bits.
@@ -55,7 +50,7 @@ pub(crate) fn numbers_out_of_range(places: Vec<Location>) -> Error {
     );
 
     Error::several(
-        Phase::Syntax,
+        Code::Syntax,
         places
             .into_iter()
             .map(|location| Detail::new(message.clone(), location))
@@ -74,7 +69,7 @@ pub(crate) fn explain(source: &str, tokens: &[Token], failure: &Unexpected) -> E
     };
     let (message, position) = explainer.explain();
 
-    Error::single(Phase::Syntax, message, explainer.location_of(position))
+    Error::new(Code::Syntax, message, explainer.location_of(position))
 }
 
 /// Un mensaje y el símbolo que señala.
@@ -172,7 +167,7 @@ impl<'a> Explainer<'a> {
                     .iter()
                     .rfind(|token| token.kind.is_written())
             })
-            .map_or(Location::START, |token| token.location)
+            .map_or(Location::start_of(FileId::MAIN), |token| token.location)
     }
 
     /// El primero de la instrucción que contiene a otro.

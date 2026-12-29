@@ -1,10 +1,14 @@
 //! Lo que puede fallar al declarar una estructura, dentro de ella o en su nombre.
 
-use catalogo::memory::{self, INTEGER_32, POINTER};
+use catalogo::memory::{self, Type};
 
 use super::{Explainer, Explanation, may_have_structures};
 use crate::parser::Rule;
 use crate::tokens::Kind;
+
+/// Los tipos de los ejemplos.
+const INTEGER_32: &str = Type::Integer32.name();
+const POINTER: &str = Type::Pointer.name();
 
 impl Explainer<'_> {
     pub(super) fn explain_structure(&self) -> Option<Explanation> {

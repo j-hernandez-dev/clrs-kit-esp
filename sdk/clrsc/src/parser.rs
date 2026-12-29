@@ -22,7 +22,7 @@
 mod expressions;
 
 use crate::ast::{
-    Block, Field, For, Function, Include, Name, Parameter, Program, Statement, StatementKind,
+    Block, Field, File, For, Function, Include, Name, Parameter, Statement, StatementKind,
     Structure,
 };
 use crate::location::Location;
@@ -84,8 +84,8 @@ const STATEMENT: &[Kind] = &[
     Kind::Multiply,
 ];
 
-/// Lee un programa. `tokens` ya trae sus bloques y sus finales de línea.
-pub(crate) fn parse(source: &str, tokens: &[Token]) -> Result<Program, Failure> {
+/// Lee un archivo. `tokens` ya trae sus bloques y sus finales de línea.
+pub(crate) fn parse(source: &str, tokens: &[Token]) -> Result<File, Failure> {
     let mut parser = Parser {
         source,
         tokens,
@@ -94,10 +94,10 @@ pub(crate) fn parse(source: &str, tokens: &[Token]) -> Result<Program, Failure> 
         level: 0,
         numbers_out_of_range: Vec::new(),
     };
-    let program = parser.program().map_err(|failure| *failure)?;
+    let file = parser.program().map_err(|failure| *failure)?;
 
     if parser.numbers_out_of_range.is_empty() {
-        Ok(program)
+        Ok(file)
     } else {
         Err(Failure::NumbersOutOfRange(parser.numbers_out_of_range))
     }
@@ -212,7 +212,7 @@ impl Parser<'_> {
 
     // ---- Programa
 
-    fn program(&mut self) -> Parsed<Program> {
+    fn program(&mut self) -> Parsed<File> {
         let start = self.tokens.first().map(|token| token.location);
         let mut includes = Vec::new();
         let mut structures = Vec::new();
@@ -232,7 +232,7 @@ impl Parser<'_> {
             return self.fail(0, &[], Rule::Other);
         }
 
-        Ok(Program {
+        Ok(File {
             location: start.map(|start| self.since(start)),
             includes,
             structures,

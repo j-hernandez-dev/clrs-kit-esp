@@ -2,9 +2,5 @@
 //!
 //! Es lo único que comparten las dos piezas, junto con el catálogo de las bibliotecas.
 
-mod numbers;
-
-pub use numbers::number_text;
-
 /// Versión del formato. Cambia cuando CLRS VM ya no puede ejecutar un archivo compilado antes.
 pub const FORMAT_VERSION: u16 = 1;

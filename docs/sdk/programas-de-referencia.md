@@ -14,8 +14,8 @@ El SDK debe hacer lo mismo que la 3.0.0. Para comprobarlo hay miles de programas
 Los tres son JSON, y se comparan como texto: un número escrito de otra forma o dos claves en otro orden son
 una diferencia. `run` falta en los programas que no se ejecutan, porque tienen errores o abren ventanas.
 
-- El árbol y los errores son los que da `JSON.stringify` con los objetos de la 3.0.0. De los errores se quita
-  `ruleStack`, que es de Chevrotain y no del lenguaje.
+- El árbol y los errores son los que da `JSON.stringify` con los objetos de la 3.0.0. De los errores se
+  guarda lo que recibe quien usa el lenguaje: código, texto, lugar, datos para corregirlo y los de un archivo incluido.
 - El programa se ejecuta con `CLRS_TEST_MODE=1` y la semilla 1, así que `Aleatorio` da siempre los mismos
   números. No lleva el encabezado ni el tiempo que muestra la terminal.
 - Las ventanas se comparan aparte, con los programas de [aceptación](../gui/acceptance.md). Las pruebas de
@@ -28,8 +28,8 @@ Están en [`sdk/pruebas/casos/`](../../sdk/pruebas/casos/), con un archivo por g
 | Grupo | Programas | Contenido |
 | --- | ---: | --- |
 | `sintaxis` | 1,400 | Programas con un error de sintaxis |
-| `lenguaje` | 1,800 | Sin bibliotecas |
-| `std`, `mem`, `tst`, `gui` | 900, 1,100, 200 y 450 | Los que usan cada biblioteca |
+| `lenguaje` | 1,795 | Sin bibliotecas |
+| `std`, `mem`, `tst`, `gui` | 898, 1,100, 200 y 450 | Los que usan cada biblioteca |
 | `incluir` | 400 | De varios archivos |
 
 ```json
@@ -44,8 +44,8 @@ Se eligieron entre los más de 23,000 programas distintos que usan las pruebas d
 ejecutaban. A ellos se añadieron cientos escritos al azar. Hay al menos un ejemplo de cada
 mensaje de error que apareció: más de 470 distintos.
 
-Quedaron fuera los que no terminan, los de más de 6,000 caracteres y los que tienen cientos de niveles, uno
-dentro de otro, y los que se llaman a sí mismos sin fin. Cuántos niveles o llamadas caben depende de la pila de
+Quedaron fuera los que usan nombres de JavaScript, los que no terminan, los de más de 6,000 caracteres, los que
+tienen cientos de niveles, uno dentro de otro, y los que se llaman a sí mismos sin fin. Cuántos niveles o llamadas caben depende de la pila de
 Node, y el SDK tendrá su propio límite, con sus propias pruebas.
 
 ## Comparar con el SDK
@@ -58,8 +58,8 @@ cargo run --package pruebas
 Compara todos los casos y dice cuántos son iguales, distintos o están pendientes. `cargo test` hace lo mismo, y
 falla si algo es distinto o si falta algo que ya se dio por terminado.
 
-Con el bloque 4 coinciden el árbol de todos los grupos, menos `incluir`, y los errores de `sintaxis`. El árbol de
-varios archivos y los demás errores dependen del significado del programa, que es el bloque 5.
+Con el bloque 5 coinciden el árbol y los errores de todos los grupos. Lo que hace cada programa al ejecutarse empieza en
+el bloque 6.
 
 Cada bloque del plan añade su parte a `evaluate`, en [`lib.rs`](../../sdk/pruebas/src/lib.rs), y anota en
 `FINISHED` los resultados y grupos que termina.
@@ -82,14 +82,17 @@ segundo usa programas al azar, de seis familias: `formato`, `bloques`, `memoria`
 
 Si algo cambia, muestra el resultado, el lugar exacto dentro de él y la línea del programa.
 
-Además de las seis familias, el bloque 4 se comprobó con más de 680,000 programas: los 23,000 recogidos, tal cual y
-con cambios al azar en sus símbolos, sus caracteres y su sangría. Sólo quedan estas diferencias, a propósito:
+Además de las seis familias, los bloques 4 y 5 se comprobaron con cerca de un millón de programas: los 23,000 recogidos,
+tal cual y con cambios al azar en sus símbolos, sus caracteres, su sangría, sus nombres y sus líneas, y todas las
+funciones gráficas con datos de cualquier clase. Sólo quedan estas diferencias, a propósito:
 
 | Caso | 3.0.0 | SDK |
 | --- | --- | --- |
 | Un número que no cabe en 64 bits, como `1e999` | Avisa de un error interno | «El número es demasiado grande», en su lugar |
 | Cientos de niveles, uno dentro de otro | Desde unos 160 paréntesis ya no los admite | Hasta 5000 |
 | La pista «Los nombres sólo llevan letras sin acento» con signos de escrituras poco comunes, como `Ⅷ` | No la da | La da |
+| Nombres de JavaScript, como `parseInt`, `Math` o `process` | Funcionaban por ejecutarse en Node.js, aunque no son de CLRS | No existen, como cualquier nombre sin definir |
+| `CampoNumerico("a", "z", "b", 1)` | Además de avisar de los dos textos, dice que el mínimo supera al máximo | Sólo avisa de los textos |
 
 ## Volver a calcular los resultados
 

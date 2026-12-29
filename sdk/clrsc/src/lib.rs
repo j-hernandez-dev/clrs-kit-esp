@@ -2,8 +2,10 @@
 //!
 //! No ejecuta programas ni conoce la terminal o los editores.
 //!
-//! La lectura va por pasos, y se detiene en el primero que falla: `lexer` separa los símbolos,
-//! `structure` marca los bloques según la sangría y `parser` construye el árbol.
+//! 1. **Lectura.** `lexer` separa los símbolos, `structure` marca los bloques según la sangría y `parser`
+//!    construye el árbol. Se detiene en el primer paso que falla.
+//! 2. **Unión.** `program` reúne el archivo con los que incluye.
+//! 3. **Significado.** `semantics` decide a qué se refiere cada nombre y busca lo que fallaría siempre.
 
 pub mod ast;
 mod errors;
@@ -11,30 +13,70 @@ mod lexer;
 mod lexer_messages;
 mod location;
 mod parser;
+mod paths;
+mod program;
+mod semantics;
 mod stack;
 mod structure;
 mod syntax_messages;
+mod text;
 mod tokens;
 
-pub use errors::{Detail, DetailData, Error, Phase};
-pub use location::Location;
+pub use errors::{Code, Data, Declared, DeclaredKind, Detail, Error, Related};
+pub use location::{FileId, Location};
 pub use parser::MAXIMUM_LEVELS;
+pub use paths::{PathProblem, normalize as normalize_path};
+pub use program::{Program, Sources};
 pub use stack::with_deep_stack;
 
 use parser::Failure;
 
+/// Un programa analizado y sus errores, en el orden del archivo principal.
+#[derive(Debug)]
+pub struct Analysis {
+    /// Nada, si el archivo principal tiene un error de sintaxis.
+    pub program: Option<Program>,
+    /// Sin ninguno, el programa se puede ejecutar.
+    pub errors: Vec<Error>,
+}
+
+/// Analiza un programa a partir de su archivo principal. `path` es su ruta normalizada; sólo importa si
+/// incluye otros. Uno con muchos niveles necesita [`with_deep_stack`].
+pub fn analyze(path: &str, source: &str, sources: &dyn Sources) -> Analysis {
+    let (program, link_errors) = match program::link(path, source, sources) {
+        Ok(linked) => linked,
+        Err(error) => {
+            return Analysis {
+                program: None,
+                errors: vec![error],
+            };
+        }
+    };
+    // Si falta un archivo, los demás errores podrían ser consecuencia de eso.
+    let errors = if link_errors.is_empty() {
+        program.surface(semantics::analyze(&program))
+    } else {
+        link_errors
+    };
+
+    Analysis {
+        program: Some(program),
+        errors,
+    }
+}
+
 /// Lee un archivo y construye su árbol. Uno con muchos niveles necesita [`with_deep_stack`].
-pub fn read_program(source: &str) -> Result<ast::Program, Error> {
-    read(source, false)
+pub fn read_file(source: &str) -> Result<ast::File, Error> {
+    read(source, FileId::MAIN, false)
 }
 
 /// Lee unas líneas de un programa, con la sangría que tenían en él.
-pub fn read_fragment(source: &str) -> Result<ast::Program, Error> {
-    read(source, true)
+pub fn read_fragment(source: &str) -> Result<ast::File, Error> {
+    read(source, FileId::MAIN, true)
 }
 
-fn read(source: &str, is_fragment: bool) -> Result<ast::Program, Error> {
-    let lexed = lexer::read_tokens(source)?;
+fn read(source: &str, file: FileId, is_fragment: bool) -> Result<ast::File, Error> {
+    let lexed = lexer::read_tokens(source, file)?;
     let tokens = structure::add_structure(source, &lexed, is_fragment)?;
 
     parser::parse(source, &tokens).map_err(|failure| match failure {

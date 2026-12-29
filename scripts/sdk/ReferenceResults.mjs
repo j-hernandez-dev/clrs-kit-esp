@@ -75,9 +75,15 @@ function describe(ast, semanticModel, errors, sources) {
     };
 }
 
-/** Los errores, en su orden. Las reglas que recorría Chevrotain no son parte del lenguaje. */
+/** Los errores, en su orden, con lo que recibe quien usa el lenguaje: ver `createLanguageDiagnostics`. */
 function describeErrors(errors) {
-    return JSON.stringify(errors, (key, value) => key === "ruleStack" ? undefined : value);
+    return JSON.stringify(errors.map(({ name, message, phase, code, location, diagnostics }) => ({
+        name, message, phase, code, location,
+        diagnostics: diagnostics.map(diagnostic => ({
+            code: diagnostic.code, message: diagnostic.message, location: diagnostic.location,
+            data: diagnostic.data, related: diagnostic.related
+        }))
+    })));
 }
 
 /**

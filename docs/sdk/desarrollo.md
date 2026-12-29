@@ -12,7 +12,7 @@ extensión. Su alcance y sus bloques están en el [plan](plan-4.0.md).
 | `clrs-vm` | Máquina virtual | `bytecode`, `catalogo` |
 | `clrs` | Comando para la terminal y los editores | Todas menos `pruebas` |
 | `pruebas` | Compara el SDK con la 3.0.0 en miles de [programas de referencia](programas-de-referencia.md) | Todas menos `clrs` |
-| `catalogo` | Funciones y tipos de las bibliotecas. Por ahora, sólo los nombres que usan los mensajes de sintaxis; se completa en el bloque 5 | Nada |
+| `catalogo` | Funciones y tipos de las bibliotecas, y cómo se nombran y se escriben los valores | Nada |
 | `servicio-lenguaje` | Ayudas del editor, sin protocolos. Se crea en el bloque 14 | `clrsc`, `catalogo` |
 
 [`boundaries.rs`](../../sdk/clrs/tests/boundaries.rs) comprueba esta tabla. También falla si una pieza usa un
@@ -36,10 +36,15 @@ GitHub hace lo mismo en Windows y en Ubuntu 22.04, con
 [`sdk.yml`](../../.github/workflows/sdk.yml). Se usa el Ubuntu más antiguo que ofrece porque un programa
 compilado en un Linux reciente puede no abrir en uno anterior.
 
-## Cómo lee un programa clrsc
+## Cómo analiza un programa clrsc
 
-La lectura va por pasos y se detiene en el primero que falla. `read_program` y `read_fragment`, en
-[`lib.rs`](../../sdk/clrsc/src/lib.rs), dan el árbol o el error.
+`analyze`, en [`lib.rs`](../../sdk/clrsc/src/lib.rs), recibe un archivo y da el programa y sus errores: lo lee, lo
+une con los que incluye y busca lo que fallaría siempre. Analiza 1000 líneas en unos 3.5 ms; la 3.0.0, en unos 45, y
+90 la primera vez.
+
+### Lectura
+
+Va por pasos y se detiene en el primero que falla.
 
 | Archivo | Qué hace |
 | --- | --- |
@@ -58,8 +63,28 @@ La lectura va por pasos y se detiene en el primero que falla. `read_program` y `
 - **Niveles.** Un programa admite 5000, uno dentro de otro; también cuentan las operaciones seguidas, como
   `a + b + c`. Al pasar el límite da un error claro. Quien usa clrsc envuelve su trabajo en `with_deep_stack`,
   porque la pila normal de un programa no alcanza para tantos.
-- **Rapidez.** 1000 líneas se leen en unos 3 ms, y 100,000 en unos 140. La 3.0.0 tarda unos 70 ms con las primeras
-  1000, y unos 24 cuando ya está en marcha.
+
+### Unión y significado
+
+| Archivo | Qué hace |
+| --- | --- |
+| `paths.rs` | Las rutas: su forma normalizada y la de un archivo que se incluye desde otro |
+| `program.rs` | Reúne los archivos, decide en qué orden se ejecutan y qué nombres ve cada uno |
+| `semantics/binder.rs` | Da un símbolo a cada nombre, con sus ámbitos |
+| `semantics/usages.rs` | Reúne en un recorrido todo lo que revisan las reglas |
+| `semantics/values.rs` | Qué clases de valor puede tener cada expresión |
+| `semantics/rules/` | Una clase de error por archivo: tipos, llamadas, índices, punteros, campos y ventanas |
+
+- **Archivos.** clrsc no toca el disco: pide los archivos a quien lo usa por medio de `Sources`. Así el editor da el
+  texto que está sin guardar.
+- **Lugares.** Cada lugar del programa dice en qué archivo está. A qué se refiere un nombre se apunta por su
+  lugar, sin cambiar el árbol.
+- **Valores.** `values.rs` reúne todo lo que se asigna a cada nombre, sin seguir el orden en que ocurre. Si a una
+  variable nunca llega un arreglo, `x[0]` es un error; si no se puede saber, se comprueba al ejecutar.
+- **Errores.** Cada uno lleva un código que no cambia, la explicación, su lugar y, si se puede corregir desde el
+  editor, los datos para hacerlo. El mensaje está junto a la regla que lo da.
+- **Catálogo.** Qué funciones hay, qué reciben y qué devuelven está en las tablas de `catalogo`. clrsc y la máquina
+  virtual usan las mismas, y también los mismos textos cuando algo falla con un valor.
 
 ## Convenciones
 
