@@ -47,7 +47,8 @@ try {
     const before = installations; states.length = 0; checks.length = 0;
     const repaired = await manager.ensure();
     assert.equal(installations - before, 1);
-    assert.deepEqual(states, ["CHECKING", "BROKEN", "INSTALLING", "CHECKING", "READY"]);
+    // Entre unos y otros se anuncia también qué parte está lista.
+    assert.deepEqual(states.filter(state => !state.endsWith("_READY")), ["CHECKING", "BROKEN", "INSTALLING", "CHECKING", "READY"]);
     assert.equal(checks.length, 3);
     await probe.check(repaired, runtime);
     for (const dir of ["staging", "locks"]) { assert.deepEqual(await fs.readdir(path.join(root, ".runtime", dir)), []); }

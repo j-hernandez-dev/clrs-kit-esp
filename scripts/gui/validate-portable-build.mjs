@@ -35,6 +35,17 @@ async function run(command, args, options = {}) {
     return result;
 }
 
+/** El programa sin empaquetar, con el error original: el que ve la persona no lo muestra. */
+async function describeStart(directory, name) {
+    const hidden = 'return "El programa terminó inesperadamente.";';
+    const text = await fs.readFile(path.join(directory, `${name}.js`), "utf8");
+    const copy = path.join(directory, `${name}.detalle.js`);
+    await fs.writeFile(copy, text.replace(hidden, "return String(error?.stack ?? error);"));
+    const { code, stdout, stderr } = await processes.run(process.execPath, [copy], { cwd: directory, timeoutMs: 90_000 });
+    await fs.rm(copy);
+    return { code, stdout: stdout.slice(-1500), stderr: stderr.slice(-3000) };
+}
+
 async function regularFile(target, label) {
     const info = await fs.lstat(target);
     assert.equal(info.isFile(), true, `${label} debe ser un archivo regular.`);
@@ -113,10 +124,14 @@ try {
         buildScript };
     checks.push("host-executable-in-dist-dynamic-project-directory");
 
+    const start = await describeStart(artifact.projectDirectory, name);
+    if (start.code !== 0) { report.unpackagedStart = start; }
     await fs.rm(origin, { recursive: true, force: true });
     const bindingName = `node-v${process.versions.modules}-${process.platform}-${process.arch}`;
     const runtime = path.join(portable, "bin", bindingName);
-    const first = await run(portableExecutable, [], { cwd: os.tmpdir(), timeoutMs: 90_000 });
+    const first = await processes.run(portableExecutable, [], { cwd: os.tmpdir(), timeoutMs: 90_000 });
+    if (first.code !== 0) { report.firstOutput = first.stdout.slice(-3000); }
+    assert.equal(first.code, 0, first.stderr.slice(-8000));
     assert.match(first.stdout, new RegExp(`\\[${name}\\] Runtime GTK portable preparado\\.`, "u"));
     assert.match(first.stdout, new RegExp(`\\[${name}\\] Iniciando aplicación empaquetada\\.`, "u"));
     assert.equal(programOutput(first), expected);
