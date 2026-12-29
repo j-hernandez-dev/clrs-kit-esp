@@ -39,6 +39,9 @@ interna. El manual orientado a usuarios permanece en
 | Sesiones de depuración DAP | [tooling/debugger.md](tooling/debugger.md) |
 | Biblioteca de memoria `clrs.lib.mem`: diseño, funciones y cómo funciona por dentro | [memory/library-3.0.md](memory/library-3.0.md) |
 | Biblioteca de pruebas `clrs.lib.tst`: decisiones, ejecución, panel, depuración y cobertura | [testing/library-3.0.md](testing/library-3.0.md) |
+| Plan de la versión 4.0.0: CLRS SDK, piezas, decisiones y bloques | [sdk/plan-4.0.md](sdk/plan-4.0.md) |
+| Apariencia de `clrs.lib.gui` en la 4.0.0: temas, medidas y estados | [sdk/apariencia-gui.md](sdk/apariencia-gui.md) |
+| Componentes nuevos de `clrs.lib.gui` en la 4.0.0 | [sdk/componentes-nuevos.md](sdk/componentes-nuevos.md) |
 | Integración técnica del inicio guiado y contextual | [extension/getting-started.md](extension/getting-started.md) |
 | Frontend React, Webviews y bridge | [webviews/frontend.md](webviews/frontend.md) |
 | Persistencia de datos | [platform/persistence.md](platform/persistence.md) |

@@ -1,0 +1,245 @@
+# Plan de la versión 4.0.0: CLRS SDK
+
+**Estado:** acordado. No hay nada programado todavía.
+
+La 4.0.0 separa el lenguaje del editor. El compilador y la ejecución pasan a ser un programa propio,
+hecho en Rust, que no necesita Node.js ni GTK. CLRS Kit, la extensión de VS Code, lo usa como lo haría
+cualquier otro editor.
+
+## 1. Las piezas
+
+| Pieza | Qué es | Qué no hace |
+| --- | --- | --- |
+| **clrsc** | El compilador: lee el programa, une los archivos incluidos, encuentra los errores y genera el [bytecode de CLRS](#5-el-bytecode-de-clrs) | No ejecuta ni conoce ningún editor |
+| **CLRS VM** | La máquina virtual de registros: ejecuta el bytecode | No lee código CLRS |
+| **`clrs`** | El comando: une las dos piezas y atiende a la terminal y a los editores | No contiene reglas del lenguaje |
+| **CLRS SDK** | Lo que se descarga: `clrs`, sus bibliotecas y sus licencias | |
+| **CLRS Kit** | La extensión: diagramas, complejidad, requisitos, paneles y ayudas de VS Code | No analiza ni ejecuta por su cuenta |
+
+```text
+clrsc ──┐
+        ├── clrs ──┬── terminal
+CLRS VM ┘          ├── LSP: errores, autocompletado, ayudas, navegación, cambios de nombre
+                   ├── DAP: depuración
+                   └── datos propios: árbol del programa, catálogo, pasos y pruebas
+```
+
+LSP y DAP son los protocolos comunes con los que un editor habla con un lenguaje y con un depurador.
+Los datos propios viajan por la misma conexión que LSP. Son para lo que LSP no cubre, como los diagramas.
+
+## 2. Decisiones
+
+| N.º | Decisión |
+| ---: | --- |
+| 1 | Un solo repositorio. El SDK vive en `sdk/`; `main` es la 4.0 y `3.x`, las correcciones de la 3.0. |
+| 2 | `sdk/` no usa nada de `src/`, `extension/` ni `frontend/`. Una comprobación lo asegura. |
+| 3 | clrsc y CLRS VM sólo comparten el bytecode y el catálogo de las bibliotecas. |
+| 4 | Primero se termina el SDK; después se adapta la extensión. |
+| 5 | Windows y Linux, de 64 bits (x64). La 4.0 deja de admitir macOS. |
+| 6 | El VSIX no incluye el SDK: cada persona lo instala, como una dependencia. Hay un solo VSIX para los dos sistemas. |
+| 7 | La extensión declara qué versiones del SDK admite, porque cada parte se actualiza por separado. |
+| 8 | Licencia MIT desde la 4.0. Las versiones anteriores siguen siendo GPL. |
+| 9 | Los programas que alguien exporta llevan dentro CLRS VM y salen sin firma. |
+| 10 | La firma de SignPath Foundation se pide cuando haya una beta publicada. La 4.0.0 no depende de ella. |
+| 11 | Sólo se da soporte a VS Code, pero nada del SDK depende de él. |
+| 12 | El lenguaje queda congelado en la 3.0.0 (etiqueta `v3.0.0`), con sus cuatro bibliotecas. El SDK lo iguala en Rust: no quita ni cambia nada, y sólo añade los cuatro componentes de la decisión 15. |
+| 13 | Desaparece **Generar código JavaScript**. clrsc genera sólo bytecode, y para entregar un programa se exporta un ejecutable. |
+| 14 | Las ventanas se harán con egui, si supera el ensayo del bloque 3 ([sección 6](#6-ventanas-egui)). |
+| 15 | `clrs.lib.gui` gana cuatro componentes: `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor` ([diseño](componentes-nuevos.md)). Se añaden después de igualar los 44 actuales. |
+
+## 3. Reglas del trabajo
+
+1. **El lenguaje está congelado.** Sintaxis, reglas, bibliotecas y mensajes son los de la 3.0.0. La única
+   excepción son los [cuatro componentes nuevos](componentes-nuevos.md), que van en su propio bloque. Las
+   demás novedades, incluido el simulador, esperan a que la 4.0.0 esté publicada.
+2. **La 3.0.0 es la referencia.** El SDK debe dar la misma salida, los mismos errores en la misma línea
+   y columna, y los mismos resultados. Una diferencia es un fallo del SDK. Si lo que está mal es la
+   3.0.0, se anota y se decide aparte; no se corrige de paso.
+   Sólo cambian los mensajes que hablan de Node.js o GTK, porque dejan de existir.
+3. **La extensión actual sigue funcionando** hasta la etapa 4. No hay un periodo con todo a medias.
+4. **Ningún mecanismo se pierde por rapidez**, tampoco los de memoria.
+5. **Cada bloque termina con sus pruebas.** El siguiente no empieza con algo pendiente del anterior.
+
+## 4. Qué se rehace
+
+Tamaño aproximado de lo que hoy está en JavaScript. En Rust no tiene por qué ser igual:
+
+| Parte | Líneas hoy | Destino |
+| --- | ---: | --- |
+| Lectura del código y árbol | 8,100 | clrsc |
+| Nombres, tipos y reglas | 5,700 | clrsc |
+| Archivos incluidos | 1,300 | clrsc |
+| Errores y sus explicaciones | 3,900 | clrsc |
+| Catálogo de las bibliotecas | 3,000 | Compartido |
+| Generación y ejecución | 7,600 | clrsc, CLRS VM y `clrs` |
+| Memoria, ventanas, pruebas y registro de pasos | 8,300 | CLRS VM |
+| Autocompletado, ayudas, formato, correcciones y nombres | 4,100 | `clrs`, por LSP |
+| Complejidad | 63,800 | **Se queda en JavaScript** |
+| Diagramas y requisitos | 8,400 | **Se quedan en JavaScript** |
+
+## 5. El bytecode de CLRS
+
+Lo que genera clrsc se llama **bytecode de CLRS**, y se guarda en archivos `.clrsb`. Es una clase de
+**código intermedio**: está entre el programa que escribe una persona y lo que hace el procesador.
+
+| Nombre | Qué es | Ejemplo | ¿Es el nuestro? |
+| --- | --- | --- | --- |
+| Código fuente | Lo que escribe una persona | `programa.clrs` | No |
+| Código intermedio | Cualquier forma entre el código fuente y el código de máquina | El árbol del programa, el bytecode | Sí, en sentido amplio |
+| **Bytecode** | Código intermedio con instrucciones para una máquina virtual | `.class` de Java, `.clrsb` | **Sí, es el nombre exacto** |
+| Código objeto | Código de máquina de una parte del programa, antes de enlazarla | `.obj`, `.o` | No |
+| Código de máquina | Las instrucciones del procesador | `.exe` | No |
+
+En los documentos se usa «bytecode», y la primera vez se aclara: «bytecode, el código intermedio que
+ejecuta CLRS VM». No se llama código objeto: ningún procesador lo ejecuta directamente.
+
+- Es el mismo en Windows y en Linux.
+- Es interno y lleva su número de versión. Si CLRS VM no admite el de un archivo `.clrsb`, pide volver a
+  compilarlo. Así el formato se puede mejorar sin quedar atados a él.
+- Un ejecutable exportado es una copia de CLRS VM con el bytecode del programa dentro.
+
+## 6. Ventanas: egui
+
+Los programas que ya usan `clrs.lib.gui` se escriben igual. Cambia lo que dibuja las ventanas.
+
+| Opción | Accesibilidad | Licencia | Lo que decide |
+| --- | --- | --- | --- |
+| **egui** | Lector de pantalla activado por omisión en la ventana principal | MIT o Apache 2.0 | Trae casillas, listas desplegables, menús, diálogos, calendario, tabla y secciones plegables |
+| Iced | En borrador: sólo botones y textos | MIT | No trae calendario ni menús |
+| Slint | Sí | GPL, gratuita con condiciones o de pago | La gratuita prohíbe distribuir un programa que exponga sus funciones; la GPL no encaja con MIT |
+| GTK para Rust | Sí | MIT; GTK es LGPL | Hay que seguir instalando o repartiendo GTK |
+
+Además, egui vuelve a dibujar la ventana a partir de los datos, y eso encaja con CLRS VM: ella guarda los
+componentes y sus propiedades, y egui sólo los muestra.
+
+Lo que hay que resolver o comprobar en el bloque 3:
+
+- **Las ventanas secundarias** todavía no se exponen al lector de pantalla
+  ([egui 9342](https://github.com/emilk/egui/issues/9342)). Mientras no se corrija, los diálogos pueden ir
+  dentro de la ventana principal.
+- **Lo que egui no trae** se compone con sus piezas: lista jerárquica, pestañas, acordeón, hora y rutas de
+  navegación.
+- **La barra de título en Linux** depende del escritorio: en algunos la dibuja el programa y no el sistema.
+- **El reparto del espacio** (rejillas, expandir y alinear) tiene que respetar las propiedades actuales.
+- **Una tabla con muchas filas** no debe gastar procesador si nada cambia.
+
+Si egui no supera el ensayo, se prueba Iced con lo mismo.
+
+### Apariencia
+
+- **La ventana es del sistema:** barra de título y botones de cerrar, maximizar y minimizar. La propiedad
+  `decorada` sigue decidiendo si se muestran. El diálogo para elegir archivos también es el del sistema.
+- **El contenido es nuestro:** un solo diseño para los 48 componentes, igual en Windows y Linux.
+- **Hay un tema claro y uno oscuro**, y se usa el que tenga el sistema.
+- **El estilo es minimalista** y ya está aprobado. Colores, medidas y estados: [apariencia de la biblioteca](apariencia-gui.md).
+
+## 7. Cómo se organiza `sdk/`
+
+```text
+sdk/
+├── bytecode/            formato del bytecode, con su número de versión
+├── catalogo/            funciones y tipos de std, gui, mem y tst
+├── clrsc/               compilador
+├── clrs-vm/             máquina virtual
+├── servicio-lenguaje/   autocompletado, ayudas, formato y nombres, sin saber de protocolos
+├── clrs/                comando, LSP y DAP
+└── pruebas/             programas de referencia y sus resultados
+```
+
+## 8. Bloques
+
+### Etapa 1: preparación
+
+| N.º | Bloque | Termina cuando |
+| ---: | --- | --- |
+| 1 | **Base.** Carpeta `sdk/`, licencia MIT, comprobación de límites, compilación y pruebas en Windows y Linux | GitHub compila un `clrs --version` en los dos sistemas |
+| 2 | **Programas de referencia.** Se guardan los resultados de la 3.0.0: árbol, errores, salida y código de salida. Se reutilizan los programas `.clrs` de las pruebas y los generadores al azar | Un comando compara cualquier programa entre la 3.0.0 y el SDK |
+| 3 | **Ensayo de ventanas.** Una prueba con egui de lo más difícil: lista jerárquica, tabla, menús, diálogos, reparto del espacio y lector de pantalla, en Windows y Linux | Se sabe qué da egui y qué hay que componer. **Aquí se confirma o se cambia** |
+
+### Etapa 2: clrsc y CLRS VM
+
+| N.º | Bloque | Termina cuando |
+| ---: | --- | --- |
+| 4 | **Lectura.** Léxico, sangría, sintaxis, árbol y sus mensajes de error | El árbol y los errores coinciden en todos los programas de referencia |
+| 5 | **Significado.** `incluir`, nombres, ámbitos, tipos y reglas de cada biblioteca | Los errores coinciden en código, texto y posición |
+| 6 | **Primer programa completo.** Bytecode y ejecución del lenguaje básico: valores, arreglos, funciones, ciclos, `leer` y `escribir`. Incluye una forma de leer el bytecode como texto | Los programas sin biblioteca dan la misma salida |
+| 7 | **`clrs.lib.std`** y los errores al ejecutar | Coinciden los resultados, los mensajes y las líneas |
+| 8 | **`clrs.lib.mem`.** Memoria manual, propiedad, préstamos y métodos | Coinciden los programas de memoria, incluidos los generados al azar y los avisos de fugas |
+| 9 | **`clrs.lib.tst`** y la cobertura | Coinciden los resultados de cada prueba |
+| 10 | **Registro de pasos y pausas.** Lo que usan el depurador y el diagrama | Coinciden los pasos y las paradas, con el mismo límite de pasos |
+| 11 | **`clrs.lib.gui`.** Los 44 componentes, sus eventos y sus diálogos | Pasan los programas de aceptación de la biblioteca gráfica en los dos sistemas |
+| 12 | **Componentes nuevos.** `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor`, según su [diseño](componentes-nuevos.md) | Pasan sus pruebas y la ventana con los 48 componentes |
+
+### Etapa 3: el SDK
+
+| N.º | Bloque | Termina cuando |
+| ---: | --- | --- |
+| 13 | **Comando `clrs`.** Ejecutar, compilar, probar y exportar un ejecutable con los avisos de licencia | Un ejecutable funciona en un equipo sin nada instalado |
+| 14 | **LSP.** Errores, autocompletado, ayudas, navegación, nombres, formato y correcciones; además, el árbol y el catálogo | Un cliente de prueba obtiene lo mismo que hoy da la extensión |
+| 15 | **DAP.** Puntos de interrupción, avance, variables y condiciones | Un cliente de prueba repite los ensayos actuales del depurador |
+| 16 | **Descarga.** Instalador y desinstalador, sumas SHA-256, página de descarga y **SDK 4.0.0-beta.1** | Se instala, se usa y se quita en Windows y Linux |
+
+### Etapa 4: la extensión
+
+| N.º | Bloque | Termina cuando |
+| ---: | --- | --- |
+| 17 | **Conexión.** Localizar el SDK instalado, comprobar su versión y ejecutar con él | Se ejecuta un programa con el SDK instalado |
+| 18 | **Editor, depurador y pruebas** por LSP y DAP | Pasan las pruebas de VS Code |
+| 19 | **Diagramas, requisitos y complejidad** con el árbol que entrega `clrs` | Dan los mismos resultados y no son más lentos de forma apreciable |
+| 20 | **Retirada** del compilador en JavaScript, de **Generar código JavaScript**, de Node.js y GTK para ejecutar, y de macOS | No queda código sin uso |
+| 21 | **Primer uso.** Qué ve quien aún no tiene el SDK o tiene uno que no sirve, y la guía de inicio | Desde VS Code recién instalado se llega a ejecutar un programa sin leer el README |
+
+### Etapa 5: publicación
+
+| N.º | Bloque | Termina cuando |
+| ---: | --- | --- |
+| 22 | **Documentos.** README, guía para pasar de la 3.0 a la 4.0, documentación técnica y página de descarga | Todo describe la 4.0 |
+| 23 | **Solicitud a SignPath Foundation**, con su página «Code signing policy» | La solicitud está enviada; no hay que esperar la respuesta |
+| 24 | **4.0.0** | La versión está publicada |
+
+## 9. La extensión y el SDK instalado
+
+1. **Dónde lo busca:** en la carpeta indicada en un ajuste; si no hay, donde lo deja el instalador y,
+   por último, en el `PATH`.
+2. **Si no está**, la extensión lo dice y ofrece un botón que abre la página de descarga. No descarga ni
+   instala nada por su cuenta. Mientras tanto hay colores y fragmentos, pero no errores, ejecución,
+   diagramas ni complejidad.
+3. **Si su versión no sirve**, dice cuál tiene y cuál necesita. VS Code actualiza la extensión sola y el
+   SDK no, así que una versión nueva de la extensión debe seguir aceptando los SDK de la misma serie 4.x
+   siempre que se pueda.
+4. **Al instalarlo**, la extensión lo reconoce sin reiniciar VS Code.
+5. **El ajuste es del equipo**, no del proyecto. Un proyecto ajeno no puede señalar qué programa se ejecuta.
+
+## 10. Metas de rendimiento
+
+El [prototipo](#de-dónde-salen) abrió un programa mínimo en 10 ms; con Node.js tardó 55. En un ciclo
+de 30 millones de vueltas fue algo más lento: 349 ms contra 293.
+
+| Qué | Meta |
+| --- | --- |
+| Abrir y ejecutar un programa mínimo | Menos de 20 ms |
+| Los ocho programas medidos | Ninguno más de un 25 % más lento que en la 3.0.0 |
+| Responder en el editor mientras se escribe | Menos de 50 ms en un archivo de 1,000 líneas |
+
+### De dónde salen
+
+Son objetivos a partir de un prototipo que sólo cubría una parte del lenguaje, no resultados del SDK.
+Se vuelven a medir en los bloques 6, 8 y 14.
+
+## 11. Riesgos
+
+| Riesgo | Qué se hace |
+| --- | --- |
+| A egui le falta algo, sobre todo el lector de pantalla en ventanas secundarias | Se ensaya en el bloque 3, antes de depender de él. Iced queda como segunda opción |
+| Diferencias pequeñas con la 3.0.0, como la forma de escribir un número | Comparación automática en cada bloque |
+| El editor cuenta las columnas de otra forma que Rust cuando hay acentos o emojis | Se prueba desde el bloque 4 |
+| Un `clrs` compilado en un Linux reciente no abre en uno anterior | Se compila en el más antiguo que se admita y se prueba en otro |
+| La complejidad tarda más por recibir el árbol de otro proceso | Se mide en el bloque 14, antes de adaptar la extensión |
+| SignPath Foundation no acepta el proyecto | Se publica sin firma y se vuelve a pedir |
+| Alguien instala la extensión y no entiende que falta el SDK | El primer uso es un bloque propio (21) y se prueba en un equipo limpio |
+
+## 12. Decisiones pendientes
+
+| Pregunta | Propuesta | Antes del bloque |
+| --- | --- | ---: |
+| ¿Qué ve quien tiene macOS cuando se le actualice la extensión? | Un aviso claro de que la 4.0 no lo admite y de cómo quedarse en la 3.0 | 21 |
