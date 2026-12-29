@@ -1,6 +1,7 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** acordado. No hay nada programado todavía.
+**Estado:** en marcha. El bloque 1 está programado y falta comprobarlo en GitHub. Cómo se compila y se prueba está en
+[desarrollo del SDK](desarrollo.md).
 
 La 4.0.0 separa el lenguaje del editor. El compilador y la ejecución pasan a ser un programa propio,
 hecho en Rust, que no necesita Node.js ni GTK. CLRS Kit, la extensión de VS Code, lo usa como lo haría

@@ -1,0 +1,59 @@
+name: CLRS SDK
+
+on:
+  push:
+    paths:
+      - "sdk/**"
+      - ".github/workflows/sdk.yml"
+  pull_request:
+    paths:
+      - "sdk/**"
+      - ".github/workflows/sdk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un envío nuevo a la misma rama deja sin sentido la comprobación anterior.
+concurrency:
+  group: ${{ github.workflow }} · ${{ github.event_name }} · ${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: sdk
+
+jobs:
+  check:
+    name: SDK · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+          # El Linux más antiguo de GitHub: lo compilado aquí abre también en los posteriores.
+          - ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      # rustup lee la versión y las herramientas de sdk/rust-toolchain.toml.
+      - name: Preparar Rust
+        id: rust
+        run: rustup toolchain install
+
+      - name: Formato
+        run: cargo fmt --all --check
+
+      - name: Avisos
+        if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Pruebas y límites entre piezas
+        if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
+        run: cargo test --workspace --locked
+
+      - name: Compilar y ejecutar clrs
+        if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
+        run: cargo run --release --locked --package clrs -- --version

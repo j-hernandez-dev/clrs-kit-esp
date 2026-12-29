@@ -1,0 +1,15 @@
+[package]
+name = "clrs"
+description = "Comando de CLRS para la terminal y los editores"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytecode.workspace = true
+
+[lints]
+workspace = true

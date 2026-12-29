@@ -512,6 +512,6 @@
     "complejidad"
   ],
   "author": "",
-  "license": "GPL-3.0-only",
+  "license": "MIT",
   "type": "module"
 }

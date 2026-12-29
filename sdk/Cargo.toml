@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = ["bytecode", "clrs", "clrs-vm", "clrsc"]
+
+[workspace.package]
+version = "4.0.0-dev"
+edition = "2024"
+rust-version = "1.101"
+license = "MIT"
+repository = "https://github.com/j-hernandez-dev/clrs-kit-esp"
+publish = false
+
+[workspace.dependencies]
+bytecode = { path = "bytecode" }
+
+[workspace.lints.rust]
+# Si una pieza lo necesita, lo permite en el lugar exacto y explica por qué es seguro.
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

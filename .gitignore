@@ -58,3 +58,6 @@ Desktop.ini
 # Maquetas y pruebas personales
 /maquetas/
 /.codex-attachments/
+
+# Salidas de compilación del SDK
+/sdk/target/
