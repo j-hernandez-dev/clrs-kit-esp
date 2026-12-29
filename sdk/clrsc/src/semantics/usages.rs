@@ -12,7 +12,7 @@ use crate::program::Program;
 
 /// Una expresión, con lo que la rodea.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Usage<'a> {
+pub(crate) struct Usage<'a> {
     pub expression: &'a Expression,
     pub parent: Parent<'a>,
     /// La función donde está.
@@ -21,7 +21,7 @@ pub(super) struct Usage<'a> {
 
 /// Dónde está una expresión.
 #[derive(Debug, Clone, Copy)]
-pub(super) enum Parent<'a> {
+pub(crate) enum Parent<'a> {
     /// Es una instrucción del nivel principal.
     Program,
     /// Es una instrucción dentro de un bloque.
@@ -57,7 +57,7 @@ pub(super) enum Parent<'a> {
 
 /// Algo que se guarda en una variable o en una de sus posiciones.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Stored<'a> {
+pub(crate) struct Stored<'a> {
     /// El lugar donde está el nombre de la variable.
     pub place: Location,
     /// Si va en una posición, como `A[i] = 1`.
@@ -66,7 +66,7 @@ pub(super) struct Stored<'a> {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) enum Value<'a> {
+pub(crate) enum Value<'a> {
     Expression(&'a Expression),
     /// Lo que se lee de la consola.
     Input,
@@ -76,7 +76,7 @@ pub(super) enum Value<'a> {
 
 /// Lo que hay en un programa, cada cosa en el orden en que aparece.
 #[derive(Debug, Default)]
-pub(super) struct Usages<'a> {
+pub(crate) struct Usages<'a> {
     /// Cada `x`, sin contar las que llevan índices.
     pub variables: Vec<Usage<'a>>,
     /// Cada `nombre[índice]`.

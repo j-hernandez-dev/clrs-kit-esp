@@ -6,8 +6,10 @@
 //!    construye el árbol. Se detiene en el primer paso que falla.
 //! 2. **Unión.** `program` reúne el archivo con los que incluye.
 //! 3. **Significado.** `semantics` decide a qué se refiere cada nombre y busca lo que fallaría siempre.
+//! 4. **Generación.** `codegen` escribe el bytecode de un programa sin errores.
 
 pub mod ast;
+mod codegen;
 mod errors;
 mod lexer;
 mod lexer_messages;
@@ -22,6 +24,7 @@ mod syntax_messages;
 mod text;
 mod tokens;
 
+pub use codegen::Failure as CompileFailure;
 pub use errors::{Code, Data, Declared, DeclaredKind, Detail, Error, Related};
 pub use location::{FileId, Location};
 pub use parser::MAXIMUM_LEVELS;
@@ -54,7 +57,7 @@ pub fn analyze(path: &str, source: &str, sources: &dyn Sources) -> Analysis {
     };
     // Si falta un archivo, los demás errores podrían ser consecuencia de eso.
     let errors = if link_errors.is_empty() {
-        program.surface(semantics::analyze(&program))
+        program.surface(semantics::analyze(&program).errors)
     } else {
         link_errors
     };
@@ -62,6 +65,30 @@ pub fn analyze(path: &str, source: &str, sources: &dyn Sources) -> Analysis {
     Analysis {
         program: Some(program),
         errors,
+    }
+}
+
+/// Compila un programa. Uno con muchos niveles necesita [`with_deep_stack`].
+pub fn compile(
+    path: &str,
+    source: &str,
+    sources: &dyn Sources,
+) -> Result<bytecode::Program, CompileFailure> {
+    let (program, errors) = program::link(path, source, sources)
+        .map_err(|error| CompileFailure::Errors(vec![error]))?;
+
+    if !errors.is_empty() {
+        return Err(CompileFailure::Errors(errors));
+    }
+
+    let mut meaning = semantics::analyze(&program);
+
+    if meaning.errors.is_empty() {
+        codegen::generate(&meaning)
+    } else {
+        Err(CompileFailure::Errors(
+            program.surface(std::mem::take(&mut meaning.errors)),
+        ))
     }
 }
 

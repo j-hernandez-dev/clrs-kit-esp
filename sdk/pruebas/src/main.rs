@@ -3,11 +3,13 @@
 //! - `pruebas` compara todos los casos y muestra cuántos coinciden.
 //! - `pruebas evaluar` lee un caso por línea y escribe, en otra línea, lo que da el SDK con él. Lo
 //!   usa `scripts/sdk/compare.mjs`.
+//! - `pruebas ejecutar archivo` ejecuta un programa en la terminal y `pruebas bytecode archivo` muestra en qué se
+//!   compila. Los dos son provisionales: serán órdenes de `clrs`.
 
 use std::io::{self, BufRead, Write};
 use std::process::ExitCode;
 
-use pruebas::{Case, check_all, evaluate};
+use pruebas::{Case, check_all, evaluate, run_file, show_bytecode};
 
 fn main() -> ExitCode {
     let arguments: Vec<_> = std::env::args().skip(1).collect();
@@ -15,7 +17,9 @@ fn main() -> ExitCode {
     let result = match arguments[..] {
         [] => compare_saved_cases(),
         ["evaluar"] => clrsc::with_deep_stack(evaluate_input),
-        _ => Err("Uso: pruebas [evaluar]".to_owned()),
+        ["ejecutar", path] => clrsc::with_deep_stack(|| run_file(path)),
+        ["bytecode", path] => clrsc::with_deep_stack(|| show_bytecode(path)),
+        _ => Err("Uso: pruebas [evaluar | ejecutar archivo | bytecode archivo]".to_owned()),
     };
 
     match result {

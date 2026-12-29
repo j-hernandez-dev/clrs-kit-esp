@@ -11,10 +11,12 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 mod errors;
+mod execution;
 pub mod json;
 mod tree;
 
 use clrsc::Sources;
+pub use execution::{run_file, show_bytecode};
 use json::{Kind, Value};
 
 /// Un programa, con todo lo que hace falta para analizarlo y ejecutarlo.
@@ -77,6 +79,7 @@ const FINISHED: &[(Aspect, &[&str])] = &[
             "gui", "incluir", "lenguaje", "mem", "sintaxis", "std", "tst",
         ],
     ),
+    (Aspect::Run, &["lenguaje"]),
 ];
 
 /// Lo que da el SDK con un programa: el JSON de cada resultado, o nada si todavía no sabe obtenerlo.
@@ -135,7 +138,7 @@ pub fn evaluate(program: &Program<'_>) -> Results {
         let analysis = clrsc::analyze(path, source, &Files(&program.files));
         let paths = analysis.program.as_ref().map(tree::paths_of);
 
-        return Results(BTreeMap::from([
+        let mut results = Results(BTreeMap::from([
             (
                 Aspect::Tree,
                 analysis
@@ -148,6 +151,11 @@ pub fn evaluate(program: &Program<'_>) -> Results {
                 errors::errors_json(&analysis.errors, &paths.unwrap_or_default()),
             ),
         ]));
+
+        if let Some(run) = execution::run_json(program) {
+            results.set(Aspect::Run, run);
+        }
+        return results;
     };
 
     results.set(Aspect::Tree, tree.unwrap_or_else(|| "null".to_owned()));

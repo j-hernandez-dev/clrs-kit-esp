@@ -4,13 +4,13 @@ use std::collections::HashMap;
 
 use catalogo::Library;
 
-use crate::ast::Structure;
+use crate::ast::{Function, Structure};
 use crate::errors::DeclaredKind;
 use crate::location::{FileId, Location};
 use crate::program::Program;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(super) struct SymbolId(usize);
+pub(crate) struct SymbolId(usize);
 
 impl SymbolId {
     /// Su lugar entre todos los símbolos.
@@ -19,13 +19,13 @@ impl SymbolId {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct ScopeId(usize);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct ScopeId(usize);
 
 /// Lo que nombra un nombre: una variable, una función, un parámetro, una estructura o algo de una
 /// biblioteca. Si se declara más de una vez, sigue siendo el mismo.
 #[derive(Debug)]
-pub(super) struct Symbol {
+pub(crate) struct Symbol {
     pub name: String,
     /// Lo que fue al declararse por primera vez. Nada, si es de una biblioteca.
     pub kind: Option<DeclaredKind>,
@@ -39,7 +39,7 @@ pub(super) struct Symbol {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Declaration {
+pub(crate) struct Declaration {
     pub kind: DeclaredKind,
     pub location: Location,
 }
@@ -73,14 +73,14 @@ impl Symbol {
 /// Dónde se puede usar un nombre. El programa y cada función abren un ámbito; dentro, los cuerpos de `si`,
 /// `sino`, `mientras` y `para`, y el propio `para` para su variable, abren bloques.
 #[derive(Debug)]
-pub(super) struct Scope {
+pub(crate) struct Scope {
     pub kind: ScopeKind,
     pub parent: Option<ScopeId>,
     names: HashMap<String, SymbolId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ScopeKind {
+pub(crate) enum ScopeKind {
     /// Lo que ya existe antes del programa: las bibliotecas.
     Environment,
     Program,
@@ -90,12 +90,14 @@ pub(super) enum ScopeKind {
 
 /// Todos los símbolos de un programa y a cuál se refiere cada nombre escrito.
 #[derive(Debug)]
-pub(super) struct Names<'a> {
+pub(crate) struct Names<'a> {
     pub program: &'a Program,
     symbols: Vec<Symbol>,
     scopes: Vec<Scope>,
     /// El símbolo de cada nombre, por el lugar donde está escrito.
     found: HashMap<Location, SymbolId>,
+    /// El ámbito de cada función, por el lugar donde está su nombre.
+    function_scopes: HashMap<Location, ScopeId>,
     /// Las estructuras, en el orden en que se declaran.
     pub structures: Vec<(SymbolId, &'a Structure)>,
     /// Los métodos de cada estructura.
@@ -104,7 +106,7 @@ pub(super) struct Names<'a> {
 
 /// Un método, por la estructura a la que pertenece.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Method<'a> {
+pub(crate) struct Method<'a> {
     pub structure: SymbolId,
     pub name: &'a str,
     pub symbol: SymbolId,
@@ -129,6 +131,7 @@ impl<'a> Names<'a> {
                 scope(ScopeKind::Program, Some(Self::ENVIRONMENT)),
             ],
             found: HashMap::new(),
+            function_scopes: HashMap::new(),
             structures: Vec::new(),
             methods: Vec::new(),
         };
@@ -215,6 +218,24 @@ impl<'a> Names<'a> {
             names: HashMap::new(),
         });
         ScopeId(self.scopes.len() - 1)
+    }
+
+    /// Abre el ámbito de una función.
+    pub fn open_function(&mut self, function: &Function, parent: ScopeId) -> ScopeId {
+        let scope = self.open(ScopeKind::Function, parent);
+
+        self.function_scopes.insert(function.name.location, scope);
+        scope
+    }
+
+    /// El ámbito de una función del programa.
+    pub fn scope_of(&self, function: &Function) -> ScopeId {
+        self.function_scopes[&function.name.location]
+    }
+
+    /// El ámbito de la función que contiene a otro, o el del programa si no está en ninguna.
+    pub fn owner(&self, scope: ScopeId) -> ScopeId {
+        self.chain(scope).last().unwrap_or(scope)
     }
 
     pub fn scope(&self, id: ScopeId) -> &Scope {

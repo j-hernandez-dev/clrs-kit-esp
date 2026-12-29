@@ -20,6 +20,7 @@ publish = false
 [workspace.dependencies]
 bytecode = { path = "bytecode" }
 catalogo = { path = "catalogo" }
+clrs-vm = { path = "clrs-vm" }
 clrsc = { path = "clrsc" }
 
 [workspace.lints.rust]

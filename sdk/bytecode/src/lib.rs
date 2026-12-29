@@ -1,6 +1,20 @@
-//! Formato del bytecode de CLRS: el código intermedio que genera clrsc y ejecuta CLRS VM.
+//! Bytecode de CLRS: el código intermedio que genera clrsc y ejecuta CLRS VM.
 //!
-//! Es lo único que comparten las dos piezas, junto con el catálogo de las bibliotecas.
+//! Es lo único que comparten las dos piezas, junto con el catálogo de las bibliotecas. Un programa
+//! compilado se guarda en un archivo `.clrsb` con [`Program::to_bytes`] y se lee con
+//! [`Program::from_bytes`]. [`Program::listing`] lo muestra como texto.
+
+mod file;
+mod instruction;
+mod listing;
+mod program;
+
+pub use file::ReadError;
+pub use instruction::{
+    Capture, CaptureId, ConstantId, Count, FunctionId, Instruction, Label, Operand, Register, Slot,
+    TextId,
+};
+pub use program::{Constant, Function, Mark, Place, Program};
 
 /// Versión del formato. Cambia cuando CLRS VM ya no puede ejecutar un archivo compilado antes.
 pub const FORMAT_VERSION: u16 = 1;

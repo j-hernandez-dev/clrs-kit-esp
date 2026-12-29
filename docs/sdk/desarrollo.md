@@ -86,6 +86,18 @@ Va por pasos y se detiene en el primero que falla.
 - **Catálogo.** Qué funciones hay, qué reciben y qué devuelven está en las tablas de `catalogo`. clrsc y la máquina
   virtual usan las mismas, y también los mismos textos cuando algo falla con un valor.
 
+### Generación
+
+`compile` hace lo mismo que `analyze` y, si no hay errores, da el [bytecode](bytecode.md).
+
+| Archivo | Qué hace |
+| --- | --- |
+| `codegen/captures.rs` | Qué variables comparte una función con las que declara dentro |
+| `codegen/builder.rs` | Los registros, las constantes y las etiquetas de la función en curso |
+| `codegen/expressions.rs`, `codegen/statements.rs` | Las instrucciones de cada expresión y de cada instrucción de CLRS |
+
+Lo que todavía no sabe ejecutar, como las bibliotecas, da `CompileFailure::NotYet`. Desaparece en el bloque 11.
+
 ## Convenciones
 
 - Los nombres del código están en inglés y los comentarios y mensajes, en español, como en la extensión.

@@ -58,8 +58,8 @@ cargo run --package pruebas
 Compara todos los casos y dice cuántos son iguales, distintos o están pendientes. `cargo test` hace lo mismo, y
 falla si algo es distinto o si falta algo que ya se dio por terminado.
 
-Con el bloque 5 coinciden el árbol y los errores de todos los grupos. Lo que hace cada programa al ejecutarse empieza en
-el bloque 6.
+Con el bloque 6 coinciden el árbol y los errores de todos los grupos, y la ejecución de los programas sin biblioteca. Los
+demás se ejecutarán según se añadan las bibliotecas, en los bloques 7 a 11.
 
 Cada bloque del plan añade su parte a `evaluate`, en [`lib.rs`](../../sdk/pruebas/src/lib.rs), y anota en
 `FINISHED` los resultados y grupos que termina.
@@ -93,6 +93,15 @@ funciones gráficas con datos de cualquier clase. Sólo quedan estas diferencias
 | La pista «Los nombres sólo llevan letras sin acento» con signos de escrituras poco comunes, como `Ⅷ` | No la da | La da |
 | Nombres de JavaScript, como `parseInt`, `Math` o `process` | Funcionaban por ejecutarse en Node.js, aunque no son de CLRS | No existen, como cualquier nombre sin definir |
 | `CampoNumerico("a", "z", "b", 1)` | Además de avisar de los dos textos, dice que el mínimo supera al máximo | Sólo avisa de los textos |
+
+La ejecución se comparó además con miles de programas al azar: operaciones con toda clase de valores, funciones dentro de
+otras, ciclos y posiciones. Estas diferencias también son a propósito:
+
+| Caso | 3.0.0 | SDK |
+| --- | --- | --- |
+| Comparar una función con `<` o `>` | Comparaba el texto de su código JavaScript | Nunca es menor ni mayor |
+| La última cifra de una potencia larga, en 1 de cada 500 | La de Node.js, a veces mal redondeada: `31 ^ 31` da `1.7069174130723237e+46` | Con un exponente entero, siempre la más cercana: `1.7069174130723236e+46` |
+| Los [límites](bytecode.md#límites) de llamadas, memoria, parámetros e índices | Los de Node.js | Los del SDK, con un error que lo explica |
 
 ## Volver a calcular los resultados
 

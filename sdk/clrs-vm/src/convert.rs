@@ -1,0 +1,267 @@
+//! Lo que hacen las operaciones con valores de cualquier clase.
+//!
+//! Dos números se operan sin más. Lo demás sigue las reglas de la 3.0.0: `VERDAD` cuenta como uno, `NULO` y una cadena vacía
+//! como cero, y una cadena, como el número que tenga escrito.
+
+use std::cmp::Ordering;
+
+use catalogo::{number_text, read_number};
+
+use crate::heap::Heap;
+use crate::text::Units;
+use crate::value::{ArrayRef, Value};
+
+/// Cuántos arreglos, uno dentro de otro, se escriben como texto en una operación.
+const MAXIMUM_DEPTH: usize = 1_000;
+
+/// Un valor como número.
+pub(crate) fn to_number(heap: &mut Heap, value: Value) -> f64 {
+    let mut value = value;
+    let mut depth = 0;
+
+    loop {
+        return match value {
+            Value::Number(number) => number,
+            Value::Boolean(value) => f64::from(u8::from(value)),
+            Value::Null | Value::Unset => 0.0,
+            Value::Text(text) => {
+                let mut content = String::new();
+
+                heap.units(text).push_to(&mut content);
+                read_number(&content).unwrap_or(f64::NAN)
+            }
+            Value::Function(_) | Value::Closure(_) | Value::Cell(_) => f64::NAN,
+            Value::Array(array) => match heap.array(array).len() {
+                0 => 0.0,
+                // Con uno solo cuenta su elemento, pero un valor lógico dentro de un arreglo no es un número.
+                1 => match heap.array(array).get(0).value() {
+                    Value::Boolean(_) => f64::NAN,
+                    item => {
+                        depth += 1;
+                        // Uno que se contiene a sí mismo no tiene nada escrito.
+                        if depth > MAXIMUM_DEPTH {
+                            return 0.0;
+                        }
+                        value = item;
+                        continue;
+                    }
+                },
+                _ => f64::NAN,
+            },
+        };
+    }
+}
+
+/// Si un valor cuenta como verdadero en una condición.
+#[inline]
+pub(crate) fn is_true(heap: &Heap, value: Value) -> bool {
+    match value {
+        Value::Boolean(value) => value,
+        Value::Null | Value::Unset => false,
+        Value::Number(number) => number != 0.0 && !number.is_nan(),
+        Value::Text(text) => heap.text_length(text) > 0,
+        Value::Array(_) | Value::Function(_) | Value::Closure(_) | Value::Cell(_) => true,
+    }
+}
+
+/// Si dos valores son iguales. Dos arreglos lo son si son el mismo.
+#[inline]
+pub(crate) fn is_equal(heap: &mut Heap, left: Value, right: Value) -> bool {
+    match (left, right) {
+        (Value::Number(left), Value::Number(right)) => left == right,
+        (Value::Text(left), Value::Text(right)) => {
+            left == right
+                || (heap.text_length(left) == heap.text_length(right) && {
+                    let (left, right) = heap.both_units(left, right);
+
+                    left.is_same(right)
+                })
+        }
+        _ => left.or_null() == right.or_null(),
+    }
+}
+
+/// El orden de dos valores. Nada, si alguno no es un número ni se puede comparar como texto.
+pub(crate) fn compare(heap: &mut Heap, left: Value, right: Value) -> Option<Ordering> {
+    let (left, right) = (array_as_text(heap, left), array_as_text(heap, right));
+
+    if let (Value::Text(left), Value::Text(right)) = (left, right) {
+        let (left, right) = heap.both_units(left, right);
+
+        return Some(left.compare(right));
+    }
+    to_number(heap, left).partial_cmp(&to_number(heap, right))
+}
+
+/// Un arreglo se compara como si fuera un texto.
+fn array_as_text(heap: &mut Heap, value: Value) -> Value {
+    if let Value::Array(array) = value {
+        let mut content = String::new();
+
+        push_array(heap, array, &mut content, &mut Vec::new());
+        heap.text_value(&content)
+    } else {
+        value
+    }
+}
+
+/// La variable de un `para` más su paso. Con números, los suma; si es un texto o un arreglo, une los dos como textos.
+/// Nada, si el resultado es demasiado largo.
+pub(crate) fn step_up(heap: &mut Heap, variable: Value, step: Value) -> Option<Value> {
+    let (left, right) = (array_as_text(heap, variable), array_as_text(heap, step));
+
+    if !matches!(left, Value::Text(_)) && !matches!(right, Value::Text(_)) {
+        return Some(Value::Number(
+            to_number(heap, left) + to_number(heap, right),
+        ));
+    }
+
+    let [left, right] = [left, right].map(|value| match value {
+        Value::Text(text) => text,
+        value => {
+            let mut content = String::new();
+
+            push_simple(heap, value, &mut content);
+            heap.add_text(Units::from(content.as_str()))
+        }
+    });
+
+    heap.join(left, right).map(Value::Text)
+}
+
+/// Los elementos de un arreglo separados por comas, sin corchetes. Un NULO no ocupa nada.
+fn push_array(heap: &mut Heap, array: ArrayRef, text: &mut String, open: &mut Vec<ArrayRef>) {
+    if open.contains(&array) || open.len() >= MAXIMUM_DEPTH {
+        return;
+    }
+
+    open.push(array);
+    for index in 0..heap.array(array).len() {
+        if index > 0 {
+            text.push(',');
+        }
+        match heap.array(array).get(index).value() {
+            Value::Array(inner) => push_array(heap, inner, text, open),
+            Value::Null | Value::Unset => {}
+            item => push_simple(heap, item, text),
+        }
+    }
+    open.pop();
+}
+
+/// Un valor que no es un arreglo.
+fn push_simple(heap: &mut Heap, value: Value, text: &mut String) {
+    match value {
+        Value::Text(content) => heap.units(content).push_to(text),
+        Value::Number(number) => text.push_str(&number_text(number)),
+        Value::Boolean(value) => text.push_str(if value { "true" } else { "false" }),
+        Value::Null | Value::Unset => text.push_str("null"),
+        Value::Array(_) | Value::Function(_) | Value::Closure(_) | Value::Cell(_) => {
+            text.push_str("función");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cmp::Ordering;
+
+    use super::{compare, is_equal, is_true, step_up, to_number};
+    use crate::heap::Heap;
+    use crate::value::Value;
+
+    #[test]
+    fn everything_counts_as_some_number() {
+        let mut heap = Heap::new();
+        let text = heap.text_value(" 2.5 ");
+        let empty = heap.text_value("");
+        let one = Value::Array(heap.add_array(vec![text.into()]));
+        let nested = Value::Array(heap.add_array(vec![one.into()]));
+        let two = Value::Array(heap.add_array(vec![text.into(), text.into()]));
+        let none = Value::Array(heap.add_array(Vec::new()));
+        let truth = Value::Array(heap.add_array(vec![Value::Boolean(true).into()]));
+
+        for (value, number) in [
+            (Value::Null, 0.0),
+            (Value::Boolean(true), 1.0),
+            (text, 2.5),
+            (empty, 0.0),
+            (none, 0.0),
+            (nested, 2.5),
+        ] {
+            assert_eq!(to_number(&mut heap, value), number, "{value:?}");
+        }
+        for value in [two, truth, Value::Function(1)] {
+            assert!(to_number(&mut heap, value).is_nan(), "{value:?}");
+        }
+    }
+
+    #[test]
+    fn an_array_inside_itself_has_an_end() {
+        let mut heap = Heap::new();
+        let own = heap.add_array(vec![Value::Null.into()]);
+
+        heap.set_item(own, 0, Value::Array(own).into());
+        assert_eq!(to_number(&mut heap, Value::Array(own)), 0.0);
+        assert_eq!(
+            compare(&mut heap, Value::Array(own), Value::Null),
+            Some(Ordering::Equal)
+        );
+    }
+
+    #[test]
+    fn only_some_values_are_false() {
+        let mut heap = Heap::new();
+        let empty = heap.text_value("");
+        let zero = heap.text_value("0");
+        let array = Value::Array(heap.add_array(Vec::new()));
+
+        for value in [
+            Value::Null,
+            Value::Number(0.0),
+            Value::Number(-0.0),
+            Value::Number(f64::NAN),
+            empty,
+        ] {
+            assert!(!is_true(&heap, value), "{value:?}");
+        }
+        for value in [Value::Number(-1.0), zero, array, Value::Function(0)] {
+            assert!(is_true(&heap, value), "{value:?}");
+        }
+    }
+
+    #[test]
+    fn texts_are_compared_as_texts_only_between_them() {
+        let mut heap = Heap::new();
+        let ten = heap.text_value("10");
+        let nine = heap.text_value("9");
+        let same = heap.text_value("10");
+        let list = Value::Array(
+            heap.add_array(vec![Value::Number(1.0).into(), Value::Number(2.0).into()]),
+        );
+
+        assert_eq!(compare(&mut heap, ten, nine), Some(Ordering::Less));
+        assert_eq!(
+            compare(&mut heap, ten, Value::Number(9.0)),
+            Some(Ordering::Greater)
+        );
+        // «1,2» con «10»: la coma va antes que el cero.
+        assert_eq!(compare(&mut heap, list, ten), Some(Ordering::Less));
+        assert_eq!(compare(&mut heap, Value::Function(1), ten), None);
+        assert!(is_equal(&mut heap, ten, same) && !is_equal(&mut heap, ten, Value::Number(10.0)));
+    }
+
+    #[test]
+    fn a_loop_can_join_texts() {
+        let mut heap = Heap::new();
+        let five = heap.text_value("5");
+        let joined = step_up(&mut heap, five, Value::Number(1.0)).unwrap();
+        let expected = heap.text_value("51");
+
+        assert!(is_equal(&mut heap, joined, expected));
+        assert_eq!(
+            step_up(&mut heap, Value::Boolean(true), Value::Number(1.0)),
+            Some(Value::Number(2.0))
+        );
+    }
+}

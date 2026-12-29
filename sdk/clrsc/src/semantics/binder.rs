@@ -14,7 +14,7 @@
 //! - Un método es una función que se llama `Persona.CumplirAnios`. A cuál llama `p.CumplirAnios()` se sabe
 //!   al ejecutar.
 
-mod declarations;
+pub(crate) mod declarations;
 mod reads;
 
 use std::collections::{HashMap, HashSet};
@@ -109,7 +109,7 @@ impl<'a> Binder<'a> {
     }
 
     fn function_body(&mut self, function: &'a Function, declared_in: ScopeId) {
-        let scope = self.names.open(ScopeKind::Function, declared_in);
+        let scope = self.names.open_function(function, declared_in);
 
         self.functions_open += 1;
         self.region(

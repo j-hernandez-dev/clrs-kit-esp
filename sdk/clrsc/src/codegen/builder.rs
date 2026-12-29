@@ -1,0 +1,443 @@
+//! Una función mientras se genera: sus instrucciones, sus registros y dónde está cada variable.
+
+use std::collections::HashMap;
+
+use bytecode::{
+    Capture, CaptureId, Constant, ConstantId, Function, Instruction, Label, Mark, Operand, Place,
+    Register, Slot, TextId,
+};
+
+use super::Generator;
+use crate::location::{Location, size};
+use crate::semantics::symbols::{Names, ScopeId, SymbolId};
+
+/// Hasta qué registro llegan las variables. Los siguientes son para los resultados intermedios.
+const VARIABLE_REGISTERS: usize = 96;
+
+/// Desde qué registro se guardan aparte los resultados intermedios, para que siempre queden libres los que hacen
+/// falta para una llamada.
+const DEEP_REGISTER: usize = 112;
+
+/// Dónde está una variable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Home {
+    Near(Register),
+    Far(Slot),
+}
+
+/// Un resultado que espera a que se calcule otro.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Held {
+    Near(Operand),
+    Far(Slot),
+}
+
+/// Hasta dónde llegaban los registros y las casillas en uso.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Level {
+    register: usize,
+    far: u32,
+}
+
+pub(super) struct Builder {
+    /// El ámbito de la función.
+    pub scope: ScopeId,
+    /// Dónde está cada variable de la función.
+    homes: HashMap<SymbolId, Home>,
+    /// Las variables que toma de la que la contiene.
+    captured: Vec<SymbolId>,
+    /// El primer registro libre y la primera casilla libre.
+    level: Level,
+    /// A qué instrucción lleva cada etiqueta.
+    labels: Vec<Option<u32>>,
+    constants: HashMap<ConstantKey, ConstantId>,
+    /// De dónde sale lo que se genera.
+    place: Option<Place>,
+    function: Function,
+}
+
+/// Una constante, para no repetirla. Dos ceros con distinto signo son dos constantes.
+#[derive(PartialEq, Eq, Hash)]
+enum ConstantKey {
+    Null,
+    Boolean(bool),
+    Number(u64),
+    Text(u32),
+    Function(u32),
+}
+
+impl Builder {
+    pub fn new(name: TextId, scope: ScopeId) -> Self {
+        Self {
+            scope,
+            homes: HashMap::new(),
+            captured: Vec::new(),
+            level: Level {
+                register: 0,
+                far: 0,
+            },
+            labels: Vec::new(),
+            constants: HashMap::new(),
+            place: None,
+            function: Function {
+                name,
+                ..Function::default()
+            },
+        }
+    }
+
+    pub fn set_parameters(&mut self, count: usize) {
+        self.function.parameters = u8::try_from(count).expect("ya se comprobó cuántos son");
+        self.level.register = count;
+    }
+
+    pub fn ends_with_return(&self) -> bool {
+        // Algo que salte hasta el final también tiene que terminar.
+        let end = size(self.function.code.len());
+
+        matches!(self.function.code.last(), Some(Instruction::Return { .. }))
+            && !self.labels.contains(&Some(end))
+    }
+
+    /// La función terminada, con cada etiqueta en su instrucción.
+    pub fn finish(mut self) -> Function {
+        for instruction in &mut self.function.code {
+            if let Some(label) = instruction.label_mut() {
+                label.0 = self.labels[label.0 as usize].expect("toda etiqueta se coloca");
+            }
+        }
+        self.function
+    }
+}
+
+impl Generator<'_> {
+    // ---- Instrucciones
+
+    /// Lo que se genere desde ahora es de un lugar del programa.
+    pub(super) fn at(&mut self, place: Location) {
+        self.builder().place = Some(Place {
+            file: size(place.file.index()),
+            start_line: place.start_line,
+            start_column: place.start_column,
+            end_line: place.end_line,
+            end_column: place.end_column,
+        });
+    }
+
+    pub(super) fn emit(&mut self, instruction: Instruction) {
+        let builder = self.builder();
+        let start = size(builder.function.code.len());
+
+        if let Some(place) = builder.place
+            && builder.function.marks.last().map(|mark| mark.place) != Some(place)
+        {
+            builder.function.marks.push(Mark { start, place });
+        }
+        builder.function.code.push(instruction);
+    }
+
+    /// Un sitio al que saltar, que se coloca después.
+    pub(super) fn label(&mut self) -> Label {
+        let builder = self.builder();
+
+        builder.labels.push(None);
+        Label(size(builder.labels.len() - 1))
+    }
+
+    /// Coloca una etiqueta en la siguiente instrucción.
+    pub(super) fn place_label(&mut self, label: Label) {
+        let builder = self.builder();
+
+        builder.labels[label.0 as usize] = Some(size(builder.function.code.len()));
+    }
+
+    // ---- Constantes
+
+    pub(super) fn constant_operand(&mut self, constant: Constant) -> Operand {
+        let key = match constant {
+            Constant::Null => ConstantKey::Null,
+            Constant::Boolean(value) => ConstantKey::Boolean(value),
+            Constant::Number(number) => ConstantKey::Number(number.to_bits()),
+            Constant::Text(id) => ConstantKey::Text(id.0),
+            Constant::Function(id) => ConstantKey::Function(id.0),
+        };
+        let builder = self.builder();
+        let next = ConstantId(size(builder.function.constants.len()));
+        let id = *builder.constants.entry(key).or_insert_with(|| {
+            builder.function.constants.push(constant);
+            next
+        });
+
+        // Sólo una función con decenas de miles de constantes tiene alguna que no cabe en un operando.
+        Operand::constant(id).unwrap_or_else(|| {
+            let target = self.temporary();
+
+            self.emit(Instruction::LoadConstant {
+                target,
+                constant: id,
+            });
+            Operand::register(target)
+        })
+    }
+
+    // ---- Registros
+
+    pub(super) fn level(&mut self) -> Level {
+        self.builder().level
+    }
+
+    /// Deja libres los registros y las casillas que se tomaron desde un nivel.
+    pub(super) fn release(&mut self, level: Level) {
+        self.builder().level = level;
+    }
+
+    /// Lo mismo, pero sólo con los registros.
+    pub(super) fn release_registers(&mut self, level: Level) {
+        self.builder().level.register = level.register;
+    }
+
+    /// Si quedan pocos registros, y lo que se guarde un rato debe ir a otra parte.
+    pub(super) fn is_deep(&mut self) -> bool {
+        self.builder().level.register > DEEP_REGISTER
+    }
+
+    /// El primer registro libre.
+    pub(super) fn next_register(&mut self) -> Register {
+        Register(u8::try_from(self.builder().level.register).expect("siempre quedan registros"))
+    }
+
+    /// Toma el primer registro libre.
+    pub(super) fn temporary(&mut self) -> Register {
+        let register = self.next_register();
+
+        self.builder().level.register += 1;
+        register
+    }
+
+    pub(super) fn far_slot(&mut self) -> Slot {
+        let builder = self.builder();
+        let slot = builder.level.far;
+
+        builder.level.far += 1;
+        builder.function.far_slots = builder.function.far_slots.max(builder.level.far);
+        Slot(slot)
+    }
+
+    /// Guarda un resultado mientras se calcula otro. `level` es el de antes de calcularlo, y `scratch`, el registro que
+    /// se podía usar; devuelve también el que sigue libre.
+    pub(super) fn hold(
+        &mut self,
+        operand: Operand,
+        level: Level,
+        scratch: Option<Register>,
+    ) -> (Held, Option<Register>) {
+        let is_scratch = scratch.is_some_and(|scratch| operand == Operand::register(scratch));
+        let is_temporary =
+            is_scratch || (!operand.is_constant() && operand.index() >= level.register);
+
+        if is_temporary && self.is_deep() {
+            let held = self.set_aside(operand);
+
+            self.release_registers(level);
+            (held, scratch)
+        } else {
+            (Held::Near(operand), scratch.filter(|_| !is_scratch))
+        }
+    }
+
+    /// Guarda un resultado en una casilla lejana.
+    pub(super) fn set_aside(&mut self, source: Operand) -> Held {
+        let slot = self.far_slot();
+
+        self.emit(Instruction::StoreFar { slot, source });
+        Held::Far(slot)
+    }
+
+    /// Recupera un resultado guardado.
+    pub(super) fn recall(&mut self, held: Held) -> Operand {
+        match held {
+            Held::Near(operand) => operand,
+            Held::Far(slot) => {
+                let target = self.temporary();
+
+                self.emit(Instruction::LoadFar { target, slot });
+                Operand::register(target)
+            }
+        }
+    }
+
+    // ---- Variables
+
+    /// Busca sitio para una variable que empieza a existir. Si va en una caja, la crea.
+    pub(super) fn declare(&mut self, symbol: SymbolId) -> Home {
+        let home = if self.builder().level.register < VARIABLE_REGISTERS {
+            Home::Near(self.temporary())
+        } else {
+            Home::Far(self.far_slot())
+        };
+
+        self.builder().homes.insert(symbol, home);
+        if self.captures.is_shared(symbol) {
+            match home {
+                Home::Near(cell) => self.emit(Instruction::NewCell { cell }),
+                Home::Far(slot) => {
+                    let level = self.level();
+                    let cell = self.temporary();
+
+                    self.emit(Instruction::NewCell { cell });
+                    self.emit(Instruction::StoreFar {
+                        slot,
+                        source: Operand::register(cell),
+                    });
+                    self.release(level);
+                }
+            }
+        }
+        home
+    }
+
+    /// Un parámetro llega en su registro.
+    pub(super) fn declare_parameter(&mut self, symbol: SymbolId, index: usize) {
+        let register = Register(u8::try_from(index).expect("ya se comprobó cuántos son"));
+
+        self.builder().homes.insert(symbol, Home::Near(register));
+        if self.captures.is_shared(symbol) {
+            self.emit(Instruction::BoxCell { cell: register });
+        }
+    }
+
+    /// Dónde está una variable de la función en curso, si ya existe.
+    pub(super) fn home(&mut self, symbol: SymbolId) -> Option<Home> {
+        self.builder().homes.get(&symbol).copied()
+    }
+
+    /// El registro donde está lo que guarda una variable: su valor o su caja.
+    fn home_register(&mut self, home: Home, scratch: Option<Register>) -> Register {
+        match home {
+            Home::Near(register) => register,
+            Home::Far(slot) => {
+                let target = scratch.unwrap_or_else(|| self.temporary());
+
+                self.emit(Instruction::LoadFar { target, slot });
+                target
+            }
+        }
+    }
+
+    /// Lee una variable. Si está en un registro no hace falta ninguna instrucción.
+    pub(super) fn read_variable(&mut self, symbol: SymbolId, scratch: Option<Register>) -> Operand {
+        let owner = self.names.owner(self.names.symbol(symbol).scope);
+        let name = self.names.symbol(symbol).name.clone();
+
+        if owner == self.builder().scope {
+            let home = self.home(symbol).expect("la variable ya existe");
+
+            if !self.captures.is_shared(symbol) {
+                return Operand::register(self.home_register(home, scratch));
+            }
+
+            let target = scratch.unwrap_or_else(|| self.temporary());
+            let name = self.text(&name);
+            let cell = match home {
+                Home::Near(cell) => cell,
+                Home::Far(slot) => {
+                    self.emit(Instruction::LoadFar { target, slot });
+                    target
+                }
+            };
+
+            self.emit(Instruction::LoadCell { target, cell, name });
+            return Operand::register(target);
+        }
+
+        let target = scratch.unwrap_or_else(|| self.temporary());
+        let name = self.text(&name);
+
+        if owner == Names::PROGRAM && !self.captures.is_shared(symbol) {
+            // Las variables del nivel principal se colocan antes de generar ninguna función.
+            let slot = match self.builders[0].homes[&symbol] {
+                Home::Near(register) => Slot(u32::from(register.0)),
+                Home::Far(slot) => Slot(slot.0 + 256),
+            };
+
+            self.emit(Instruction::LoadOuter { target, slot, name });
+        } else {
+            let last = self.builders.len() - 1;
+            let capture = self.capture(last, symbol);
+
+            self.emit(Instruction::LoadCaptured {
+                target,
+                capture,
+                name,
+            });
+        }
+        Operand::register(target)
+    }
+
+    /// Guarda un valor ya calculado en una variable de la función en curso.
+    pub(super) fn write_variable(&mut self, symbol: SymbolId, source: Operand) {
+        let home = self.home(symbol).expect("la variable ya existe");
+
+        if self.captures.is_shared(symbol) {
+            let level = self.level();
+            let cell = self.home_register(home, None);
+
+            self.emit(Instruction::StoreCell { cell, source });
+            self.release(level);
+            return;
+        }
+        match home {
+            Home::Near(target) => {
+                if source != Operand::register(target) {
+                    self.emit(Instruction::Copy { target, source });
+                }
+            }
+            Home::Far(slot) => self.emit(Instruction::StoreFar { slot, source }),
+        }
+    }
+
+    /// Cambia la caja de una variable por otra nueva con lo mismo.
+    pub(super) fn renew(&mut self, symbol: SymbolId) {
+        let level = self.level();
+        let home = self.home(symbol).expect("la variable ya existe");
+        let cell = self.home_register(home, None);
+
+        self.emit(Instruction::RenewCell { cell });
+        if let Home::Far(slot) = home {
+            self.emit(Instruction::StoreFar {
+                slot,
+                source: Operand::register(cell),
+            });
+        }
+        self.release(level);
+    }
+
+    /// Qué número tiene, para una función en curso, una variable de otra que la contiene.
+    fn capture(&mut self, builder: usize, symbol: SymbolId) -> CaptureId {
+        let known = self.builders[builder]
+            .captured
+            .iter()
+            .position(|&other| other == symbol);
+        let position = if let Some(position) = known {
+            position
+        } else {
+            let outer = &self.builders[builder - 1];
+            let owner = self.names.owner(self.names.symbol(symbol).scope);
+            let capture = if outer.scope == owner {
+                match outer.homes[&symbol] {
+                    Home::Near(register) => Capture::Register(register),
+                    Home::Far(slot) => Capture::Far(slot),
+                }
+            } else {
+                Capture::Captured(self.capture(builder - 1, symbol))
+            };
+            let builder = &mut self.builders[builder];
+
+            builder.captured.push(symbol);
+            builder.function.captures.push(capture);
+            builder.captured.len() - 1
+        };
+
+        CaptureId(u16::try_from(position).expect("una función no usa tantas variables de otra"))
+    }
+}

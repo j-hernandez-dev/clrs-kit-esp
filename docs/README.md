@@ -41,6 +41,7 @@ interna. El manual orientado a usuarios permanece en
 | Biblioteca de pruebas `clrs.lib.tst`: decisiones, ejecución, panel, depuración y cobertura | [testing/library-3.0.md](testing/library-3.0.md) |
 | Plan de la versión 4.0.0: CLRS SDK, piezas, decisiones y bloques | [sdk/plan-4.0.md](sdk/plan-4.0.md) |
 | Desarrollo del CLRS SDK: piezas, límites, compilación y pruebas | [sdk/desarrollo.md](sdk/desarrollo.md) |
+| Bytecode de CLRS y CLRS VM: instrucciones, valores, límites y rapidez | [sdk/bytecode.md](sdk/bytecode.md) |
 | Programas de referencia: comparar el SDK con la 3.0.0 | [sdk/programas-de-referencia.md](sdk/programas-de-referencia.md) |
 | Apariencia de `clrs.lib.gui` en la 4.0.0: temas, medidas y estados | [sdk/apariencia-gui.md](sdk/apariencia-gui.md) |
 | Componentes nuevos de `clrs.lib.gui` en la 4.0.0 | [sdk/componentes-nuevos.md](sdk/componentes-nuevos.md) |

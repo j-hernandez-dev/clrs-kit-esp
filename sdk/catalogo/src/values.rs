@@ -120,6 +120,29 @@ pub fn explain_index_kind(name: &str, kind: Kind, text: Option<&str>) -> String 
     )
 }
 
+/// Por qué no se puede llamar a una función con esa cantidad de argumentos. `minimum` es cuántos necesita y `maximum`,
+/// cuántos admite.
+pub fn explain_argument_count(
+    name: &str,
+    minimum: usize,
+    maximum: usize,
+    received: usize,
+) -> String {
+    let accepted = match maximum {
+        0 => "no recibe argumentos".to_owned(),
+        _ if minimum < maximum => format!("recibe {minimum} o {maximum} argumentos"),
+        1 => "recibe 1 argumento".to_owned(),
+        _ => format!("recibe {maximum} argumentos"),
+    };
+    let given = if received == 0 {
+        "no hay ninguno".to_owned()
+    } else {
+        format!("hay {received}")
+    };
+
+    format!("«{name}» {accepted}, y aquí {given}.")
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

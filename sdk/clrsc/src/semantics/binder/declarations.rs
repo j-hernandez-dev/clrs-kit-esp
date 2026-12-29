@@ -601,7 +601,7 @@ fn explain_field_type(written: &Name, field: &str, is_structure: bool) -> Error 
 }
 
 /// El paso, si es un número escrito tal cual, o qué es si es otro literal. Nada, si se calcula.
-fn literal_step(step: &Expression) -> Option<Result<f64, ValueKind>> {
+pub(crate) fn literal_step(step: &Expression) -> Option<Result<f64, ValueKind>> {
     let mut inside = step;
     let mut is_negated = false;
 

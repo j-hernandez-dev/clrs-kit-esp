@@ -4,19 +4,30 @@
 //! tener cada expresión. Con eso, cada archivo de `rules` busca una clase de error; lo que depende de lo
 //! que ocurra al ejecutar se comprueba entonces.
 
-mod binder;
+pub(crate) mod binder;
 mod rules;
-mod symbols;
-mod usages;
+pub(crate) mod symbols;
+pub(crate) mod usages;
 mod values;
 
 use crate::errors::Error;
 use crate::program::Program;
+use symbols::Names;
+use usages::Usages;
 
-/// Los errores de un programa, en el orden en que se ejecutan sus archivos.
-pub(crate) fn analyze(program: &Program) -> Vec<Error> {
+/// Lo que se sabe de un programa.
+pub(crate) struct Meaning<'a> {
+    /// A qué se refiere cada nombre.
+    pub names: Names<'a>,
+    /// Dónde se usa cada cosa.
+    pub usages: Usages<'a>,
+    /// Sus errores, en el orden en que se ejecutan sus archivos.
+    pub errors: Vec<Error>,
+}
+
+pub(crate) fn analyze(program: &Program) -> Meaning<'_> {
     let (names, mut errors) = binder::bind(program);
-    let usages = usages::Usages::collect(program);
+    let usages = Usages::collect(program);
     let values = values::Values::solve(&names, &usages);
 
     rules::gui::check(&names, &usages, &mut errors);
@@ -36,5 +47,10 @@ pub(crate) fn analyze(program: &Program) -> Vec<Error> {
             )
         })
     });
-    errors
+
+    Meaning {
+        names,
+        usages,
+        errors,
+    }
 }

@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 5 terminados. Cómo se compila y se prueba está en
+**Estado:** en marcha, con los bloques 1 a 6 terminados. Cómo se compila y se prueba está en
 [desarrollo del SDK](desarrollo.md), y cómo se compara con la 3.0.0, en
 [programas de referencia](programas-de-referencia.md).
 
@@ -94,6 +94,8 @@ Lo que genera clrsc se llama **bytecode de CLRS**, y se guarda en archivos `.clr
 
 En los documentos se usa «bytecode», y la primera vez se aclara: «bytecode, el código intermedio que
 ejecuta CLRS VM». No se llama código objeto: ningún procesador lo ejecuta directamente.
+
+Cómo es por dentro está en [el bytecode y su máquina virtual](bytecode.md).
 
 - Es el mismo en Windows y en Linux.
 - Es interno y lleva su número de versión. Si CLRS VM no admite el de un archivo `.clrsb`, pide volver a

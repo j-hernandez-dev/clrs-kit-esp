@@ -46,7 +46,7 @@ pub fn number_text(value: f64) -> String {
 ///
 /// Además de las formas del lenguaje admite `.5`, `5.`, signos y `0x1F`, `0o17` o `0b101`.
 pub fn read_number(text: &str) -> Option<f64> {
-    let text = text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+    let text = text.trim_matches(is_space);
 
     if text.is_empty() {
         return Some(0.0);
@@ -58,6 +58,13 @@ pub fn read_number(text: &str) -> Option<f64> {
         Some("0o") => 8,
         Some("0b") => 2,
         _ => {
+            if matches!(text, "Infinity" | "+Infinity") {
+                return Some(f64::INFINITY);
+            }
+            if text == "-Infinity" {
+                return Some(f64::NEG_INFINITY);
+            }
+
             // Rust también leería `inf` y `nan`.
             let is_decimal = text
                 .bytes()
@@ -76,6 +83,24 @@ pub fn read_number(text: &str) -> Option<f64> {
             })
         })
         .flatten()
+}
+
+/// Si una letra es un espacio o un salto de línea, de los que no cuentan a los lados de un número.
+pub const fn is_space(character: char) -> bool {
+    matches!(
+        character,
+        '\t'..='\r'
+            | ' '
+            | '\u{a0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200a}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202f}'
+            | '\u{205f}'
+            | '\u{3000}'
+            | '\u{feff}'
+    )
 }
 
 /// Una cantidad de cifras que ya se sabe que no es negativa.
@@ -123,6 +148,7 @@ mod tests {
             ("", 0.0),
             ("0x1F", 31.0),
             ("0b101", 5.0),
+            ("\u{a0}-Infinity", f64::NEG_INFINITY),
         ] {
             assert_eq!(read_number(text), Some(number), "{text}");
         }

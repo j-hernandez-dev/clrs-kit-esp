@@ -8,5 +8,9 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+bytecode.workspace = true
+catalogo.workspace = true
+
 [lints]
 workspace = true

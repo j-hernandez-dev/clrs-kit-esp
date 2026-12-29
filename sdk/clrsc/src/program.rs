@@ -18,8 +18,8 @@ use catalogo::Library;
 
 use crate::ast::{File, Include, Name, Statement, Structure};
 use crate::errors::Error;
-use crate::location::{FileId, Location};
-use crate::paths::{path_problem, relative, resolve};
+use crate::location::{FileId, Location, size};
+use crate::paths::{normalize, path_problem, relative, resolve};
 use crate::read;
 
 pub(crate) use messages::{included_file, invalid_path, repeated_library};
@@ -123,6 +123,25 @@ impl Program {
     /// Cómo se nombra un archivo en un mensaje: su ruta desde la carpeta del principal.
     pub(crate) fn name(&self, id: FileId) -> String {
         relative(&self.files[0].path, &self.file(id).path)
+    }
+
+    /// Cómo se nombra cada archivo en un error al ejecutar. Vacío si es uno solo. Nunca es una ruta completa: el
+    /// programa compilado se puede llevar a otro equipo.
+    pub(crate) fn runtime_names(&self) -> Vec<String> {
+        if self.files.len() == 1 {
+            return Vec::new();
+        }
+
+        (0..self.files.len())
+            .map(|index| {
+                let name = self.name(FileId(size(index)));
+
+                match name.rsplit_once('/') {
+                    Some((_, last)) if normalize(&name).is_some() => last.to_owned(),
+                    _ => name,
+                }
+            })
+            .collect()
     }
 
     /// Dónde se reúnen dos archivos que no se ven: el primero que ve a los dos y su línea `incluir` por la
@@ -359,7 +378,7 @@ impl Linker<'_> {
             self.report(id, entry, messages::unreadable(path, &full));
             return None;
         };
-        let target = FileId(crate::location::size(self.program.files.len()));
+        let target = FileId(size(self.program.files.len()));
         let (tree, error) = match read(&source, target, false) {
             Ok(tree) => (Some(tree), None),
             Err(error) => (None, Some(error)),

@@ -60,6 +60,8 @@ codes! {
     ArrayNotCreated = "CLRS_ARRAY_NOT_INITIALIZED",
     /// Algo de una biblioteca que el archivo no incluye.
     LibraryNotIncluded = "CLRS_LIBRARY_NOT_INCLUDED",
+    /// Una función con demasiados parámetros, o una posición con demasiados índices.
+    TooLarge = "CLRS_PROGRAM_TOO_LARGE",
     /// `retornar` fuera de una función.
     ReturnOutsideFunction = "CLRS_RETURN_OUTSIDE_FUNCTION",
     /// Un paso que no es mayor que cero.
