@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 
 import { captureProcessStream, spawnProcess, terminateProcess } from "../infrastructure/process/NodeProcessLifecycle.js";
 import { createTestProcessEnvironment } from "../infrastructure/process/ProcessEnvironment.js";
-import { createTemporaryRunFiles } from "../infrastructure/process/TemporaryRunFiles.js";
+import { createTemporaryRunFiles, RunFilesPrefix } from "../infrastructure/process/TemporaryRunFiles.js";
 import { createValueRules } from "../language/ValueRules.js";
 import { buildProcessExit } from "../runtime/ProcessExitSource.js";
 import { runTestSession } from "../runtime/testing/TestSession.js";
@@ -78,7 +78,7 @@ export class TestSessionProcess {
         this.spawn = options.spawn ?? spawn;
         this.command = options.command ?? "node";
         this.environment = options.environment ?? process.env;
-        this.createRunFiles = options.createRunFiles ?? (() => createTemporaryRunFiles({ prefix: "clrs-pruebas-" }));
+        this.createRunFiles = options.createRunFiles ?? (() => createTemporaryRunFiles({ prefix: RunFilesPrefix.TESTS }));
         this.limits = Object.freeze({ ...TEST_SESSION_LIMITS, ...options.limits });
     }
 

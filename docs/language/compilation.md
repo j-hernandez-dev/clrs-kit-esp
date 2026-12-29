@@ -54,6 +54,12 @@ valida que el directorio y sus archivos pertenezcan al lanzamiento.
 `compileSource` con `temporary: true` para inspeccionar un artefacto sin
 ejecutarlo debe liberarlo con `releaseTemporaryFiles()`.
 
+Si VS Code o la terminal se cierran de golpe, una carpeta puede quedar sin
+borrar. Al cerrarse, la extensión borra sin espera las de ejecuciones
+terminadas. `removeAbandonedRunFiles`, diez segundos después de abrir VS Code,
+retira las `clrs-run-`, `clrs-terminal-` y `clrs-pruebas-` que llevan un día sin
+cambios y cuyo proceso, que va en su nombre, ya no existe.
+
 `JavaScriptExpressionVisitor` transpila recursivamente cada `ArrayExpression` a un literal JavaScript equivalente. Esto permite usar arreglos vacíos, valores anidados y expresiones en asignaciones, argumentos, retornos y llamadas de biblioteca sin introducir una ruta de ejecución especial. Cada evaluación materializa las colecciones internas como arreglos independientes y conserva la instrumentación de ubicación, estado y cobertura del código CLRS original.
 
 El Webview consume el modelo de diagrama del Host; no necesita una fachada propia de parsing. Las nuevas capacidades deben usar `LanguageFrontend` y `CompilationService`.

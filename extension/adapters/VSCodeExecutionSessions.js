@@ -1,5 +1,5 @@
 import path from "node:path";
-import { createTemporaryRunFilesSync } from "../../src/api/host/execution.js";
+import { createTemporaryRunFilesSync, RunFilesPrefix } from "../../src/api/host/execution.js";
 import { ExecutionControlFileSession } from "./ExecutionControlFileSession.js";
 import { ExecutionTraceFileSession } from "./ExecutionTraceFileSession.js";
 
@@ -12,10 +12,12 @@ export class VSCodeExecutionSessions {
         this.createReader = options.traceSessionFactory ?? (request => new ExecutionTraceFileSession(request));
         this.createControl = options.controlSessionFactory ?? (request => new ExecutionControlFileSession(request));
         this.createRunFiles = options.createRunFiles ??
-            (() => createTemporaryRunFilesSync({ prefix: "clrs-terminal-" }));
+            (() => createTemporaryRunFilesSync({ prefix: RunFilesPrefix.TERMINAL }));
         this.defer = options.setTimeout ?? setTimeout;
         this.logger = options.logger ?? console;
         this.running = new Set();
+        // Terminadas, a la espera de retirar su carpeta.
+        this.finished = new Set();
         this.byTerminal = new Map();
         this.interactive = null;
         this.lastInteractiveTerminal = null;
@@ -110,7 +112,11 @@ export class VSCodeExecutionSessions {
 
     close(record) {
         if (!record || record.closed) { return false; }
-        if (record.controlSession && record.terminal) { record.controlSession.terminate(); }
+        if (record.controlSession && record.terminal) {
+            // El programa leerá esta orden en su carpeta.
+            record.awaitsOrder = true;
+            record.controlSession.terminate();
+        }
         else { this.interrupt(record.terminal); }
 
         return this.finish(record, {
@@ -142,7 +148,9 @@ export class VSCodeExecutionSessions {
         record.reader?.dispose({ cleanupDelayMs: delay });
         record.controlSession?.dispose({ cleanupDelayMs: delay });
 
+        this.finished.add(record);
         const cleanup = () => {
+            this.finished.delete(record);
             try {
                 if (closeTerminal) { record.terminal?.dispose?.(); }
             } catch (error) {
@@ -163,6 +171,12 @@ export class VSCodeExecutionSessions {
         for (const record of this.running) { this.close(record); }
         if (!wasActive) { previous?.dispose?.(); }
         this.lastInteractiveTerminal = null;
+        // Al cerrarse VS Code, lo aplazado no llega a ocurrir.
+        for (const { files, awaitsOrder } of this.finished) {
+            if (awaitsOrder) { continue; }
+            try { files.dispose(); }
+            catch { /* Aún en uso: lo reintenta lo aplazado, o la próxima ventana. */ }
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { access, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -12,7 +12,7 @@ import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
 import { NodeProgramRunner } from "../src/compiler/adapters/NodeProgramRunner.js";
 import { configureRuntimeTrace } from "../src/compiler/runtime/CliTraceConfiguration.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
-import { createTemporaryRunFiles } from "../src/infrastructure/process/TemporaryRunFiles.js";
+import { createTemporaryRunFiles, removeAbandonedRunFiles, RunFilesPrefix } from "../src/infrastructure/process/TemporaryRunFiles.js";
 import { createProgramEnvironment, createTerminalEnvironment, createTestProcessEnvironment }
     from "../src/infrastructure/process/ProcessEnvironment.js";
 import { terminateProcess } from "../src/infrastructure/process/NodeProcessLifecycle.js";
@@ -93,6 +93,41 @@ test("el directorio temporal sólo contiene archivos propiedad de la ejecución"
         remove: async () => { removed = true; }
     }), /no pertenece/u);
     assert.equal(removed, false);
+});
+
+test("sólo se retiran las carpetas abandonadas de CLRS", async t => {
+    const root = await workspace(t);
+    const now = Date.now();
+    const old = new Date(now - 25 * 60 * 60 * 1000);
+    const make = async (name, { isOld = true, file = null } = {}) => {
+        await mkdir(path.join(root, name));
+        if (file != null) {
+            await writeFile(path.join(root, name, "trace.jsonl"), "");
+            if (file === "vieja") { await utimes(path.join(root, name, "trace.jsonl"), old, old); }
+        }
+        if (isOld) { await utimes(path.join(root, name), old, old); }
+    };
+    const abandoned = ["clrs-terminal-41-AbC123", "clrs-run-41-AbC123", "clrs-pruebas-41-AbC123", "clrs-terminal-AbC123"];
+    const kept = ["clrs-terminal-77-AbC123", "clrs-terminal-41-reCien", "clrs-terminal-41-enUso1", "clrs-run-environment-AbC123", "clrs-mem-AbC123", "otra"];
+
+    for (const name of abandoned) { await make(name, { file: "vieja" }); }
+    for (const name of kept) {
+        await make(name, { isOld: !name.endsWith("reCien"), file: name.endsWith("enUso1") ? "nueva" : "vieja" });
+    }
+    await writeFile(path.join(root, "clrs-run-41-fichE1"), "no es una carpeta");
+
+    assert.equal(await removeAbandonedRunFiles({ tmpdir: () => root, now: () => now, isRunning: id => id === 77 }), abandoned.length);
+    assert.deepEqual((await readdir(root)).sort(), [...kept, "clrs-run-41-fichE1"].sort());
+    // El propio proceso de las pruebas sigue abierto.
+    const own = path.join(root, "propias");
+    await mkdir(own);
+    for (const prefix of Object.values(RunFilesPrefix)) {
+        const files = await createTemporaryRunFiles({ tmpdir: () => own, prefix });
+        await utimes(files.directory, old, old);
+        assert.equal(await removeAbandonedRunFiles({ tmpdir: () => own }), 0, prefix);
+        await files.dispose();
+    }
+    assert.equal(await removeAbandonedRunFiles({ tmpdir: () => path.join(root, "no-existe") }), 0);
 });
 
 test("fallar al escribir o cancelar durante la preparación no deja temporales ni lanza Node", async t => {

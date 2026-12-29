@@ -2,7 +2,8 @@ import path from "node:path";
 import {
     GenerateJavaScriptUseCase,
     CompilationService,
-    ExecutionTraceService
+    ExecutionTraceService,
+    removeAbandonedRunFiles
 } from "../../src/api/host/execution.js";
 import { applicationSuccess } from "../../src/api/shared/application.js";
 import { VSCodeCodeHost } from "../adapters/VSCodeCodeHost.js";
@@ -17,6 +18,9 @@ import { CLRSDebugSources } from "../debug/CLRSDebugSources.js";
 import { CLRSDebugConfigurationProvider } from "../debug/CLRSDebugConfigurationProvider.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 import { TestDebugger } from "../testing/TestDebugger.js";
+
+// Al abrir VS Code hay cosas más urgentes que limpiar.
+const CLEANUP_DELAY_MS = 10_000;
 
 /** Ejecutar, exportar y depurar: comandos, terminales, trazas y sesiones DAP. */
 export function createExecutionCapability(host, {
@@ -40,6 +44,10 @@ export function createExecutionCapability(host, {
     const testDebugger = own(new TestDebugger({
         vscodeApi: vscode, traceService: debugExecutionTraceService, debugType, developerLogger
     }));
+
+    const cleanup = setTimeout(() => { void (options.removeAbandonedRunFiles ?? removeAbandonedRunFiles)(); }, CLEANUP_DELAY_MS);
+    cleanup.unref?.();
+    own({ dispose: () => clearTimeout(cleanup) });
 
     const codeController = new CodeCommandController({
         host: codeHost, capabilities, presenter, generateJavaScriptUseCase, path,

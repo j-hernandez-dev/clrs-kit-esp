@@ -24,6 +24,7 @@ import {
 import {
     ExecutionTraceFileSession
 } from "../extension/adapters/ExecutionTraceFileSession.js";
+import { VSCodeExecutionSessions } from "../extension/adapters/VSCodeExecutionSessions.js";
 import {
     VSCodeCodeHost
 } from "../extension/adapters/VSCodeCodeHost.js";
@@ -924,6 +925,33 @@ test("la terminal DAP y los archivos de cada sesión se liberan sólo por su ide
     assert.equal(service.getSnapshot().status, "correct");
     assert.deepEqual(removed, readers.map(reader => path.dirname(reader.tracePath)));
     host.dispose();
+});
+
+test("al cerrar VS Code se borran las carpetas sin esperar, salvo la que el programa aún debe leer", () => {
+    const removed = [];
+    let count = 0;
+    const sessions = new VSCodeExecutionSessions({
+        executionTraceService: new ExecutionTraceService({ parallel: true }),
+        createRunFiles: () => { const id = count++; return fakeTerminalRunFiles(() => removed.push(id), id); },
+        traceSessionFactory: () => ({ start() {}, dispose() {} }),
+        controlSessionFactory: () => ({ start() {}, terminate() {}, dispose() {} }),
+        // VS Code se cierra antes de que ocurra lo aplazado.
+        setTimeout: () => null
+    });
+    const open = debug => {
+        const record = sessions.start("programa.clrs", { debug });
+        sessions.attachTerminal(record, { sendText() {}, dispose() {} });
+        return record;
+    };
+
+    const finished = open(true);
+    sessions.finish(finished, { delay: 1000 });
+    open(true);
+    open(false);
+    assert.deepEqual(removed, []);
+
+    sessions.dispose();
+    assert.deepEqual(removed, [0, 2]);
 });
 
 function fakeTerminalRunFiles(remove = () => {}, id = 0) {

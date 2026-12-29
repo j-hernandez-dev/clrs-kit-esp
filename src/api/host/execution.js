@@ -8,7 +8,7 @@ export { JavaScriptExportProfiles } from "../../compiler/export/JavaScriptExport
 export { GuiRuntimePreparation } from "../../compiler/gui/GuiRuntimePreparation.js";
 export { CompilationService } from "../../compiler/services/CompilationService.js";
 export { NodeGtkDependencyManager } from "../../infrastructure/gui/NodeGtkDependencyManager.js";
-export { createTemporaryRunFilesSync } from "../../infrastructure/process/TemporaryRunFiles.js";
+export { createTemporaryRunFilesSync, removeAbandonedRunFiles, RunFilesPrefix } from "../../infrastructure/process/TemporaryRunFiles.js";
 export { NodeSourceResolver } from "../../infrastructure/sources/NodeSourceResolver.js";
 export { createTerminalEnvironment } from "../../infrastructure/process/ProcessEnvironment.js";
 export { RuntimePerformanceMonitor } from "../../performance/RuntimePerformanceMonitor.js";
