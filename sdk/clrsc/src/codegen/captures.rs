@@ -9,10 +9,14 @@ use std::collections::HashSet;
 use crate::ast::ExpressionKind;
 use crate::semantics::Meaning;
 use crate::semantics::symbols::{Names, ScopeId, SymbolId};
+use crate::semantics::usages::Parent;
 
 pub(super) struct Captures {
     /// Las variables que otra función usa: van en una caja.
     shared: HashSet<SymbolId>,
+    /// Las del nivel principal que una función cambia con `leer`: el programa no puede suponer que siguen igual después
+    /// de llamarla.
+    changed: HashSet<SymbolId>,
     /// Las funciones que usan variables de otra, por su ámbito.
     closures: HashSet<ScopeId>,
 }
@@ -31,6 +35,7 @@ impl Captures {
         let uses = collect(meaning);
         let mut captures = Self {
             shared: HashSet::new(),
+            changed: find_changed(meaning),
             closures: HashSet::new(),
         };
         let mut has_changed = true;
@@ -59,10 +64,27 @@ impl Captures {
         self.shared.contains(&symbol)
     }
 
+    /// Si es del nivel principal y alguna función la cambia.
+    pub fn is_changed(&self, symbol: SymbolId) -> bool {
+        self.changed.contains(&symbol)
+    }
+
     /// Si una función usa variables de la que la contiene.
     pub fn is_closure(&self, function: ScopeId) -> bool {
         self.closures.contains(&function)
     }
+}
+
+fn find_changed(meaning: &Meaning<'_>) -> HashSet<SymbolId> {
+    let Meaning { names, usages, .. } = meaning;
+
+    usages
+        .variables
+        .iter()
+        .filter(|usage| usage.owner.is_some() && matches!(usage.parent, Parent::Read))
+        .filter_map(|usage| names.at(usage.expression.location))
+        .filter(|&id| names.symbol(id).scope == Names::PROGRAM)
+        .collect()
 }
 
 fn collect(meaning: &Meaning<'_>) -> Vec<Use> {

@@ -1,11 +1,12 @@
 //! Las instrucciones y sus bloques.
 
-use bytecode::{Constant, Instruction, Label, Operand, Register};
+use bytecode::{Constant, Instruction, Label, Operand, OwnersId, Register};
 use catalogo::ENTRY_FUNCTION;
 
 use super::builder::Home;
-use super::expressions::{Row, comparison_jump};
-use super::{Failure, Generated, Generator};
+use super::expressions::{Purpose, Row, comparison_jump};
+use super::places::holder_of;
+use super::{Generated, Generator};
 use crate::ast::{
     BinaryOperator, Block, Expression, ExpressionKind, For, Function, Statement, StatementKind,
 };
@@ -16,31 +17,86 @@ use crate::semantics::symbols::SymbolId;
 const MAXIMUM_WRITTEN: usize = 64;
 
 impl<'a> Generator<'a> {
-    /// Genera un bloque: primero lo que declara, porque sus funciones se ven en todo él, y después sus instrucciones.
-    pub(super) fn block(&mut self, statements: &[&'a Statement]) -> Generated<()> {
-        let level = self.level();
+    /// Genera el programa principal. Lo que tienen sus variables termina con él.
+    pub(super) fn program_block(&mut self, statements: &[&'a Statement]) -> Generated<()> {
+        let owners = self.start_block(statements, &[])?;
 
-        self.declare_variables(statements);
-        for statement in statements {
-            if let StatementKind::Function(function) = &statement.kind {
-                self.declare_function(function)?;
-            }
+        self.statements(statements, &[])?;
+        if let Some(owners) = owners {
+            self.emit(Instruction::AbandonOwners { owners });
         }
-        for statement in statements {
-            self.statement(statement)?;
+        Ok(())
+    }
+
+    /// Genera un bloque. `received` son los parámetros, si es el de una función, y `closing`, los bloques de código que
+    /// terminan con él, de dentro hacia fuera: los que acaban con el `si` donde está.
+    pub(super) fn block(
+        &mut self,
+        statements: &[&'a Statement],
+        received: &[SymbolId],
+        closing: &[OwnersId],
+    ) -> Generated<()> {
+        let level = self.level();
+        let owners = self.start_block(statements, received)?;
+
+        if let Some(owners) = owners {
+            self.statements(statements, &[&[owners], closing].concat())?;
+            self.builder().open.pop();
+        } else {
+            self.statements(statements, closing)?;
         }
         self.release(level);
         Ok(())
     }
 
-    fn inner_block(&mut self, block: &'a Block) -> Generated<()> {
+    /// Prepara lo que declara un bloque: sus funciones se ven en todo él. Da las variables que pueden ser dueñas, si hay.
+    fn start_block(
+        &mut self,
+        statements: &[&'a Statement],
+        received: &[SymbolId],
+    ) -> Generated<Option<OwnersId>> {
+        let declared = self.declare_variables(statements);
+        let owners = self.open_owners(received, &declared);
+
+        for statement in statements {
+            if let StatementKind::Function(function) = &statement.kind {
+                self.declare_function(function)?;
+            }
+        }
+        Ok(owners)
+    }
+
+    fn statements(&mut self, statements: &[&'a Statement], closing: &[OwnersId]) -> Generated<()> {
+        let last = statements
+            .iter()
+            .rposition(|statement| !only_declares(statement));
+
+        for (index, statement) in statements.iter().enumerate() {
+            let level = self.level();
+
+            if Some(index) == last {
+                self.statement(statement, closing)?;
+            } else {
+                self.statement(statement, &[])?;
+            }
+            self.release(level);
+        }
+        if last.is_none() {
+            self.close(closing);
+        }
+        Ok(())
+    }
+
+    fn inner_block(&mut self, block: &'a Block, closing: &[OwnersId]) -> Generated<()> {
         let statements: Vec<_> = block.statements.iter().collect();
 
-        self.block(&statements)
+        self.block(&statements, &[], closing)
     }
 
     /// Busca sitio para las variables de un bloque: las que asigna y no eran de otro que lo contiene.
-    fn declare_variables(&mut self, statements: &[&'a Statement]) {
+    fn declare_variables(&mut self, statements: &[&'a Statement]) -> Vec<SymbolId> {
+        let mut declared = Vec::new();
+
         for statement in statements {
             let place = match &statement.kind {
                 StatementKind::Assignment { target, .. }
@@ -57,8 +113,10 @@ impl<'a> Generator<'a> {
 
             if self.home(symbol).is_none() {
                 self.declare(symbol);
+                declared.push(symbol);
             }
         }
+        declared
     }
 
     /// Si una función se puede llamar directamente, sin guardarla en ningún sitio.
@@ -95,44 +153,82 @@ impl<'a> Generator<'a> {
         Ok(())
     }
 
-    fn statement(&mut self, statement: &'a Statement) -> Generated<()> {
-        let level = self.level();
+    /// `closing`: los bloques de código que terminan justo después.
+    fn statement(&mut self, statement: &'a Statement, closing: &[OwnersId]) -> Generated<()> {
+        if only_declares(statement) {
+            return Ok(());
+        }
 
         self.at(statement.location);
         match &statement.kind {
-            StatementKind::Assignment { target, value } => self.assignment(target, value)?,
+            StatementKind::Assignment { target, value } => {
+                let count = self.owners.count_used(target) + self.owners.count_stored(value);
+
+                self.settled(count, |generator| generator.assignment(target, value))?;
+            }
             StatementKind::If {
                 branches,
                 otherwise,
-            } => self.selection(branches, otherwise.as_ref())?,
+            } => return self.selection(branches, otherwise.as_ref(), closing),
             StatementKind::While { condition, body } => self.while_loop(condition, body)?,
             StatementKind::For(cycle) => self.for_loop(cycle)?,
             StatementKind::Return(value) => {
-                let value = self.operand(value, None)?;
+                let count = self.owners.count_stored(value);
+                let value = self.settled(count, |generator| {
+                    generator.stored(value, Purpose::Result, None)
+                })?;
 
+                self.close_all();
                 self.emit(Instruction::Return { value });
             }
             StatementKind::Read(places) => {
                 for place in places {
-                    self.read_into(place)?;
+                    let count = self.owners.count_used(place);
+
+                    self.settled(count, |generator| generator.read_into(place))?;
                 }
             }
-            StatementKind::Write(values) => self.write(values)?,
+            StatementKind::Write(values) => {
+                let count = values
+                    .iter()
+                    .map(|value| self.owners.count_used(value))
+                    .sum();
+
+                self.settled(count, |generator| generator.write(values))?;
+            }
             StatementKind::Call(call) => {
-                self.operand(call, None)?;
+                let count = self.owners.count_stored(call);
+
+                self.settled(count, |generator| {
+                    let target = generator.temporary();
+
+                    generator.call(call, target, Some(target))?;
+                    if generator.owners.may_own(call) {
+                        generator.discard(target);
+                    }
+                    Ok(())
+                })?;
             }
             StatementKind::Function(function) => self.call_entry(function)?,
         }
-        self.release(level);
+        self.close(closing);
         Ok(())
+    }
+
+    /// Nadie guarda lo que devolvió una llamada.
+    fn discard(&mut self, source: Register) {
+        self.emit(Instruction::Discard {
+            source: Operand::register(source),
+        });
     }
 
     /// `Principal` se llama sola donde se declara.
     fn call_entry(&mut self, function: &Function) -> Generated<()> {
-        if function.structure.is_none() && function.name.text == ENTRY_FUNCTION {
-            let target = self.temporary();
+        let target = self.temporary();
 
-            self.call(&function.name, &[], target, Some(target))?;
+        self.call_function(&function.name, &[], target, Some(target))?;
+        if self.owners.returns_owner(function) {
+            self.discard(target);
         }
         Ok(())
     }
@@ -140,28 +236,26 @@ impl<'a> Generator<'a> {
     // ---- Variables y posiciones
 
     fn assignment(&mut self, target: &Expression, value: &Expression) -> Generated<()> {
-        match &target.kind {
-            ExpressionKind::Variable(_) => {
-                let symbol = self.symbol_at(target.location);
-
-                self.assign(symbol, value)
-            }
-            ExpressionKind::Index { .. } => {
-                self.write_position(target, |generator| generator.operand(value, None))
-            }
-            _ => Err(Box::new(Failure::NotYet("la memoria"))),
+        if let ExpressionKind::Variable(_) = target.kind {
+            return self.assign(self.symbol_at(target.location), value);
         }
+
+        let purpose = Purpose::Place(holder_of(target));
+
+        self.write_place(target, |generator| generator.stored(value, purpose, None))
     }
 
     /// Guarda el valor de una expresión en una variable, calculándolo ya en su registro si se puede.
     fn assign(&mut self, symbol: SymbolId, value: &Expression) -> Generated<()> {
-        if let Some(target) = self.register_of(symbol) {
-            return self.into(value, target, false);
+        if !self.is_held(symbol)
+            && let Some(target) = self.register_of(symbol)
+        {
+            return self.stored_into(value, Purpose::Variable, target, false);
         }
 
-        let source = self.operand(value, None)?;
+        let source = self.stored(value, Purpose::Variable, None)?;
 
-        self.write_variable(symbol, source);
+        self.store(symbol, source);
         Ok(())
     }
 
@@ -171,43 +265,6 @@ impl<'a> Generator<'a> {
             Some(Home::Near(register)) if !self.captures.is_shared(symbol) => Some(register),
             _ => None,
         }
-    }
-
-    /// Guarda en `nombre[índice]`: primero se busca el arreglo, después los índices y al final el valor.
-    fn write_position(
-        &mut self,
-        place: &Expression,
-        value: impl FnOnce(&mut Self) -> Generated<Operand>,
-    ) -> Generated<()> {
-        let ExpressionKind::Index { name, indexes } = &place.kind else {
-            return Err(Box::new(Failure::NotYet("la memoria")));
-        };
-        let label = self.text(&name.text);
-        let array = self.name(name.location, None)?;
-
-        if let [index] = indexes.as_slice() {
-            let index = self.operand(index, None)?;
-            let value = value(self)?;
-
-            self.emit(Instruction::WriteItem {
-                array,
-                index,
-                value,
-                name: label,
-            });
-        } else {
-            let Row { first, count } = self.indexes(name, indexes, None)?;
-            let value = value(self)?;
-
-            self.emit(Instruction::WriteCell {
-                array,
-                first,
-                count,
-                value,
-                name: label,
-            });
-        }
-        Ok(())
     }
 
     fn read_into(&mut self, place: &Expression) -> Generated<()> {
@@ -223,9 +280,9 @@ impl<'a> Generator<'a> {
             let symbol = self.symbol_at(place.location);
             let source = read(self)?;
 
-            self.write_variable(symbol, source);
+            self.store(symbol, source);
         } else {
-            self.write_position(place, read)?;
+            self.write_place(place, read)?;
         }
         self.release(level);
         Ok(())
@@ -235,10 +292,10 @@ impl<'a> Generator<'a> {
         if values.len() > MAXIMUM_WRITTEN {
             let array = self.temporary();
 
-            self.array(values, array, Some(array))?;
+            self.array(values, Purpose::Use, array, Some(array))?;
             self.emit(Instruction::WriteItems { array });
         } else {
-            let Row { first, count } = self.row(values, None)?;
+            let Row { first, count } = self.row(&Purpose::Use.of(values), None)?;
 
             self.emit(Instruction::Write { first, count });
         }
@@ -247,27 +304,56 @@ impl<'a> Generator<'a> {
 
     // ---- Selecciones y ciclos
 
+    /// Salta a una etiqueta si una condición se cumple, o si no se cumple. Lo que den sus llamadas y nadie guarde termina
+    /// antes.
+    fn branch(&mut self, condition: &Expression, when: bool, to: Label) -> Generated<()> {
+        let count = self.owners.count_used(condition);
+
+        if count == 0 {
+            return self.jump_if(condition, when, to);
+        }
+
+        let level = self.level();
+        let condition = self.settled(count, |generator| generator.operand(condition, None))?;
+
+        self.emit(if when {
+            Instruction::JumpIfTrue { condition, to }
+        } else {
+            Instruction::JumpIfFalse { condition, to }
+        });
+        self.release(level);
+        Ok(())
+    }
+
+    /// `closing`: los bloques de código que terminan con la selección. Cada rama termina los suyos.
     fn selection(
         &mut self,
         branches: &'a [(Expression, Block)],
         otherwise: Option<&'a Block>,
+        closing: &[OwnersId],
     ) -> Generated<()> {
         let end = self.label();
 
         for (index, (condition, body)) in branches.iter().enumerate() {
             let is_last = index + 1 == branches.len() && otherwise.is_none();
-            let next = if is_last { end } else { self.label() };
+            let is_end = is_last && closing.is_empty();
+            let next = if is_end { end } else { self.label() };
 
             self.at(condition.location);
-            self.jump_if(condition, false, next)?;
-            self.inner_block(body)?;
-            if !is_last {
+            self.branch(condition, false, next)?;
+            self.inner_block(body, closing)?;
+            if !is_end {
                 self.emit(Instruction::Jump { to: end });
                 self.place_label(next);
             }
+            // No se cumplió ninguna.
+            if is_last && !is_end {
+                self.at(condition.location);
+                self.close(closing);
+            }
         }
         if let Some(body) = otherwise {
-            self.inner_block(body)?;
+            self.inner_block(body, closing)?;
         }
         self.place_label(end);
         Ok(())
@@ -281,10 +367,10 @@ impl<'a> Generator<'a> {
         self.at(condition.location);
         self.emit(Instruction::Jump { to: check });
         self.place_label(start);
-        self.inner_block(body)?;
+        self.inner_block(body, &[])?;
         self.place_label(check);
         self.at(condition.location);
-        self.jump_if(condition, true, start)
+        self.branch(condition, true, start)
     }
 
     fn for_loop(&mut self, cycle: &'a For) -> Generated<()> {
@@ -306,7 +392,12 @@ impl<'a> Generator<'a> {
         };
 
         self.at(cycle.start.location);
-        self.assign(symbol, &cycle.start)?;
+
+        let count = self.owners.count_used(&cycle.start);
+
+        self.settled(count, |generator| {
+            generator.start_loop(symbol, &cycle.start)
+        })?;
 
         match (
             step,
@@ -320,6 +411,20 @@ impl<'a> Generator<'a> {
         }
     }
 
+    /// El primer valor de la variable. Si es un puntero, el ciclo lo mueve, y no puede ser el dueño de un bloque.
+    fn start_loop(&mut self, symbol: SymbolId, start: &Expression) -> Generated<()> {
+        if !self.owners.may_own(start) {
+            return self.assign(symbol, start);
+        }
+
+        let level = self.level();
+        let source = self.movable(start, None)?;
+
+        self.store(symbol, source);
+        self.release(level);
+        Ok(())
+    }
+
     /// Un límite que está siempre en el mismo sitio: una constante o una variable de la función.
     fn simple_operand(&mut self, limit: &Expression) -> Option<Operand> {
         match &limit.without_groups().kind {
@@ -329,7 +434,10 @@ impl<'a> Generator<'a> {
             ExpressionKind::Variable(_) => {
                 let symbol = self.symbol_at(limit.without_groups().location);
 
-                self.register_of(symbol).map(Operand::register)
+                // La que puede quedarse sin su bloque se comprueba en cada vuelta.
+                self.register_of(symbol)
+                    .filter(|_| !self.owners.is_transferred(symbol))
+                    .map(Operand::register)
             }
             _ => None,
         }
@@ -356,7 +464,7 @@ impl<'a> Generator<'a> {
             end,
         ));
         self.place_label(body);
-        self.inner_block(&cycle.body)?;
+        self.inner_block(&cycle.body, &[])?;
         self.at(cycle.limit.location);
         self.emit(if cycle.is_descending {
             Instruction::LoopDown {
@@ -391,16 +499,44 @@ impl<'a> Generator<'a> {
         self.at(cycle.limit.location);
         self.emit(Instruction::Jump { to: check });
         self.place_label(body);
-        self.inner_block(&cycle.body)?;
+        self.inner_block(&cycle.body, &[])?;
         self.advance(cycle, symbol, step, is_own)?;
 
         self.place_label(check);
         self.at(cycle.limit.location);
-        let level = self.level();
-        let variable = self.read_variable(symbol, None);
-        let limit = self.operand(&cycle.limit, None)?;
 
-        self.emit(limit_jump(cycle, variable, limit, true, body));
+        let level = self.level();
+        let count = self.owners.count_used(&cycle.limit);
+
+        if count == 0 {
+            let variable = self.read_variable(symbol, None);
+            let limit = self.operand(&cycle.limit, None)?;
+
+            self.emit(limit_jump(cycle, variable, limit, true, body));
+        } else {
+            let target = self.temporary();
+
+            self.settled(count, |generator| {
+                let variable = generator.read_variable(symbol, None);
+                let limit = generator.operand(&cycle.limit, None)?;
+                let (left, right) = if cycle.is_descending {
+                    (limit, variable)
+                } else {
+                    (variable, limit)
+                };
+
+                generator.emit(Instruction::LessOrEqual {
+                    target,
+                    left,
+                    right,
+                });
+                Ok(())
+            })?;
+            self.emit(Instruction::JumpIfTrue {
+                condition: Operand::register(target),
+                to: body,
+            });
+        }
         self.release(level);
         Ok(())
     }
@@ -424,6 +560,18 @@ impl<'a> Generator<'a> {
         }
 
         self.at(place);
+
+        let count = cycle
+            .step
+            .as_ref()
+            .map_or(0, |step| self.owners.count_used(step));
+
+        self.settled(count, |generator| generator.take_step(cycle, symbol, step))?;
+        self.release(level);
+        Ok(())
+    }
+
+    fn take_step(&mut self, cycle: &'a For, symbol: SymbolId, step: Option<f64>) -> Generated<()> {
         let own = self.register_of(symbol);
         let variable = match own {
             Some(register) => register,
@@ -453,9 +601,17 @@ impl<'a> Generator<'a> {
         if own.is_none() {
             self.write_variable(symbol, Operand::register(variable));
         }
-        self.release(level);
         Ok(())
     }
+}
+
+/// Si es la declaración de una función, que ya se generó y donde está no hace nada. `Principal` sí: se llama sola.
+fn only_declares(statement: &Statement) -> bool {
+    matches!(
+        &statement.kind,
+        StatementKind::Function(function)
+            if function.structure.is_some() || function.name.text != ENTRY_FUNCTION
+    )
 }
 
 /// El salto si la variable de un ciclo todavía no pasa del límite, o si ya pasó.

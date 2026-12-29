@@ -37,9 +37,10 @@ if (programs.length === 0) {
     process.exit(2);
 }
 
-const [references, answers] = await Promise.all([
-    computeReferences(programs.map(({ program }) => program)), askSdk(programs.map(({ program }) => program))
-]);
+const references = await computeReferences(programs.map(({ program }) => program));
+// El que no se ejecutó en la 3.0.0 puede no terminar nunca. Con otro resultado ya anotado, el SDK tampoco lo ejecuta.
+const answers = await askSdk(programs.map(({ program }, index) =>
+    references[index].run === undefined ? { ...program, errors: null } : program));
 const counts = Object.fromEntries(Object.keys(ASPECTS).map(aspect => [aspect, { equal: 0, pending: 0, different: 0 }]));
 let shown = 0;
 

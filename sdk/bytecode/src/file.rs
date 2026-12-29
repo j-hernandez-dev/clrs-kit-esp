@@ -8,8 +8,12 @@ use std::error::Error;
 use std::fmt::{self, Display};
 
 use crate::FORMAT_VERSION;
-use crate::instruction::{Capture, FunctionId, Instruction, LibraryId, TextId};
-use crate::program::{Constant, Function, Mark, Place, Program};
+use crate::instruction::{
+    Capture, FunctionId, Instruction, LibraryId, MemberId, Register, Slot, TextId, TypeId,
+};
+use crate::program::{
+    Constant, Function, Line, Mark, Note, OwnerPlace, OwnerVariable, Place, Program, Structure,
+};
 
 const SIGNATURE: &[u8] = b"CLRSB";
 /// Cuántos registros tiene una llamada.
@@ -135,6 +139,16 @@ impl Program {
         writer.list(&self.texts, |text, writer| writer.text(text));
         writer.list(&self.files, |file, writer| writer.text(file));
         writer.list(&self.library, |name, writer| writer.text(name));
+        writer.byte(u8::from(self.uses_memory));
+        writer.list(&self.members, |name, writer| {
+            writer.number(u64::from(name.0));
+        });
+        writer.list(&self.structures, Structure::write);
+        writer.list(&self.notes, |note, writer| {
+            for number in [note.name.0, note.label.0, note.line.file, note.line.line] {
+                writer.number(u64::from(number));
+            }
+        });
         writer.list(&self.functions, Function::write);
         writer.0
     }
@@ -156,6 +170,19 @@ impl Program {
             texts: reader.list(Reader::text)?,
             files: reader.list(Reader::text)?,
             library: reader.list(Reader::text)?,
+            uses_memory: reader.byte()? != 0,
+            members: reader.list(|reader| reader.narrow().map(TextId))?,
+            structures: reader.list(Structure::read)?,
+            notes: reader.list(|reader| {
+                Ok(Note {
+                    name: TextId(reader.narrow()?),
+                    label: TextId(reader.narrow()?),
+                    line: Line {
+                        file: reader.narrow()?,
+                        line: reader.narrow()?,
+                    },
+                })
+            })?,
             functions: reader.list(Function::read)?,
         };
 
@@ -168,17 +195,72 @@ impl Program {
 
     /// Si todo lo que nombran sus instrucciones existe. Lo que genera clrsc siempre lo cumple.
     pub fn is_valid(&self) -> bool {
+        let is_text = |id: TextId| (id.0 as usize) < self.texts.len();
+
         self.functions
             .first()
             .is_some_and(|main| main.parameters == 0 && main.captures.is_empty())
+            && self.functions.iter().all(|function| is_text(function.name))
+            && self.members.iter().all(|&name| is_text(name))
             && self
-                .functions
+                .notes
                 .iter()
-                .all(|function| (function.name.0 as usize) < self.texts.len())
+                .all(|note| is_text(note.name) && is_text(note.label))
+            && self
+                .structures
+                .iter()
+                .all(|structure| is_text(structure.name) && structure.is_valid(self))
             && self
                 .functions
                 .iter()
                 .all(|function| function.is_valid(self))
+    }
+
+    /// Si una función existe y no usa variables de otra: una así sólo existe si ésta la crea.
+    fn is_free(&self, id: FunctionId) -> bool {
+        self.functions
+            .get(id.0 as usize)
+            .is_some_and(|function| function.captures.is_empty())
+    }
+}
+
+impl Structure {
+    fn write(&self, writer: &mut Writer) {
+        writer.number(u64::from(self.name.0));
+        writer.list(&self.fields, |(name, kind), writer| {
+            writer.number(u64::from(name.0));
+            writer.number(u64::from(kind.0));
+        });
+        writer.list(&self.methods, |(name, function), writer| {
+            writer.number(u64::from(name.0));
+            writer.number(u64::from(function.0));
+        });
+    }
+
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        Ok(Self {
+            name: TextId(reader.narrow()?),
+            fields: reader
+                .list(|reader| Ok((MemberId(reader.narrow()?), TypeId(reader.narrow()?))))?,
+            methods: reader
+                .list(|reader| Ok((MemberId(reader.narrow()?), FunctionId(reader.narrow()?))))?,
+        })
+    }
+
+    fn is_valid(&self, program: &Program) -> bool {
+        let is_member = |id: MemberId| usize::from(id.0) < program.members.len();
+
+        // Un campo es de un tipo de la biblioteca, y un método recibe al menos su estructura.
+        !self.fields.is_empty()
+            && self
+                .fields
+                .iter()
+                .all(|&(name, kind)| is_member(name) && kind.0 < TypeId::LIBRARY)
+            && self.methods.iter().all(|&(name, function)| {
+                is_member(name)
+                    && program.is_free(function)
+                    && program.functions[function.0 as usize].parameters > 0
+            })
     }
 }
 
@@ -192,6 +274,9 @@ impl Function {
             Capture::Register(register) => writer.number(u64::from(register.0) * 3),
             Capture::Far(slot) => writer.number(u64::from(slot.0) * 3 + 1),
             Capture::Captured(capture) => writer.number(u64::from(capture.0) * 3 + 2),
+        });
+        writer.list(&self.owners, |variables, writer| {
+            writer.list(variables, OwnerVariable::write);
         });
         writer.list(&self.code, |instruction, writer| instruction.write(writer));
 
@@ -220,6 +305,7 @@ impl Function {
             far_slots: reader.narrow()?,
             constants: reader.list(Constant::read)?,
             captures: reader.list(read_capture)?,
+            owners: reader.list(|reader| reader.list(OwnerVariable::read))?,
             code: reader.list(Instruction::read)?,
             marks: reader.list(|reader| {
                 Ok(Mark {
@@ -244,23 +330,17 @@ impl Function {
     }
 
     fn is_valid(&self, program: &Program) -> bool {
-        // Una función que usa variables de otra sólo existe si ésta la crea.
-        let is_free = |id: FunctionId| {
-            program
-                .functions
-                .get(id.0 as usize)
-                .is_some_and(|function| function.captures.is_empty())
-        };
         let constants = self.constants.iter().all(|constant| match constant {
             Constant::Text(id) => (id.0 as usize) < program.texts.len(),
-            Constant::Function(id) => is_free(*id),
+            Constant::Function(id) => program.is_free(*id),
             Constant::Library(id) => usize::from(id.0) < program.library.len(),
+            Constant::Type(id) => program.has_type(usize::from(id.0)),
             Constant::Null | Constant::Boolean(_) | Constant::Number(_) => true,
         });
         let code = self.code.iter().all(|instruction| {
             instruction.is_valid(self, program)
                 && match instruction {
-                    Instruction::Call { function, .. } => is_free(*function),
+                    Instruction::Call { function, .. } => program.is_free(*function),
                     Instruction::NewClosure { function, .. } => program
                         .functions
                         .get(function.0 as usize)
@@ -277,17 +357,68 @@ impl Function {
                     | Instruction::WriteCell { first, count, .. }
                     | Instruction::CallValue { first, count, .. }
                     | Instruction::CallLibrary { first, count, .. }
+                    | Instruction::CallLibraryFrom { first, count, .. }
+                    | Instruction::PointToCell { first, count, .. }
+                    | Instruction::AddressOfCell { first, count, .. }
+                    | Instruction::TransferCell { first, count, .. }
                     | Instruction::Write { first, count } => {
                         usize::from(first.0) + usize::from(count.0) <= REGISTERS
                     }
+                    // El primer registro es la estructura.
+                    Instruction::CallMethod { first, count, .. } => {
+                        count.0 > 0 && usize::from(first.0) + usize::from(count.0) <= REGISTERS
+                    }
                     Instruction::LoadFar { slot, .. } | Instruction::StoreFar { slot, .. } => {
                         slot.0 < self.far_slots
+                    }
+                    Instruction::LoadOuter { slot, .. } | Instruction::StoreOuter { slot, .. } => {
+                        (slot.0 as usize) < REGISTERS + program.functions[0].far_slots as usize
+                    }
+                    Instruction::ClearSlots { first, last }
+                    | Instruction::SettleSlots { first, last } => {
+                        first.0 <= last.0 && last.0 <= self.far_slots
                     }
                     _ => true,
                 }
         });
 
-        constants && code && self.code.last().is_some_and(Instruction::is_final)
+        let owners = self.owners.iter().flatten().all(|variable| {
+            (variable.name.0 as usize) < program.texts.len()
+                && match variable.place {
+                    OwnerPlace::Far(slot) | OwnerPlace::FarCell(slot) => slot.0 < self.far_slots,
+                    OwnerPlace::Register(_) | OwnerPlace::Cell(_) => true,
+                }
+        });
+
+        constants && owners && code && self.code.last().is_some_and(Instruction::is_final)
+    }
+}
+
+impl OwnerVariable {
+    fn write(&self, writer: &mut Writer) {
+        let (kind, index) = match self.place {
+            OwnerPlace::Register(register) => (0, u32::from(register.0)),
+            OwnerPlace::Far(slot) => (1, slot.0),
+            OwnerPlace::Cell(register) => (2, u32::from(register.0)),
+            OwnerPlace::FarCell(slot) => (3, slot.0),
+        };
+
+        writer.number(u64::from(self.name.0));
+        writer.byte(kind);
+        writer.number(u64::from(index));
+    }
+
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        Ok(Self {
+            name: TextId(reader.narrow()?),
+            place: match reader.byte()? {
+                0 => OwnerPlace::Register(Register(reader.narrow()?)),
+                1 => OwnerPlace::Far(Slot(reader.narrow()?)),
+                2 => OwnerPlace::Cell(Register(reader.narrow()?)),
+                3 => OwnerPlace::FarCell(Slot(reader.narrow()?)),
+                _ => return Err(ReadError::Damaged),
+            },
+        })
     }
 }
 
@@ -313,6 +444,10 @@ impl Constant {
                 writer.byte(6);
                 writer.number(u64::from(id.0));
             }
+            Self::Type(id) => {
+                writer.byte(7);
+                writer.number(u64::from(id.0));
+            }
         }
     }
 
@@ -331,13 +466,14 @@ impl Constant {
             4 => Self::Text(TextId(reader.narrow()?)),
             5 => Self::Function(FunctionId(reader.narrow()?)),
             6 => Self::Library(LibraryId(reader.narrow()?)),
+            7 => Self::Type(TypeId(reader.narrow()?)),
             _ => return Err(ReadError::Damaged),
         })
     }
 }
 
 fn read_capture(reader: &mut Reader<'_>) -> Result<Capture, ReadError> {
-    use crate::instruction::{CaptureId, Register, Slot};
+    use crate::instruction::CaptureId;
 
     let number = reader.number()?;
     let index = number / 3;
@@ -356,10 +492,12 @@ fn read_capture(reader: &mut Reader<'_>) -> Result<Capture, ReadError> {
 #[cfg(test)]
 mod tests {
     use crate::instruction::{
-        Capture, CaptureId, ConstantId, Count, FunctionId, Instruction, Label, LibraryId, Operand,
-        Register, Slot, TextId,
+        Capture, CaptureId, ConstantId, Count, FunctionId, Instruction, Label, LibraryId, MemberId,
+        NoteId, Operand, OwnersId, Register, Slot, TextId, TypeId,
     };
-    use crate::program::{Constant, Function, Mark, Place, Program};
+    use crate::program::{
+        Constant, Function, Line, Mark, Note, OwnerPlace, OwnerVariable, Place, Program, Structure,
+    };
     use crate::{FORMAT_VERSION, ReadError};
 
     fn constant(id: u32) -> Operand {
@@ -379,6 +517,18 @@ mod tests {
             texts: vec!["<programa>".into(), "ñ😀".into(), "F".into()],
             files: vec!["main.clrs".into(), "lib/util.clrs".into()],
             library: vec!["Suma".into()],
+            uses_memory: true,
+            members: vec![TextId(1), TextId(2)],
+            structures: vec![Structure {
+                name: TextId(1),
+                fields: vec![(MemberId(0), TypeId(10))],
+                methods: vec![(MemberId(1), FunctionId(2))],
+            }],
+            notes: vec![Note {
+                name: TextId(1),
+                label: TextId(2),
+                line: Line { file: 1, line: 40 },
+            }],
             functions: vec![
                 Function {
                     far_slots: 2,
@@ -389,8 +539,33 @@ mod tests {
                         Constant::Number(-0.5e300),
                         Constant::Text(TextId(1)),
                         Constant::Library(LibraryId(0)),
+                        Constant::Type(TypeId(11)),
                     ],
+                    owners: vec![vec![
+                        OwnerVariable {
+                            name: TextId(1),
+                            place: OwnerPlace::Register(Register(9)),
+                        },
+                        OwnerVariable {
+                            name: TextId(2),
+                            place: OwnerPlace::FarCell(Slot(1)),
+                        },
+                    ]],
                     code: vec![
+                        Instruction::OpenOwners {
+                            owners: OwnersId(0),
+                        },
+                        Instruction::CallMethod {
+                            target: Register(0),
+                            method: MemberId(1),
+                            first: Register(4),
+                            count: Count(1),
+                            note: NoteId(0),
+                        },
+                        Instruction::ClearSlots {
+                            first: Slot(0),
+                            last: Slot(2),
+                        },
                         Instruction::NewCell { cell: Register(3) },
                         Instruction::NewClosure {
                             target: Register(200),
@@ -434,6 +609,13 @@ mod tests {
                         },
                         Instruction::Return { value: constant(0) },
                     ],
+                    ..Function::default()
+                },
+                Function {
+                    name: TextId(1),
+                    parameters: 1,
+                    constants: vec![Constant::Null],
+                    code: vec![Instruction::Return { value: constant(0) }],
                     ..Function::default()
                 },
             ],
@@ -488,19 +670,29 @@ mod tests {
 
     #[test]
     fn what_a_program_names_must_exist() {
-        let breaks: [fn(&mut Program); 9] = [
+        let breaks: [fn(&mut Program); 16] = [
             |program| program.functions.clear(),
             |program| program.functions[1].name = TextId(9),
             |program| program.functions[0].constants[4] = Constant::Text(TextId(9)),
             |program| program.functions[0].constants[0] = Constant::Function(FunctionId(1)),
             |program| {
-                program.functions[0].code[2] = Instruction::Jump { to: Label(4) };
+                program.functions[0].code[5] = Instruction::Jump { to: Label(7) };
             },
             |program| {
                 program.functions[0].code.pop();
             },
             |program| program.functions[0].far_slots = 1,
             |program| program.library.clear(),
+            |program| program.members.clear(),
+            |program| program.structures.clear(),
+            |program| program.notes[0].label = TextId(9),
+            |program| program.functions[0].owners.clear(),
+            |program| {
+                program.functions[0].owners[0][1].place = OwnerPlace::Far(Slot(2));
+            },
+            |program| program.structures[0].fields[0].1 = TypeId(11),
+            // El método usaría variables de otra función.
+            |program| program.structures[0].methods[0].1 = FunctionId(1),
             |program| {
                 program.functions[0].code[0] = Instruction::Write {
                     first: Register(200),

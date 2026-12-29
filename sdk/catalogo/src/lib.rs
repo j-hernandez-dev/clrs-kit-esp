@@ -12,7 +12,7 @@ pub mod testing;
 pub mod values;
 
 pub use functions::{Accepts, Constant, Function, Parameter, Returns};
-pub use numbers::{is_space, number_text, read_number};
+pub use numbers::{grouped_text, is_space, number_text, read_number};
 
 use std::collections::HashMap;
 use std::sync::LazyLock;

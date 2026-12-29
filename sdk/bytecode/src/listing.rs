@@ -70,6 +70,7 @@ impl Constant {
             Self::Number(number) => number.to_string(),
             Self::Function(function) => program.name_of(function.0 as usize).to_owned(),
             Self::Library(id) => program.library[usize::from(id.0)].clone(),
+            Self::Type(id) => program.type_name(usize::from(id.0)).to_owned(),
             Self::Text(id) => {
                 let content = &program.texts[id.0 as usize];
                 let start: String = content.chars().take(MAXIMUM_TEXT).collect();
@@ -96,8 +97,6 @@ mod tests {
     fn a_listing_shows_names_and_lines() {
         let program = Program {
             texts: vec!["<programa>".into(), "hola".into()],
-            files: Vec::new(),
-            library: Vec::new(),
             functions: vec![Function {
                 constants: vec![Constant::Text(TextId(1)), Constant::Number(1.5)],
                 code: vec![
@@ -117,6 +116,7 @@ mod tests {
                 }],
                 ..Function::default()
             }],
+            ..Program::default()
         };
         let listing = program.listing();
         let lines: Vec<_> = listing.lines().collect();

@@ -156,6 +156,52 @@ fn deep_expressions_have_the_right_value() {
 }
 
 #[test]
+fn deep_pointers_have_the_right_value() {
+    let n = 500;
+    let nested = |open: &str, inside: &str, close: &str| {
+        format!("{}{inside}{}", open.repeat(n), close.repeat(n))
+    };
+    let number = n.to_string();
+
+    for (expression, expected) in [
+        (nested("", "p", ".sig") + ".clave", "5"),
+        (nested("", "p", ".Yo()") + ".clave", "5"),
+        (nested("*", "q", "") + " == q", "VERDAD"),
+        (nested("Direccion(*", "p", ")") + " == p", "VERDAD"),
+        (nested("Direccion(v[", "0", "] ) - v"), "0"),
+        (nested("v[", "0", "].clave"), "0"),
+        (nested("Mismo(", "p", ")") + ".clave", "5"),
+        (nested("(p.clave - ", "0", ")"), "0"),
+        (nested("(1 + ", "v[0].clave", ")"), number.as_str()),
+        (nested("Prestar(", "a", ")") + ".clave", "7"),
+        (nested("Mismo(", "Crear(9)", ")") + ".clave", "9"),
+        (nested("(NULO o ", "Crear(9)", ")") + ".clave", "9"),
+        (nested("(Crear(1) y ", "Crear(9)", ")") + ".clave", "9"),
+        (nested("(Crear(1).clave + ", "0", ")"), number.as_str()),
+    ] {
+        let source = format!(
+            "incluir \"clrs.lib.mem\"\nNodo\n    clave: Entero32\n    sig: Puntero\n\
+             Nodo.Yo()\n    retornar este\nMismo(x)\n    retornar x\n\
+             Crear(c)\n    x = ReservarConPropiedad(Nodo)\n    x.clave = c\n    retornar x\n\
+             p = Reservar(Nodo)\np.clave = 5\np.sig = p\nq = Reservar(Puntero)\n*q = q\n\
+             v = ReservarEnCero(Nodo, 2)\na = Crear(7)\nuso = MemoriaEnUso()\n\
+             Dentro()\n    retornar {expression}\nescribir {expression}, Dentro()\n\
+             escribir MemoriaEnUso() - uso\n"
+        );
+        let (output, error) = run_with(&source, &[]);
+
+        // Lo que nadie guardó termina con su instrucción.
+        assert_eq!(error, None, "{}", &expression[..40]);
+        assert_eq!(
+            output,
+            format!("{expected} {expected}\n0\n"),
+            "{}",
+            &expression[..40]
+        );
+    }
+}
+
+#[test]
 fn many_values_keep_their_order() {
     let values = (0..1_000)
         .map(|index| format!("{index}"))
@@ -192,6 +238,10 @@ fn what_does_not_fit_is_an_error_of_the_program() {
         format!("F({})\n    retornar 1\n", parameters.join(", ")),
         format!("F(A)\n    retornar A{}\n", "[0]".repeat(101)),
         format!("F(g)\n    retornar g({})\n", vec!["1"; 101].join(", ")),
+        format!(
+            "incluir \"clrs.lib.mem\"\nNodo\n    sig: Puntero\nF(p)\n    retornar p.sig{}\n",
+            "[0]".repeat(101)
+        ),
     ] {
         let Err(CompileFailure::Errors(errors)) = compile("/p/a.clrs", &source, &NoFiles) else {
             panic!("no cabe");
@@ -298,6 +348,32 @@ escribir A[5] == A
 }
 
 #[test]
+fn an_old_pointer_still_says_what_happened_to_its_block() {
+    // El almacén se limpia varias veces, y la ficha de un bloque se vuelve a usar si nada lleva a él.
+    let garbage = ["i"; 64].join(", ");
+    let source = |last: &str| {
+        format!(
+            "incluir \"clrs.lib.mem\"\np = Reservar(Entero32)\nguardado = Reservar(Puntero)\n\
+             *guardado = Reservar(Entero32, 2)\nLiberar(p)\nLiberar(*guardado)\nvivo = Reservar(Entero32)\n\
+             *vivo = 3\npara i = 1 hasta 90000\n    otro = Reservar(Entero32)\n    *otro = i\n    \
+             Liberar(otro)\n    basura = [{garbage}]\nescribir *vivo\n{last}\n"
+        )
+    };
+
+    for (last, line) in [("escribir *p", 5), ("escribir **guardado", 6)] {
+        let (output, error) = run_with(&source(last), &[]);
+        let (message, place) = error.expect("ese bloque ya no existe");
+
+        assert_eq!(output, "3\n");
+        assert_eq!(place, 15);
+        assert!(
+            message.contains(&format!("se liberó en la línea {line}")),
+            "{message}"
+        );
+    }
+}
+
+#[test]
 fn a_text_that_grows_forever_is_an_error() {
     let (message, _) = error("s = \"a\"\nmientras VERDAD\n    s = s + s\n");
 
@@ -371,7 +447,7 @@ fn a_program_uses_the_files_of_its_folder() {
     let written = std::fs::read_to_string(folder.join("nota.txt"));
 
     std::fs::remove_dir_all(&folder).unwrap();
-    assert_eq!(result, Ok(()));
+    assert_eq!(result, Ok(None));
     assert_eq!(written.unwrap(), "año 1");
 }
 
@@ -389,7 +465,7 @@ fn a_damaged_call_to_a_library_does_not_run() {
         clrs_vm::run(&program, Environment::new(&mut console)).map_err(|error| error.message)
     };
 
-    assert_eq!(run(|_| {}), Ok(()));
+    assert_eq!(run(|_| {}), Ok(None));
     assert_eq!(
         run(|program| program.library[0] = "Techo".to_owned()).unwrap_err(),
         "El programa usa «Techo», que no existe en esta versión de CLRS."

@@ -13,6 +13,7 @@ Work on 4.0.0 has started. The plan is in `docs/sdk/plan-4.0.md`.
 - The SDK links the files of a program and finds the same errors as 3.0.0 before running it: names, scopes, calls, arrays, pointers, structures, methods and the rules of every library. It analyzes 1,000 lines in about 3.5 ms.
 - The SDK compiles programs to CLRS bytecode and runs them on its own virtual machine, CLRS VM, with the same output and errors as 3.0.0. For now it covers the language without libraries. It starts in about 12 ms, runs at a similar speed to 3.0.0 and uses three to ten times less memory. The bytecode is described in `docs/sdk/bytecode.md`.
 - The SDK runs the 59 functions of `clrs.lib.std`, with the same results, messages and lines as 3.0.0. Mathematical functions give the same last digit on every computer. `Ordenar` always uses Spanish alphabetical order, where 3.0.0 used the order of the computer's language.
+- The SDK runs `clrs.lib.mem`: manual memory, structures and methods, ownership, loans and shared blocks, with the same messages, lines and unreleased-memory notice as 3.0.0. Programs that use it take about the same time or less, and use less memory.
 - JavaScript names such as `parseInt`, `Math` or `process`, which worked in 3.0.0 only because programs ran on Node.js, do not exist in the SDK.
 
 ## [3.0.0] - 2026-12-28

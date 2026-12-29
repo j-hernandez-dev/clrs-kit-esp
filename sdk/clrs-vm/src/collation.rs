@@ -145,9 +145,7 @@ impl Key {
     pub fn new(text: &Units) -> Self {
         let table = &*TABLE;
         let mut weights = Weights::default();
-        let mut characters = char::decode_utf16(text.iter())
-            .map(|unit| unit.map_or_else(|half| u32::from(half.unpaired_surrogate()), u32::from))
-            .peekable();
+        let mut characters = text.codes().peekable();
 
         while let Some(character) = characters.next() {
             let joined = characters.peek().and_then(|&next| {

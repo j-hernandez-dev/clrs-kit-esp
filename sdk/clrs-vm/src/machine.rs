@@ -1,16 +1,17 @@
 //! El ciclo que ejecuta las instrucciones.
 
+mod memory;
+mod operations;
+
 use std::cmp::Ordering;
 use std::io;
 use std::path::PathBuf;
 
 use bytecode::{
-    Capture, Constant, Count, Function, Instruction, Operand, Program, Register, Slot, TextId,
+    Capture, Constant, Count, Function, Instruction, Line, Operand, Place, Program, Register, Slot,
+    TextId,
 };
-use catalogo::values::{
-    explain_argument_count, explain_index_kind, explain_not_indexable, explain_number_index,
-    is_index,
-};
+use catalogo::values::explain_argument_count;
 use catalogo::{find_function, is_space, number_text, read_number};
 
 use crate::array::Array;
@@ -18,10 +19,12 @@ use crate::console::Console;
 use crate::convert::{add, compare, is_equal, is_true, to_number};
 use crate::error::RuntimeError;
 use crate::heap::Heap;
-use crate::library::{Context, Native, Outside, TOO_LONG, find_used, native_at};
+use crate::library::{Context, Native, Outside, find_used, native_at, needs_line};
+use crate::memory::Name;
 use crate::power::power;
 use crate::show::{push_text, value_text};
 use crate::value::{CellRef, ClosureRef, Packed, Value};
+use memory::{Call, note};
 
 /// Cuántos registros ve una llamada.
 const WINDOW: usize = 256;
@@ -73,14 +76,22 @@ impl<'a> Environment<'a> {
     }
 }
 
-/// Ejecuta un programa hasta que termina.
-pub fn run(program: &Program, environment: Environment<'_>) -> Result<(), RuntimeError> {
+/// Ejecuta un programa hasta que termina. Si queda memoria sin liberar, da el aviso.
+pub fn run(
+    program: &Program,
+    environment: Environment<'_>,
+) -> Result<Option<String>, RuntimeError> {
     let library = check(program).map_err(|message| RuntimeError {
         message,
         place: None,
     })?;
 
     let mut heap = Heap::new();
+
+    if program.uses_memory {
+        heap.memory.load(program);
+    }
+
     let texts: Vec<_> = program
         .texts
         .iter()
@@ -102,13 +113,14 @@ pub fn run(program: &Program, environment: Environment<'_>) -> Result<(), Runtim
                         Constant::Text(id) => texts[id.0 as usize],
                         Constant::Function(id) => Value::Function(id.0),
                         Constant::Library(id) => Value::Library(library[usize::from(id.0)]),
+                        Constant::Type(id) => Value::Type(id.0),
                     })
                 })
                 .collect(),
         })
         .collect();
 
-    Machine {
+    let mut machine = Machine {
         program,
         texts,
         heap,
@@ -116,8 +128,10 @@ pub fn run(program: &Program, environment: Environment<'_>) -> Result<(), Runtim
         library,
         console: environment.console,
         outside: Outside::new(environment.folder, environment.seed),
-    }
-    .execute(&functions)
+    };
+
+    machine.execute(&functions)?;
+    Ok(machine.heap.memory.describe_unreleased())
 }
 
 /// Comprueba que un programa esté completo y busca las funciones de biblioteca que usa.
@@ -133,6 +147,9 @@ fn check(program: &Program) -> Result<Vec<u32>, String> {
         .flat_map(|function| &function.code)
         .all(|instruction| match instruction {
             Instruction::CallLibrary {
+                function, count, ..
+            }
+            | Instruction::CallLibraryFrom {
                 function, count, ..
             } => library_problem(library[usize::from(function.0)], *count).is_none(),
             _ => true,
@@ -189,7 +206,7 @@ fn row(registers: &Registers, first: Register, count: Count) -> &[Packed] {
     &registers[first..first + usize::from(count.0)]
 }
 
-impl Machine<'_> {
+impl<'a> Machine<'a> {
     #[allow(
         clippy::too_many_lines,
         reason = "es un caso por instrucción; separarlos haría más lenta la ejecución"
@@ -230,7 +247,7 @@ impl Machine<'_> {
             ($message:expr) => {
                 return Err(RuntimeError {
                     message: $message.into(),
-                    place: functions[current].source.place_of(next - 1),
+                    place: self.place_of(functions, current, next),
                 })
             };
         }
@@ -267,8 +284,8 @@ impl Machine<'_> {
                 if let (Some(left), Some(right)) = numbers!($left, $right) {
                     set!($target, Packed::number(operation(left, right)));
                 } else {
-                    let left = to_number(&mut self.heap, get!($left).value());
-                    let right = to_number(&mut self.heap, get!($right).value());
+                    let left = attempt!(to_number(&mut self.heap, get!($left).value()));
+                    let right = attempt!(to_number(&mut self.heap, get!($right).value()));
 
                     set!($target, Packed::number(operation(left, right)));
                 }
@@ -282,7 +299,7 @@ impl Machine<'_> {
                     make_room!();
                     let (left, right) = (get!($left).value(), get!($right).value());
 
-                    compare(&mut self.heap, left, right) == Some(Ordering::Less)
+                    attempt!(compare(&mut self.heap, left, right)) == Some(Ordering::Less)
                 }
             };
         }
@@ -295,22 +312,26 @@ impl Machine<'_> {
                     let (left, right) = (get!($left).value(), get!($right).value());
 
                     matches!(
-                        compare(&mut self.heap, left, right),
+                        attempt!(compare(&mut self.heap, left, right)),
                         Some(Ordering::Less | Ordering::Equal)
                     )
                 }
             };
         }
         macro_rules! are_equal {
-            ($left:expr, $right:expr) => {
-                if let (Some(left), Some(right)) = numbers!($left, $right) {
-                    left == right
-                } else {
-                    let (left, right) = (get!($left).value(), get!($right).value());
+            ($left:expr, $right:expr) => {{
+                let (left, right) = (get!($left), get!($right));
 
-                    is_equal(&mut self.heap, left, right)
+                if let (Some(left), Some(right)) = (left.as_number(), right.as_number()) {
+                    left == right
+                } else if left == right {
+                    true
+                } else if right == Packed::NULL && left.is_pointer() {
+                    false
+                } else {
+                    is_equal(&mut self.heap, left.value(), right.value())
                 }
-            };
+            }};
         }
         macro_rules! jump_if {
             ($condition:expr, $to:expr) => {
@@ -319,21 +340,66 @@ impl Machine<'_> {
                 }
             };
         }
+        // La variable de un ciclo, si es un puntero.
+        macro_rules! loop_pointer {
+            ($variable:expr) => {
+                self.heap
+                    .memory
+                    .view(registers[usize::from($variable.0)].value())
+            };
+        }
         // Avanza la variable de un ciclo.
         macro_rules! step_up {
             ($variable:expr, $step:expr) => {
                 if let (Some(variable), Some(step)) = numbers!(Operand::register($variable), $step)
                 {
                     set!($variable, Packed::number(variable + step));
+                } else if let Some(count) = get!($step).as_number()
+                    && let Some(value) = self
+                        .heap
+                        .memory
+                        .quick_advance(registers[usize::from($variable.0)], count)
+                {
+                    set!($variable, value);
                 } else {
                     make_room!();
-                    let variable = registers[usize::from($variable.0)].value();
-                    let step = get!($step).value();
+                    let step = get!($step);
+                    let value = if let Some(pointer) = loop_pointer!($variable) {
+                        attempt!(self.advance(&pointer, step, false))
+                    } else {
+                        let variable = registers[usize::from($variable.0)].value();
 
-                    match add(&mut self.heap, variable, step) {
-                        Some(value) => set!($variable, value),
-                        None => fail!(TOO_LONG),
-                    }
+                        attempt!(add(&mut self.heap, variable, step.value()))
+                    };
+
+                    set!($variable, value);
+                }
+            };
+        }
+        // Retrocede la variable de un ciclo.
+        macro_rules! step_down {
+            ($variable:expr, $step:expr) => {
+                if let (Some(variable), Some(step)) = numbers!(Operand::register($variable), $step)
+                {
+                    set!($variable, Packed::number(variable - step));
+                } else if let Some(count) = get!($step).as_number()
+                    && let Some(value) = self
+                        .heap
+                        .memory
+                        .quick_advance(registers[usize::from($variable.0)], -count)
+                {
+                    set!($variable, value);
+                } else if let Some(pointer) = loop_pointer!($variable) {
+                    make_room!();
+                    let value = attempt!(self.advance(&pointer, get!($step), true));
+
+                    set!($variable, value);
+                } else {
+                    let variable = registers[usize::from($variable.0)].value();
+                    let variable = attempt!(to_number(&mut self.heap, variable));
+                    let step = attempt!(to_number(&mut self.heap, get!($step).value()));
+
+                    set!($variable, Packed::number(variable - step));
                 }
             };
         }
@@ -374,9 +440,23 @@ impl Machine<'_> {
             }};
         }
 
+        // La línea que se ejecuta.
+        macro_rules! current_line {
+            () => {
+                functions[current]
+                    .source
+                    .place_of(next - 1)
+                    .map(|place| Line {
+                        file: place.file,
+                        line: place.start_line,
+                    })
+            };
+        }
+        // `line` es la de la llamada, si se conoce. Si no, vale la de la instrucción.
         macro_rules! call_library {
-            ($target:expr, $function:expr, $first:expr, $count:expr) => {{
-                let function = native_at($function);
+            ($target:expr, $function:expr, $first:expr, $count:expr, $line:expr) => {{
+                let index = $function;
+                let function = native_at(index);
 
                 if let Some(value) = function.answer(&mut self.heap, row(registers, $first, $count))
                 {
@@ -384,8 +464,10 @@ impl Machine<'_> {
                 } else {
                     make_room!();
 
+                    let line =
+                        $line.or_else(|| needs_line(index).then(|| current_line!()).flatten());
                     let arguments = row(registers, $first, $count);
-                    let value = attempt!(self.call_library(function, arguments));
+                    let value = attempt!(self.call_library(function, arguments, line));
 
                     set!($target, value);
                 }
@@ -402,7 +484,8 @@ impl Machine<'_> {
                     set!(target, constants[constant.0 as usize]);
                 }
                 Instruction::LoadFar { target, slot } => {
-                    let value = stack[far_index(&functions[current], base, slot)];
+                    let value =
+                        stack[far_index(base, functions[current].source.far_slots as usize, slot)];
 
                     registers = window(&mut stack, base);
                     set!(target, value);
@@ -410,23 +493,29 @@ impl Machine<'_> {
                 Instruction::StoreFar { slot, source } => {
                     let value = get!(source);
 
-                    stack[far_index(&functions[current], base, slot)] = value;
+                    stack[far_index(base, functions[current].source.far_slots as usize, slot)] =
+                        value;
                     registers = window(&mut stack, base);
                 }
                 Instruction::LoadOuter { target, slot, name } => {
-                    let slot = slot.0 as usize;
-                    let index = if slot < WINDOW {
-                        main_base + slot
-                    } else {
-                        slot - WINDOW
-                    };
-                    let value = stack[index];
+                    let value = stack[outer_index(main_base, slot)];
 
                     if value == Packed::UNSET {
                         fail!(self.explain_unset(name));
                     }
                     registers = window(&mut stack, base);
                     set!(target, value);
+                }
+
+                Instruction::StoreOuter { slot, source, name } => {
+                    let value = get!(source);
+                    let index = outer_index(main_base, slot);
+
+                    if stack[index] == Packed::UNSET {
+                        fail!(self.explain_unset(name));
+                    }
+                    stack[index] = value;
+                    registers = window(&mut stack, base);
                 }
 
                 Instruction::NewCell { cell } => {
@@ -474,6 +563,19 @@ impl Machine<'_> {
                     }
                     set!(target, value);
                 }
+                Instruction::StoreCaptured {
+                    capture,
+                    source,
+                    name,
+                } => {
+                    let Some(own) = closure else { fail!(DAMAGED) };
+                    let cell = self.heap.closure(own).cells[usize::from(capture.0)];
+
+                    if self.heap.cell(cell) == Value::Unset {
+                        fail!(self.explain_unset(name));
+                    }
+                    self.heap.set_cell(cell, get!(source).value());
+                }
                 Instruction::NewClosure { target, function } => {
                     make_room!();
 
@@ -485,7 +587,11 @@ impl Machine<'_> {
                                 as_cell(registers[usize::from(register.0)])
                             }
                             Capture::Far(slot) => {
-                                let value = stack[far_index(&functions[current], base, *slot)];
+                                let value = stack[far_index(
+                                    base,
+                                    functions[current].source.far_slots as usize,
+                                    *slot,
+                                )];
 
                                 registers = window(&mut stack, base);
                                 as_cell(value)
@@ -508,21 +614,39 @@ impl Machine<'_> {
                     left,
                     right,
                 } => {
-                    if let (Some(left), Some(right)) = numbers!(left, right) {
+                    let (left, right) = (get!(left), get!(right));
+
+                    if let (Some(left), Some(right)) = (left.as_number(), right.as_number()) {
                         set!(target, Packed::number(left + right));
+                    } else if let Some(count) = right.as_number()
+                        && let Some(value) = self.heap.memory.quick_advance(left, count)
+                    {
+                        set!(target, value);
                     } else {
                         make_room!();
-                        set!(
-                            target,
-                            attempt!(self.add(get!(left).value(), get!(right).value()))
-                        );
+                        set!(target, attempt!(self.add(left.value(), right.value())));
                     }
                 }
                 Instruction::Subtract {
                     target,
                     left,
                     right,
-                } => arithmetic!(target, left, right, |left, right| left - right),
+                } => {
+                    let (left, right) = (get!(left), get!(right));
+
+                    if let (Some(left), Some(right)) = (left.as_number(), right.as_number()) {
+                        set!(target, Packed::number(left - right));
+                    } else if let Some(count) = right.as_number()
+                        && let Some(value) = self.heap.memory.quick_advance(left, -count)
+                    {
+                        set!(target, value);
+                    } else if let Some(count) = self.heap.memory.quick_distance(left, right) {
+                        set!(target, Packed::number(count));
+                    } else {
+                        make_room!();
+                        set!(target, attempt!(self.subtract(left, right)));
+                    }
+                }
                 Instruction::Multiply {
                     target,
                     left,
@@ -544,12 +668,12 @@ impl Machine<'_> {
                     right,
                 } => arithmetic!(target, left, right, power),
                 Instruction::Negate { target, source } => {
-                    let number = to_number(&mut self.heap, get!(source).value());
+                    let number = attempt!(to_number(&mut self.heap, get!(source).value()));
 
                     set!(target, Value::Number(-number));
                 }
                 Instruction::ToNumber { target, source } => {
-                    let number = to_number(&mut self.heap, get!(source).value());
+                    let number = attempt!(to_number(&mut self.heap, get!(source).value()));
 
                     set!(target, Value::Number(number));
                 }
@@ -614,14 +738,7 @@ impl Machine<'_> {
                     }
                 }
                 Instruction::StepUp { variable, step } => step_up!(variable, step),
-                Instruction::StepDown { variable, step } => {
-                    arithmetic!(
-                        variable,
-                        Operand::register(variable),
-                        step,
-                        |variable, step| variable - step
-                    );
-                }
+                Instruction::StepDown { variable, step } => step_down!(variable, step),
                 Instruction::LoopUp {
                     variable,
                     step,
@@ -637,12 +754,7 @@ impl Machine<'_> {
                     limit,
                     to,
                 } => {
-                    arithmetic!(
-                        variable,
-                        Operand::register(variable),
-                        step,
-                        |variable, step| variable - step
-                    );
+                    step_down!(variable, step);
                     jump_if!(is_at_most!(limit, Operand::register(variable)), to);
                 }
 
@@ -680,12 +792,18 @@ impl Machine<'_> {
                         && let Some(&item) = items.get(whole(number))
                     {
                         set!(target, item.or_null());
+                    } else if array.is_pointer()
+                        && let Some(number) = index.as_number()
+                        && let Some(value) = self.heap.memory.quick_element(array, number)
+                    {
+                        set!(target, value);
                     } else {
+                        make_room!();
+                        let name = Name::Text(self.name(name));
+
                         set!(
                             target,
-                            attempt!(self.read_item(array.value(), index.value(), &|machine| {
-                                machine.name(name).to_owned()
-                            }))
+                            attempt!(self.read_item(array.value(), index.value(), name))
                         );
                     }
                 }
@@ -698,19 +816,28 @@ impl Machine<'_> {
                     let (array, index, value) = (get!(array), get!(index), get!(value));
 
                     if let (Some(items), Some(number)) = (array.as_array(), index.as_number())
+                        && !value.is_pointer()
                         && let Array::Dense(items) = self.heap.array_mut(items)
                         && let Some(item) = items.get_mut(whole(number))
                     {
                         *item = value;
+                    } else if let (Some(items), Some(number)) =
+                        (array.as_array(), index.as_number())
+                        && !value.is_pointer()
+                        && self.heap.append_item(items, whole(number), value)
+                    {
+                        // Un arreglo que se llena por orden.
+                    } else if array.is_pointer()
+                        && let Some(number) = index.as_number()
+                        && self.heap.memory.quick_element_store(array, number, value)
+                    {
+                        // Ya está guardado.
                     } else {
                         // Un arreglo que crece también ocupa cada vez más.
                         make_room!();
-                        attempt!(self.write_item(
-                            array.value(),
-                            index.value(),
-                            value,
-                            &|machine| { machine.name(name).to_owned() }
-                        ));
+                        let name = Name::Text(self.name(name));
+
+                        attempt!(self.write_item(array.value(), index.value(), value, name));
                     }
                 }
                 Instruction::ReadCell {
@@ -720,6 +847,7 @@ impl Machine<'_> {
                     count,
                     name,
                 } => {
+                    make_room!();
                     let array = get!(array);
                     let indexes = row(registers, first, count);
                     let value = attempt!(self.read_cell(array, indexes, name));
@@ -766,7 +894,7 @@ impl Machine<'_> {
                         if library_problem(function, count).is_some() {
                             fail!(DAMAGED);
                         }
-                        call_library!(target, function, first, count);
+                        call_library!(target, function, first, count, None);
                     }
                     _ => fail!(DAMAGED),
                 },
@@ -776,7 +904,57 @@ impl Machine<'_> {
                     first,
                     count,
                 } => {
-                    call_library!(target, self.library[usize::from(function.0)], first, count);
+                    let function = self.library[usize::from(function.0)];
+
+                    call_library!(target, function, first, count, None);
+                }
+                Instruction::CallLibraryFrom {
+                    target,
+                    function,
+                    first,
+                    count,
+                    note: id,
+                } => {
+                    let function = self.library[usize::from(function.0)];
+                    let line = note(self.program, id).line;
+
+                    call_library!(target, function, first, count, Some(line));
+                }
+                Instruction::CallMethod {
+                    target,
+                    method,
+                    first,
+                    count,
+                    note: id,
+                } => {
+                    let object = registers[usize::from(first.0)];
+                    let function =
+                        if let Some(function) = self.heap.memory.quick_method(object, method) {
+                            function as usize
+                        } else {
+                            make_room!();
+                            let note = note(self.program, id);
+                            let name = Name::Text(note.name);
+                            let object = object.value();
+                            let function = attempt!(self.heap.find_method(object, method, name));
+
+                            attempt!(self.check_method(function, count));
+
+                            let received =
+                                attempt!(self.heap.memory.receive(object, name, Some(note.line)));
+
+                            set!(first, received);
+                            function as usize
+                        };
+
+                    // `este` es el primero.
+                    if functions[function].source.parameters != count.0 {
+                        attempt!(self.check_method(
+                            u32::try_from(function).expect("cabe en un número"),
+                            count
+                        ));
+                    }
+                    call!(target, function, None, first);
                 }
                 Instruction::Return { value } => {
                     let value = get!(value);
@@ -794,6 +972,168 @@ impl Machine<'_> {
                     set!(frame.target, value);
                 }
 
+                Instruction::ReadPointer {
+                    target,
+                    pointer,
+                    note,
+                } => {
+                    let pointer = get!(pointer);
+
+                    if let Some(value) = self.heap.memory.quick_element(pointer, 0.0) {
+                        set!(target, value);
+                    } else {
+                        make_room!();
+                        set!(target, attempt!(self.read_pointer(pointer.value(), note)));
+                    }
+                }
+                Instruction::WritePointer {
+                    pointer,
+                    value,
+                    note,
+                } => {
+                    let (pointer, value) = (get!(pointer), get!(value));
+
+                    if !self.heap.memory.quick_element_store(pointer, 0.0, value) {
+                        make_room!();
+                        attempt!(self.write_pointer(pointer.value(), value, note));
+                    }
+                }
+                Instruction::ReadField {
+                    target,
+                    object,
+                    field,
+                    note: id,
+                } => {
+                    let object = get!(object);
+
+                    if let Some(value) = self.heap.memory.quick_field(object, field) {
+                        set!(target, value);
+                    } else {
+                        make_room!();
+                        let name = Name::Text(note(self.program, id).name);
+
+                        set!(
+                            target,
+                            attempt!(self.heap.read_field(object.value(), field, name))
+                        );
+                    }
+                }
+                Instruction::WriteField {
+                    object,
+                    field,
+                    value,
+                    note: id,
+                } => {
+                    let (object, value) = (get!(object), get!(value));
+
+                    if !self.heap.memory.quick_field_store(object, field, value) {
+                        make_room!();
+                        let name = Name::Text(note(self.program, id).name);
+
+                        attempt!(self.heap.write_field(object.value(), field, value, name));
+                    }
+                }
+                Instruction::ReadItemField {
+                    target,
+                    array,
+                    index,
+                    field,
+                    note: id,
+                } => {
+                    let (array, index) = (get!(array), get!(index));
+
+                    if let Some(number) = index.as_number()
+                        && let Some(value) =
+                            self.heap.memory.quick_element_field(array, number, field)
+                    {
+                        set!(target, value);
+                    } else {
+                        make_room!();
+                        let note = note(self.program, id);
+                        let element = attempt!(self.point_to_item(
+                            array.value(),
+                            index,
+                            Name::Text(note.name)
+                        ));
+
+                        set!(
+                            target,
+                            attempt!(self.heap.read_field(element, field, Name::Text(note.label)))
+                        );
+                    }
+                }
+
+                Instruction::PointToItem {
+                    target,
+                    array,
+                    index,
+                    ..
+                } if let Some(number) = get!(index).as_number()
+                    && let Some(value) = self.heap.memory.quick_point(get!(array), number) =>
+                {
+                    set!(target, value);
+                }
+                Instruction::AddressOfItem {
+                    target,
+                    array,
+                    index,
+                    ..
+                } if let Some(number) = get!(index).as_number()
+                    && let Some(value) = self.heap.memory.quick_advance(get!(array), number) =>
+                {
+                    set!(target, value);
+                }
+
+                Instruction::OpenOwners { owners } => {
+                    let function = functions[current].source;
+
+                    Self::open_owners(
+                        &mut stack,
+                        base,
+                        function.far_slots as usize,
+                        &function.owners[owners.0 as usize],
+                    );
+                    registers = window(&mut stack, base);
+                }
+                Instruction::CloseOwners { owners } => {
+                    let function = functions[current].source;
+
+                    attempt!(self.close_owners(
+                        &stack,
+                        base,
+                        function.far_slots as usize,
+                        &function.owners[owners.0 as usize],
+                    ));
+                    registers = window(&mut stack, base);
+                }
+                Instruction::AbandonOwners { owners } => {
+                    let function = functions[current].source;
+
+                    self.abandon_owners(
+                        &stack,
+                        base,
+                        function.far_slots as usize,
+                        &function.owners[owners.0 as usize],
+                    );
+                    registers = window(&mut stack, base);
+                }
+                Instruction::ClearSlots { first, last } => {
+                    let start =
+                        far_index(base, functions[current].source.far_slots as usize, first);
+                    let end = start + (last.0 - first.0) as usize;
+
+                    stack[start..end].fill(Packed::UNSET);
+                    registers = window(&mut stack, base);
+                }
+                Instruction::SettleSlots { first, last } => {
+                    let start =
+                        far_index(base, functions[current].source.far_slots as usize, first);
+                    let end = start + (last.0 - first.0) as usize;
+
+                    attempt!(self.settle(&mut stack[start..end]));
+                    registers = window(&mut stack, base);
+                }
+
                 Instruction::Write { first, count } => {
                     attempt!(self.write(row(registers, first, count)));
                 }
@@ -809,8 +1149,33 @@ impl Machine<'_> {
                     make_room!();
                     set!(target, attempt!(self.read()));
                 }
+                // Lo demás es de la memoria.
+                other => {
+                    make_room!();
+                    attempt!(self.memory_step(
+                        other,
+                        &mut Call {
+                            registers: &mut *registers,
+                            constants,
+                        }
+                    ));
+                }
             }
         }
+    }
+
+    /// El lugar de la instrucción anterior a `next`. Lo que ocurre al empezar una función es de quien la llamó.
+    #[cold]
+    fn place_of(&self, functions: &[Loaded<'_>], current: usize, next: usize) -> Option<Place> {
+        let callers = self
+            .frames
+            .iter()
+            .rev()
+            .map(|frame| (frame.function, frame.next));
+
+        std::iter::once((current, next))
+            .chain(callers)
+            .find_map(|(function, next)| functions[function].source.place_of(next - 1))
     }
 
     /// Quita del almacén lo que no alcanza ningún registro ni ninguna llamada. Dice si el programa puede seguir.
@@ -836,8 +1201,10 @@ impl Machine<'_> {
         self.heap.finish_collection(pending) <= MAXIMUM_MEMORY
     }
 
-    fn name(&self, name: TextId) -> &str {
-        &self.program.texts[name.0 as usize]
+    fn name(&self, name: TextId) -> &'a str {
+        let program: &'a Program = self.program;
+
+        &program.texts[name.0 as usize]
     }
 
     fn show(&mut self, value: Value) -> String {
@@ -852,163 +1219,6 @@ impl Machine<'_> {
             "La variable «{}» se usó antes de asignarle un valor.",
             self.name(name)
         )
-    }
-
-    /// `a + b`: suma números o une textos.
-    #[inline(never)]
-    fn add(&mut self, left: Value, right: Value) -> Result<Value, &'static str> {
-        let is_scalar = |value| {
-            matches!(
-                value,
-                Value::Number(_) | Value::Boolean(_) | Value::Null | Value::Unset
-            )
-        };
-
-        if is_scalar(left) && is_scalar(right) {
-            let left = to_number(&mut self.heap, left);
-
-            return Ok(Value::Number(left + to_number(&mut self.heap, right)));
-        }
-
-        let [left, right] = [left, right].map(|value| match value {
-            Value::Text(text) => text,
-            value => {
-                let text = self.show(value);
-
-                self.heap.add_text(text.as_str().into())
-            }
-        });
-
-        self.heap.join(left, right).map(Value::Text).ok_or(TOO_LONG)
-    }
-
-    // ---- Posiciones
-
-    /// `nombre[índice]`. `label` es cómo se nombra lo que tiene las posiciones, si hay que explicar un error.
-    #[inline(never)]
-    fn read_item(
-        &mut self,
-        array: Value,
-        index: Value,
-        label: &dyn Fn(&mut Self) -> String,
-    ) -> Result<Value, String> {
-        match (array, index) {
-            (Value::Array(items), Value::Number(number)) if is_index(number) => {
-                Ok(self.heap.array(items).get(whole(number)).or_null().value())
-            }
-            (Value::Text(text), Value::Number(number)) if is_index(number) => {
-                let unit = self.heap.units(text).at(whole(number));
-
-                Ok(unit.map_or(Value::Null, |unit| Value::Text(self.heap.letter(unit))))
-            }
-            (Value::Array(_) | Value::Text(_), _) => {
-                let label = label(self);
-
-                Err(self.explain_index(&label, index))
-            }
-            _ => Err(explain_not_indexable(&label(self), &[array.kind()], false)),
-        }
-    }
-
-    /// `nombre[índice] = valor`: sólo cambia un arreglo que ya existe.
-    #[inline(never)]
-    fn write_item(
-        &mut self,
-        array: Value,
-        index: Value,
-        value: Packed,
-        label: &dyn Fn(&mut Self) -> String,
-    ) -> Result<(), String> {
-        match (array, index) {
-            (Value::Array(items), Value::Number(number)) if is_index(number) => {
-                self.heap.set_item(items, whole(number), value);
-                Ok(())
-            }
-            (Value::Array(_), _) => {
-                let label = label(self);
-
-                Err(self.explain_index(&label, index))
-            }
-            _ => Err(explain_not_indexable(&label(self), &[array.kind()], true)),
-        }
-    }
-
-    fn read_cell(
-        &mut self,
-        array: Packed,
-        indexes: &[Packed],
-        name: TextId,
-    ) -> Result<Packed, String> {
-        let mut value = array;
-
-        for (depth, &index) in indexes.iter().enumerate() {
-            value = if let (Some(items), Some(number)) = (value.as_array(), index.as_number())
-                && let Array::Dense(items) = self.heap.array(items)
-                && let Some(&item) = items.get(whole(number))
-            {
-                item.or_null()
-            } else {
-                self.read_item(value.value(), index.value(), &|machine| {
-                    machine.name_row(name, &indexes[..depth])
-                })?
-                .into()
-            };
-        }
-        Ok(value)
-    }
-
-    /// Cada fila debe ser ya un arreglo: tampoco se crea sola.
-    fn write_cell(
-        &mut self,
-        array: Packed,
-        indexes: &[Packed],
-        value: Packed,
-        name: TextId,
-    ) -> Result<(), String> {
-        let (last, path) = indexes.split_last().ok_or(DAMAGED)?;
-        let mut row = array;
-
-        for (depth, &index) in path.iter().enumerate() {
-            row = match (row.as_array(), index.as_number()) {
-                (Some(items), Some(number)) if is_index(number) => {
-                    self.heap.array(items).get(whole(number))
-                }
-                _ => {
-                    self.write_item(row.value(), index.value(), Packed::NULL, &|machine| {
-                        machine.name_row(name, &indexes[..depth])
-                    })?;
-                    unreachable!("guardar ahí siempre falla")
-                }
-            };
-        }
-        self.write_item(row.value(), last.value(), value, &|machine| {
-            machine.name_row(name, path)
-        })
-    }
-
-    /// `nombre[fila]`, el arreglo al que llegan los primeros índices.
-    fn name_row(&mut self, name: TextId, indexes: &[Packed]) -> String {
-        let mut label = self.name(name).to_owned();
-
-        for &index in indexes {
-            label.push('[');
-            label.push_str(&self.show(index.value()));
-            label.push(']');
-        }
-        label
-    }
-
-    fn explain_index(&mut self, label: &str, index: Value) -> String {
-        match index {
-            Value::Number(number) => explain_number_index(label, number),
-            Value::Text(text) => {
-                let mut content = String::new();
-
-                self.heap.units(text).push_to(&mut content);
-                explain_index_kind(label, index.kind(), Some(&content))
-            }
-            _ => explain_index_kind(label, index.kind(), None),
-        }
     }
 
     // ---- Funciones
@@ -1051,8 +1261,30 @@ impl Machine<'_> {
         })
     }
 
+    /// Que un método admita esa cantidad de argumentos, contando la estructura con la que se le llama.
+    #[cold]
+    fn check_method(&self, function: u32, count: Count) -> Result<(), String> {
+        let expected = usize::from(self.program.functions[function as usize].parameters);
+        let received = usize::from(count.0);
+
+        if expected == received {
+            return Ok(());
+        }
+        Err(explain_argument_count(
+            function_name(self.program, function),
+            expected - 1,
+            expected - 1,
+            received - 1,
+        ))
+    }
+
     /// Llama a una función de biblioteca, que no usa registros.
-    fn call_library(&mut self, function: &Native, arguments: &[Packed]) -> Result<Value, String> {
+    fn call_library(
+        &mut self,
+        function: &Native,
+        arguments: &[Packed],
+        line: Option<Line>,
+    ) -> Result<Value, String> {
         let program = self.program;
 
         function.call(
@@ -1060,6 +1292,7 @@ impl Machine<'_> {
                 heap: &mut self.heap,
                 names: &|id| function_name(program, id),
                 outside: &mut self.outside,
+                line,
             },
             arguments,
         )
@@ -1115,8 +1348,19 @@ fn function_name(program: &Program, id: u32) -> &str {
 }
 
 /// Dónde está en la pila una casilla lejana de una llamada.
-fn far_index(function: &Loaded<'_>, base: usize, slot: Slot) -> usize {
-    base - function.source.far_slots as usize + slot.0 as usize
+const fn far_index(base: usize, far_slots: usize, slot: Slot) -> usize {
+    base - far_slots + slot.0 as usize
+}
+
+/// Dónde está en la pila una variable del programa principal.
+const fn outer_index(main_base: usize, slot: Slot) -> usize {
+    let slot = slot.0 as usize;
+
+    if slot < WINDOW {
+        main_base + slot
+    } else {
+        slot - WINDOW
+    }
 }
 
 fn as_cell(value: Packed) -> Result<CellRef, &'static str> {
@@ -1175,9 +1419,13 @@ fn explain_step(step: Value) -> String {
         Value::Boolean(_) => "fue un valor lógico".to_owned(),
         Value::Null | Value::Unset => "fue nulo".to_owned(),
         Value::Array(_) => "fue un arreglo".to_owned(),
-        Value::Function(_) | Value::Library(_) | Value::Closure(_) | Value::Cell(_) => {
-            "no fue un número".to_owned()
-        }
+        Value::Function(_)
+        | Value::Library(_)
+        | Value::Closure(_)
+        | Value::Cell(_)
+        | Value::Pointer(_)
+        | Value::Tracked(_)
+        | Value::Type(_) => "no fue un número".to_owned(),
     };
 
     format!("El paso del ciclo «para» debe ser un número mayor que cero; en esta vuelta {problem}.")

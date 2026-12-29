@@ -18,6 +18,7 @@ pub enum Kind {
     Null,
     Array,
     Function,
+    Pointer,
 }
 
 impl Kind {
@@ -30,6 +31,7 @@ impl Kind {
             Self::Null => "NULO",
             Self::Array => "un arreglo",
             Self::Function => "una función",
+            Self::Pointer => "un puntero",
         }
     }
 }

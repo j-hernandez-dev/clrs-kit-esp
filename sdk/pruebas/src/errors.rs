@@ -207,6 +207,7 @@ const fn literal(kind: Kind) -> &'static str {
         Kind::Null => "null",
         Kind::Array => "array",
         Kind::Function => "function",
+        Kind::Pointer => "pointer",
     }
 }
 

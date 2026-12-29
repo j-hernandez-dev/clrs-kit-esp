@@ -79,7 +79,7 @@ const FINISHED: &[(Aspect, &[&str])] = &[
             "gui", "incluir", "lenguaje", "mem", "sintaxis", "std", "tst",
         ],
     ),
-    (Aspect::Run, &["lenguaje", "std"]),
+    (Aspect::Run, &["lenguaje", "mem", "std"]),
 ];
 
 /// Lo que da el SDK con un programa: el JSON de cada resultado, o nada si todavía no sabe obtenerlo.

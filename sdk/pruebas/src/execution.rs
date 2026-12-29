@@ -88,7 +88,10 @@ pub fn run_json(program: &Program<'_>) -> Option<String> {
     };
 
     let (status, error) = match clrs_vm::run(&compiled, environment) {
-        Ok(()) => (0, String::new()),
+        Ok(notice) => (
+            0,
+            notice.map_or_else(String::new, |notice| format!("\n{notice}\n")),
+        ),
         Err(error) => (FAILED, error.report(&compiled) + "\n"),
     };
 
@@ -175,7 +178,12 @@ pub fn run_file(path: &str) -> Result<ExitCode, String> {
 
     terminal.0.flush().map_err(|error| error.to_string())?;
     Ok(match result {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(notice) => {
+            if let Some(notice) = notice {
+                eprintln!("\n{notice}");
+            }
+            ExitCode::SUCCESS
+        }
         Err(error) => {
             eprintln!("{}", error.report(&program));
             ExitCode::from(FAILED)

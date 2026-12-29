@@ -5,14 +5,13 @@
 //! lista doble, que contando usos no se liberaría nunca.
 
 use crate::array::Array;
+use crate::memory::{Checked, Holding, Memory};
+use crate::pool::{Pool, SLOT_SIZE};
 use crate::text::{MAXIMUM_LENGTH, Text, Units};
 use crate::value::{ArrayRef, CellRef, ClosureRef, Packed, TextRef, Value};
 
 /// Cuánta memoria nueva hay que pedir, como poco, antes de buscar lo que ya no se usa.
 const MINIMUM_COLLECTION: usize = 16 << 20;
-
-/// Lo que ocupa en el almacén una cosa, aparte de su contenido.
-const SLOT_SIZE: usize = 40;
 
 /// Hasta esta longitud, dos textos se unen copiándolos.
 const SHORT_TEXT: usize = 24;
@@ -34,83 +33,16 @@ pub(crate) struct Heap {
     /// Lo pedido desde la última limpieza y cuánto se admite antes de la siguiente.
     allocated: usize,
     limit: usize,
-}
-
-/// Las cosas de una clase. Un sitio que queda libre se vuelve a usar.
-struct Pool<T> {
-    slots: Vec<Option<T>>,
-    free: Vec<u32>,
-    marks: Vec<bool>,
+    /// La de `clrs.lib.mem`.
+    pub memory: Memory,
 }
 
 /// Lo que falta por recorrer al marcar lo que se usa.
 #[derive(Default)]
 pub(crate) struct Pending(Vec<Value>);
 
-impl<T> Pool<T> {
-    const fn new() -> Self {
-        Self {
-            slots: Vec::new(),
-            free: Vec::new(),
-            marks: Vec::new(),
-        }
-    }
-
-    fn add(&mut self, item: T) -> u32 {
-        if let Some(index) = self.free.pop() {
-            self.slots[index as usize] = Some(item);
-            return index;
-        }
-
-        self.slots.push(Some(item));
-        u32::try_from(self.slots.len() - 1).expect("la memoria se acaba antes que los números")
-    }
-
-    #[inline]
-    fn get(&self, index: u32) -> &T {
-        self.slots[index as usize]
-            .as_ref()
-            .expect("lo que se usa sigue en el almacén")
-    }
-
-    #[inline]
-    fn get_mut(&mut self, index: u32) -> &mut T {
-        self.slots[index as usize]
-            .as_mut()
-            .expect("lo que se usa sigue en el almacén")
-    }
-
-    /// Marca una cosa. Dice si no lo estaba. Un registro que ya no se usa puede nombrar un sitio libre.
-    fn mark(&mut self, index: u32) -> bool {
-        let index = index as usize;
-
-        self.slots[index].is_some() && !std::mem::replace(&mut self.marks[index], true)
-    }
-
-    /// Prepara las marcas de una limpieza.
-    fn clear_marks(&mut self) {
-        self.marks.clear();
-        self.marks.resize(self.slots.len(), false);
-    }
-
-    /// Quita lo que no se marcó y devuelve cuánto ocupa lo que queda.
-    fn sweep(&mut self, size: impl Fn(&T) -> usize) -> usize {
-        let mut used = 0;
-
-        for (index, slot) in self.slots.iter_mut().enumerate() {
-            if self.marks[index] {
-                used += slot.as_ref().map_or(0, &size) + SLOT_SIZE;
-            } else if slot.take().is_some() {
-                self.free
-                    .push(u32::try_from(index).expect("ya cabía en un número"));
-            }
-        }
-        used
-    }
-}
-
 impl Heap {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             texts: Pool::new(),
             arrays: Pool::new(),
@@ -119,6 +51,7 @@ impl Heap {
             letters: [None; 256],
             allocated: 0,
             limit: MINIMUM_COLLECTION,
+            memory: Memory::new(),
         }
     }
 
@@ -284,6 +217,18 @@ impl Heap {
         self.arrays.get_mut(array.0)
     }
 
+    /// Añade un valor al final de un arreglo, si es ahí donde va y ya tiene sitio.
+    #[inline]
+    pub fn append_item(&mut self, array: ArrayRef, index: usize, value: Packed) -> bool {
+        match self.arrays.get_mut(array.0) {
+            Array::Dense(items) if index == items.len() && index < items.capacity() => {
+                items.push(value);
+                true
+            }
+            _ => false,
+        }
+    }
+
     pub fn set_item(&mut self, array: ArrayRef, index: usize, value: Packed) {
         self.allocated += self.arrays.get_mut(array.0).set(index, value);
     }
@@ -315,6 +260,23 @@ impl Heap {
         *self.cells.get_mut(cell.0) = value;
     }
 
+    /// Termina lo que tienen unas variables, o sus cajas. Ver `Memory::finish`.
+    pub fn finish_values<'a>(
+        &mut self,
+        holdings: impl Iterator<Item = Holding<'a>> + Clone,
+    ) -> Checked<()> {
+        let cells = &self.cells;
+
+        self.memory.finish(holdings.map(|(name, value)| {
+            let value = match value {
+                Value::Cell(cell) => *cells.get(cell.0),
+                value => value,
+            };
+
+            (name, value)
+        }))
+    }
+
     pub fn add_closure(&mut self, function: u32, cells: Box<[CellRef]>) -> ClosureRef {
         self.allocated += cells.len() * size_of::<CellRef>() + SLOT_SIZE;
         ClosureRef(self.closures.add(Closure { function, cells }))
@@ -328,8 +290,8 @@ impl Heap {
 
     /// Si conviene buscar lo que ya no se usa.
     #[inline]
-    pub const fn is_full(&self) -> bool {
-        self.allocated >= self.limit
+    pub fn is_full(&self) -> bool {
+        self.allocated + self.memory.allocated >= self.limit || self.memory.is_crowded()
     }
 
     /// Empieza una limpieza. Después se marca con [`mark`](Self::mark) todo lo que alcanza la máquina, y se acaba con
@@ -342,6 +304,9 @@ impl Heap {
 
         let mut pending = Pending::default();
 
+        for pointer in self.memory.start_collection() {
+            self.mark(pointer, &mut pending);
+        }
         for letter in self.letters.into_iter().flatten() {
             self.mark(Value::Text(letter), &mut pending);
         }
@@ -355,12 +320,14 @@ impl Heap {
             Value::Array(array) => self.arrays.mark(array.0),
             Value::Closure(closure) => self.closures.mark(closure.0),
             Value::Cell(cell) => self.cells.mark(cell.0),
+            Value::Pointer(_) | Value::Tracked(_) => self.memory.mark(value),
             Value::Unset
             | Value::Null
             | Value::Boolean(_)
             | Value::Number(_)
             | Value::Function(_)
-            | Value::Library(_) => false,
+            | Value::Library(_)
+            | Value::Type(_) => false,
         };
 
         if is_new {
@@ -391,6 +358,11 @@ impl Heap {
                     }
                 }
                 Value::Cell(cell) => self.mark(self.cell(cell), &mut pending),
+                Value::Tracked(pointer) => {
+                    for other in self.memory.mark_contents(pointer) {
+                        self.mark(other, &mut pending);
+                    }
+                }
                 Value::Closure(closure) => {
                     for cell in self.closure(closure).cells.clone() {
                         self.mark(Value::Cell(cell), &mut pending);
@@ -405,7 +377,8 @@ impl Heap {
             + self.cells.sweep(|_| 0)
             + self
                 .closures
-                .sweep(|closure| closure.cells.len() * size_of::<CellRef>());
+                .sweep(|closure| closure.cells.len() * size_of::<CellRef>())
+            + self.memory.finish_collection();
 
         // Con mucho en uso se limpia menos a menudo: cada limpieza lo recorre entero.
         self.allocated = 0;
@@ -481,13 +454,13 @@ mod tests {
 
         let used = collect(&mut heap, &[array]);
 
-        assert_eq!(heap.texts.free.len(), 1);
+        assert_eq!(heap.texts.free_count(), 1);
         assert_eq!(shown(&mut heap, kept), "se queda");
         assert!(collect(&mut heap, &[]) < used);
-        assert_eq!((heap.texts.free.len(), heap.arrays.free.len()), (2, 1));
+        assert_eq!((heap.texts.free_count(), heap.arrays.free_count()), (2, 1));
         // El sitio libre se vuelve a usar.
         heap.text_value("otro");
-        assert_eq!(heap.texts.slots.len(), 2);
+        assert_eq!(heap.texts.slot_count(), 2);
     }
 
     #[test]

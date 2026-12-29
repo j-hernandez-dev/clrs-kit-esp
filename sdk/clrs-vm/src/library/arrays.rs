@@ -50,6 +50,18 @@ impl Context<'_> {
                 })
             });
         }
+        if value.is_pointer() {
+            let pointers: Vec<_> = items
+                .entries()
+                .filter(|(_, item)| item.is_pointer())
+                .collect();
+
+            // Como con «==», es el mismo si apunta al mismo sitio.
+            return pointers
+                .into_iter()
+                .find(|(_, item)| self.heap.memory.is_same(item.value(), value.value()))
+                .map(|(index, _)| index);
+        }
         if !matches!(value.value(), Value::Text(_)) {
             return items.find(|item| item == value);
         }
@@ -85,7 +97,7 @@ pub(super) fn append(context: &mut Context<'_>, arguments: &[Packed]) -> Answer 
 pub(super) fn remove(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
     let array = list(arguments);
     let length = context.heap.array(array).len();
-    let index = position(context.number(arguments[1]), length);
+    let index = position(context.number(arguments[1])?, length);
 
     if index < length {
         context.heap.array_mut(array).remove(index);
@@ -96,7 +108,7 @@ pub(super) fn remove(context: &mut Context<'_>, arguments: &[Packed]) -> Answer 
 pub(super) fn insert(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
     let array = list(arguments);
     let length = context.heap.array(array).len();
-    let index = position(context.number(arguments[1]), length);
+    let index = position(context.number(arguments[1])?, length);
 
     context.check_growth(array)?;
     context.heap.insert_item(array, index, arguments[2]);

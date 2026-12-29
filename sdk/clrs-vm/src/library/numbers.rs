@@ -28,13 +28,13 @@ pub(super) fn to_degrees(x: f64) -> f64 {
 }
 
 pub(super) fn minimum(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
-    let (left, right) = (context.number(arguments[0]), context.number(arguments[1]));
+    let (left, right) = (context.number(arguments[0])?, context.number(arguments[1])?);
 
     Ok(Value::Number(least(left, right)))
 }
 
 pub(super) fn maximum(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
-    let (left, right) = (context.number(arguments[0]), context.number(arguments[1]));
+    let (left, right) = (context.number(arguments[0])?, context.number(arguments[1])?);
 
     Ok(Value::Number(greatest(left, right)))
 }
@@ -69,7 +69,7 @@ pub(super) fn random(context: &mut Context<'_>, arguments: &[Packed]) -> Answer 
         return Ok(Value::Number(number));
     }
 
-    let size = context.number(maximum.into()) - context.number(minimum.into());
+    let size = context.number(maximum.into())? - context.number(minimum.into())?;
 
     context.add(Value::Number(number * size), minimum)
 }
@@ -105,7 +105,7 @@ pub(super) fn mean(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
     let total = total(context, array)?;
 
     Ok(Value::Number(average(
-        context.number(total.into()),
+        context.number(total.into())?,
         context.heap.array(array).len(),
     )))
 }
@@ -118,11 +118,17 @@ fn average(total: f64, count: usize) -> f64 {
 }
 
 pub(super) fn median(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
-    let mut items: Vec<_> = context
-        .items(list(arguments))?
+    let items = context.items(list(arguments))?;
+
+    // Con uno solo no hay nada que comparar.
+    if let [item] = items.as_slice() {
+        return Ok(item.or_null().value());
+    }
+
+    let mut items = items
         .into_iter()
-        .map(|item| (context.number(item), item.or_null()))
-        .collect();
+        .map(|item| Ok((context.number(item)?, item.or_null())))
+        .collect::<Result<Vec<_>, String>>()?;
 
     // Lo que no es un número no va antes ni después de nada.
     if items.iter().any(|(number, _)| number.is_nan()) {
@@ -144,7 +150,7 @@ pub(super) fn median(context: &mut Context<'_>, arguments: &[Packed]) -> Answer 
 
     let both = context.add(items[middle - 1].1.value(), items[middle].1.value())?;
 
-    Ok(Value::Number(context.number(both.into()) / 2.0))
+    Ok(Value::Number(context.number(both.into())? / 2.0))
 }
 
 pub(super) fn variance(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
@@ -156,7 +162,7 @@ pub(super) fn variance(context: &mut Context<'_>, arguments: &[Packed]) -> Answe
     let mut total = 0.0;
 
     for item in items {
-        let distance = context.number(item) - mean;
+        let distance = context.number(item)? - mean;
 
         total += distance * distance;
     }

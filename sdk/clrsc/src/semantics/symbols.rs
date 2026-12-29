@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use catalogo::Library;
+use catalogo::{Library, RECEIVER};
 
 use crate::ast::{Function, Structure};
 use crate::errors::DeclaredKind;
@@ -231,6 +231,12 @@ impl<'a> Names<'a> {
     /// El ámbito de una función del programa.
     pub fn scope_of(&self, function: &Function) -> ScopeId {
         self.function_scopes[&function.name.location]
+    }
+
+    /// El símbolo de `este` en un método.
+    pub fn receiver(&self, method: &Function) -> Option<SymbolId> {
+        self.own(self.scope_of(method), RECEIVER)
+            .filter(|_| method.structure.is_some())
     }
 
     /// El ámbito de la función que contiene a otro, o el del programa si no está en ninguna.

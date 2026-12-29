@@ -14,8 +14,8 @@ pub struct Register(pub u8);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Operand(u16);
 
-/// Una casilla lejana de la función en curso. En `LoadOuter`, una del programa principal: las 256 primeras son sus
-/// registros y las demás, sus casillas lejanas.
+/// Una casilla lejana de la función en curso. En `LoadOuter` y en `StoreOuter`, una del programa principal: las 256
+/// primeras son sus registros y las demás, sus casillas lejanas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Slot(pub u32);
 
@@ -38,6 +38,23 @@ pub struct LibraryId(pub u16);
 /// Un texto del programa: una cadena o un nombre.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TextId(pub u32);
+
+/// Un nombre que va después de un punto: el de un campo o el de un método.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MemberId(pub u16);
+
+/// El tipo de los elementos de un bloque de memoria. Los primeros son los de la biblioteca, en el orden del catálogo, y
+/// los demás, las estructuras del programa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TypeId(pub u16);
+
+/// Cómo se escribió algo y en qué línea, para explicar un error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoteId(pub u32);
+
+/// Las variables dueñas de un bloque de código de la función.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OwnersId(pub u32);
 
 /// Una instrucción de la misma función, contando desde cero.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -182,6 +199,8 @@ instructions! {
     StoreFar = "guardar_lejana" { slot: Slot, source: Operand }
     /// Lee una variable del programa principal desde una función. Falla si todavía no tiene valor.
     LoadOuter = "leer_exterior" { target: Register, slot: Slot, name: TextId }
+    /// Guarda en una variable del programa principal lo que leyó una función. Falla si todavía no tiene valor.
+    StoreOuter = "guardar_exterior" { slot: Slot, source: Operand, name: TextId }
 
     // ---- Variables que comparte una función con las que contiene
     /// Crea una caja para una variable que otra función va a usar, todavía sin valor.
@@ -196,6 +215,8 @@ instructions! {
     StoreCell = "guardar_caja" { cell: Register, source: Operand }
     /// Lee una variable de la función que contiene a ésta. Falla si todavía no tiene valor.
     LoadCaptured = "leer_capturada" { target: Register, capture: CaptureId, name: TextId }
+    /// Guarda en una variable de la función que contiene a ésta lo que leyó. Falla si todavía no tiene valor.
+    StoreCaptured = "guardar_capturada" { capture: CaptureId, source: Operand, name: TextId }
     /// Crea una función con las cajas de las variables que usa.
     NewClosure = "crear_funcion" { target: Register, function: FunctionId }
 
@@ -283,8 +304,79 @@ instructions! {
     CallValue = "llamar_valor" { target: Register, callee: Operand, first: Register, count: Count }
     /// Llama a una función de biblioteca.
     CallLibrary = "llamar_biblioteca" { target: Register, function: LibraryId, first: Register, count: Count }
+    /// Lo mismo, con una que necesita saber desde dónde se la llama.
+    CallLibraryFrom = "llamar_biblioteca_desde" { target: Register, function: LibraryId, first: Register, count: Count, note: NoteId }
+    /// Llama al método de la estructura a la que apunta el primero de unos registros seguidos. Los demás son sus
+    /// argumentos.
+    CallMethod = "llamar_metodo" { target: Register, method: MemberId, first: Register, count: Count, note: NoteId }
     /// Termina la función con un resultado. En el programa principal, termina el programa.
     Return = "retornar" { value: Operand }
+
+    // ---- Memoria
+    /// `*puntero`.
+    ReadPointer = "leer_puntero" { target: Register, pointer: Operand, note: NoteId }
+    /// `*puntero = valor`.
+    WritePointer = "guardar_puntero" { pointer: Operand, value: Operand, note: NoteId }
+    /// `nodo.campo`.
+    ReadField = "leer_campo" { target: Register, object: Operand, field: MemberId, note: NoteId }
+    /// `nodo.campo = valor`.
+    WriteField = "guardar_campo" { object: Operand, field: MemberId, value: Operand, note: NoteId }
+    /// `nombre[índice].campo`.
+    ReadItemField = "leer_campo_de_posicion" { target: Register, array: Operand, index: Operand, field: MemberId, note: NoteId }
+    /// Lo que va antes del punto en `nombre[índice].campo`: un puntero a esa estructura, o el que esté guardado ahí.
+    PointToItem = "apuntar_a_posicion" { target: Register, array: Operand, index: Operand, note: NoteId }
+    /// Lo mismo en `nombre[fila][columna]….campo`, con los índices en unos registros seguidos.
+    PointToCell = "apuntar_a_celda" { target: Register, array: Operand, first: Register, count: Count, note: NoteId }
+    /// Lo mismo en `(*puntero).campo`.
+    PointBehind = "apuntar_al_destino" { target: Register, pointer: Operand, note: NoteId }
+    /// `Direccion(nombre[índice])`.
+    AddressOfItem = "direccion_de_posicion" { target: Register, array: Operand, index: Operand, note: NoteId }
+    /// `Direccion(nombre[fila][columna]…)`.
+    AddressOfCell = "direccion_de_celda" { target: Register, array: Operand, first: Register, count: Count, note: NoteId }
+    /// `Direccion(nodo.campo)`.
+    AddressOfField = "direccion_de_campo" { target: Register, object: Operand, field: MemberId, note: NoteId }
+    /// `Desplazamiento(Estructura.campo)`.
+    OffsetOf = "desplazamiento" { target: Register, structure: TypeId, field: MemberId }
+
+    // ---- Propiedad de los bloques de memoria
+    /// Empieza un bloque de código: sus variables dueñas todavía no tienen nada.
+    OpenOwners = "abrir_duenos" { owners: OwnersId }
+    /// Guarda un valor en una variable que puede ser dueña. Lo que tenía termina.
+    SetOwner = "guardar_en_dueno" { variable: Register, source: Operand, name: TextId }
+    /// Un parámetro pasa a ser el dueño de lo que recibe.
+    HoldOwner = "recibir_dueno" { variable: Register }
+    /// Termina un bloque de código, y con él lo que tienen sus variables dueñas.
+    CloseOwners = "cerrar_duenos" { owners: OwnersId }
+    /// Lo mismo al terminar el programa, donde ya no importa qué siga prestado.
+    AbandonOwners = "soltar_duenos" { owners: OwnersId }
+    /// Unas casillas lejanas, desde la primera hasta la anterior a la última, se quedan sin valor.
+    ClearSlots = "vaciar_casillas" { first: Slot, last: Slot }
+    /// Termina lo que hay en unas casillas lejanas: lo que dieron unas llamadas y nadie guardó.
+    SettleSlots = "terminar_casillas" { first: Slot, last: Slot }
+    /// Termina lo que devuelve una llamada que es toda la instrucción.
+    Discard = "descartar" { source: Operand }
+    /// Falla si una variable ya no tiene su bloque.
+    CheckOwner = "revisar_dueno" { source: Operand, name: TextId }
+    /// Lo que se copia de un sitio a una variable. Un bloque con propiedad no se copia así.
+    CopyToVariable = "copiar_a_variable" { target: Register, source: Operand, name: TextId }
+    /// Lo mismo, a una posición o a un campo. `holder` es la variable que lo tiene, o NULO si no es de una sola.
+    CopyToPlace = "copiar_a_posicion" { target: Register, source: Operand, holder: Operand, name: TextId }
+    /// Lo mismo, a un parámetro: un préstamo se presta a su vez.
+    CopyToParameter = "copiar_a_parametro" { target: Register, source: Operand, name: TextId }
+    /// Lo que devuelve una función, si está en una variable suya: entrega lo que tiene.
+    HandOver = "entregar" { target: Register, source: Operand, note: NoteId }
+    /// Falla si un valor no se puede guardar en un arreglo.
+    CheckElement = "revisar_elemento" { source: Operand }
+    /// Falla si un puntero no se puede avanzar.
+    CheckMovable = "revisar_avance" { source: Operand, name: TextId }
+    /// `Transferir(variable)`.
+    Transfer = "transferir" { target: Register, source: Operand, note: NoteId }
+    /// `Transferir(nombre[índice]…)`, con uno o más índices.
+    TransferCell = "transferir_celda" { target: Register, array: Operand, first: Register, count: Count, note: NoteId }
+    /// `Transferir(*puntero)`.
+    TransferBehind = "transferir_destino" { target: Register, pointer: Operand, note: NoteId }
+    /// `Transferir(nodo.campo)`.
+    TransferField = "transferir_campo" { target: Register, object: Operand, field: MemberId, note: NoteId }
 
     // ---- Consola
     /// Escribe una línea con lo que hay en unos registros seguidos.
@@ -445,6 +537,11 @@ numbered! {
     TextId(u32): |id, _, program| id < program.texts.len(),
         |id, program| format!("«{}»", program.texts[id]);
     Label(u32): |to, function, _| to < function.code.len(), |to, _| format!("→ {to}");
+    MemberId(u16): |id, _, program| id < program.members.len(),
+        |id, program| program.texts[program.members[id].0 as usize].clone();
+    TypeId(u16): |id, _, program| program.has_type(id), |id, program| program.type_name(id).to_owned();
+    NoteId(u32): |id, _, program| id < program.notes.len(), |id, program| program.notes[id].show(program);
+    OwnersId(u32): |id, function, _| id < function.owners.len(), |id, _| format!("dueños {id}");
 }
 
 const _: () = assert!(

@@ -1,10 +1,11 @@
 //! Una función mientras se genera: sus instrucciones, sus registros y dónde está cada variable.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 use bytecode::{
-    Capture, CaptureId, Constant, ConstantId, Function, Instruction, Label, Mark, Operand, Place,
-    Register, Slot, TextId,
+    Capture, CaptureId, Constant, ConstantId, Function, Instruction, Label, Mark, Operand,
+    OwnerPlace, OwnerVariable, OwnersId, Place, Register, Slot, TextId,
 };
 
 use super::Generator;
@@ -23,6 +24,15 @@ const DEEP_REGISTER: usize = 112;
 pub(super) enum Home {
     Near(Register),
     Far(Slot),
+}
+
+/// Dónde está una variable de otra función que contiene a la que está en curso.
+#[derive(Debug, Clone, Copy)]
+enum Outer {
+    /// En el programa principal.
+    Program(Slot),
+    /// En una caja que tomó la función.
+    Captured(CaptureId),
 }
 
 /// Un resultado que espera a que se calcule otro.
@@ -51,6 +61,12 @@ pub(super) struct Builder {
     /// A qué instrucción lleva cada etiqueta.
     labels: Vec<Option<u32>>,
     constants: HashMap<ConstantKey, ConstantId>,
+    /// Las variables que pueden ser dueñas de un bloque de memoria, y terminan con su bloque de código.
+    pub held: HashSet<SymbolId>,
+    /// Los bloques de código abiertos que tienen alguna, de fuera hacia dentro.
+    pub open: Vec<OwnersId>,
+    /// Las casillas que quedan para lo que dan las llamadas de la instrucción en curso, si nadie lo guarda.
+    pub loose: Range<u32>,
     /// De dónde sale lo que se genera.
     place: Option<Place>,
     function: Function,
@@ -65,6 +81,7 @@ enum ConstantKey {
     Text(u32),
     Function(u32),
     Library(u16),
+    Type(u16),
 }
 
 impl Builder {
@@ -79,6 +96,9 @@ impl Builder {
             },
             labels: Vec::new(),
             constants: HashMap::new(),
+            held: HashSet::new(),
+            open: Vec::new(),
+            loose: 0..0,
             place: None,
             function: Function {
                 name,
@@ -98,6 +118,12 @@ impl Builder {
 
         matches!(self.function.code.last(), Some(Instruction::Return { .. }))
             && !self.labels.contains(&Some(end))
+    }
+
+    /// Las variables que pueden ser dueñas en un bloque de código.
+    pub fn add_owners(&mut self, owners: Vec<OwnerVariable>) -> OwnersId {
+        self.function.owners.push(owners);
+        OwnersId(size(self.function.owners.len() - 1))
     }
 
     /// La función terminada, con cada etiqueta en su instrucción.
@@ -162,6 +188,7 @@ impl Generator<'_> {
             Constant::Text(id) => ConstantKey::Text(id.0),
             Constant::Function(id) => ConstantKey::Function(id.0),
             Constant::Library(id) => ConstantKey::Library(id.0),
+            Constant::Type(id) => ConstantKey::Type(id.0),
         };
         let builder = self.builder();
         let next = ConstantId(size(builder.function.constants.len()));
@@ -217,12 +244,17 @@ impl Generator<'_> {
     }
 
     pub(super) fn far_slot(&mut self) -> Slot {
-        let builder = self.builder();
-        let slot = builder.level.far;
+        Slot(self.far_slots(1).start)
+    }
 
-        builder.level.far += 1;
+    /// Toma unas casillas seguidas.
+    pub(super) fn far_slots(&mut self, count: usize) -> Range<u32> {
+        let builder = self.builder();
+        let first = builder.level.far;
+
+        builder.level.far += size(count);
         builder.function.far_slots = builder.function.far_slots.max(builder.level.far);
-        Slot(slot)
+        first..builder.level.far
     }
 
     /// Guarda un resultado mientras se calcula otro. `level` es el de antes de calcularlo, y `scratch`, el registro que
@@ -313,8 +345,20 @@ impl Generator<'_> {
         self.builder().homes.get(&symbol).copied()
     }
 
+    /// Dónde está una variable que puede ser dueña, para terminar lo que tenga.
+    pub(super) fn owner_place(&mut self, symbol: SymbolId) -> OwnerPlace {
+        let home = self.home(symbol).expect("la variable ya existe");
+
+        match (home, self.captures.is_shared(symbol)) {
+            (Home::Near(register), false) => OwnerPlace::Register(register),
+            (Home::Near(register), true) => OwnerPlace::Cell(register),
+            (Home::Far(slot), false) => OwnerPlace::Far(slot),
+            (Home::Far(slot), true) => OwnerPlace::FarCell(slot),
+        }
+    }
+
     /// El registro donde está lo que guarda una variable: su valor o su caja.
-    fn home_register(&mut self, home: Home, scratch: Option<Register>) -> Register {
+    pub(super) fn home_register(&mut self, home: Home, scratch: Option<Register>) -> Register {
         match home {
             Home::Near(register) => register,
             Home::Far(slot) => {
@@ -326,16 +370,29 @@ impl Generator<'_> {
         }
     }
 
+    /// Si una variable es de la función en curso, y no de otra que la contiene.
+    pub(super) fn is_own(&mut self, symbol: SymbolId) -> bool {
+        self.names.owner(self.names.symbol(symbol).scope) == self.builder().scope
+    }
+
     /// Lee una variable. Si está en un registro no hace falta ninguna instrucción.
     pub(super) fn read_variable(&mut self, symbol: SymbolId, scratch: Option<Register>) -> Operand {
-        let owner = self.names.owner(self.names.symbol(symbol).scope);
         let name = self.names.symbol(symbol).name.clone();
 
-        if owner == self.builder().scope {
+        if self.is_own(symbol) {
             let home = self.home(symbol).expect("la variable ya existe");
 
             if !self.captures.is_shared(symbol) {
-                return Operand::register(self.home_register(home, scratch));
+                let register = self.home_register(home, scratch);
+
+                if self.captures.is_changed(symbol) {
+                    // Su valor es el de ahora, aunque después la cambie una función.
+                    let target = scratch.unwrap_or_else(|| self.temporary());
+
+                    self.copy(target, Operand::register(register));
+                    return Operand::register(target);
+                }
+                return Operand::register(register);
             }
 
             let target = scratch.unwrap_or_else(|| self.temporary());
@@ -355,29 +412,56 @@ impl Generator<'_> {
         let target = scratch.unwrap_or_else(|| self.temporary());
         let name = self.text(&name);
 
-        if owner == Names::PROGRAM && !self.captures.is_shared(symbol) {
-            // Las variables del nivel principal se colocan antes de generar ninguna función.
-            let slot = match self.builders[0].homes[&symbol] {
-                Home::Near(register) => Slot(u32::from(register.0)),
-                Home::Far(slot) => Slot(slot.0 + 256),
-            };
+        let place = self.outer_place(symbol);
 
-            self.emit(Instruction::LoadOuter { target, slot, name });
-        } else {
-            let last = self.builders.len() - 1;
-            let capture = self.capture(last, symbol);
-
-            self.emit(Instruction::LoadCaptured {
+        self.emit(match place {
+            Outer::Program(slot) => Instruction::LoadOuter { target, slot, name },
+            Outer::Captured(capture) => Instruction::LoadCaptured {
                 target,
                 capture,
                 name,
-            });
-        }
+            },
+        });
         Operand::register(target)
     }
 
-    /// Guarda un valor ya calculado en una variable de la función en curso.
+    /// Dónde está una variable de otra función que contiene a la que está en curso.
+    fn outer_place(&mut self, symbol: SymbolId) -> Outer {
+        let owner = self.names.owner(self.names.symbol(symbol).scope);
+
+        if owner == Names::PROGRAM && !self.captures.is_shared(symbol) {
+            // Las variables del nivel principal se colocan antes de generar ninguna función.
+            Outer::Program(match self.builders[0].homes[&symbol] {
+                Home::Near(register) => Slot(u32::from(register.0)),
+                Home::Far(slot) => Slot(slot.0 + 256),
+            })
+        } else {
+            let last = self.builders.len() - 1;
+
+            Outer::Captured(self.capture(last, symbol))
+        }
+    }
+
+    /// Guarda un valor ya calculado en una variable.
     pub(super) fn write_variable(&mut self, symbol: SymbolId, source: Operand) {
+        // Una función sólo puede cambiar las de fuera con `leer`.
+        if !self.is_own(symbol) {
+            let names = self.names;
+            let name = self.text(&names.symbol(symbol).name);
+
+            let place = self.outer_place(symbol);
+
+            self.emit(match place {
+                Outer::Program(slot) => Instruction::StoreOuter { slot, source, name },
+                Outer::Captured(capture) => Instruction::StoreCaptured {
+                    capture,
+                    source,
+                    name,
+                },
+            });
+            return;
+        }
+
         let home = self.home(symbol).expect("la variable ya existe");
 
         if self.captures.is_shared(symbol) {

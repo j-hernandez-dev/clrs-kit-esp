@@ -5,6 +5,15 @@ use crate::functions::{Function, Returns, any, function};
 /// La función que da cuántos elementos tiene un arreglo, o cuántas letras una cadena.
 pub const LENGTH: &str = "Longitud";
 
+/// La función que quita los decimales de un número.
+pub const FLOOR: &str = "Piso";
+
+/// La función que añade un elemento al final de un arreglo.
+pub const APPEND: &str = "Agregar";
+
+/// La función que añade un elemento en una posición de un arreglo.
+pub const INSERT: &str = "Insertar";
+
 pub(crate) const FUNCTIONS: &[Function] = &[
     function("LeerArchivo", &[any("ruta")], Returns::Text).waiting(),
     function("ExisteArchivo", &[any("ruta")], Returns::Boolean).waiting(),

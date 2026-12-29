@@ -11,10 +11,12 @@ mod program;
 
 pub use file::ReadError;
 pub use instruction::{
-    Capture, CaptureId, ConstantId, Count, FunctionId, Instruction, Label, LibraryId, Operand,
-    Register, Slot, TextId,
+    Capture, CaptureId, ConstantId, Count, FunctionId, Instruction, Label, LibraryId, MemberId,
+    NoteId, Operand, OwnersId, Register, Slot, TextId, TypeId,
 };
-pub use program::{Constant, Function, Mark, Place, Program};
+pub use program::{
+    Constant, Function, Line, Mark, Note, OwnerPlace, OwnerVariable, Place, Program, Structure,
+};
 
 /// Versión del formato. Cambia cuando CLRS VM ya no puede ejecutar un archivo compilado antes.
 pub const FORMAT_VERSION: u16 = 1;

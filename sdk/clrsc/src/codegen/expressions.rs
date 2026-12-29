@@ -2,12 +2,13 @@
 //!
 //! `scratch` es un registro que se puede usar mientras se calcula, porque nadie lo lee hasta el final. Pasarlo de una
 //! expresión a la que lleva dentro evita gastar un registro por nivel.
+//!
+//! Un bloque de memoria con propiedad no se copia: si un valor puede ser uno, importa para qué se calcula. Ver `Purpose`.
 
 use bytecode::{Constant, Count, FunctionId, Instruction, Label, Operand, Register};
 
-use super::builder::Held;
-use super::{Failure, Generated, Generator, MAXIMUM_PARTS, too_large};
-use crate::ast::{BinaryOperator, Expression, ExpressionKind, Name};
+use super::{Generated, Generator};
+use crate::ast::{BinaryOperator, Expression, ExpressionKind};
 use crate::location::Location;
 use crate::semantics::symbols::SymbolId;
 use crate::text::decode;
@@ -24,10 +25,37 @@ pub(super) struct Row {
 
 /// El primer dato de una operación.
 #[derive(Clone, Copy)]
-enum First<'a> {
+pub(super) enum First<'a> {
     Value(&'a Expression),
-    /// Lo que nombra el nombre que está en un lugar.
-    Name(Location),
+    /// Lo que tiene los índices de una posición.
+    Holder(&'a Expression),
+}
+
+/// Para qué se calcula un valor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Purpose {
+    /// Para usarlo. Si lo da una llamada y nadie más lo guarda, termina con la instrucción.
+    Use,
+    /// Para guardarlo en una variable.
+    Variable,
+    /// Para guardarlo en una posición, o en un campo, de lo que tiene la variable cuyo nombre está en un lugar. Nada, si no
+    /// es de una sola.
+    Place(Option<Location>),
+    /// Para guardarlo en un arreglo.
+    Element,
+    /// Para pasarlo a una función del programa.
+    Parameter,
+    /// Para devolverlo.
+    Result,
+    /// Para llegar con él a una estructura, y no por lo que vale: va antes del punto de un método.
+    Structure,
+}
+
+impl Purpose {
+    /// Unos valores, todos para lo mismo.
+    pub fn of(self, values: &[Expression]) -> Vec<(&Expression, Self)> {
+        values.iter().map(|value| (value, self)).collect()
+    }
 }
 
 impl Generator<'_> {
@@ -47,7 +75,17 @@ impl Generator<'_> {
 
                 self.constant_operand(Constant::Text(text))
             }
-            ExpressionKind::Variable(_) => self.name(value.location, scratch)?,
+            ExpressionKind::Variable(name) => {
+                let source = self.name(value.location, scratch)?;
+
+                // Una que ya no tiene su bloque no se puede usar, tampoco para compararla.
+                if self.owners.is_transferred(self.symbol_at(value.location)) {
+                    let name = self.text(name);
+
+                    self.emit(Instruction::CheckOwner { source, name });
+                }
+                source
+            }
             _ => {
                 let target = scratch.unwrap_or_else(|| self.temporary());
 
@@ -55,6 +93,142 @@ impl Generator<'_> {
                 Operand::register(target)
             }
         })
+    }
+
+    /// Un valor que se guarda en alguna parte.
+    pub(super) fn stored(
+        &mut self,
+        value: &Expression,
+        purpose: Purpose,
+        scratch: Option<Register>,
+    ) -> Generated<Operand> {
+        if purpose == Purpose::Structure {
+            return self.structure(value, scratch);
+        }
+        if purpose == Purpose::Use || !self.owners.may_own(value) {
+            return self.operand(value, scratch);
+        }
+
+        let target = scratch.unwrap_or_else(|| self.temporary());
+
+        self.stored_into(value, purpose, target, true)?;
+        Ok(Operand::register(target))
+    }
+
+    /// Lo mismo, en un registro. Ver `into`.
+    pub(super) fn stored_into(
+        &mut self,
+        value: &Expression,
+        purpose: Purpose,
+        target: Register,
+        is_scratch: bool,
+    ) -> Generated<()> {
+        if purpose == Purpose::Structure {
+            let source = self.structure(value, is_scratch.then_some(target))?;
+
+            self.copy(target, source);
+            return Ok(());
+        }
+        if purpose == Purpose::Use || !self.owners.may_own(value) {
+            return self.into(value, target, is_scratch);
+        }
+        if purpose == Purpose::Element {
+            self.into(value, target, is_scratch)?;
+            self.emit(Instruction::CheckElement {
+                source: Operand::register(target),
+            });
+            return Ok(());
+        }
+
+        let level = self.level();
+        let scratch = is_scratch.then_some(target);
+
+        match &value.kind {
+            // Lo que da una llamada no tiene dueño todavía: lo será quien lo guarda.
+            ExpressionKind::Call { .. } | ExpressionKind::MethodCall { .. } => {
+                self.call(value, target, scratch)?;
+            }
+            ExpressionKind::Group(inside) => {
+                self.stored_into(inside, purpose, target, is_scratch)?;
+            }
+            ExpressionKind::Binary {
+                operator,
+                left,
+                right,
+            } => {
+                // Con `o` puede quedar cualquiera de los dos; con `y`, un bloque sólo si es el segundo.
+                let first = if *operator == BinaryOperator::Or {
+                    purpose
+                } else {
+                    Purpose::Use
+                };
+
+                self.logical(*operator, (left, first), (right, purpose), target, scratch)?;
+            }
+            _ => self.copy_owner(value, purpose, target, scratch)?,
+        }
+
+        self.release(level);
+        Ok(())
+    }
+
+    /// Lo que hay en una variable, en un campo o en una posición, que puede ser el dueño de un bloque o un préstamo.
+    fn copy_owner(
+        &mut self,
+        value: &Expression,
+        purpose: Purpose,
+        target: Register,
+        scratch: Option<Register>,
+    ) -> Generated<()> {
+        let source = self.pointer(value, scratch)?;
+        let written = value.to_string();
+
+        if purpose == Purpose::Result && self.is_local(value) {
+            let note = self.note(&written, "", Some(value.location));
+
+            self.emit(Instruction::HandOver {
+                target,
+                source,
+                note,
+            });
+            return Ok(());
+        }
+
+        let name = self.text(&written);
+        let instruction = match purpose {
+            Purpose::Parameter => Instruction::CopyToParameter {
+                target,
+                source,
+                name,
+            },
+            Purpose::Place(holder) => {
+                let holder = match holder {
+                    Some(place) => self.name(place, None)?,
+                    None => self.constant_operand(Constant::Null),
+                };
+
+                Instruction::CopyToPlace {
+                    target,
+                    source,
+                    holder,
+                    name,
+                }
+            }
+            _ => Instruction::CopyToVariable {
+                target,
+                source,
+                name,
+            },
+        };
+
+        self.emit(instruction);
+        Ok(())
+    }
+
+    /// Si es una variable de la función en curso, que termina al retornar.
+    fn is_local(&mut self, value: &Expression) -> bool {
+        matches!(value.kind, ExpressionKind::Variable(_))
+            && self.is_own(self.symbol_at(value.location))
     }
 
     /// Deja el valor de una expresión en un registro. `is_scratch`: si se puede escribir en él antes de terminar. No,
@@ -79,14 +253,30 @@ impl Generator<'_> {
 
                 self.copy(target, source);
             }
-            ExpressionKind::Array(elements) => self.array(elements, target, scratch)?,
-            ExpressionKind::Index { name, indexes } => {
-                self.read_position(name, indexes, target, scratch)?;
+            ExpressionKind::Array(elements) => {
+                self.array(elements, Purpose::Element, target, scratch)?;
             }
-            ExpressionKind::Call {
-                function,
-                arguments,
-            } => self.call(function, arguments, target, scratch)?,
+            ExpressionKind::Index { .. } => self.read_position(value, target, scratch)?,
+            ExpressionKind::Field {
+                object,
+                field,
+                indexes,
+            } => {
+                if indexes.is_empty() {
+                    self.read_field(object, field, target, scratch)?;
+                } else {
+                    self.read_position(value, target, scratch)?;
+                }
+            }
+            ExpressionKind::Dereference(pointer) => {
+                self.read_pointer(pointer, value, target, scratch)?;
+            }
+            ExpressionKind::Call { .. } | ExpressionKind::MethodCall { .. } => {
+                self.call(value, target, scratch)?;
+                if self.owners.may_own(value) {
+                    self.keep(target);
+                }
+            }
             ExpressionKind::Not(operand) => {
                 let source = self.operand(operand, scratch)?;
 
@@ -101,6 +291,8 @@ impl Generator<'_> {
                 left,
                 right,
             } if operator.is_logical() => {
+                let [left, right] = [left, right].map(|side| (&**side, Purpose::Use));
+
                 self.logical(*operator, left, right, target, scratch)?;
             }
             ExpressionKind::Binary {
@@ -111,11 +303,6 @@ impl Generator<'_> {
                 let (left, right) = self.both(First::Value(left), right, scratch)?;
 
                 self.emit(operation(*operator, target, left, right));
-            }
-            ExpressionKind::Dereference(_)
-            | ExpressionKind::Field { .. }
-            | ExpressionKind::MethodCall { .. } => {
-                return Err(Box::new(Failure::NotYet("la memoria")));
             }
         }
 
@@ -137,6 +324,9 @@ impl Generator<'_> {
     ) -> Generated<Operand> {
         let id = self.symbol_at(place);
 
+        if let Some(kind) = self.type_of(id) {
+            return Ok(self.constant_operand(Constant::Type(kind)));
+        }
         if let Some(function) = self.library_function(id)? {
             return Ok(self.constant_operand(Constant::Library(function)));
         }
@@ -187,8 +377,8 @@ impl Generator<'_> {
     fn logical(
         &mut self,
         operator: BinaryOperator,
-        left: &Expression,
-        right: &Expression,
+        left: (&Expression, Purpose),
+        right: (&Expression, Purpose),
         target: Register,
         scratch: Option<Register>,
     ) -> Generated<()> {
@@ -196,20 +386,20 @@ impl Generator<'_> {
         let condition = Operand::register(result);
         let end = self.label();
 
-        self.into(left, result, true)?;
+        self.stored_into(left.0, left.1, result, true)?;
         self.emit(if operator == BinaryOperator::And {
             Instruction::JumpIfFalse { condition, to: end }
         } else {
             Instruction::JumpIfTrue { condition, to: end }
         });
-        self.into(right, result, true)?;
+        self.stored_into(right.0, right.1, result, true)?;
         self.place_label(end);
         self.copy(target, condition);
         Ok(())
     }
 
     /// Dos datos, de izquierda a derecha.
-    fn both(
+    pub(super) fn both(
         &mut self,
         first: First<'_>,
         second: &Expression,
@@ -218,7 +408,7 @@ impl Generator<'_> {
         let level = self.level();
         let first = match first {
             First::Value(value) => self.operand(value, scratch)?,
-            First::Name(place) => self.name(place, scratch)?,
+            First::Holder(place) => self.holder(place, scratch)?,
         };
         let (held, scratch) = self.hold(first, level, scratch);
         let second = self.operand(second, scratch)?;
@@ -283,72 +473,16 @@ impl Generator<'_> {
 
     // ---- Arreglos
 
-    fn read_position(
-        &mut self,
-        name: &Name,
-        indexes: &[Expression],
-        target: Register,
-        scratch: Option<Register>,
-    ) -> Generated<()> {
-        let label = self.text(&name.text);
-
-        if let [index] = indexes {
-            let (array, index) = self.both(First::Name(name.location), index, scratch)?;
-
-            self.emit(Instruction::ReadItem {
-                target,
-                array,
-                index,
-                name: label,
-            });
-            return Ok(());
-        }
-
-        let level = self.level();
-        let array = self.name(name.location, scratch)?;
-        let (held, scratch) = self.hold(array, level, scratch);
-        let Row { first, count } = self.indexes(name, indexes, scratch)?;
-        let array = self.recall(held);
-
-        self.emit(Instruction::ReadCell {
-            target,
-            array,
-            first,
-            count,
-            name: label,
-        });
-        Ok(())
-    }
-
-    /// Los índices de una posición, en registros seguidos.
-    pub(super) fn indexes(
-        &mut self,
-        name: &Name,
-        indexes: &[Expression],
-        scratch: Option<Register>,
-    ) -> Generated<Row> {
-        if indexes.len() > MAXIMUM_PARTS {
-            return Err(too_large(
-                name.location,
-                &format!(
-                    "«{}» lleva {} índices seguidos, y se admiten hasta {MAXIMUM_PARTS}.",
-                    name.text,
-                    indexes.len()
-                ),
-            ));
-        }
-        self.row(indexes, scratch)
-    }
-
     pub(super) fn array(
         &mut self,
         elements: &[Expression],
+        purpose: Purpose,
         target: Register,
         scratch: Option<Register>,
     ) -> Generated<()> {
         let level = self.level();
-        let mut batches = elements.chunks(BATCH);
-        let Row { first, count } = self.row(batches.next().unwrap_or_default(), scratch)?;
+        let mut batches = elements.chunks(BATCH).map(|batch| purpose.of(batch));
+        let Row { first, count } = self.row(&batches.next().unwrap_or_default(), scratch)?;
 
         if elements.len() <= BATCH {
             self.emit(Instruction::NewArray {
@@ -373,7 +507,7 @@ impl Generator<'_> {
 
         for batch in batches {
             let level = self.level();
-            let Row { first, count } = self.row(batch, scratch)?;
+            let Row { first, count } = self.row(&batch, scratch)?;
             let array = self.recall(held).as_register();
 
             self.emit(Instruction::Extend {
@@ -393,7 +527,7 @@ impl Generator<'_> {
     /// Calcula unos valores en registros seguidos. Con pocos registros libres, los guarda aparte y los junta al final.
     pub(super) fn row(
         &mut self,
-        values: &[Expression],
+        values: &[(&Expression, Purpose)],
         scratch: Option<Register>,
     ) -> Generated<Row> {
         let count = Count(u8::try_from(values.len()).expect("ya se comprobó cuántos son"));
@@ -401,10 +535,10 @@ impl Generator<'_> {
         if values.len() <= BATCH && !self.is_deep() {
             let first = self.next_register();
 
-            for value in values {
+            for &(value, purpose) in values {
                 let register = self.temporary();
 
-                self.into(value, register, true)?;
+                self.stored_into(value, purpose, register, true)?;
             }
             return Ok(Row { first, count });
         }
@@ -413,8 +547,8 @@ impl Generator<'_> {
         let scratch = scratch.unwrap_or_else(|| self.temporary());
         let mut held = Vec::with_capacity(values.len());
 
-        for value in values {
-            let source = self.operand(value, Some(scratch))?;
+        for &(value, purpose) in values {
+            let source = self.stored(value, purpose, Some(scratch))?;
 
             held.push(self.set_aside(source));
         }
@@ -426,82 +560,6 @@ impl Generator<'_> {
             self.recall(held);
         }
         Ok(Row { first, count })
-    }
-
-    // ---- Llamadas
-
-    pub(super) fn call(
-        &mut self,
-        function: &Name,
-        arguments: &[Expression],
-        target: Register,
-        scratch: Option<Register>,
-    ) -> Generated<()> {
-        let id = self.symbol_at(function.location);
-
-        if let Some(function) = self.direct_function(id) {
-            let Row { first, .. } = self.row(arguments, scratch)?;
-
-            self.emit(Instruction::Call {
-                target,
-                function,
-                first,
-            });
-            return Ok(());
-        }
-        if let Some(function) = self.library_function(id)? {
-            let Row { first, count } = self.row(arguments, scratch)?;
-
-            self.emit(Instruction::CallLibrary {
-                target,
-                function,
-                first,
-                count,
-            });
-            return Ok(());
-        }
-
-        let level = self.level();
-        let callee = self.name(function.location, scratch)?;
-        let count = Count(u8::try_from(arguments.len()).unwrap_or(u8::MAX));
-
-        // Qué función contiene una variable sólo se sabe al llamarla, antes de calcular sus argumentos.
-        if !self.names.symbol(id).is_only_function() {
-            let name = self.text(&function.text);
-
-            self.emit(Instruction::CheckCallable {
-                callee,
-                count,
-                name,
-            });
-        }
-        if arguments.len() > MAXIMUM_PARTS {
-            return Err(too_large(
-                function.location,
-                &format!(
-                    "La llamada a «{}» tiene {} argumentos, y una función admite hasta \
-                     {MAXIMUM_PARTS}.",
-                    function.text,
-                    arguments.len()
-                ),
-            ));
-        }
-
-        let (held, scratch) = self.hold(callee, level, scratch);
-        let Row { first, .. } = self.row(arguments, scratch)?;
-        let callee = match held {
-            Held::Near(callee) => callee,
-            // La función se lee antes de que la llamada use los registros que siguen a los argumentos.
-            Held::Far(_) => self.recall(held),
-        };
-
-        self.emit(Instruction::CallValue {
-            target,
-            callee,
-            first,
-            count,
-        });
-        Ok(())
     }
 }
 

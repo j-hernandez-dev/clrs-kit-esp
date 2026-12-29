@@ -93,6 +93,8 @@ pub(crate) struct Usages<'a> {
     pub functions: Vec<&'a Function>,
     /// Lo que se guarda en cada variable.
     pub stored: Vec<Stored<'a>>,
+    /// Cada `destino = valor`.
+    pub assigned: Vec<(&'a Expression, &'a Expression)>,
     /// Lo que devuelve cada función.
     pub returned: Vec<(&'a Function, &'a Expression)>,
     /// Las funciones que leen de la consola.
@@ -136,6 +138,7 @@ impl<'a> Usages<'a> {
         match &statement.kind {
             StatementKind::Assignment { target, value } => {
                 self.store(target, Value::Expression(value));
+                self.assigned.push((target, value));
                 self.expression(target, Parent::Target, owner);
                 self.expression(value, Parent::Other, owner);
             }

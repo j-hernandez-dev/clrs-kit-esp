@@ -29,7 +29,7 @@ pub(super) fn known_character_at(heap: &mut Heap, arguments: &[Packed]) -> Optio
 }
 
 pub(super) fn character_at(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
-    let place = context.number(arguments[1]).trunc();
+    let place = context.number(arguments[1])?.trunc();
     // Lo que no es un número cuenta como cero.
     let place = if place.is_nan() { 0.0 } else { place };
 
@@ -54,14 +54,14 @@ pub(super) fn part(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
         Value::Array(array) => context.heap.array(array).len(),
         _ => context.heap.text_length(text(arguments)),
     };
-    let mut place = |limit: Packed, missing| {
-        if limit.or_null() == Packed::NULL {
+    let mut place = |limit: Packed, missing| -> Result<usize, String> {
+        Ok(if limit.or_null() == Packed::NULL {
             missing
         } else {
-            position(context.number(limit), length)
-        }
+            position(context.number(limit)?, length)
+        })
     };
-    let (start, end) = (place(arguments[1], 0), place(arguments[2], length));
+    let (start, end) = (place(arguments[1], 0)?, place(arguments[2], length)?);
     let end = end.max(start);
 
     if let Value::Array(array) = arguments[0].value() {

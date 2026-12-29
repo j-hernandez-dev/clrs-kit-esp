@@ -28,8 +28,8 @@ Están en [`sdk/pruebas/casos/`](../../sdk/pruebas/casos/), con un archivo por g
 | Grupo | Programas | Contenido |
 | --- | ---: | --- |
 | `sintaxis` | 1,400 | Programas con un error de sintaxis |
-| `lenguaje` | 1,795 | Sin bibliotecas |
-| `std`, `mem`, `tst`, `gui` | 971, 1,100, 200 y 450 | Los que usan cada biblioteca |
+| `lenguaje` | 1,802 | Sin bibliotecas |
+| `std`, `mem`, `tst`, `gui` | 971, 1,176, 200 y 450 | Los que usan cada biblioteca |
 | `incluir` | 400 | De varios archivos |
 
 ```json
@@ -58,8 +58,8 @@ cargo run --package pruebas
 Compara todos los casos y dice cuántos son iguales, distintos o están pendientes. `cargo test` hace lo mismo, y
 falla si algo es distinto o si falta algo que ya se dio por terminado.
 
-Con el bloque 7 coinciden el árbol y los errores de todos los grupos, y la ejecución de los programas sin biblioteca y de
-los que usan `clrs.lib.std`. Los demás se ejecutarán según se añadan las otras, en los bloques 8 a 11.
+Con el bloque 8 coinciden el árbol y los errores de todos los grupos, y la ejecución de los programas sin biblioteca y de
+los que usan `clrs.lib.std` y `clrs.lib.mem`. Los demás se ejecutarán según se añadan las otras, en los bloques 9 a 11.
 
 Cada bloque del plan añade su parte a `evaluate`, en [`lib.rs`](../../sdk/pruebas/src/lib.rs), y anota en
 `FINISHED` los resultados y grupos que termina.
@@ -77,8 +77,8 @@ node scripts/sdk/compare.mjs --random todas --count 200 --seed 1
 ```
 
 El primero compara un programa y los archivos que incluye; `--input` indica un archivo con lo que lee. El
-segundo usa programas al azar, de siete familias: `formato`, `bloques`, `biblioteca`, `memoria`, `propiedad`,
-`metodos` y `errores`. La última rompe programas de las demás para comparar los mensajes.
+segundo usa programas al azar, de ocho familias: `formato`, `bloques`, `biblioteca`, `memoria`, `propiedad`,
+`metodos`, `punteros` y `errores`. La última rompe programas de las demás para comparar los mensajes.
 
 Si algo cambia, muestra el resultado, el lugar exacto dentro de él y la línea del programa.
 
@@ -115,6 +115,16 @@ cuatro millones de resultados de las matemáticas. Las diferencias son éstas:
 | `EliminarArchivo` con una carpeta, en Windows | «No hay permiso para usar…» | «… es una carpeta, no un archivo», como en Linux |
 | Un problema poco común con un archivo | Termina con un código de Node.js, como `EMFILE` | Termina con el código del sistema |
 | `AMayusculas` con cuatro letras fonéticas, como `ɷ` | No cambian | Tienen mayúscula desde la última versión de Unicode |
+
+Con `clrs.lib.mem` se compararon más de 13,000 programas: los de las familias `memoria`, `propiedad`, `metodos` y
+`punteros`, y variaciones de los guardados. Una versión de la máquina que limpia el almacén en cada ocasión da lo mismo, y
+ninguno de 250,000 programas con el bytecode dañado al azar la rompe. Las diferencias son éstas:
+
+| Caso | 3.0.0 | SDK |
+| --- | --- | --- |
+| `A[p]`, si `p` es un puntero y sólo se sabe al ejecutar | El índice «es un objeto de JavaScript» | «es un puntero» |
+| Escribir sin llamarlas ocho funciones, como `ContarReferencias` | `[función countOwners]`, o `[función]` | `[función ContarReferencias]`, como las demás |
+| `para … bajahasta` que empieza en una cadena, si sólo se sabe al ejecutar | En un programa con memoria las unía: `"5"` y `-1` daban `5-1` | Las resta, como en cualquier otro programa |
 
 ## Volver a calcular los resultados
 

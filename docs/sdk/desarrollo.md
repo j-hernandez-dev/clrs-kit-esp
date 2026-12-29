@@ -93,10 +93,18 @@ Va por pasos y se detiene en el primero que falla.
 | Archivo | Qué hace |
 | --- | --- |
 | `codegen/captures.rs` | Qué variables comparte una función con las que declara dentro |
+| `codegen/owners.rs` | Qué puede ser dueño de un bloque de memoria: variables, campos, posiciones y lo que devuelve cada función |
 | `codegen/builder.rs` | Los registros, las constantes y las etiquetas de la función en curso |
 | `codegen/expressions.rs`, `codegen/statements.rs` | Las instrucciones de cada expresión y de cada instrucción de CLRS |
+| `codegen/places.rs`, `codegen/calls.rs` | Los sitios de los arreglos y de la memoria, y las llamadas |
+| `codegen/endings.rs` | Lo que termina solo, con cada instrucción o con cada bloque de código |
 
-Lo que todavía no sabe ejecutar, como la memoria o las ventanas, da `CompileFailure::NotYet`. Desaparece en el bloque 11.
+- **Propiedad.** `owners.rs` reúne todo lo que llega a cada sitio, sin seguir el orden en que ocurre. Lo que nunca puede ser
+  dueño no necesita ninguna instrucción más: un programa sin propiedad se compila igual que si no existiera.
+- **Para qué se calcula un valor.** Un bloque con propiedad no se copia sin más. Por eso cada expresión que puede dar uno se
+  genera sabiendo si se guarda en una variable, en un campo, en un parámetro… Es el tipo `Purpose`.
+
+Lo que todavía no sabe ejecutar, como las pruebas o las ventanas, da `CompileFailure::NotYet`. Desaparece en el bloque 11.
 
 ## Cómo ejecuta CLRS VM las bibliotecas
 
@@ -116,6 +124,30 @@ camino corto, que da el resultado sin preparar nada cuando los datos son los nor
 
 Parte de esto viene de otros autores. Sus licencias están en [`AVISOS.md`](../../sdk/AVISOS.md), que debe acompañar al SDK
 cuando se distribuya.
+
+### La memoria
+
+Cómo se comporta está en el [diseño de la biblioteca](../memory/library-3.0.md). En la máquina virtual,
+[`memory/`](../../sdk/clrs-vm/src/memory/) es un asignador de memoria de verdad, que comprueba cada acceso:
+
+| Archivo | Qué hace |
+| --- | --- |
+| `space.rs` | Reparte las direcciones: qué partes están libres |
+| `bytes.rs` | Lo que hay en cada dirección, y si ya tiene valor |
+| `blocks.rs` | Qué bloques hay, quién los tiene y cómo terminaron |
+| `pointers.rs` | Qué es un puntero, en una variable y guardado en la memoria |
+| `types.rs` | Los tipos de la biblioteca y las estructuras del programa |
+| `access.rs`, `quick.rs` | Leer y escribir. `quick.rs` tiene los caminos cortos, para lo corriente |
+| `lifetime.rs`, `zones.rs` | Reservar, cambiar de tamaño y liberar; copiar, rellenar, comparar y buscar |
+| `ownership.rs`, `variables.rs`, `loans.rs` | La propiedad, lo que termina con cada variable y los préstamos |
+| `errors.rs`, `names.rs`, `report.rs` | Los mensajes y el aviso de lo que quedó sin liberar |
+
+- **Un puntero dice de qué bloque es, no en qué dirección está.** Por eso se reconoce el que caducó aunque otro bloque ocupe ya
+  el mismo sitio. La ficha de un bloque que terminó se conserva mientras algo lleve a él.
+- **Casi todos los punteros van en la propia variable** y crearlos no cuesta nada. Los que recuerdan algo más, como un
+  préstamo, están en el almacén.
+- **Un camino corto comprueba lo mismo que la operación entera.** Si algo no es lo corriente no hace nada, y la operación
+  entera decide y lo explica.
 
 ## Convenciones
 

@@ -8,29 +8,44 @@ use std::cmp::Ordering;
 use catalogo::{number_text, read_number};
 
 use crate::heap::Heap;
+use crate::memory::NOT_A_NUMBER;
 use crate::text::Units;
 use crate::value::{ArrayRef, TextRef, Value};
 
 /// Cuántos arreglos, uno dentro de otro, se escriben como texto en una operación.
 const MAXIMUM_DEPTH: usize = 1_000;
 
-/// Un valor como número.
-pub(crate) fn to_number(heap: &mut Heap, value: Value) -> f64 {
+/// Por qué no se puede hacer una operación.
+pub(crate) type Problem = &'static str;
+
+pub(crate) const TOO_LONG: Problem = "El programa utilizó un valor fuera del rango permitido.";
+
+/// Un valor como número. Falla con un puntero, que no lo es.
+pub(crate) fn to_number(heap: &mut Heap, value: Value) -> Result<f64, Problem> {
     let mut value = value;
     let mut depth = 0;
 
     loop {
-        return match value {
+        return Ok(match value {
             Value::Number(number) => number,
             Value::Boolean(value) => f64::from(u8::from(value)),
             Value::Null | Value::Unset => 0.0,
+            // Dentro de un arreglo cuenta como el texto de su dirección.
+            Value::Pointer(_) | Value::Tracked(_) if depth > 0 => {
+                read_number(&pointer_text(heap, value)).unwrap_or(f64::NAN)
+            }
+            Value::Pointer(_) | Value::Tracked(_) => return Err(NOT_A_NUMBER),
             Value::Text(text) => {
                 let mut content = String::new();
 
                 heap.units(text).push_to(&mut content);
                 read_number(&content).unwrap_or(f64::NAN)
             }
-            Value::Function(_) | Value::Library(_) | Value::Closure(_) | Value::Cell(_) => f64::NAN,
+            Value::Function(_)
+            | Value::Library(_)
+            | Value::Closure(_)
+            | Value::Cell(_)
+            | Value::Type(_) => f64::NAN,
             Value::Array(array) => match heap.array(array).len() {
                 0 => 0.0,
                 // Con uno solo cuenta su elemento, pero un valor lógico dentro de un arreglo no es un número.
@@ -40,7 +55,7 @@ pub(crate) fn to_number(heap: &mut Heap, value: Value) -> f64 {
                         depth += 1;
                         // Uno que se contiene a sí mismo no tiene nada escrito.
                         if depth > MAXIMUM_DEPTH {
-                            return 0.0;
+                            return Ok(0.0);
                         }
                         value = item;
                         continue;
@@ -48,8 +63,15 @@ pub(crate) fn to_number(heap: &mut Heap, value: Value) -> f64 {
                 },
                 _ => f64::NAN,
             },
-        };
+        });
     }
+}
+
+/// Lo que muestra `escribir` de un puntero.
+fn pointer_text(heap: &Heap, value: Value) -> String {
+    heap.memory
+        .view(value)
+        .map_or_else(String::new, |pointer| heap.memory.pointer_text(&pointer))
 }
 
 /// Si un valor cuenta como verdadero en una condición.
@@ -64,11 +86,14 @@ pub(crate) fn is_true(heap: &Heap, value: Value) -> bool {
         | Value::Function(_)
         | Value::Library(_)
         | Value::Closure(_)
-        | Value::Cell(_) => true,
+        | Value::Cell(_)
+        | Value::Pointer(_)
+        | Value::Tracked(_)
+        | Value::Type(_) => true,
     }
 }
 
-/// Si dos valores son iguales. Dos arreglos lo son si son el mismo.
+/// Si dos valores son iguales. Dos arreglos lo son si son el mismo, y dos punteros, si apuntan al mismo sitio.
 #[inline]
 pub(crate) fn is_equal(heap: &mut Heap, left: Value, right: Value) -> bool {
     match (left, right) {
@@ -81,20 +106,35 @@ pub(crate) fn is_equal(heap: &mut Heap, left: Value, right: Value) -> bool {
                     left.is_same(right)
                 })
         }
+        (Value::Pointer(_) | Value::Tracked(_), Value::Pointer(_) | Value::Tracked(_)) => {
+            heap.memory.is_same(left, right)
+        }
         _ => left.or_null() == right.or_null(),
     }
 }
 
-/// El orden de dos valores. Nada, si alguno no es un número ni se puede comparar como texto.
-pub(crate) fn compare(heap: &mut Heap, left: Value, right: Value) -> Option<Ordering> {
+/// El orden de dos valores. Nada, si alguno no es un número ni se puede comparar como texto. Dos punteros se ordenan dentro
+/// de su bloque.
+pub(crate) fn compare(
+    heap: &mut Heap,
+    left: Value,
+    right: Value,
+) -> Result<Option<Ordering>, String> {
+    if let (Some(left), Some(right)) = (heap.memory.view(left), heap.memory.view(right)) {
+        return Ok(Some(heap.memory.span(&left, &right)?.cmp(&0)));
+    }
+
     let (left, right) = (array_as_text(heap, left), array_as_text(heap, right));
 
     if let (Value::Text(left), Value::Text(right)) = (left, right) {
         let (left, right) = heap.both_units(left, right);
 
-        return Some(left.compare(right));
+        return Ok(Some(left.compare(right)));
     }
-    to_number(heap, left).partial_cmp(&to_number(heap, right))
+
+    let left = to_number(heap, left)?;
+
+    Ok(left.partial_cmp(&to_number(heap, right)?))
 }
 
 /// Un arreglo se compara como si fuera un texto.
@@ -110,8 +150,8 @@ fn array_as_text(heap: &mut Heap, value: Value) -> Value {
 }
 
 /// La suma que hacen la variable de un `para` y las funciones de biblioteca. Con números, los suma; si alguno es un texto
-/// o un arreglo, une los dos como textos. Nada, si el resultado es demasiado largo.
-pub(crate) fn add(heap: &mut Heap, left: Value, right: Value) -> Option<Value> {
+/// o un arreglo, une los dos como textos. Falla si el resultado es demasiado largo o alguno es un puntero.
+pub(crate) fn add(heap: &mut Heap, left: Value, right: Value) -> Result<Value, Problem> {
     let (left, right) = (array_as_text(heap, left), array_as_text(heap, right));
 
     // Una función no es un número: también se une como texto.
@@ -122,15 +162,22 @@ pub(crate) fn add(heap: &mut Heap, left: Value, right: Value) -> Option<Value> {
         )
     };
 
+    if [left, right].into_iter().any(is_pointer) {
+        return Err(NOT_A_NUMBER);
+    }
     if !is_text(left) && !is_text(right) {
-        return Some(Value::Number(
-            to_number(heap, left) + to_number(heap, right),
-        ));
+        let left = to_number(heap, left)?;
+
+        return Ok(Value::Number(left + to_number(heap, right)?));
     }
 
     let [left, right] = [left, right].map(|value| plain_text(heap, value));
 
-    heap.join(left, right).map(Value::Text)
+    heap.join(left, right).map(Value::Text).ok_or(TOO_LONG)
+}
+
+const fn is_pointer(value: Value) -> bool {
+    matches!(value, Value::Pointer(_) | Value::Tracked(_))
 }
 
 /// Un valor como cuenta en una operación con textos, que no es como lo escribe `escribir`.
@@ -173,13 +220,13 @@ fn push_simple(heap: &mut Heap, value: Value, text: &mut String) {
         Value::Number(number) => text.push_str(&number_text(number)),
         Value::Boolean(value) => text.push_str(if value { "true" } else { "false" }),
         Value::Null | Value::Unset => text.push_str("null"),
+        Value::Pointer(_) | Value::Tracked(_) => text.push_str(&pointer_text(heap, value)),
         Value::Array(_)
         | Value::Function(_)
         | Value::Library(_)
         | Value::Closure(_)
-        | Value::Cell(_) => {
-            text.push_str("función");
-        }
+        | Value::Cell(_)
+        | Value::Type(_) => text.push_str("función"),
     }
 }
 
@@ -210,10 +257,10 @@ mod tests {
             (none, 0.0),
             (nested, 2.5),
         ] {
-            assert_eq!(to_number(&mut heap, value), number, "{value:?}");
+            assert_eq!(to_number(&mut heap, value), Ok(number), "{value:?}");
         }
         for value in [two, truth, Value::Function(1)] {
-            assert!(to_number(&mut heap, value).is_nan(), "{value:?}");
+            assert!(to_number(&mut heap, value).unwrap().is_nan(), "{value:?}");
         }
     }
 
@@ -223,10 +270,10 @@ mod tests {
         let own = heap.add_array(vec![Value::Null.into()]);
 
         heap.set_item(own, 0, Value::Array(own).into());
-        assert_eq!(to_number(&mut heap, Value::Array(own)), 0.0);
+        assert_eq!(to_number(&mut heap, Value::Array(own)), Ok(0.0));
         assert_eq!(
             compare(&mut heap, Value::Array(own), Value::Null),
-            Some(Ordering::Equal)
+            Ok(Some(Ordering::Equal))
         );
     }
 
@@ -261,14 +308,14 @@ mod tests {
             heap.add_array(vec![Value::Number(1.0).into(), Value::Number(2.0).into()]),
         );
 
-        assert_eq!(compare(&mut heap, ten, nine), Some(Ordering::Less));
+        assert_eq!(compare(&mut heap, ten, nine), Ok(Some(Ordering::Less)));
         assert_eq!(
             compare(&mut heap, ten, Value::Number(9.0)),
-            Some(Ordering::Greater)
+            Ok(Some(Ordering::Greater))
         );
         // «1,2» con «10»: la coma va antes que el cero.
-        assert_eq!(compare(&mut heap, list, ten), Some(Ordering::Less));
-        assert_eq!(compare(&mut heap, Value::Function(1), ten), None);
+        assert_eq!(compare(&mut heap, list, ten), Ok(Some(Ordering::Less)));
+        assert_eq!(compare(&mut heap, Value::Function(1), ten), Ok(None));
         assert!(is_equal(&mut heap, ten, same) && !is_equal(&mut heap, ten, Value::Number(10.0)));
     }
 
@@ -282,7 +329,7 @@ mod tests {
         assert!(is_equal(&mut heap, joined, expected));
         assert_eq!(
             add(&mut heap, Value::Boolean(true), Value::Number(1.0)),
-            Some(Value::Number(2.0))
+            Ok(Value::Number(2.0))
         );
     }
 }

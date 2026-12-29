@@ -47,6 +47,22 @@ pub fn number_text(value: f64) -> String {
     format!("{sign}{text}")
 }
 
+/// Lo mismo, con las cifras separadas de tres en tres: `-2 147 483 648`.
+pub fn grouped_text(value: f64) -> String {
+    let text = number_text(value);
+    let digits = text.bytes().rev().take_while(u8::is_ascii_digit).count();
+    let (start, digits) = text.split_at(text.len() - digits);
+    let mut grouped = start.to_owned();
+
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            grouped.push(' ');
+        }
+        grouped.push(digit);
+    }
+    grouped
+}
+
 /// Si un número está justo en medio de sus cifras y de las anteriores, y éstas acaban en una cifra par: `1125899906842624.25`
 /// se escribe `….2`, y Rust da `….3`. Sólo pasa con números grandes que tienen decimales.
 fn is_between(value: f64, digits: &str, decimals: i32) -> bool {
@@ -133,7 +149,7 @@ fn offset(count: i32) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{number_text, read_number};
+    use super::{grouped_text, number_text, read_number};
 
     #[test]
     fn numbers_use_the_shortest_text() {
@@ -161,6 +177,20 @@ mod tests {
             (f64::NAN, "NaN"),
         ] {
             assert_eq!(number_text(value), text);
+        }
+    }
+
+    #[test]
+    fn a_large_number_is_written_in_groups() {
+        for (value, text) in [
+            (0.0, "0"),
+            (255.0, "255"),
+            (-128.0, "-128"),
+            (-32_768.0, "-32 768"),
+            (4_294_967_295.0, "4 294 967 295"),
+            (1e300, "1e+300"),
+        ] {
+            assert_eq!(grouped_text(value), text);
         }
     }
 

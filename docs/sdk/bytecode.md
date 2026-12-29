@@ -56,16 +56,51 @@ cargo run --release --package pruebas -- ejecutar programa.clrs
   *cajas*, que las dos comparten. Las demás funciones son siempre la misma y se llaman directamente.
 - **Las funciones de biblioteca se llaman con `llamar_biblioteca`.** No usan registros propios: reciben los argumentos y
   dan un valor.
+- **Un método se busca al llamarlo**, con `llamar_metodo`: cuál es depende de la estructura a la que apunte el primer
+  registro.
+- **Lo que hace falta para explicar un error de la memoria** va aparte, en las *notas* del programa: cómo se escribió algo y en
+  qué línea. Una instrucción sólo lleva el número de la suya.
 - **Cada instrucción sabe de qué lugar del programa sale.** Por eso un error dice su línea y su columna, sin anotar nada
   mientras se ejecuta.
 
 Las instrucciones, con lo que hace cada una, están en
 [`instruction.rs`](../../sdk/bytecode/src/instruction.rs).
 
+## La propiedad
+
+```text
+Crear(clave)
+    nodo = ReservarConPropiedad(Nodo)
+    nodo.clave = clave
+    retornar nodo
+```
+
+```text
+Crear  (1 parámetro)
+    0  abrir_duenos               dueños 0
+    1  copiar                     r3, Nodo                                    ; línea 5
+    2  llamar_biblioteca_desde    r2, ReservarConPropiedad, r3, 1 seguidos, línea 5
+    3  guardar_en_dueno           r1, r2, «nodo»
+    4  guardar_campo              r1, clave, r0, «nodo»                       ; línea 6
+    5  entregar                   r2, r1, «nodo», línea 7                     ; línea 7
+    6  cerrar_duenos              dueños 1
+    7  retornar                   r2
+```
+
+clrsc sabe qué variables pueden ser dueñas de un bloque, y sólo con ellas usa estas instrucciones:
+
+- **`abrir_duenos` y `cerrar_duenos`** rodean el bloque de código donde viven. Al cerrarlo se libera lo que tienen y
+  terminan sus préstamos.
+- **`guardar_en_dueno`** cambia una: lo que tenía termina.
+- **`copiar_a_variable`, `copiar_a_parametro` y `copiar_a_posicion`** dan el error de copiar un dueño, y prestan a su vez un
+  préstamo. `entregar` pasa a quien llamó lo que tiene la variable que se devuelve.
+- **`terminar_casillas`** cierra una instrucción. Lo que dio una llamada y nadie guardó, como en `Crear(1).clave`, espera
+  hasta entonces en una casilla lejana.
+
 ## El archivo `.clrsb`
 
 Empieza por `CLRSB` y la versión del formato. Le siguen los textos, los nombres de los archivos, los de las funciones de
-biblioteca que usa y las funciones. Al leerlo se comprueba que exista todo lo que nombra: un archivo
+biblioteca que usa, las estructuras, las notas y las funciones. Al leerlo se comprueba que exista todo lo que nombra: un archivo
 dañado da un error, no un comportamiento extraño.
 
 La versión cambia cada vez que cambia una instrucción. CLRS VM sólo ejecuta la suya y, si no coincide, pide volver a
@@ -76,11 +111,13 @@ compilar el programa.
 | Archivo | Qué hace |
 | --- | --- |
 | `machine.rs` | El ciclo que ejecuta las instrucciones, las llamadas y los errores |
+| `machine/operations.rs`, `machine/memory.rs` | Lo que no es corriente en una operación, y las instrucciones de la memoria |
 | `value.rs` | Los valores |
 | `heap.rs`, `text.rs`, `array.rs` | El almacén: los textos, los arreglos y lo que recuerdan las funciones |
 | `convert.rs`, `power.rs` | Qué hace una operación con cada clase de valor |
 | `show.rs` | Cómo se escribe un valor |
-| `library.rs` | Las funciones de `clrs.lib.std`. [Cómo se ejecutan](desarrollo.md#cómo-ejecuta-clrs-vm-las-bibliotecas) |
+| `library.rs` | Las funciones de las bibliotecas. [Cómo se ejecutan](desarrollo.md#cómo-ejecuta-clrs-vm-las-bibliotecas) |
+| `memory.rs` | [La memoria](desarrollo.md#la-memoria) de `clrs.lib.mem` |
 | `math.rs`, `collation.rs` | Los cálculos matemáticos y el orden alfabético |
 | `console.rs` | Por dónde lee y escribe un programa. Quien usa la máquina decide si es la terminal u otra cosa |
 
@@ -98,12 +135,14 @@ compilar el programa.
 | --- | --- | --- |
 | Llamadas a medias | 100,000 | Unas 5,000, según la pila de Node.js |
 | Memoria | 4 GB | La que admitiera Node.js, que se cerraba sin explicarlo |
+| Memoria de `clrs.lib.mem` | 1 GB | El mismo |
 | Longitud de una cadena | 536,870,888 | La misma |
 | Posición de un arreglo | 4,294,967,294 | La misma |
 | Parámetros de una función | 100 | 65,535 |
 | Índices seguidos, como `A[i][j]` | 100 | Sin límite |
+| Campos y métodos de todas las estructuras | 65,000 | Sin límite |
 
-Al pasar uno, el programa se detiene con un error que lo explica. Los dos últimos se avisan antes de ejecutar.
+Al pasar uno, el programa se detiene con un error que lo explica. Los tres últimos se avisan antes de ejecutar.
 
 ## Rapidez
 
@@ -126,5 +165,12 @@ está incluido:
 | Ordenar, unir, cambiar y separar 200,000 cadenas | 734 ms | 574 ms |
 | 30 millones de llamadas a `Longitud` | 374 ms | 425 ms |
 | 20 millones de llamadas a `Piso`, `RaizCuadrada`, `Seno` y `Maximo` | 191 ms | 285 ms |
+| Árbol de búsqueda de 200,000 nodos, con memoria manual | 1,189 ms | 1,107 ms |
+| Lista de un millón de nodos, con memoria manual | 527 ms | 386 ms |
+| La misma lista, con propiedad y préstamos | 975 ms | 1,010 ms |
+| Cola por la que pasa un millón de nodos | 477 ms | 319 ms |
+| Un millón de registros de tres campos | 391 ms | 292 ms |
 
-La memoria baja de tres a diez veces: la criba usa 38 MB en lugar de 191, y Collatz, 5 en lugar de 45.
+La memoria baja de tres a diez veces: la criba usa 38 MB en lugar de 191, y Collatz, 5 en lugar de 45. En los programas de
+`clrs.lib.mem` baja menos, porque la 3.0.0 ya la guardaba compacta: el árbol usa 20 MB en lugar de 63 y la lista, 56 en lugar
+de 93.

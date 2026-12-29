@@ -18,7 +18,7 @@ use crate::location::Location;
 
 /// Un conjunto de clases de valor.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Kinds(u8);
+pub(crate) struct Kinds(u8);
 
 impl Kinds {
     pub const NUMBER: Self = Self(1);
@@ -84,7 +84,7 @@ impl BitOrAssign for Kinds {
 }
 
 /// Las clases de valor de un programa.
-pub(super) struct Values<'a> {
+pub(crate) struct Values<'a> {
     names: &'a Names<'a>,
     /// Si algún archivo incluye la biblioteca de memoria: lo que no se sabe qué es puede ser un puntero.
     has_pointers: bool,

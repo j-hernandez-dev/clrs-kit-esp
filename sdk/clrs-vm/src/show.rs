@@ -45,7 +45,12 @@ fn push_value(
     open: &mut Vec<ArrayRef>,
 ) {
     match value {
-        Value::Null | Value::Unset | Value::Cell(_) => text.push_str("NULO"),
+        Value::Null | Value::Unset | Value::Cell(_) | Value::Type(_) => text.push_str("NULO"),
+        Value::Pointer(_) | Value::Tracked(_) => {
+            if let Some(pointer) = heap.memory.view(value) {
+                text.push_str(&heap.memory.pointer_text(&pointer));
+            }
+        }
         Value::Boolean(true) => text.push_str("VERDAD"),
         Value::Boolean(false) => text.push_str("FALSO"),
         Value::Number(number) => text.push_str(&number_text(number)),

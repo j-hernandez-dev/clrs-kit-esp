@@ -8,7 +8,7 @@ pub(crate) mod binder;
 mod rules;
 pub(crate) mod symbols;
 pub(crate) mod usages;
-mod values;
+pub(crate) mod values;
 
 use crate::errors::Error;
 use crate::program::Program;

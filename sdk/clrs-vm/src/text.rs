@@ -101,6 +101,29 @@ impl Units {
         }
     }
 
+    /// Un texto con un solo carácter, por su código.
+    pub fn from_code(code: u32) -> Self {
+        let mut text = TextBuilder::default();
+
+        match char::from_u32(code) {
+            Some(character) => {
+                let mut units = [0; 2];
+
+                text.push_wide(character.encode_utf16(&mut units));
+            }
+            // La mitad de un emoji también se puede guardar.
+            None => text.push(u16::try_from(code).unwrap_or_default()),
+        }
+        text.finish()
+    }
+
+    /// Los códigos de sus caracteres.
+    pub fn codes(&self) -> impl Iterator<Item = u32> {
+        char::decode_utf16(self.iter()).map(|character| {
+            character.map_or_else(|half| u32::from(half.unpaired_surrogate()), u32::from)
+        })
+    }
+
     /// Una parte del texto. Si todas sus unidades caben en un byte, se guarda así.
     pub fn slice(&self, range: Range<usize>) -> Self {
         match self {
@@ -287,6 +310,9 @@ mod tests {
             assert_eq!(Units::from(text).len(), text.encode_utf16().count());
         }
         assert!(matches!(Units::from("ñandú"), Units::Narrow(_)));
+        for code in [0x41, 0xf1, 0x20ac, 0x1f600, 0xd83d] {
+            assert_eq!(Units::from_code(code).codes().collect::<Vec<_>>(), [code]);
+        }
     }
 
     #[test]

@@ -5,6 +5,7 @@
 
 mod arrays;
 mod files;
+mod memory;
 mod numbers;
 mod order;
 mod random;
@@ -12,10 +13,10 @@ mod texts;
 
 use std::path::PathBuf;
 
-use bytecode::Program;
+use bytecode::{Line, Program};
 use catalogo::values::{Kind, explain_argument_kind};
 
-use crate::convert::{add, plain_text, to_number};
+use crate::convert::{TOO_LONG, add, plain_text, to_number};
 use crate::heap::Heap;
 use crate::show::{FunctionNames, value_text};
 use crate::text::Units;
@@ -43,6 +44,8 @@ pub(crate) struct Context<'a> {
     pub heap: &'a mut Heap,
     pub names: FunctionNames<'a>,
     pub outside: &'a mut Outside,
+    /// La línea desde donde se la llama, si la necesita.
+    pub line: Option<Line>,
 }
 
 /// Lo que un programa usa de fuera, además de la consola.
@@ -61,6 +64,9 @@ impl Outside {
     }
 }
 
+const NOT_AN_ARRAY: &str = " Un bloque no es un arreglo: se recorre con sus índices, y cuántos elementos tiene se guarda \
+     en una variable.";
+
 const TEXT: &[Kind] = &[Kind::Text];
 const LIST: &[Kind] = &[Kind::Array];
 const SEQUENCE: &[Kind] = &[Kind::Text, Kind::Array];
@@ -72,7 +78,7 @@ macro_rules! math {
             name: $name,
             accepts: &[],
             quick: Some(|_, arguments| Some(Packed::number($run(arguments[0].as_number()?)))),
-            run: |context, arguments| Ok(Value::Number($run(context.number(arguments[0])))),
+            run: |context, arguments| Ok(Value::Number($run(context.number(arguments[0])?))),
         }
     };
 }
@@ -90,8 +96,8 @@ const fn native(
     }
 }
 
-/// Las funciones que hay, en el orden del catálogo.
-static FUNCTIONS: [Native; 59] = [
+/// Las funciones de `clrs.lib.std`, en el orden del catálogo.
+static STANDARD: [Native; 59] = [
     native("LeerArchivo", TEXT, files::read),
     native("ExisteArchivo", TEXT, files::exists),
     native("PesoArchivo", TEXT, files::size),
@@ -169,7 +175,7 @@ static FUNCTIONS: [Native; 59] = [
         is_kind(arguments, Kind::Boolean)
     }),
     native("ANumero", &[], |context, arguments| {
-        Ok(Value::Number(context.number(arguments[0])))
+        Ok(Value::Number(context.number(arguments[0])?))
     }),
     native("ACadena", &[], |context, arguments| {
         Ok(Value::Text(context.text_of(arguments[0])))
@@ -194,10 +200,23 @@ static FUNCTIONS: [Native; 59] = [
     }),
 ];
 
-/// Una función de la tabla, por su número.
+/// Las de `clrs.lib.mem`. Sus números van después.
+static MEMORY: [Native; 27] = memory::FUNCTIONS;
+
+/// Una función de las tablas, por su número.
 #[inline]
 pub(crate) fn native_at(index: u32) -> &'static Native {
-    &FUNCTIONS[index as usize]
+    let index = index as usize;
+
+    STANDARD
+        .get(index)
+        .unwrap_or_else(|| &MEMORY[index - STANDARD.len()])
+}
+
+/// Si una función necesita saber desde qué línea se la llama: para decir después dónde se reservó un bloque, o dónde se
+/// liberó.
+pub(crate) const fn needs_line(index: u32) -> bool {
+    index as usize >= STANDARD.len()
 }
 
 /// Las funciones que usa un programa, por el número que tienen en la tabla. Falla si nombra alguna que no existe.
@@ -207,7 +226,7 @@ pub(crate) fn find_used(program: &Program) -> Result<Vec<u32>, String> {
         .iter()
         .map(|name| {
             (0..)
-                .zip(&FUNCTIONS)
+                .zip(STANDARD.iter().chain(&MEMORY))
                 .find(|(_, function)| function.name == name)
                 .map(|(index, _)| index)
                 .ok_or_else(|| {
@@ -235,7 +254,15 @@ impl Native {
             let kind = arguments[0].value().kind();
 
             if !self.accepts.contains(&kind) {
-                return Err(explain_argument_kind(self.name, self.accepts, kind));
+                let problem = explain_argument_kind(self.name, self.accepts, kind);
+
+                return Err(
+                    if kind == Kind::Pointer && self.accepts.contains(&Kind::Array) {
+                        problem + NOT_AN_ARRAY
+                    } else {
+                        problem
+                    },
+                );
             }
         }
         (self.run)(context, arguments)
@@ -243,10 +270,11 @@ impl Native {
 }
 
 impl Context<'_> {
-    fn number(&mut self, value: Packed) -> f64 {
-        value
-            .as_number()
-            .unwrap_or_else(|| to_number(self.heap, value.value()))
+    fn number(&mut self, value: Packed) -> Result<f64, String> {
+        match value.as_number() {
+            Some(number) => Ok(number),
+            None => Ok(to_number(self.heap, value.value())?),
+        }
     }
 
     /// Un valor como lo escribe CLRS.
@@ -283,11 +311,9 @@ impl Context<'_> {
 
     /// La suma de dos valores. Un texto o un arreglo se unen como textos.
     fn add(&mut self, left: Value, right: Value) -> Answer {
-        add(self.heap, left, right).ok_or_else(|| TOO_LONG.to_owned())
+        Ok(add(self.heap, left, right)?)
     }
 }
-
-pub(crate) const TOO_LONG: &str = "El programa utilizó un valor fuera del rango permitido.";
 
 /// El primer argumento, si la función sólo admite un texto.
 fn text(arguments: &[Packed]) -> TextRef {
@@ -342,7 +368,7 @@ fn position(number: f64, length: usize) -> usize {
 mod tests {
     use catalogo::Library;
 
-    use super::{FUNCTIONS, position};
+    use super::{STANDARD, position};
 
     #[test]
     fn every_function_of_the_catalogue_exists() {
@@ -352,7 +378,7 @@ mod tests {
             .map(|function| function.name)
             .collect();
 
-        assert_eq!(FUNCTIONS.each_ref().map(|function| function.name), *names);
+        assert_eq!(STANDARD.each_ref().map(|function| function.name), *names);
     }
 
     #[test]
