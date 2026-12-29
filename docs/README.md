@@ -44,6 +44,7 @@ interna. El manual orientado a usuarios permanece en
 | Programas de referencia: comparar el SDK con la 3.0.0 | [sdk/programas-de-referencia.md](sdk/programas-de-referencia.md) |
 | Apariencia de `clrs.lib.gui` en la 4.0.0: temas, medidas y estados | [sdk/apariencia-gui.md](sdk/apariencia-gui.md) |
 | Componentes nuevos de `clrs.lib.gui` en la 4.0.0 | [sdk/componentes-nuevos.md](sdk/componentes-nuevos.md) |
+| Ensayo de ventanas con egui: resultados y decisiones | [sdk/ensayo-ventanas.md](sdk/ensayo-ventanas.md) |
 | Integración técnica del inicio guiado y contextual | [extension/getting-started.md](extension/getting-started.md) |
 | Frontend React, Webviews y bridge | [webviews/frontend.md](webviews/frontend.md) |
 | Persistencia de datos | [platform/persistence.md](platform/persistence.md) |

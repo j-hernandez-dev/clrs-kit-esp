@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 y 2 terminados. Cómo se compila y se prueba está en
+**Estado:** en marcha, con los bloques 1 a 3 terminados. Cómo se compila y se prueba está en
 [desarrollo del SDK](desarrollo.md), y cómo se compara con la 3.0.0, en
 [programas de referencia](programas-de-referencia.md).
 
@@ -46,7 +46,7 @@ Los datos propios viajan por la misma conexión que LSP. Son para lo que LSP no 
 | 11 | Sólo se da soporte a VS Code, pero nada del SDK depende de él. |
 | 12 | El lenguaje queda congelado en la 3.0.0 (etiqueta `v3.0.0`), con sus cuatro bibliotecas. El SDK lo iguala en Rust: no quita ni cambia nada, y sólo añade los cuatro componentes de la decisión 15. |
 | 13 | Desaparece **Generar código JavaScript**. clrsc genera sólo bytecode, y para entregar un programa se exporta un ejecutable. |
-| 14 | Las ventanas se harán con egui, si supera el ensayo del bloque 3 ([sección 6](#6-ventanas-egui)). |
+| 14 | Las ventanas se hacen con egui, que superó el [ensayo](ensayo-ventanas.md) ([sección 6](#6-ventanas-egui)). |
 | 15 | `clrs.lib.gui` gana cuatro componentes: `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor` ([diseño](componentes-nuevos.md)). Se añaden después de igualar los 44 actuales. |
 
 ## 3. Reglas del trabajo
@@ -106,7 +106,7 @@ Los programas que ya usan `clrs.lib.gui` se escriben igual. Cambia lo que dibuja
 
 | Opción | Accesibilidad | Licencia | Lo que decide |
 | --- | --- | --- | --- |
-| **egui** | Lector de pantalla activado por omisión en la ventana principal | MIT o Apache 2.0 | Trae casillas, listas desplegables, menús, diálogos, calendario, tabla y secciones plegables |
+| **egui** | Lector de pantalla activado por omisión | MIT o Apache 2.0 | Trae casillas, listas desplegables, menús, diálogos, calendario, tabla y secciones plegables |
 | Iced | En borrador: sólo botones y textos | MIT | No trae calendario ni menús |
 | Slint | Sí | GPL, gratuita con condiciones o de pago | La gratuita prohíbe distribuir un programa que exponga sus funciones; la GPL no encaja con MIT |
 | GTK para Rust | Sí | MIT; GTK es LGPL | Hay que seguir instalando o repartiendo GTK |
@@ -114,23 +114,22 @@ Los programas que ya usan `clrs.lib.gui` se escriben igual. Cambia lo que dibuja
 Además, egui vuelve a dibujar la ventana a partir de los datos, y eso encaja con CLRS VM: ella guarda los
 componentes y sus propiedades, y egui sólo los muestra.
 
-Lo que hay que resolver o comprobar en el bloque 3:
+El [ensayo](ensayo-ventanas.md) lo confirma en Windows y en Linux, con mejores tiempos y menos memoria que
+GTK. De él salen cuatro decisiones:
 
-- **Las ventanas secundarias** todavía no se exponen al lector de pantalla
-  ([egui 9342](https://github.com/emilk/egui/issues/9342)). Mientras no se corrija, los diálogos pueden ir
-  dentro de la ventana principal.
-- **Lo que egui no trae** se compone con sus piezas: lista jerárquica, pestañas, acordeón, hora y rutas de
-  navegación.
-- **La barra de título en Linux** depende del escritorio: en algunos la dibuja el programa y no el sistema.
-- **El reparto del espacio** (rejillas, expandir y alinear) tiene que respetar las propiedades actuales.
-- **Una tabla con muchas filas** no debe gastar procesador si nada cambia.
-
-Si egui no supera el ensayo, se prueba Iced con lo mismo.
+- **El programa y la ventana van en hilos distintos.** Un cálculo largo ya no congela la ventana.
+- **CLRS VM maneja sus ventanas** en lugar de usar eframe. Así son independientes y el lector de pantalla las
+  lee todas.
+- **El lugar de cada componente se calcula aparte**, con las reglas actuales, y egui sólo lo dibuja. Quien
+  empieza no tiene que aprender nada nuevo: agrega componentes a una caja y se acomodan solos.
+- **Se dibuja con OpenGL y, si el equipo no lo tiene, con wgpu.** Pasa en máquinas virtuales y escritorios
+  remotos.
 
 ### Apariencia
 
-- **La ventana es del sistema:** barra de título y botones de cerrar, maximizar y minimizar. La propiedad
-  `decorada` sigue decidiendo si se muestran. El diálogo para elegir archivos también es el del sistema.
+- **La ventana es del sistema:** barra de título y botones de cerrar, maximizar y minimizar. Donde el sistema no
+  los dibuja, los pone CLRS. La propiedad `decorada` sigue decidiendo si se muestran. El diálogo para elegir
+  archivos también es el del sistema.
 - **El contenido es nuestro:** un solo diseño para los 48 componentes, igual en Windows y Linux.
 - **Hay un tema claro y uno oscuro.** Se usa el que tenga el sistema, o el que pida `EstablecerModoTema`.
 - **El estilo es minimalista** y ya está aprobado. Colores, medidas y estados: [apariencia de la biblioteca](apariencia-gui.md).
@@ -232,7 +231,7 @@ Se vuelven a medir en los bloques 6, 8 y 14.
 
 | Riesgo | Qué se hace |
 | --- | --- |
-| A egui le falta algo, sobre todo el lector de pantalla en ventanas secundarias | Se ensaya en el bloque 3, antes de depender de él. Iced queda como segunda opción |
+| egui cambia a menudo, y una versión nueva puede romper algo | Se fija la versión exacta, y se actualiza sólo entre bloques y con las pruebas pasando |
 | Diferencias pequeñas con la 3.0.0, como la forma de escribir un número | Comparación automática en cada bloque |
 | El editor cuenta las columnas de otra forma que Rust cuando hay acentos o emojis | Se prueba desde el bloque 4 |
 | Un `clrs` compilado en un Linux reciente no abre en uno anterior | Se compila en el más antiguo que se admita y se prueba en otro |

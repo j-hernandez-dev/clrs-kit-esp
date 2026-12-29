@@ -17,7 +17,9 @@ El diseño es uno solo para los 48 componentes, igual en Windows y en Linux: los
 
 - La propiedad `decorada` sigue decidiendo si se ve la barra de título.
 - Un diálogo sólo muestra el botón de cerrar.
-- En algunos escritorios de Linux el sistema no dibuja la barra. Ahí se usa una parecida a la del escritorio.
+- Donde el sistema no dibuja la barra, como en algunos escritorios de Linux, la dibuja CLRS con el tema de la
+  ventana: el título y los botones de minimizar, maximizar y cerrar. Se puede arrastrar, y el doble clic
+  maximiza, como en cualquier otra ventana.
 
 ## 2. Principios
 
@@ -26,8 +28,8 @@ El diseño es uno solo para los 48 componentes, igual en Windows y en Linux: los
 2. **La referencia es VS Code** en colores, listas, árbol, tabla, pestañas y menús. **De Iced** se toma el
    espacio: controles más altos y más separación. Es inspiración: los iconos son del banco propio.
 3. **Líneas, no sombras.** Sólo tiene sombra lo que flota: menús, listas abiertas, ayudas y diálogos.
-4. **No se promete lo que la biblioteca no tiene.** Un `Boton` no puede marcarse como principal, así que
-   todos se ven igual. Sólo es azul el `boton_predeterminado` de un `DialogoAlerta`.
+4. **No se promete lo que la biblioteca no tiene.** Un botón lleva texto o icono, no los dos. Un `Boton` no
+   puede marcarse como principal, así que todos se ven igual. Sólo es azul el `boton_predeterminado` de un `DialogoAlerta`.
 
 ## 3. Temas
 
@@ -102,10 +104,18 @@ licencia que permita repartirla.
 Nada se distingue sólo por el color: una casilla lleva su marca, una pestaña activa su línea y su texto en
 seminegrita, una rama del árbol su flecha y un `Medidor` un icono cuando pide atención.
 
+## 6. Iconos
+
+La propiedad `icono` admite los nombres comunes que ya usa la 3.0.0, como `document-save` o `edit-delete`. Los
+dibujos son del banco propio, así que se ven igual en los dos sistemas y siguen el color del tema. Con un
+nombre que no está, el programa avisa y se ve una figura neutra. La lista se cierra en el bloque 11.
+
+## 7. Movimiento
+
 Las animaciones son breves y sólo acompañan un cambio, como abrir una sección. Si el sistema pide menos
 movimiento, no se hacen. `IndicadorCarga` sigue girando, más despacio, porque el giro es su información.
 
-## 6. Cómo se comprueba
+## 8. Cómo se comprueba
 
 - Los colores, con una prueba que calcula el contraste de cada pareja en los dos temas.
 - Cada componente, con una imagen de referencia en claro y en oscuro.
