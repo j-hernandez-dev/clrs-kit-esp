@@ -15,6 +15,8 @@ import {
 import {
     ExecutionTraceService
 } from "../src/runtime/ExecutionTraceService.js";
+import { ExecutionStepLimit } from "../src/runtime/ExecutionTraceProtocol.js";
+import { declareRuntimeState } from "../src/compiler/runtime/source/RuntimeStateSource.js";
 import {
     completeRuntimeTrace,
     configureRuntimeTrace
@@ -27,6 +29,8 @@ import {
 } from "../extension/adapters/VSCodeCodeHost.js";
 import {
     createEmptyExecutionTrace,
+    describeTraceLimit,
+    formatStepCount,
     reduceExecutionTrace
 } from "../frontend/src/execution/ExecutionTraceState.js";
 
@@ -34,6 +38,33 @@ import {
 // Con la suite completa en paralelo, arrancar Node puede tardar varios
 // segundos, así que no es una medida de rendimiento.
 const CHILD_TIMEOUT_MS = 60000;
+
+test("el programa y quien lee su traza usan el mismo límite, y las pruebas, uno menor", () => {
+    const limitOf = options => Number(/runtimeTraceLimit_x = (\d+);/u.exec(declareRuntimeState("x", options))[1]);
+    const service = new ExecutionTraceService();
+    const { traceId, maxSteps } = service.start({ sourcePath: "programa.clrs" });
+
+    assert.deepEqual([limitOf(), limitOf({ isTestProgram: true }), maxSteps],
+        [ExecutionStepLimit.PROGRAM, ExecutionStepLimit.TEST, ExecutionStepLimit.PROGRAM]);
+    for (let index = 0; index <= maxSteps; index += 1) {
+        service.accept(traceId, { type: "location", location: { startLine: 1 + index % 5, startColumn: 1 } });
+    }
+    const { steps, truncated } = service.getSnapshot();
+    assert.deepEqual([steps.length, steps.at(-1).index, truncated], [100_000, 99_999, true]);
+});
+
+test("el aviso de una traza limitada dice cuánto se ve y cómo siguió lo demás", () => {
+    const describe = trace => describeTraceLimit({ truncated: true, maxSteps: 100_000, ...trace });
+
+    assert.equal(describeTraceLimit({ truncated: false, maxSteps: 100_000, status: "correct" }), null);
+    for (const [status, ending] of [["correct", "siguió hasta terminar"], ["running", "sigue ejecutándose"],
+        ["error", "siguió y falló más adelante"], ["cancelled", "siguió hasta que se detuvo"]]) {
+        assert.equal(describe({ status }), `Se muestran los primeros 100,000 pasos; el programa ${ending}.`);
+    }
+    assert.equal(describe({ status: "error", isTest: true, maxSteps: 10_000 }),
+        "Se muestran los primeros 10,000 pasos; la prueba siguió y falló más adelante.");
+    assert.deepEqual([0, 999, 99_445].map(formatStepCount), ["0", "999", "99,445"]);
+});
 
 test("la sesión agrega pasos, limita la traza y conserva el estado final", () => {
     const service =

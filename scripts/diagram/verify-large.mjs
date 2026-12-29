@@ -384,23 +384,24 @@ async function exercise(panel, shard) {
         host.controller.showDocument(session);
         await panel.updated();
     });
-    await check("una ejecución de 10 000 pasos se sigue sin perder ninguno", async () => {
+    await check("una ejecución de 90 000 pasos se sigue sin perder ninguno", async () => {
         const statements = nodes.filter(node => node.type === "process" && node.identity.editable);
-        const { traceId } = trace.start({ sourcePath: session.filePath, documentVersion: session.version, maxSteps: 10_000 });
+        const { traceId } = trace.start({ sourcePath: session.filePath, documentVersion: session.version });
         const before = await mounted();
-        for (let i = 0; i < 9000; i++) {
+        for (let i = 0; i < 90_000; i++) {
             const { startLine, startColumn } = statements[i % 40].location;
             trace.accept(traceId, { type: "location", location: { startLine, startColumn } });
-            if (i % 150 === 149) {
+            if (i % 1500 === 1499) {
                 await panel.pump();
                 await wait(8);
             }
         }
-        const last = async () => Number(/(\d+)\/(\d+)/u.exec((await state("panel.playback()")).counter)?.[2]);
-        await until(async () => await last() >= 9000, async () => "Pasos recibidos: " + await last());
+        const position = async () => (await state("panel.playback()")).counter.replaceAll(",", "").match(/\d+/gu).map(Number);
+        const last = async () => (await position())[1];
+        await until(async () => await last() >= 90_000, async () => "Pasos recibidos: " + await last());
         for (const [label, expected] of [["Primer paso", 1], ["Paso siguiente", 2], ["Último paso", await last()]]) {
             await state(`panel.press("${label}")`);
-            assert.equal(Number(/(\d+)\//u.exec((await state("panel.playback()")).counter)[1]), expected, label);
+            assert.equal((await position())[0], expected, label);
         }
         assert.ok(await mounted() < before + 1500);
         trace.cancel(traceId);

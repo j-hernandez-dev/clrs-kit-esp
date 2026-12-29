@@ -3554,7 +3554,7 @@ Esto permite observar el algoritmo como una secuencia de pasos reales.
 
 ### **Revisar la traza**
 
-Después o durante la ejecución puedes revisar el recorrido mediante los controles inferiores.
+Después o durante la ejecución puedes revisar el recorrido mediante los controles inferiores. A la izquierda se ejecuta o se detiene el programa y se ve su estado; en el centro se recorren sus pasos, y a la derecha están el paso actual y la velocidad.
 
 Entre las acciones disponibles se encuentran:
 
@@ -3595,10 +3595,12 @@ El diagrama y el depurador funcionan de manera independiente: al depurar un prog
 Por seguridad, el panel conserva como máximo:
 
 ```text
-10 000 pasos
+100 000 pasos
 ```
 
-Si el programa supera esta cantidad, la ejecución continúa normalmente, pero el diagrama indica que la traza fue limitada.
+Si el programa supera esta cantidad, la ejecución continúa normalmente, y debajo de los controles un aviso dice cómo siguió: **Se muestran los primeros 100,000 pasos; el programa siguió hasta terminar.**
+
+Cada prueba de un archivo `.prueba.clrs` conserva hasta 10 000 pasos, porque un archivo puede tener muchas.
 
 ## **Exportar el diagrama**
 

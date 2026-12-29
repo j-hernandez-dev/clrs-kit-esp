@@ -47,11 +47,11 @@ const opening = [statement(5), flow("enter", 5, "Principal", 1), ...loop, step(2
 const unwinding = [flow("return", 5, "Fallar", 4, 1), flow("return", 5, "Principal", 1)];
 const finishing = [flow("return", 5, "Fallar", 4, 1), statement(9), flow("return", 5, "Principal", 1)];
 
-function play(events, status = "running", diagram = model) {
+function play(events, status = "running", diagram = model, extra = {}) {
     const service = new ExecutionTraceService();
     const { traceId } = service.start({ sourcePath: "p.clrs", debug: true });
     for (const event of events) { assert.equal(service.accept(traceId, event), true); }
-    const trace = createDiagramPlaybackTrace(diagram, { ...service.getSnapshot(), status });
+    const trace = createDiagramPlaybackTrace(diagram, { ...service.getSnapshot(), status, ...extra });
     const nodes = trace.steps.map(step => findDiagramExecutionNode(diagram, step));
     return { ...trace, nodes, labels: nodes.map(node => node?.label ?? null) };
 }
@@ -69,6 +69,27 @@ test("un fallo conserva el Fin de las funciones que ya habían terminado", () =>
     const cancelled = play([...opening, ...unwinding], "cancelled");
     assert.deepEqual(cancelled.labels, running.labels);
     assert.equal(cancelled.lastStepFailed, false);
+});
+
+test("cada paso se busca en su línea, sin recorrer todas las figuras del programa", () => {
+    const restored = restoreDiagramModel(createDiagramModelPacket(model));
+    const countReads = length => {
+        let reads = 0;
+        const subgraphs = new Proxy(restored.subgraphs, { get(target, key) { reads += key === "length"; return Reflect.get(target, key); } });
+        const steps = Array.from({ length }, (_, index) => ({ index, location: at([7, 2][index % 2]) }));
+        const trace = createDiagramPlaybackTrace(Object.freeze({ ...restored, subgraphs }), { traceId: "t", status: "running", steps });
+
+        assert.ok(trace.steps.length >= length);
+        return reads;
+    };
+
+    assert.equal(countReads(1000), countReads(10));
+});
+
+test("con la traza limitada no se señala el último paso guardado como el que falló", () => {
+    const events = [...opening, ...unwinding];
+
+    assert.deepEqual([play(events, "error").lastStepFailed, play(events, "error", model, { truncated: true }).lastStepFailed], [true, false]);
 });
 
 test("con la traza limitada no se afirma que se llegó a Fin", () => {

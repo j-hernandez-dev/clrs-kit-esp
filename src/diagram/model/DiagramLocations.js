@@ -18,7 +18,7 @@ const LINE_INDEXES = new WeakMap();
 // Una ejecución o una cobertura consultan las mismas líneas miles de veces. Las
 // revisiones recibidas del Host son inmutables: basta con recorrer sus figuras
 // una vez por línea. Un modelo que aún puede cambiar se recorre siempre.
-function getNodesAtLine(diagram, line) {
+export function getNodesAtLine(diagram, line) {
     const find = nodes => nodes.filter(node =>
         node.location?.startLine != null && lineContains(node.location, line));
     if (!Object.isFrozen(diagram)) { return find(getDiagramNodes(diagram)); }

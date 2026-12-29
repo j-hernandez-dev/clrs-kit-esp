@@ -1,6 +1,7 @@
 import {
     findDiagramNodeAtLocation,
-    getDiagramNodes
+    getDiagramNodes,
+    getNodesAtLine
 } from "../model/DiagramLocations.js";
 import {
     DIAGRAM_NODE_ROLES,
@@ -62,7 +63,8 @@ export function findDiagramExecutionNode(
         return node;
     }
 
-    return getDiagramNodes(diagram)
+    // Se busca en cada paso: sólo entre las figuras de su línea, y no entre todas.
+    return getNodesAtLine(diagram, step.location?.startLine)
         .find(candidate =>
             candidate.type === "call" &&
             candidate.synthetic === true &&
@@ -815,9 +817,11 @@ function createSequence(diagram, initialTrace) {
             ...trace,
             steps: visualSteps,
             // Con el diagrama filtrado, el último paso visible puede ser de una
-            // función que terminó bien antes de que otra fallara.
+            // función que terminó bien antes de que otra fallara. Con la traza
+            // limitada, el fallo ocurrió después de los pasos guardados.
             lastStepFailed:
                 trace?.status === "error" &&
+                trace.truncated !== true &&
                 visualSteps.length > 0 &&
                 (
                     lastFrameId == null ||

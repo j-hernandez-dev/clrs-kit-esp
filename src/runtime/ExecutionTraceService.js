@@ -1,6 +1,7 @@
 import { normalizeExecutionFlow } from "./ExecutionFlowEvent.js";
 
 import {
+    ExecutionStepLimit,
     ExecutionTraceStatus,
     normalizeBreakpointIds,
     normalizeLocation,
@@ -16,7 +17,7 @@ export class ExecutionTraceService {
         this.maxSteps =
             positiveInteger(
                 options.maxSteps
-            ) ?? 10000;
+            ) ?? ExecutionStepLimit.PROGRAM;
         this.traceIdPrefix =
             nonEmptyString(
                 options.traceIdPrefix

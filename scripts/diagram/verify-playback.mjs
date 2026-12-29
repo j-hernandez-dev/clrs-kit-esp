@@ -128,6 +128,8 @@ async function exercise(panel, shard) {
         for (let i = 0; i < index; i++) { await press("Paso siguiente"); }
         assert.deepEqual(await view(), steps[index].view);
     }
+    // La vista confirma que recibió el programa: con el equipo ocupado, después de dibujarlo.
+    await until(() => panel.requests.includes("document-ready"), "La vista no confirmó el programa.");
     async function check(name, action, { draws = 0, requests = [] } = {}) {
         if (values.only ? !name.includes(values.only) || shard > 0 : position++ % SHARDS !== shard) { return; }
         try {

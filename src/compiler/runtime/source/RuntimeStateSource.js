@@ -1,4 +1,5 @@
 // Estado por proceso, marcos CLRS y serialización para inspección.
+import { ExecutionStepLimit } from "../../../runtime/ExecutionTraceProtocol.js";
 
 /**
  * @param {string} programKey
@@ -21,7 +22,7 @@ const runtimeIsTraced_${programKey} = runtimeTracePath_${programKey} != null${is
 const runtimeControlPath_${programKey} = process.env.CLRS_CONTROL_FILE ?? null;
 // Sin nadie que siga la ejecución, no hace falta anotar funciones ni variables.
 const runtimeIsObserved_${programKey} = runtimeIsTraced_${programKey} || runtimeControlPath_${programKey} != null;
-const runtimeTraceLimit_${programKey} = 10000;
+const runtimeTraceLimit_${programKey} = ${isTestProgram ? ExecutionStepLimit.TEST : ExecutionStepLimit.PROGRAM};
 let runtimeTraceCount_${programKey} = 0;
 let runtimeTraceTruncated_${programKey} = false;
 let runtimeControlSequence_${programKey} = 0;

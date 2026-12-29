@@ -117,7 +117,7 @@ Las etiquetas usan la fuente del código: familia, tamaño y grosor vienen de la
 
 El [archivo exportado](diagram-engine.md#exportación) se dibuja al pedirlo, desde la misma geometría que el lienzo. No contiene zoom, estados ni interacción, y lleva alternativas monoespaciadas y el ancho de cada renglón por si falta la fuente. El fondo es transparente.
 
-La barra inferior separa dos operaciones. El botón de contorno `▷`, situado junto al estado, solicita **Ejecutar código CLRS**; el Webview envía `execute-document` y `DiagramCommandController` comprueba que el mensaje pertenezca al panel vigente antes de entregar su `DiagramDocumentSession` al mismo `CodeCommandController` utilizado por `CLRS.runCode`. De este modo se guarda y ejecuta exactamente el archivo enlazado aunque el foco esté en el Webview o éste se encuentre en otra ventana, sin depender de `activeTextEditor`, duplicar el runtime ni crear otra terminal. Los controles `|←`, `←`, `▶`, `→` y `→|` recorren después la traza recibida.
+La barra inferior separa dos operaciones, en tres grupos: ejecutar el programa y su estado; recorrer los pasos; y el contador con la velocidad. El botón de contorno del primer grupo solicita **Ejecutar código CLRS**; el Webview envía `execute-document` y `DiagramCommandController` comprueba que el mensaje pertenezca al panel vigente antes de entregar su `DiagramDocumentSession` al mismo `CodeCommandController` utilizado por `CLRS.runCode`. De este modo se guarda y ejecuta exactamente el archivo enlazado aunque el foco esté en el Webview o éste se encuentre en otra ventana, sin depender de `activeTextEditor`, duplicar el runtime ni crear otra terminal. Los del grupo central (primero, anterior, reproducir o pausar, siguiente y último) recorren después la traza recibida; reproducir lleva el color de la acción principal, para no confundirlo con ejecutar. Todos sus iconos son del [banco](../development/change-guides.md#añadir-o-usar-un-icono).
 
 El diagrama se abre con el botón **Diagrama de flujo** de la barra superior del editor. La exportación SVG sólo está en la barra propia del diagramador, sin comando de VS Code: el botón de exportar aparece inmediatamente después de guardar y envía `request-export-svg`; el Host responde con `export-svg`, que atienden `Bridge` y `NativeSvgExporter`. Un separador delimita estas dos operaciones frente a creación de funciones y navegación. Sus iconos salen del [banco de iconos](../development/change-guides.md#añadir-o-usar-un-icono) de la extensión.
 
@@ -167,9 +167,20 @@ Cada paso normalizado identifica la figura, el contexto de ejecución, el frame
 cuando corresponde, el índice del evento real que lo originó y las conexiones
 del modelo que llegan a él. Una figura alcanzada siempre ocupa un paso antes de
 quedar visitada; no existe una segunda ruta que coloree terminales o conexiones
-fuera de esa secuencia. La misma lista gobierna el contador, `|←`, `←`, `→`,
-`→|`, la reproducción automática, el foco activo, las figuras visitadas, las
-flechas recorridas y la animación del flujo.
+fuera de esa secuencia. La misma lista gobierna el contador, los controles
+para recorrerla, la reproducción automática, el foco activo, las figuras
+visitadas, las flechas recorridas y la animación del flujo.
+
+La traza guarda los primeros 100 000 pasos de un programa y los primeros 10 000
+de cada prueba (`ExecutionStepLimit`). El programa sigue, y `describeTraceLimit`
+escribe bajo los controles cuánto se ve y cómo terminó lo demás. Entonces no se
+completa el `Fin` global ni se señala ninguna figura como la que falló: eso
+ocurrió después de los pasos guardados. Con 100 000 pasos, el diagrama tarda
+alrededor de 1.5 s en cargarlos, usa unos 100 MB y avanza un paso en menos de
+20 ms. En un programa de 9600 figuras, ordenar los pasos tarda cerca de 1 s,
+porque cada uno se busca sólo entre las figuras de su línea. Lo que crece con la traza es `projectDiagramExecutionEdges`, que repasa
+los pasos anteriores en cada movimiento: es lo primero que habría que mejorar
+para subir más el límite.
 
 Las reglas de pasos son:
 

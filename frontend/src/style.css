@@ -891,8 +891,15 @@ body {
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px 16px;
     width: 100%;
+}
+
+.execution-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
 }
 
 .execution-status {
@@ -976,8 +983,9 @@ body {
 .execution-counter {
     min-width: 94px;
     white-space: nowrap;
-    text-align: center;
+    text-align: right;
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
     color: var(--ui-muted);
 }
 
@@ -994,17 +1002,38 @@ body {
     color: var(--ui-muted);
 }
 
+/* Como la descripción, no ensancha la barra: si no cabe, ocupa otra línea. */
+.execution-limit {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    width: 0;
+    min-width: 100%;
+    font-size: 12px;
+    color: var(--vscode-editorWarning-foreground, #cca700);
+}
+
+.execution-limit .clrs-icon {
+    flex: none;
+    margin-top: 1px;
+}
+
 .execution-actions {
     display: flex;
     align-items: center;
     gap: 2px;
 }
 
+/* La acción principal: se distingue de ejecutar el programa. */
 .execution-play-button {
-    color: var(
-        --vscode-debugIcon-startForeground,
-        #89d185
-    );
+    min-width: 32px;
+    margin: 0 4px;
+    color: var(--vscode-button-foreground, #ffffff);
+    background: var(--vscode-button-background, #0078d4);
+}
+
+.execution-play-button:hover:not(:disabled) {
+    background: var(--vscode-button-hoverBackground, #026ec1);
 }
 
 .execution-run-code-button {
@@ -1012,7 +1041,13 @@ body {
         --vscode-debugIcon-startForeground,
         #89d185
     );
-    font-size: 15px;
+}
+
+.execution-status-running .execution-run-code-button {
+    color: var(
+        --vscode-debugIcon-stopForeground,
+        #f48771
+    );
 }
 
 .diagram-minimap:hover {

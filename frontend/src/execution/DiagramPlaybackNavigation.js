@@ -39,7 +39,7 @@ export function getDiagramPlaybackNavigation(
     });
 }
 
-/** Aplica |←, ←, →, →| o el reinicio de reproducción sin salir de rango. */
+/** Aplica primero, anterior, siguiente, último o el reinicio de reproducción sin salir de rango. */
 export function moveDiagramPlaybackIndex(
     stepCount,
     currentIndex,

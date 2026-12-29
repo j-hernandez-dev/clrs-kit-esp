@@ -1,7 +1,7 @@
 import { sourcePathKey } from "../../src/api/host/language.js";
 import { isTestFile } from "../../src/api/shared/standard-library.js";
 
-// Entre todos los archivos. Cada prueba guarda como mucho 10 000.
+// Entre todos los archivos. Cada prueba guarda como mucho `ExecutionStepLimit.TEST`.
 const STEP_LIMIT = 1_000_000;
 
 /**

@@ -6,6 +6,16 @@ export const ExecutionTraceStatus =
         CANCELLED: "cancelled"
     });
 
+/**
+ * Los primeros pasos que se guardan de una ejecución; el programa sigue sin ellos.
+ * Un archivo de pruebas puede tener muchas, y reparte su propio límite entre todas.
+ */
+export const ExecutionStepLimit =
+    Object.freeze({
+        PROGRAM: 100_000,
+        TEST: 10_000
+    });
+
 const MAX_SOURCE_NAME_LENGTH = 4096;
 
 export function normalizeLocation(location) {

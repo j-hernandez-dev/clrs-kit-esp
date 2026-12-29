@@ -157,6 +157,26 @@ export function describeExecutionStep(step, node = null) {
     return ACTIONS[node?.type]?.(label) ?? "";
 }
 
+// Los números, como en el informe de complejidad.
+const COUNT_FORMAT = new Intl.NumberFormat("es-MX");
+
+export function formatStepCount(count) { return COUNT_FORMAT.format(count); }
+
+const AFTER_LIMIT = Object.freeze({
+    running: "sigue ejecutándose",
+    correct: "siguió hasta terminar",
+    error: "siguió y falló más adelante",
+    cancelled: "siguió hasta que se detuvo"
+});
+
+/** Qué falta en una traza limitada y cómo terminó lo que no se ve, o null si está completa. */
+export function describeTraceLimit({ truncated, maxSteps, status, isTest = false }) {
+    if (!truncated) { return null; }
+
+    return `Se muestran los primeros ${formatStepCount(maxSteps)} pasos; ` +
+        `${isTest ? "la prueba" : "el programa"} ${AFTER_LIMIT[status] ?? "siguió"}.`;
+}
+
 function appendSteps(current, incoming) {
     const lastIndex =
         current.at(-1)?.index ?? -1;

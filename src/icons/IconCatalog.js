@@ -15,6 +15,9 @@ export const ICONS = Object.freeze({
         ["circle",{"cx":"8","cy":"8","r":"1.25","fill":"currentColor","stroke":"none"}],
         ["path",{"d":"M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2"}]
     ],
+    "chevron-left": [
+        ["path",{"d":"M10 3.5 5.5 8 10 12.5"}]
+    ],
     "chevron-right": [
         ["path",{"d":"M6 3.5 10.5 8 6 12.5"}]
     ],
@@ -96,9 +99,18 @@ export const ICONS = Object.freeze({
         ["rect",{"x":"1.5","y":"2.5","width":"13","height":"11","rx":"1"}],
         ["rect",{"x":"8.5","y":"8.5","width":"4","height":"3","rx":"0.5"}]
     ],
+    "pause": [
+        ["path",{"d":"M5.5 3.5v9M10.5 3.5v9"}]
+    ],
+    "play": [
+        ["path",{"d":"M5 3.25v9.5L12.5 8z","fill":"currentColor"}]
+    ],
     "requirements-list": [
         ["rect",{"x":"2.5","y":"1.5","width":"11","height":"13","rx":"1"}],
         ["path",{"d":"M4.75 5.25l.75.75 1.25-1.5M4.75 10.25l.75.75 1.25-1.5M8.5 5.5h3M8.5 10.5h3"}]
+    ],
+    "run": [
+        ["path",{"d":"M4.5 2.75v10.5L13 8z"}]
     ],
     "save": [
         ["path",{"d":"M3.5 2.5h7.09a1 1 0 0 1 .7.3l1.92 1.9a1 1 0 0 1 .29.71v7.09a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z"}],
@@ -107,6 +119,15 @@ export const ICONS = Object.freeze({
     "sidebar-left": [
         ["rect",{"x":"2","y":"3","width":"12","height":"10","rx":"1"}],
         ["path",{"d":"M6 3v10"}]
+    ],
+    "step-first": [
+        ["path",{"d":"M4 3v10M13 3.5 6.5 8 13 12.5z"}]
+    ],
+    "step-last": [
+        ["path",{"d":"M12 3v10M3 3.5 9.5 8 3 12.5z"}]
+    ],
+    "stop": [
+        ["rect",{"x":"3.5","y":"3.5","width":"9","height":"9","rx":"1"}]
     ],
     "trash": [
         ["path",{"d":"M2.5 4.5h11M6 4.5v-1a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1M3.8 4.5l.62 8.07a1 1 0 0 0 1 .93h5.16a1 1 0 0 0 1-.93l.62-8.07M6.75 7v4M9.25 7v4"}]

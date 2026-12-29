@@ -353,8 +353,10 @@ incluyen los de pruebas. Los avisos aparecen cuando el programa no tiene errores
 - **Los pasos** se guardan en la memoria del proceso y llegan con el resultado de cada caso. Van
   resumidos, porque un ciclo repite las mismas líneas: diez mil de los suyos ocupan unos 20 KB y
   añaden cerca de 1.5 ms a la prueba. Desde la terminal, sin VS Code, no se guardan.
-  - Un caso conserva hasta 10 000 pasos, como un programa, y un archivo, 500 000. La mitad se reserva
-    para las pruebas que no pasan, que son las que se quieren revisar.
+  - Un caso conserva hasta 10 000 pasos, y un archivo, 500 000. La mitad se reserva para las pruebas
+    que no pasan, que son las que se quieren revisar.
+  - Un programa conserva 100 000, pero una prueba no: con ese límite, sólo 2 de 40 pruebas largas
+    guardarían sus pasos, y no 25. Guardar los de todas podía costar más de 200 MB.
   - De una prueba que hay que detener se conocen los que envió antes: al llegar al límite de pasos, o
     pasado un segundo si está esperando algo.
 - **`Aleatorio` se repite:** cada caso recibe siempre la misma semilla.

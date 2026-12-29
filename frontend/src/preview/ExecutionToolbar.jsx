@@ -1,6 +1,7 @@
 import Select from "../controls/Select.jsx";
+import Icon from "../icons/Icon.jsx";
 import { useHeightVariable } from "../hooks/useHeightVariable.js";
-import { describeExecutionStep } from "../execution/ExecutionTraceState.js";
+import { describeExecutionStep, describeTraceLimit, formatStepCount } from "../execution/ExecutionTraceState.js";
 import { getDiagramPlaybackNavigation } from "../execution/DiagramPlaybackNavigation.js";
 import { createTestOptions, describeTestStatus, getSelectedTest } from "../execution/DiagramTests.js";
 
@@ -62,6 +63,7 @@ export default function ExecutionToolbar({
             : trace.steps[stepIndex];
     // Al final de una prueba que no pasó interesa el motivo, y no su última instrucción.
     const stepDescription = (showsLatestStep && test?.message) || describeExecutionStep(describedStep, stepNode);
+    const limit = describeTraceLimit({ ...trace, status });
     const executionAction =
         isRunning ? onStopCode : onRunCode;
     const executionLabel =
@@ -78,54 +80,44 @@ export default function ExecutionToolbar({
             }
             aria-label="Controles de la ejecución"
         >
+            {/* Ejecutar el programa, recorrer sus pasos y dónde se está. */}
             <div className="execution-toolbar-controls">
-                <span className="execution-status">
-                    <span
-                        className="execution-status-dot"
-                        aria-hidden="true"
-                    />
-                    {statusLabel}
-                </span>
+                <div className="execution-group">
+                    <button
+                        className={
+                            "execution-button " +
+                            "execution-run-code-button"
+                        }
+                        type="button"
+                        disabled={
+                            !executionAction
+                        }
+                        aria-label={executionLabel}
+                        title={executionLabel}
+                        onClick={executionAction}
+                    >
+                        <Icon name={isRunning ? "stop" : "run"} />
+                    </button>
 
-                <button
-                    className={
-                        "execution-button " +
-                        "execution-run-code-button"
-                    }
-                    type="button"
-                    disabled={
-                        !executionAction
-                    }
-                    aria-label={executionLabel}
-                    title={executionLabel}
-                    onClick={executionAction}
-                >
-                    {isRunning ? "■" : "▷"}
-                </button>
+                    <span className="execution-status">
+                        <span
+                            className="execution-status-dot"
+                            aria-hidden="true"
+                        />
+                        {statusLabel}
+                    </span>
 
-                {test != null && (
-                    <Select
-                        className="execution-test-select"
-                        value={test.id}
-                        options={createTestOptions(tests.tests)}
-                        aria-label="Prueba que se reproduce"
-                        title={`Prueba que se reproduce: ${test.label}`}
-                        onChange={onSelectTest}
-                    />
-                )}
-
-                <span
-                    className="execution-counter"
-                    aria-live="polite"
-                    title={
-                        trace.truncated
-                            ? `Traza limitada a ${trace.maxSteps} pasos`
-                            : undefined
-                    }
-                >
-                    Paso {displayedStep}/{stepCount}
-                    {trace.truncated ? " · limitada" : ""}
-                </span>
+                    {test != null && (
+                        <Select
+                            className="execution-test-select"
+                            value={test.id}
+                            options={createTestOptions(tests.tests)}
+                            aria-label="Prueba que se reproduce"
+                            title={`Prueba que se reproduce: ${test.label}`}
+                            onChange={onSelectTest}
+                        />
+                    )}
+                </div>
 
                 <PlaybackActions
                     hasSteps={hasSteps}
@@ -139,29 +131,45 @@ export default function ExecutionToolbar({
                     onLatest={onLatest}
                 />
 
-                <select
-                    className="ui-select"
-                    value={speed}
-                    aria-label="Velocidad de reproducción"
-                    title="Velocidad de reproducción"
-                    onChange={event =>
-                        onSpeedChange(
-                            Number(
-                                event.target.value
+                <div className="execution-group">
+                    <span className="execution-counter" aria-live="polite">
+                        Paso {formatStepCount(displayedStep)}/{formatStepCount(stepCount)}
+                    </span>
+
+                    <select
+                        className="ui-select"
+                        value={speed}
+                        aria-label="Velocidad de reproducción"
+                        title="Velocidad de reproducción"
+                        onChange={event =>
+                            onSpeedChange(
+                                Number(
+                                    event.target.value
+                                )
                             )
-                        )
-                    }
-                >
-                    <option value={5000}>0.1×</option>
-                    <option value={900}>0.5×</option>
-                    <option value={500}>1×</option>
-                    <option value={250}>2×</option>
-                </select>
+                        }
+                    >
+                        <option value={5000}>0.1×</option>
+                        <option value={900}>0.5×</option>
+                        <option value={500}>1×</option>
+                        <option value={250}>2×</option>
+                    </select>
+                </div>
             </div>
 
             {stepDescription && (
                 <span className="execution-flow-description" role="status" title={describedStep?.sourceName ?? stepDescription}>
                     {stepDescription}
+                </span>
+            )}
+
+            {limit && (
+                <span
+                    className="execution-limit"
+                    title="Al entrar en una función o volver de ella, el contador puede unir dos pasos en uno. Por eso su total puede ser menor."
+                >
+                    <Icon name="circle-alert" size={14} />
+                    <span>{limit}</span>
                 </span>
             )}
         </div>
@@ -189,7 +197,7 @@ function PlaybackActions({
                 title="Ir al inicio"
                 onClick={onFirst}
             >
-                |←
+                <Icon name="step-first" />
             </button>
             <button
                 className="execution-button"
@@ -199,7 +207,7 @@ function PlaybackActions({
                 title="Paso anterior"
                 onClick={onPrevious}
             >
-                ←
+                <Icon name="chevron-left" />
             </button>
             <button
                 className="execution-button execution-play-button"
@@ -217,7 +225,7 @@ function PlaybackActions({
                 }
                 onClick={onTogglePlay}
             >
-                {isPlaying ? "Ⅱ" : "▶"}
+                <Icon name={isPlaying ? "pause" : "play"} />
             </button>
             <button
                 className="execution-button"
@@ -227,7 +235,7 @@ function PlaybackActions({
                 title="Paso siguiente"
                 onClick={onNext}
             >
-                →
+                <Icon name="chevron-right" />
             </button>
             <button
                 className="execution-button"
@@ -237,7 +245,7 @@ function PlaybackActions({
                 title="Seguir la ejecución en vivo"
                 onClick={onLatest}
             >
-                →|
+                <Icon name="step-last" />
             </button>
         </div>
     );
