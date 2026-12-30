@@ -14,6 +14,23 @@ pub const APPEND: &str = "Agregar";
 /// La función que añade un elemento en una posición de un arreglo.
 pub const INSERT: &str = "Insertar";
 
+/// Las que cambian un arreglo o el disco, dan algo distinto cada vez o detienen el programa.
+pub(crate) const WITH_EFFECTS: [&str; 13] = [
+    "LeerArchivo",
+    "ExisteArchivo",
+    "PesoArchivo",
+    "CrearArchivo",
+    "EscribirArchivo",
+    "EliminarArchivo",
+    "Aleatorio",
+    "Agregar",
+    "Eliminar",
+    "Insertar",
+    "Ordenar",
+    "Invertir",
+    "LanzarError",
+];
+
 pub(crate) const FUNCTIONS: &[Function] = &[
     function("LeerArchivo", &[any("ruta")], Returns::Text).waiting(),
     function("ExisteArchivo", &[any("ruta")], Returns::Boolean).waiting(),

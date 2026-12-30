@@ -4,8 +4,8 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use bytecode::{
-    Capture, CaptureId, Constant, ConstantId, Function, Instruction, Label, Mark, Operand,
-    OwnerPlace, OwnerVariable, OwnersId, Place, Register, Slot, Span, TextId,
+    Capture, CaptureId, Constant, ConstantId, Function, Instruction, Label, Mark, Operand, Outline,
+    OwnersId, Place, Register, Scope, Slot, Span, TextId, Variable, VariablePlace,
 };
 
 use super::Generator;
@@ -69,6 +69,8 @@ pub(super) struct Builder {
     pub loose: Range<u32>,
     /// Los tramos de instrucciones que no han terminado, de fuera hacia dentro.
     spans: Vec<usize>,
+    /// Los ámbitos que no han terminado, de fuera hacia dentro.
+    scopes: Vec<usize>,
     /// De dónde sale lo que se genera.
     pub place: Option<Place>,
     function: Function,
@@ -102,6 +104,7 @@ impl Builder {
             open: Vec::new(),
             loose: 0..0,
             spans: Vec::new(),
+            scopes: Vec::new(),
             place: None,
             function: Function {
                 name,
@@ -124,7 +127,7 @@ impl Builder {
     }
 
     /// Las variables que pueden ser dueñas en un bloque de código.
-    pub fn add_owners(&mut self, owners: Vec<OwnerVariable>) -> OwnersId {
+    pub fn add_owners(&mut self, owners: Vec<Variable>) -> OwnersId {
         self.function.owners.push(owners);
         OwnersId(size(self.function.owners.len() - 1))
     }
@@ -148,11 +151,49 @@ impl Builder {
         self.function.spans[span].end = size(self.function.code.len());
     }
 
+    pub fn set_outline(&mut self, outline: Outline) {
+        self.function.outline = Some(outline);
+    }
+
+    /// Empieza a ver unas variables. Da su ámbito.
+    pub fn open_scope(&mut self, variables: Vec<Variable>) -> u32 {
+        let start = size(self.function.code.len());
+        let scopes = self.known_scopes();
+
+        scopes.push(Scope {
+            start,
+            end: start,
+            variables,
+        });
+
+        let scope = scopes.len() - 1;
+
+        self.scopes.push(scope);
+        size(scope)
+    }
+
+    /// Termina el último ámbito que empezó.
+    pub fn close_scope(&mut self) {
+        let end = size(self.function.code.len());
+        let scope = self.scopes.pop().expect("empezó alguno");
+
+        self.known_scopes()[scope].end = end;
+    }
+
+    fn known_scopes(&mut self) -> &mut Vec<Scope> {
+        let outline = self.function.outline.as_mut();
+
+        &mut outline.expect("la función se puede seguir").scopes
+    }
+
     /// La función terminada, con cada etiqueta en su instrucción.
     pub fn finish(mut self) -> Function {
         // Los del programa principal duran hasta el final.
         while !self.spans.is_empty() {
             self.end_span();
+        }
+        while !self.scopes.is_empty() {
+            self.close_scope();
         }
         for instruction in &mut self.function.code {
             if let Some(label) = instruction.label_mut() {
@@ -391,15 +432,15 @@ impl Generator<'_> {
         self.builder().homes.get(&symbol).copied()
     }
 
-    /// Dónde está una variable que puede ser dueña, para terminar lo que tenga.
-    pub(super) fn owner_place(&mut self, symbol: SymbolId) -> OwnerPlace {
+    /// Dónde está una variable, o su caja.
+    pub(super) fn variable_place(&mut self, symbol: SymbolId) -> VariablePlace {
         let home = self.home(symbol).expect("la variable ya existe");
 
         match (home, self.captures.is_shared(symbol)) {
-            (Home::Near(register), false) => OwnerPlace::Register(register),
-            (Home::Near(register), true) => OwnerPlace::Cell(register),
-            (Home::Far(slot), false) => OwnerPlace::Far(slot),
-            (Home::Far(slot), true) => OwnerPlace::FarCell(slot),
+            (Home::Near(register), false) => VariablePlace::Register(register),
+            (Home::Near(register), true) => VariablePlace::Cell(register),
+            (Home::Far(slot), false) => VariablePlace::Far(slot),
+            (Home::Far(slot), true) => VariablePlace::FarCell(slot),
         }
     }
 

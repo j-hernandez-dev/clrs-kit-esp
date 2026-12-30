@@ -23,16 +23,17 @@ mod structure;
 mod syntax_messages;
 mod text;
 mod tokens;
+mod watch;
 
-pub use codegen::Failure as CompileFailure;
+pub use codegen::{Failure as CompileFailure, Options as CompileOptions};
 pub use errors::{Code, Data, Declared, DeclaredKind, Detail, Error, Related};
 pub use location::{FileId, Location};
 pub use parser::MAXIMUM_LEVELS;
 pub use paths::{PathProblem, normalize as normalize_path};
 pub use program::{Program, Sources};
 pub use stack::with_deep_stack;
+pub use watch::{WatchSource, read_watch};
 
-use codegen::Mode;
 use parser::Failure;
 
 /// Un programa analizado y sus errores, en el orden del archivo principal.
@@ -74,27 +75,7 @@ pub fn compile(
     path: &str,
     source: &str,
     sources: &dyn Sources,
-) -> Result<bytecode::Program, CompileFailure> {
-    generate(path, source, sources, Mode::Run)
-}
-
-/// Compila un archivo para ejecutar sus pruebas, que son sus funciones `Probar…`. Con `measures_coverage`, cada una dice
-/// además por dónde pasó: se mide el código de los archivos que incluye o, si no incluye ninguno, el del mismo archivo
-/// que no es de las pruebas.
-pub fn compile_tests(
-    path: &str,
-    source: &str,
-    sources: &dyn Sources,
-    measures_coverage: bool,
-) -> Result<bytecode::Program, CompileFailure> {
-    generate(path, source, sources, Mode::Test { measures_coverage })
-}
-
-fn generate(
-    path: &str,
-    source: &str,
-    sources: &dyn Sources,
-    mode: Mode,
+    options: CompileOptions,
 ) -> Result<bytecode::Program, CompileFailure> {
     let (program, errors) = program::link(path, source, sources)
         .map_err(|error| CompileFailure::Errors(vec![error]))?;
@@ -106,7 +87,7 @@ fn generate(
     let mut meaning = semantics::analyze(&program);
 
     if meaning.errors.is_empty() {
-        codegen::generate(&meaning, mode)
+        codegen::generate(&meaning, options)
     } else {
         Err(CompileFailure::Errors(
             program.surface(std::mem::take(&mut meaning.errors)),

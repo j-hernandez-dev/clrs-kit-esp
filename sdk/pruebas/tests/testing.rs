@@ -6,7 +6,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use clrs_vm::{SelectedTest, TestEvent, TestResult, TestSettings, TestStatus, run_tests};
-use clrsc::{Sources, compile, compile_tests, with_deep_stack};
+use clrsc::{CompileOptions, Sources, compile, with_deep_stack};
+
+const TESTS: CompileOptions = CompileOptions {
+    tests: true,
+    coverage: false,
+    steps: false,
+};
 
 struct NoFiles;
 
@@ -23,7 +29,7 @@ impl Sources for NoFiles {
 /// Los resultados de unas pruebas, y si alguien las canceló.
 fn run(source: &str, settings: &TestSettings<'_>) -> (Vec<TestResult>, bool) {
     let source = format!("incluir \"clrs.lib.tst\"\nincluir \"clrs.lib.std\"\n{source}");
-    let program = compile_tests("/p/a.prueba.clrs", &source, &NoFiles, false)
+    let program = compile("/p/a.prueba.clrs", &source, &NoFiles, TESTS)
         .unwrap_or_else(|failure| panic!("no compila: {failure:?}"));
     // Guardarlo y leerlo no cambia nada.
     let program = bytecode::Program::from_bytes(&program.to_bytes()).unwrap();
@@ -124,7 +130,7 @@ fn only_the_chosen_tests_run() {
 #[test]
 fn each_test_is_announced_before_it_runs() {
     let source = format!("incluir \"clrs.lib.tst\"\n{THREE}");
-    let program = compile_tests("/p/a.prueba.clrs", &source, &NoFiles, false).unwrap();
+    let program = compile("/p/a.prueba.clrs", &source, &NoFiles, TESTS).unwrap();
     let mut events = Vec::new();
 
     run_tests(
@@ -136,6 +142,7 @@ fn each_test_is_announced_before_it_runs() {
                     format!("empieza {name} {}", case.map_or("", |case| &case.name))
                 }
                 TestEvent::Finished(result) => format!("termina {}", result.name),
+                TestEvent::Debug(event) => format!("{event:?}"),
             });
         },
     )
@@ -295,7 +302,13 @@ ProbarCien()
 
 #[test]
 fn a_normal_program_has_no_tests() {
-    let program = compile("/p/a.clrs", "ProbarA()\n    x = 1\n", &NoFiles).unwrap();
+    let program = compile(
+        "/p/a.clrs",
+        "ProbarA()\n    x = 1\n",
+        &NoFiles,
+        CompileOptions::default(),
+    )
+    .unwrap();
     let mut count = 0;
 
     run_tests(&program, &TestSettings::default(), &mut |_| count += 1).unwrap();

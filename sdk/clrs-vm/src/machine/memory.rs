@@ -1,8 +1,8 @@
 //! Las instrucciones de la memoria y de la propiedad de sus bloques.
 
 use bytecode::{
-    Instruction, Line, MemberId, Note, NoteId, Operand, OwnerPlace, OwnerVariable, Program,
-    Register, TextId,
+    Instruction, Line, MemberId, Note, NoteId, Operand, Program, Register, TextId, Variable,
+    VariablePlace,
 };
 use catalogo::memory::OFFSET;
 
@@ -78,6 +78,16 @@ impl<'a> Machine<'a> {
     pub(super) fn read_pointer(&mut self, value: Value, id: NoteId) -> Result<Value, String> {
         let Noted { name, label, .. } = note(self.program, id);
 
+        self.read_behind(value, name, label)
+    }
+
+    /// Lo mismo, con sus nombres ya escritos.
+    pub(super) fn read_behind(
+        &mut self,
+        value: Value,
+        name: &str,
+        label: &str,
+    ) -> Result<Value, String> {
         self.require_dereference(value, name)?;
         self.heap
             .read_element(value, Packed::number(0.0), Name::Text(name), Some(label))
@@ -130,6 +140,24 @@ impl<'a> Machine<'a> {
             self.heap.point_to(array, index, name, None)
         } else {
             self.read_item(array, index.value(), name)
+        }
+    }
+
+    /// Lo que va antes del punto en `(*puntero).campo`.
+    pub(super) fn point_behind(
+        &mut self,
+        pointer: Value,
+        name: &str,
+        label: &str,
+    ) -> Result<Value, String> {
+        self.require_dereference(pointer, name)?;
+        if self.heap.points_to_structure(pointer) {
+            let first = Packed::number(0.0);
+
+            self.heap
+                .point_to(pointer, first, Name::Text(name), Some(label))
+        } else {
+            self.read_behind(pointer, name, label)
         }
     }
 
@@ -220,19 +248,7 @@ impl<'a> Machine<'a> {
             } => {
                 let pointer = call.get(pointer).value();
                 let Noted { name, label, .. } = note(program, id);
-
-                self.require_dereference(pointer, name)?;
-
-                let element = if self.heap.points_to_structure(pointer) {
-                    self.heap.point_to(
-                        pointer,
-                        Packed::number(0.0),
-                        Name::Text(name),
-                        Some(label),
-                    )?
-                } else {
-                    self.read_pointer(pointer, id)?
-                };
+                let element = self.point_behind(pointer, name, label)?;
 
                 call.set(target, element);
             }
@@ -485,19 +501,19 @@ impl<'a> Machine<'a> {
     // ---- Lo que termina con un bloque de código
 
     /// Empieza un bloque de código. Una variable en una caja ya empieza sin nada: la caja es nueva.
-    pub(super) fn open_owners(
+    pub(super) fn clear_variables(
         stack: &mut [Packed],
         base: usize,
         far: usize,
-        owners: &[OwnerVariable],
+        variables: &[Variable],
     ) {
-        for variable in owners {
+        for variable in variables {
             match variable.place {
-                OwnerPlace::Register(register) => {
+                VariablePlace::Register(register) => {
                     stack[base + usize::from(register.0)] = Packed::UNSET;
                 }
-                OwnerPlace::Far(slot) => stack[far_index(base, far, slot)] = Packed::UNSET,
-                OwnerPlace::Cell(_) | OwnerPlace::FarCell(_) => {}
+                VariablePlace::Far(slot) => stack[far_index(base, far, slot)] = Packed::UNSET,
+                VariablePlace::Cell(_) | VariablePlace::FarCell(_) => {}
             }
         }
     }
@@ -508,7 +524,7 @@ impl<'a> Machine<'a> {
         stack: &[Packed],
         base: usize,
         far: usize,
-        owners: &[OwnerVariable],
+        owners: &[Variable],
     ) -> Result<(), String> {
         let program = self.program;
         let holdings = owners.iter().rev().map(|variable| {
@@ -527,7 +543,7 @@ impl<'a> Machine<'a> {
         stack: &[Packed],
         base: usize,
         far: usize,
-        owners: &[OwnerVariable],
+        owners: &[Variable],
     ) {
         for variable in owners.iter().rev() {
             let value = self.unboxed(owner_value(stack, base, far, variable.place));
@@ -548,12 +564,17 @@ impl<'a> Machine<'a> {
 }
 
 /// Lo que hay en el sitio de una variable: su valor o su caja.
-pub(super) fn owner_value(stack: &[Packed], base: usize, far: usize, place: OwnerPlace) -> Value {
+pub(super) fn owner_value(
+    stack: &[Packed],
+    base: usize,
+    far: usize,
+    place: VariablePlace,
+) -> Value {
     let index = match place {
-        OwnerPlace::Register(register) | OwnerPlace::Cell(register) => {
+        VariablePlace::Register(register) | VariablePlace::Cell(register) => {
             base + usize::from(register.0)
         }
-        OwnerPlace::Far(slot) | OwnerPlace::FarCell(slot) => far_index(base, far, slot),
+        VariablePlace::Far(slot) | VariablePlace::FarCell(slot) => far_index(base, far, slot),
     };
 
     stack[index].value()

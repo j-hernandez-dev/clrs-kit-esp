@@ -102,6 +102,11 @@ fn check_error_assertion(
         .map(|problem| Error::new(Code::ArgumentCount, problem, list.location))
 }
 
+/// Por qué no se puede llamar a una función de biblioteca con esa cantidad de argumentos.
+pub(crate) fn explain_library_arguments(name: &str, received: usize) -> Option<String> {
+    Callable::from_library(name)?.explain(received, "aquí")
+}
+
 /// Lo mismo de `x.F(…)`. A cuál de los métodos con ese nombre se llama lo dice, al ejecutar, la estructura a la
 /// que apunte: aquí basta con que alguno admita los argumentos.
 pub(super) fn explain_method_arguments(

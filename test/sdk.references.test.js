@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { breakProgram, RANDOM_FAMILIES } from "../scripts/sdk/RandomCases.mjs";
-import { computeReferences, fingerprint, readCases, writeCase } from "../scripts/sdk/ReferenceCases.mjs";
+import { fingerprint } from "../scripts/sdk/Fingerprint.mjs";
+import { computeReferences, readCases, writeCase } from "../scripts/sdk/ReferenceCases.mjs";
+import { createSession } from "../scripts/sdk/FollowedPrograms.mjs";
 import { analyzeReference } from "../scripts/sdk/ReferenceResults.mjs";
 import { findDifference } from "../scripts/sdk/ResultComparison.mjs";
 import { createRandom } from "./support/RandomPrograms.js";
@@ -69,13 +71,52 @@ test("un programa sin resultado de ejecución lo dice", async () => {
     assert.deepEqual(JSON.parse(correct.run), { status: 0, output: "5\n", error: "" });
     assert.ok(!("tests" in correct) && !("tests" in failed));
     // Los puntos van en el orden del texto, y la cobertura los nombra por su posición.
-    assert.deepEqual(JSON.parse(tested.tests), {
+    assert.deepEqual(JSON.parse(tested.tests.replace(/(?<="steps":"\d+ )\w{16}/u, "f")), {
         points: [["function", "Uno", ["b.clrs", 1, 1, 2, 14]], ["statement", null, ["b.clrs", 2, 5, 2, 14]]],
         results: [{
             name: "ProbarUno", title: "Uno", caseIndex: null, caseName: null, status: "failed",
-            message: "Se esperaba  3\nSe obtuvo    1", location: [null, 5, 5, 5, 26], output: "hola", coverage: [0, 1, 0, 1, 1, 0]
+            message: "Se esperaba  3\nSe obtuvo    1", location: [null, 5, 5, 5, 26], output: "hola", coverage: [0, 1, 0, 1, 1, 0], steps: "7 f"
         }]
     });
+});
+
+test("los pasos y las paradas de un programa se escriben como los compara el SDK", async () => {
+    const source = "F(n)\n    retornar n + 1\nx = F(1)\nescribir x\n";
+    const debug = {
+        stopOnEntry: true, orders: ["stepIn", "stepOver"],
+        breakpoints: [{ id: 1, line: 4, condition: "x == 2", logMessage: "x: {x}" }, { id: 2, line: 4, condition: "F(1)" }]
+    };
+    const [{ steps, stops }] = await computeReferences([{ files: { "/p/a.clrs": source }, debug }]);
+    const declaration = [null, 1, 1, 2, 18];
+
+    assert.deepEqual(JSON.parse(steps), [
+        [null, 3, 1, 3, 8], ["enter", "F", 1, null, declaration], [null, 2, 5, 2, 18], ["return", "F", 1, null, declaration], [null, 4, 1, 4, 10],
+        ["end", "correct"]
+    ]);
+
+    const { problems, events } = JSON.parse(stops);
+    const parameter = ["n", "número", "1", false, null, []];
+
+    assert.equal(problems[0], null);
+    assert.match(problems[1], /«F», porque es una función de tu programa/u);
+    assert.deepEqual(events, [
+        ["stopped", "entry", [null, 3, 1, 3, 8], [], null, [[null, 3, 1, 3, 8], [], [], null]],
+        ["stopped", "step", [null, 2, 5, 2, 18], [], null, [[null, 3, 1, 3, 8], [], [[1, "F", [null, 2, 5, 2, 18], [parameter], []]], null]],
+        ["output", 1, "console", "x: 2\n", [null, 4, 1, 4, 10]],
+        ["stopped", "step", [null, 4, 1, 4, 10], [], null, [[null, 4, 1, 4, 10], [["x", "número", "2", false, null, []]], [], null]],
+        ["end", "correct"]
+    ]);
+});
+
+test("una sesión al azar se repite y sólo usa líneas del programa", () => {
+    const files = { "/p/a.clrs": "incluir \"./b.clrs\"\n\nx = 1\n", "/p/b.clrs": "y1 = 2\n" };
+
+    for (let seed = 1; seed <= 100; seed += 1) {
+        const session = createSession(files, createRandom(seed));
+
+        assert.deepEqual(session, createSession(files, createRandom(seed)));
+        assert.ok(session.breakpoints.every(({ line, file }) => file == null ? line === 3 : file === "/p/b.clrs" && line === 1));
+    }
 });
 
 test("la primera diferencia dice dónde está", () => {

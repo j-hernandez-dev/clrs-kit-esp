@@ -98,6 +98,7 @@ Va por pasos y se detiene en el primero que falla.
 | `codegen/expressions.rs`, `codegen/statements.rs` | Las instrucciones de cada expresión y de cada instrucción de CLRS |
 | `codegen/places.rs`, `codegen/calls.rs` | Los sitios de los arreglos y de la memoria, y las llamadas |
 | `codegen/endings.rs` | Lo que termina solo, con cada instrucción o con cada bloque de código |
+| `codegen/following.rs` | Lo que hace falta para seguir el programa paso a paso |
 | `codegen/testing.rs` | `AfirmarError`, y lo que necesita un archivo para ejecutar sus pruebas y medir la cobertura |
 
 - **Propiedad.** `owners.rs` reúne todo lo que llega a cada sitio, sin seguir el orden en que ocurre. Lo que nunca puede ser
@@ -105,8 +106,12 @@ Va por pasos y se detiene en el primero que falla.
 - **Para qué se calcula un valor.** Un bloque con propiedad no se copia sin más. Por eso cada expresión que puede dar uno se
   genera sabiendo si se guarda en una variable, en un campo, en un parámetro… Es el tipo `Purpose`.
 
-- **Pruebas.** `compile_tests` prepara un archivo para ejecutar sus pruebas: no llama a `Principal`, y al terminar da las
-  funciones `Probar…` y `Casos…`. Un programa normal no lleva nada de esto.
+- **Para qué se compila.** `CompileOptions` dice si es para ejecutar sus pruebas, para medir la cobertura o para seguirlo. Un
+  programa normal no lleva nada de eso, y por eso no va más lento. Con pruebas no se llama a `Principal`: al terminar da las
+  funciones `Probar…` y `Casos…`.
+
+[`watch.rs`](../../sdk/clrsc/src/watch.rs) lee lo que se escribe en un punto de interrupción: su condición, en cuáles de las veces
+cuenta y su mensaje. Rechaza lo que podría cambiar el programa, como llamar a una de sus funciones.
 
 Lo que todavía no sabe ejecutar, las ventanas, da `CompileFailure::NotYet`. Desaparece en el bloque 11.
 
@@ -145,7 +150,8 @@ Cómo se comporta está en el [diseño de la biblioteca](../memory/library-3.0.m
 | `lifetime.rs`, `zones.rs` | Reservar, cambiar de tamaño y liberar; copiar, rellenar, comparar y buscar |
 | `ownership.rs`, `variables.rs`, `loans.rs` | La propiedad, lo que termina con cada variable y los préstamos |
 | `errors.rs`, `names.rs`, `report.rs` | Los mensajes y el aviso de lo que quedó sin liberar |
-| `recovery.rs`, `inspection.rs` | Lo que queda a medias cuando `AfirmarError` atrapa un error, y cómo se describe un puntero |
+| `recovery.rs` | Lo que queda a medias cuando `AfirmarError` atrapa un error |
+| `inspection.rs`, `view.rs` | Cómo se describe un puntero, y toda la memoria de un programa detenido |
 
 - **Un puntero dice de qué bloque es, no en qué dirección está.** Por eso se reconoce el que caducó aunque otro bloque ocupe ya
   el mismo sitio. La ficha de un bloque que terminó se conserva mientras algo lleve a él.
@@ -176,6 +182,22 @@ Cómo se escriben está en el [diseño de la biblioteca](../testing/library-3.0.
   haya un error. Está en [`guards.rs`](../../sdk/clrs-vm/src/machine/guards.rs).
 
 Los acentos que se ignoran al explicar una diferencia están en `accents.bin`, que crea también `update-unicode.mjs`.
+
+### Seguir un programa
+
+El diagrama necesita los pasos de un programa, y el depurador, detenerlo. En los dos casos se compila con `steps` y se da a
+CLRS VM un `Following`, que recibe lo que va pasando. Está en [`following/`](../../sdk/clrs-vm/src/following/) y en dos archivos
+de la máquina, [`machine/following.rs`](../../sdk/clrs-vm/src/machine/following.rs) y
+[`machine/evaluation.rs`](../../sdk/clrs-vm/src/machine/evaluation.rs), que calcula las condiciones.
+
+- **Pasos.** Cada instrucción, y cada función que empieza o termina. Se anotan los primeros 100,000, y 10,000 de cada prueba;
+  después el programa sigue sin ellos.
+- **Paradas.** Quien depura usa un `DebugControl` desde otro hilo: pausar, seguir, avanzar, terminar o cambiar los puntos de
+  interrupción. El programa lo mira en cada paso, y detenido espera sin gastar nada.
+- **Lo que se ve.** `ShownState` tiene las variables que ya tienen valor, las llamadas en marcha y la memoria. De un arreglo, hasta
+  100 elementos y cuatro niveles. El contenido de cada bloque va aparte y los punteros dicen cuál es el suyo: así una lista
+  enlazada se abre nodo a nodo.
+- **Pruebas.** `TestSettings` admite lo mismo: guardar los pasos de cada una, o depurarlas. Entonces no hay límite de tiempo.
 
 ## Convenciones
 

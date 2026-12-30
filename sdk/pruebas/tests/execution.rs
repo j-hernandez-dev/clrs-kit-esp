@@ -6,7 +6,7 @@ use std::io;
 
 use bytecode::{Constant, Instruction, LibraryId, Register};
 use clrs_vm::{Console, Environment};
-use clrsc::{CompileFailure, Sources, compile, with_deep_stack};
+use clrsc::{CompileFailure, CompileOptions, Sources, compile, with_deep_stack};
 
 struct NoFiles;
 
@@ -39,12 +39,13 @@ impl Console for Recorded {
 /// Lo que escribe un programa y, si se detiene, su error y su línea.
 fn run_with(source: &str, input: &[&str]) -> (String, Option<(String, u32)>) {
     with_deep_stack(|| {
-        let program = compile("/p/a.clrs", source, &NoFiles).unwrap_or_else(|failure| {
-            panic!(
-                "no compila: {failure:?}\n{}",
-                &source[..source.len().min(500)]
-            )
-        });
+        let program = compile("/p/a.clrs", source, &NoFiles, CompileOptions::default())
+            .unwrap_or_else(|failure| {
+                panic!(
+                    "no compila: {failure:?}\n{}",
+                    &source[..source.len().min(500)]
+                )
+            });
         // Guardarlo y leerlo no cambia nada.
         let program = bytecode::Program::from_bytes(&program.to_bytes()).unwrap();
         let mut console = Recorded {
@@ -243,7 +244,9 @@ fn what_does_not_fit_is_an_error_of_the_program() {
             "[0]".repeat(101)
         ),
     ] {
-        let Err(CompileFailure::Errors(errors)) = compile("/p/a.clrs", &source, &NoFiles) else {
+        let Err(CompileFailure::Errors(errors)) =
+            compile("/p/a.clrs", &source, &NoFiles, CompileOptions::default())
+        else {
             panic!("no cabe");
         };
 
@@ -428,7 +431,7 @@ fn a_list_is_sorted_as_in_a_spanish_dictionary() {
 fn a_program_uses_the_files_of_its_folder() {
     let folder = std::env::temp_dir().join(format!("clrs-carpeta-{}", std::process::id()));
     let source = "incluir \"clrs.lib.std\"\nEscribirArchivo(\"nota.txt\", \"año \" + 1)\n";
-    let program = compile("/p/a.clrs", source, &NoFiles).unwrap();
+    let program = compile("/p/a.clrs", source, &NoFiles, CompileOptions::default()).unwrap();
     let mut console = Recorded {
         input: RefCell::new(Vec::new()),
         output: String::new(),
@@ -442,6 +445,7 @@ fn a_program_uses_the_files_of_its_folder() {
             console: &mut console,
             folder: Some(folder.clone()),
             seed: None,
+            following: None,
         },
     );
     let written = std::fs::read_to_string(folder.join("nota.txt"));
@@ -455,7 +459,8 @@ fn a_program_uses_the_files_of_its_folder() {
 fn a_damaged_call_to_a_library_does_not_run() {
     let source = "incluir \"clrs.lib.std\"\nescribir Piso(2.5)\nf = Piso\nescribir f(2.5)\n";
     let run = |change: fn(&mut bytecode::Program)| {
-        let mut program = compile("/p/a.clrs", source, &NoFiles).unwrap();
+        let mut program =
+            compile("/p/a.clrs", source, &NoFiles, CompileOptions::default()).unwrap();
         let mut console = Recorded {
             input: RefCell::new(Vec::new()),
             output: String::new(),

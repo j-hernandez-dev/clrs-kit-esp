@@ -32,3 +32,7 @@ missing_docs = "warn"
 codegen-units = 1
 lto = true
 strip = true
+
+# Sin optimizar, los programas que ejecutan las pruebas tardan mucho más y algunos no terminan a tiempo.
+[profile.dev.package.clrs-vm]
+opt-level = 1

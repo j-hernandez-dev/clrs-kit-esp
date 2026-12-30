@@ -14,6 +14,7 @@ mod calls;
 mod captures;
 mod endings;
 mod expressions;
+mod following;
 mod owners;
 mod places;
 mod statements;
@@ -34,7 +35,6 @@ use crate::semantics::symbols::{Names, SymbolId};
 use builder::Builder;
 use captures::Captures;
 use owners::{Owners, uses_function, uses_memory};
-pub(crate) use testing::Mode;
 use testing::{Coverage, assert_error};
 
 /// Cuántos parámetros admite una función y cuántos índices seguidos, una posición.
@@ -42,6 +42,18 @@ const MAXIMUM_PARTS: usize = 100;
 
 /// Cuántos campos y métodos puede tener un programa entre todas sus estructuras.
 const MAXIMUM_MEMBERS: usize = 65_000;
+
+/// Para qué se compila un programa. Sin nada, para ejecutarlo.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Options {
+    /// Para ejecutar sus pruebas, que son sus funciones `Probar…`.
+    pub tests: bool,
+    /// Para saber además por dónde pasa cada una. Se mide el código de los archivos que incluye o, si no incluye ninguno, el
+    /// del mismo archivo que no es de las pruebas.
+    pub coverage: bool,
+    /// Para seguirlo paso a paso: anotar por dónde va, o detenerlo.
+    pub steps: bool,
+}
 
 /// Por qué no se pudo generar el bytecode.
 #[derive(Debug, Clone, PartialEq)]
@@ -55,12 +67,11 @@ pub enum Failure {
 type Generated<T> = Result<T, Box<Failure>>;
 
 /// El bytecode de un programa que ya se analizó y no tiene errores.
-pub(crate) fn generate(meaning: &Meaning<'_>, mode: Mode) -> Result<bytecode::Program, Failure> {
+pub(crate) fn generate(
+    meaning: &Meaning<'_>,
+    options: Options,
+) -> Result<bytecode::Program, Failure> {
     let names = &meaning.names;
-    let measures_coverage = mode
-        == Mode::Test {
-            measures_coverage: true,
-        };
     // Va después de todas las demás.
     let assert_error_id = uses_function(names, &meaning.usages, ASSERT_ERROR)
         .then(|| FunctionId(size(meaning.usages.functions.len() + 1)));
@@ -75,7 +86,7 @@ pub(crate) fn generate(meaning: &Meaning<'_>, mode: Mode) -> Result<bytecode::Pr
             files: names.program.runtime_names(),
             uses_memory: uses_memory(meaning),
             uses_testing: assert_error_id.is_some(),
-            is_test: mode != Mode::Run,
+            is_test: options.tests,
             ..bytecode::Program::default()
         },
         texts: HashMap::new(),
@@ -83,7 +94,8 @@ pub(crate) fn generate(meaning: &Meaning<'_>, mode: Mode) -> Result<bytecode::Pr
         notes: HashMap::new(),
         library: HashMap::new(),
         assert_error: assert_error_id,
-        coverage: measures_coverage.then(|| Coverage::new(names.program)),
+        coverage: (options.tests && options.coverage).then(|| Coverage::new(names.program)),
+        follows: options.steps,
         builders: Vec::new(),
     };
 
@@ -138,6 +150,8 @@ struct Generator<'a> {
     assert_error: Option<FunctionId>,
     /// Nada, si no se mide.
     coverage: Option<Coverage>,
+    /// Si se podrá seguir paso a paso.
+    follows: bool,
     /// La función que se genera, precedida por las que la contienen.
     builders: Vec<Builder>,
 }
@@ -195,6 +209,7 @@ impl<'a> Generator<'a> {
         let name = self.text("<programa>");
 
         self.builders.push(Builder::new(name, Names::PROGRAM));
+        self.outline(None, &[]);
 
         let statements: Vec<_> = self.names.program.statements().collect();
 
@@ -246,6 +261,7 @@ impl<'a> Generator<'a> {
         for (index, &symbol) in parameters.iter().enumerate() {
             self.declare_parameter(symbol, index);
         }
+        self.outline(Some(place), &parameters);
 
         let statements: Vec<_> = function.body.statements.iter().collect();
 
@@ -259,6 +275,7 @@ impl<'a> Generator<'a> {
         if !self.builder().ends_with_return() {
             let null = self.constant_operand(bytecode::Constant::Null);
 
+            self.leave();
             self.emit(bytecode::Instruction::Return { value: null });
         }
 

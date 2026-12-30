@@ -20,7 +20,8 @@ const MAXIMUM_WRITTEN: usize = 64;
 impl<'a> Generator<'a> {
     /// Genera el programa principal. Lo que tienen sus variables termina con él.
     pub(super) fn program_block(&mut self, statements: &[&'a Statement]) -> Generated<()> {
-        let owners = self.start_block(statements, &[])?;
+        // Su ámbito dura hasta el final.
+        let (owners, _) = self.start_block(statements, &[])?;
 
         self.statements(statements, &[])?;
         // Sus pruebas todavía usan sus variables.
@@ -41,7 +42,7 @@ impl<'a> Generator<'a> {
         closing: &[OwnersId],
     ) -> Generated<()> {
         let level = self.level();
-        let owners = self.start_block(statements, received)?;
+        let (owners, has_scope) = self.start_block(statements, received)?;
 
         if let Some(owners) = owners {
             self.statements(statements, &[&[owners], closing].concat())?;
@@ -49,17 +50,22 @@ impl<'a> Generator<'a> {
         } else {
             self.statements(statements, closing)?;
         }
+        if has_scope {
+            self.close_scope();
+        }
         self.release(level);
         Ok(())
     }
 
-    /// Prepara lo que declara un bloque: sus funciones se ven en todo él. Da las variables que pueden ser dueñas, si hay.
+    /// Prepara lo que declara un bloque: sus funciones se ven en todo él. Da las variables que pueden ser dueñas, si hay, y si
+    /// se abrió un ámbito para seguirlas.
     fn start_block(
         &mut self,
         statements: &[&'a Statement],
         received: &[SymbolId],
-    ) -> Generated<Option<OwnersId>> {
+    ) -> Generated<(Option<OwnersId>, bool)> {
         let declared = self.declare_variables(statements);
+        let has_scope = self.open_scope(&declared);
         let owners = self.open_owners(received, &declared);
 
         for statement in statements {
@@ -67,7 +73,7 @@ impl<'a> Generator<'a> {
                 self.declare_function(function, statement.location)?;
             }
         }
-        Ok(owners)
+        Ok((owners, has_scope))
     }
 
     fn statements(&mut self, statements: &[&'a Statement], closing: &[OwnersId]) -> Generated<()> {
@@ -171,6 +177,7 @@ impl<'a> Generator<'a> {
                 | StatementKind::For(_)
                 | StatementKind::Function(_)
         ) {
+            self.step(statement.location, true);
             self.count(PointKind::Statement, statement.location, None);
         }
         match &statement.kind {
@@ -192,6 +199,7 @@ impl<'a> Generator<'a> {
                 })?;
 
                 self.close_all();
+                self.leave();
                 self.emit(Instruction::Return { value });
             }
             StatementKind::Read(places) => {
@@ -224,7 +232,10 @@ impl<'a> Generator<'a> {
             }
             // Al probar un archivo, sólo se ejecuta si una prueba la llama.
             StatementKind::Function(_) if self.is_test() => {}
-            StatementKind::Function(function) => self.call_entry(function)?,
+            StatementKind::Function(function) => {
+                self.step(statement.location, false);
+                self.call_entry(function)?;
+            }
         }
         self.close(closing);
         Ok(())
@@ -364,6 +375,8 @@ impl<'a> Generator<'a> {
             let next = if is_end { end } else { self.label() };
 
             self.at(condition.location);
+            self.step(condition.location, true);
+
             let point = self.point(PointKind::Branch, condition.location, None);
 
             self.branch(condition, false, next, point)?;
@@ -397,6 +410,7 @@ impl<'a> Generator<'a> {
         self.inner_block(body, &[])?;
         self.place_label(check);
         self.at(condition.location);
+        self.step(condition.location, true);
 
         let point = self.point(PointKind::Loop, condition.location, None);
 
@@ -412,6 +426,8 @@ impl<'a> Generator<'a> {
             self.declare(symbol);
         }
 
+        let has_scope = is_own && self.open_scope(&[symbol]);
+
         // El uno de un paso que no se escribe, o uno escrito como número, ya se sabe que es válido.
         let step = match &cycle.step {
             None => Some(1.0),
@@ -422,6 +438,7 @@ impl<'a> Generator<'a> {
         };
 
         self.at(cycle.start.location);
+        self.step(cycle.start.location, false);
         self.count(PointKind::Statement, cycle.start.location, None);
 
         let count = self.owners.count_used(&cycle.start);
@@ -437,11 +454,15 @@ impl<'a> Generator<'a> {
             self.register_of(symbol),
             self.simple_operand(&cycle.limit),
         ) {
-            (Some(step), Some(variable), Some(limit)) if point.is_none() => {
-                self.short_loop(cycle, variable, step, limit)
+            (Some(step), Some(variable), Some(limit)) if point.is_none() && !self.follows => {
+                self.short_loop(cycle, variable, step, limit)?;
             }
-            _ => self.long_loop(cycle, symbol, step, is_own, point),
+            _ => self.long_loop(cycle, symbol, step, is_own, point)?,
         }
+        if has_scope {
+            self.close_scope();
+        }
+        Ok(())
     }
 
     /// El primer valor de la variable. Si es un puntero, el ciclo lo mueve, y no puede ser el dueño de un bloque.
@@ -540,6 +561,7 @@ impl<'a> Generator<'a> {
 
         self.place_label(check);
         self.at(cycle.limit.location);
+        self.step(cycle.limit.location, true);
 
         let level = self.level();
         let count = self.owners.count_used(&cycle.limit);
@@ -602,6 +624,7 @@ impl<'a> Generator<'a> {
         }
 
         self.at(place);
+        self.step(place, false);
 
         let count = cycle
             .step

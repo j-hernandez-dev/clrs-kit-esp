@@ -118,10 +118,33 @@ Un archivo compilado para ejecutar sus pruebas lleva además éstas:
 - **`contar` y `contar_condicion`** miden la cobertura: cuántas veces se pasa por una instrucción o una función, y cuántas se
   cumplió una condición y cuántas no.
 
+## Seguir un programa
+
+El que se compila para seguirlo paso a paso, en el depurador o en el diagrama, lleva además estas instrucciones:
+
+```text
+Doble  (1 parámetro)
+    0  entrar
+    1  olvidar_variables          ámbito 0
+    2  paso                       2:5                                         ; línea 2
+    3  multiplicar                r1, r0, 2
+    4  paso                       3:5                                         ; línea 3
+    5  salir
+    6  retornar                   r1
+```
+
+- **`paso`** va antes de cada instrucción de CLRS, y dice su línea y su columna. Con `sin parada` sólo se anota: es lo que un
+  `para` hace solo.
+- **`entrar` y `salir`** dicen qué función empieza y cuál termina.
+- **`olvidar_variables`** empieza un bloque de código: las suyas todavía no tienen valor, aunque otra usara antes esos registros.
+
+La función lleva aparte los nombres de sus variables, en qué registro está cada una y entre qué instrucciones se ven. Para verlo,
+añade `--pasos` a la orden `bytecode`.
+
 ## El archivo `.clrsb`
 
 Empieza por `CLRSB` y la versión del formato. Le siguen los textos, los nombres de los archivos, los de las funciones de
-biblioteca que usa, las estructuras, las notas, las pruebas y las funciones. Al leerlo se comprueba que exista todo lo que nombra: un archivo
+biblioteca que usa, las estructuras, las notas, las pruebas, los pasos y las funciones. Al leerlo se comprueba que exista todo lo que nombra: un archivo
 dañado da un error, no un comportamiento extraño.
 
 La versión cambia cada vez que cambia una instrucción. CLRS VM sólo ejecuta la suya y, si no coincide, pide volver a
@@ -138,6 +161,7 @@ compilar el programa.
 | `convert.rs`, `power.rs` | Qué hace una operación con cada clase de valor |
 | `show.rs` | Cómo se escribe un valor |
 | `library.rs` | Las funciones de las bibliotecas. [Cómo se ejecutan](desarrollo.md#cómo-ejecuta-clrs-vm-las-bibliotecas) |
+| `following.rs`, `machine/following.rs`, `machine/evaluation.rs` | [Seguir un programa](desarrollo.md#seguir-un-programa): sus pasos, sus paradas y las condiciones |
 | `testing.rs`, `machine/guards.rs` | [Las pruebas](desarrollo.md#las-pruebas) de `clrs.lib.tst`, y cómo se atrapa un error |
 | `memory.rs` | [La memoria](desarrollo.md#la-memoria) de `clrs.lib.mem` |
 | `math.rs`, `collation.rs` | Los cálculos matemáticos y el orden alfabético |
@@ -157,6 +181,7 @@ compilar el programa.
 | --- | --- | --- |
 | Llamadas a medias | 100,000 | Unas 5,000, según la pila de Node.js |
 | `AfirmarError` dentro de otro | 10,000 | Unos 1,600 |
+| Pasos que se anotan | 100,000, y 10,000 de cada prueba | Los mismos |
 | Memoria | 4 GB | La que admitiera Node.js, que se cerraba sin explicarlo |
 | Memoria de `clrs.lib.mem` | 1 GB | El mismo |
 | Longitud de una cadena | 536,870,888 | La misma |

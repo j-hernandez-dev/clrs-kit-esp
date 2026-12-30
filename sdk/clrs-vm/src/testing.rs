@@ -22,7 +22,7 @@ use crate::value::TextRef;
 pub(crate) use functions::FUNCTIONS;
 pub use session::{
     PointCount, SelectedTest, TestCase, TestEvent, TestResult, TestRun, TestSettings, TestStatus,
-    run_tests,
+    TestSteps, run_tests,
 };
 pub(crate) use values::Values;
 
@@ -43,6 +43,8 @@ pub(crate) struct Testing {
     input: Option<Input>,
     /// Qué clase de error es el que se acaba de dar.
     pub kind: ErrorKind,
+    /// Si quien depura la prueba ve lo que escribe en cuanto lo hace.
+    pub echoes: bool,
 }
 
 struct Input {
@@ -64,6 +66,7 @@ impl Testing {
                 count: 0,
             }),
             kind: ErrorKind::Error,
+            echoes: false,
         }
     }
 

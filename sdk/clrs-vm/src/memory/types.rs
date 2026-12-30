@@ -160,6 +160,17 @@ impl Types {
         &self.members[usize::from(name.0)]
     }
 
+    /// El número de un nombre. Si el programa no lo usa, uno nuevo que no tiene ninguna estructura.
+    pub fn member_named(&mut self, name: &str) -> MemberId {
+        let known = self.members.iter().position(|member| member == name);
+        let index = known.unwrap_or_else(|| {
+            self.members.push(name.to_owned());
+            self.members.len() - 1
+        });
+
+        MemberId(u16::try_from(index).unwrap_or(u16::MAX))
+    }
+
     pub fn list_fields(&self, kind: &ElementType) -> String {
         list_names(kind.parts.iter().map(|part| self.member(part.name)))
     }

@@ -63,6 +63,9 @@ names! {
     IS_ALIVE = "EstaVigente",
 }
 
+/// Las que sólo miran la memoria.
+pub(crate) const PURE: [&str; 7] = [SIZE, COMPARE, FIND, IN_USE, PEAK, COUNT_OWNERS, IS_ALIVE];
+
 pub(crate) const FUNCTIONS: &[Function] = &[
     function(
         RESERVE,

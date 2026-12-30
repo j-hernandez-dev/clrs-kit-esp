@@ -200,6 +200,17 @@ impl Machine<'_> {
         name: TextId,
     ) -> Result<Packed, String> {
         let name = self.name(name);
+
+        self.read_cell_of(array, indexes, name)
+    }
+
+    /// Lo mismo, con el nombre ya escrito.
+    pub(super) fn read_cell_of(
+        &mut self,
+        array: Packed,
+        indexes: &[Packed],
+        name: &str,
+    ) -> Result<Packed, String> {
         let mut value = array;
 
         for (depth, &index) in indexes.iter().enumerate() {

@@ -7,6 +7,7 @@
 //! - `value` y `heap` son los valores y dónde se guardan los que ocupan más que un número.
 //! - `library` son las funciones de las bibliotecas. Las de `clrs.lib.std` tienen sus cálculos en `math` y su orden
 //!   alfabético en `collation`.
+//! - `following` sirve para seguir un programa: anota sus pasos y, con un [`DebugControl`], lo detiene.
 //! - `testing` es la de `clrs.lib.tst`. [`run_tests`] ejecuta las pruebas de un programa y da el resultado de cada una.
 //! - `memory` es la de `clrs.lib.mem`: los bloques, sus punteros y quién es su dueño.
 //! - `convert`, `power` y `show` dicen qué hacen las operaciones y cómo se escribe cada valor.
@@ -16,6 +17,7 @@ mod collation;
 mod console;
 mod convert;
 mod error;
+mod following;
 mod heap;
 mod library;
 mod machine;
@@ -30,8 +32,12 @@ mod value;
 
 pub use console::Console;
 pub use error::{ErrorKind, Limit, RuntimeError};
+pub use following::{
+    Breakpoint, DebugControl, DebugOrder, Flow, Following, PROGRAM_STEPS, ShownContent, ShownFrame,
+    ShownMemory, ShownState, ShownVariable, Stop, StopReason, TEST_STEPS, TraceEvent, TraceStep,
+};
 pub use machine::{Environment, run};
 pub use testing::{
     PointCount, SelectedTest, TestCase, TestEvent, TestResult, TestRun, TestSettings, TestStatus,
-    run_tests,
+    TestSteps, run_tests,
 };

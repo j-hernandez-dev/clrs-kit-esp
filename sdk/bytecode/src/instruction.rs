@@ -60,6 +60,14 @@ pub struct OwnersId(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PointId(pub u32);
 
+/// Un paso del programa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StepId(pub u32);
+
+/// Un ámbito de una función: las variables que declara un bloque de código.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScopeId(pub u32);
+
 /// Una instrucción de la misma función, contando desde cero.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Label(pub u32);
@@ -395,6 +403,16 @@ instructions! {
     /// Cuenta si una condición se cumplió.
     CountCondition = "contar_condicion" { condition: Operand, point: PointId }
 
+    // ---- Seguimiento
+    /// El programa llega a una instrucción de las que escribió la persona. Quien lo sigue lo anota, y puede detenerlo.
+    Step = "paso" { step: StepId }
+    /// Empieza una función.
+    Enter = "entrar" { }
+    /// Termina, justo antes de `Return`.
+    Leave = "salir" { }
+    /// Empieza un bloque de código: sus variables todavía no tienen valor, aunque sus registros se usaran antes.
+    ClearVariables = "olvidar_variables" { scope: ScopeId }
+
     // ---- Consola
     /// Escribe una línea con lo que hay en unos registros seguidos.
     Write = "escribir" { first: Register, count: Count }
@@ -561,6 +579,8 @@ numbered! {
     NoteId(u32): |id, _, program| id < program.notes.len(), |id, program| program.notes[id].show(program);
     OwnersId(u32): |id, function, _| id < function.owners.len(), |id, _| format!("dueños {id}");
     PointId(u32): |id, _, program| id < program.points.len(), |id, program| program.points[id].show(program);
+    StepId(u32): |id, _, program| id < program.steps.len(), |id, program| program.steps[id].show();
+    ScopeId(u32): |id, function, _| id < function.scopes().len(), |id, _| format!("ámbito {id}");
 }
 
 const _: () = assert!(

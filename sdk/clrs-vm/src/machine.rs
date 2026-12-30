@@ -1,5 +1,7 @@
 //! El ciclo que ejecuta las instrucciones.
 
+mod evaluation;
+mod following;
 mod guards;
 mod memory;
 mod operations;
@@ -20,8 +22,9 @@ use crate::array::Array;
 use crate::console::Console;
 use crate::convert::{add, compare, is_equal, is_true, to_number};
 use crate::error::{ErrorKind, Limit, RuntimeError};
+use crate::following::{Follower, Following, TraceEvent};
 use crate::heap::Heap;
-use crate::library::{Context, Native, Outside, find_used, native_at, needs_line};
+use crate::library::{Context, Native, Outside, find_used, is_memory, native_at};
 use crate::memory::Name;
 use crate::power::power;
 use crate::show::{function_name, push_text, value_text};
@@ -77,6 +80,8 @@ pub struct Environment<'a> {
     pub folder: Option<PathBuf>,
     /// Con una semilla, los números al azar son siempre los mismos.
     pub seed: Option<u32>,
+    /// Quien lo sigue paso a paso. Hace falta que el programa se compilara para eso.
+    pub following: Option<Following<'a>>,
 }
 
 impl<'a> Environment<'a> {
@@ -86,6 +91,7 @@ impl<'a> Environment<'a> {
             console,
             folder: None,
             seed: None,
+            following: None,
         }
     }
 }
@@ -114,9 +120,10 @@ pub fn run(
     environment: Environment<'_>,
 ) -> Result<Option<String>, RuntimeError> {
     let program = Linked::new(program)?;
-    // La consola puede durar más que este programa.
+    // La consola y quien lo sigue pueden durar más que este programa.
     let environment = Environment {
         console: environment.console,
+        following: environment.following.map(Following::shortened),
         ..environment
     };
     let mut machine = Machine::new(&program, environment, Stop::default());
@@ -220,6 +227,8 @@ pub(crate) struct Machine<'a> {
     /// Cuántas veces se pasó por cada punto. De una condición, cuántas se cumplió y cuántas no.
     counts: Vec<[u64; 2]>,
     stop: Stop<'a>,
+    /// Quien sigue el programa.
+    pub follower: Option<Follower<'a>>,
 }
 
 /// Dónde están los argumentos de una llamada, al explicar que faltan o sobran.
@@ -299,6 +308,9 @@ impl<'a> Machine<'a> {
             testing: Testing::new(program.is_test, &program.library),
             counts: vec![[0; 2]; program.points.len()],
             stop,
+            follower: environment
+                .following
+                .map(|following| Follower::new(following, program.is_test)),
         }
     }
 
@@ -373,6 +385,12 @@ impl<'a> Machine<'a> {
             }
         };
 
+        // De un programa que se detuvo no se sabe más. Si falló, sus funciones terminaron.
+        if let Err(error) = &result
+            && !matches!(error.kind, ErrorKind::Exhausted(_) | ErrorKind::Cancelled)
+        {
+            self.follow_unwinding(None);
+        }
         self.functions = functions;
         self.stack = stack;
         self.frames.clear();
@@ -675,7 +693,7 @@ impl<'a> Machine<'a> {
                     make_room!();
 
                     let line =
-                        $line.or_else(|| needs_line(index).then(|| current_line!()).flatten());
+                        $line.or_else(|| is_memory(index).then(|| current_line!()).flatten());
                     let arguments = row(registers, $first, $count);
                     let value = attempt!(self.call_library(function, arguments, line));
 
@@ -1302,7 +1320,7 @@ impl<'a> Machine<'a> {
                 Instruction::OpenOwners { owners } => {
                     let function = functions[current].source;
 
-                    Self::open_owners(
+                    Self::clear_variables(
                         stack,
                         base,
                         function.far_slots as usize,
@@ -1407,7 +1425,7 @@ impl<'a> Machine<'a> {
                         Callee::Library(index) => {
                             registers = window(stack, base);
 
-                            let line = needs_line(index)
+                            let line = is_memory(index)
                                 .then(|| self.place_of(functions, here!()))
                                 .flatten()
                                 .map(|place| Line {
@@ -1440,6 +1458,26 @@ impl<'a> Machine<'a> {
                     let is_met = is_true(&self.heap, get!(condition).value());
 
                     self.counts[point.0 as usize][usize::from(!is_met)] += 1;
+                }
+
+                Instruction::Step { step } => {
+                    let result = self.follow(functions, stack, here!(), step);
+
+                    attempt!(result);
+                    registers = window(stack, base);
+                }
+                Instruction::Enter {} => self.follow_enter(current),
+                Instruction::Leave {} => self.follow_leave(),
+                Instruction::ClearVariables { scope } => {
+                    let function = functions[current].source;
+
+                    Self::clear_variables(
+                        stack,
+                        base,
+                        function.far_slots as usize,
+                        &function.scopes()[scope.0 as usize].variables,
+                    );
+                    registers = window(stack, base);
                 }
 
                 // Lo demás es de la memoria.
@@ -1642,7 +1680,19 @@ impl<'a> Machine<'a> {
                 line.push_str(&self.show(value.value()));
             }
         }
-        self.testing.record(&line.finish(), &mut self.heap)
+
+        let line = line.finish();
+
+        self.testing.record(&line, &mut self.heap)?;
+        if self.testing.echoes
+            && let Some(follower) = &mut self.follower
+        {
+            let mut text = String::new();
+
+            line.push_to(&mut text);
+            follower.tell(TraceEvent::Output(text));
+        }
+        Ok(())
     }
 
     /// Lo que se escribió, con su clase: un número, un valor lógico o una cadena.

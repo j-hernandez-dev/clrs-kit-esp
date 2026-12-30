@@ -3,6 +3,7 @@
 //! Cada caso empieza de cero: se ejecuta el código de fuera de las funciones, se piden los datos a la función `Casos…` y se
 //! llama a la prueba con su fila. Si uno no termina a tiempo, o se queda sin memoria, sólo se pierde ése.
 
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -16,6 +17,7 @@ use catalogo::values::Kind;
 use super::watch::{Closing, Watch};
 use crate::console::Console;
 use crate::error::{ErrorKind, Limit, RuntimeError};
+use crate::following::{DebugControl, Following, TEST_STEPS, TraceEvent, TraceStep};
 use crate::library::texts::trimmed;
 use crate::machine::{Environment, Linked, Machine, Stop};
 use crate::show::value_text;
@@ -23,6 +25,11 @@ use crate::value::{ArrayRef, Value};
 
 /// Cuánto se conserva de lo que escribe una prueba, en unidades de UTF-16.
 const KEPT_OUTPUT: usize = 65_536;
+
+/// Cuántos pasos se guardan de un archivo completo. La mitad se reserva para las pruebas que no pasan, que son las que se
+/// quieren revisar.
+const KEPT_STEPS: usize = 500_000;
+const RESERVED_STEPS: usize = KEPT_STEPS / 2;
 
 /// La semilla de los números al azar: una prueba da siempre lo mismo.
 const SEED: u32 = 0;
@@ -39,6 +46,10 @@ pub struct TestSettings<'a> {
     pub file_limit: Duration,
     /// Quien lo cambie a verdadero, desde otro hilo, detiene las pruebas.
     pub cancelled: Option<&'a AtomicBool>,
+    /// Si se guardan los pasos de cada una. Hace falta que el programa se compilara para eso.
+    pub records_steps: bool,
+    /// Con qué se detienen, si se depuran. Entonces no hay límite de tiempo: una pausa dura lo que quiera quien depura.
+    pub control: Option<&'a DebugControl>,
 }
 
 impl Default for TestSettings<'_> {
@@ -49,6 +60,8 @@ impl Default for TestSettings<'_> {
             step_limit: Duration::from_secs(5),
             file_limit: Duration::from_mins(5),
             cancelled: None,
+            records_steps: false,
+            control: None,
         }
     }
 }
@@ -97,6 +110,15 @@ pub struct PointCount {
     pub unmet: u64,
 }
 
+/// Los pasos de un caso.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct TestSteps {
+    /// Cada uno, en orden.
+    pub steps: Vec<TraceStep>,
+    /// Si dio más de los que se guardan.
+    pub is_truncated: bool,
+}
+
 /// Lo que se sabe de un caso cuando termina.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TestResult {
@@ -118,6 +140,8 @@ pub struct TestResult {
     pub duration: Duration,
     /// Los puntos por los que pasó. Nada, si no llegó a terminar.
     pub coverage: Option<Vec<PointCount>>,
+    /// Sus pasos, si se pidieron. Nada tampoco si las anteriores ya dieron demasiados.
+    pub steps: Option<TestSteps>,
 }
 
 /// Lo que va pasando.
@@ -132,6 +156,8 @@ pub enum TestEvent<'a> {
     },
     /// Terminó uno.
     Finished(TestResult),
+    /// El caso se detuvo, siguió o escribió algo. Sólo al depurar.
+    Debug(TraceEvent),
 }
 
 /// Cómo terminaron todas.
@@ -163,7 +189,9 @@ pub fn run_tests(
             settings,
             watch: &watch,
             started: Instant::now(),
-            listen,
+            listen: RefCell::new(listen),
+            available_steps: Cell::new(KEPT_STEPS),
+            is_terminated: Cell::new(false),
         }
         .run();
 
@@ -190,7 +218,11 @@ struct Session<'a, 'p> {
     settings: &'a TestSettings<'a>,
     watch: &'a Watch,
     started: Instant,
-    listen: &'a mut dyn FnMut(TestEvent<'_>),
+    listen: RefCell<&'a mut dyn FnMut(TestEvent<'_>)>,
+    /// Cuántos pasos se pueden guardar todavía.
+    available_steps: Cell<usize>,
+    /// Si quien depura pidió terminar.
+    is_terminated: Cell<bool>,
 }
 
 /// Una prueba que falta.
@@ -214,6 +246,7 @@ struct Outcome {
     coverage: Option<Vec<PointCount>>,
     /// Si hubo que detenerlo.
     is_interrupted: bool,
+    steps: Option<TestSteps>,
 }
 
 /// Qué hacer después de un caso.
@@ -237,6 +270,7 @@ impl Outcome {
             duration: Duration::ZERO,
             coverage: None,
             is_interrupted: false,
+            steps: None,
         }
     }
 
@@ -246,7 +280,7 @@ impl Outcome {
 }
 
 impl<'p> Session<'_, 'p> {
-    fn run(mut self) -> TestRun {
+    fn run(self) -> TestRun {
         let mut pending = self.select();
         let mut is_cancelled = false;
 
@@ -260,7 +294,9 @@ impl<'p> Session<'_, 'p> {
                     is_cancelled = true;
                     break 'tests;
                 }
-                if self.started.elapsed() > self.settings.file_limit {
+                if self.settings.control.is_none()
+                    && self.started.elapsed() > self.settings.file_limit
+                {
                     let message = format!(
                         "No se ejecutó: las pruebas de este archivo superaron {} minutos.",
                         number_text(self.settings.file_limit.as_secs_f64() / 60.0)
@@ -328,21 +364,81 @@ impl<'p> Session<'_, 'p> {
     }
 
     fn is_cancelled(&self) -> bool {
-        self.settings
-            .cancelled
-            .is_some_and(|cancelled| cancelled.load(Ordering::Relaxed))
+        self.is_terminated.get()
+            || self
+                .settings
+                .cancelled
+                .is_some_and(|cancelled| cancelled.load(Ordering::Relaxed))
     }
 
     // ---- Un caso
 
-    fn run_case(&mut self, pending: &Pending<'p>, position: usize) -> Next {
+    fn run_case(&self, pending: &Pending<'p>, position: usize) -> Next {
+        let log = RefCell::new(TestSteps::default());
+        let next = self.follow_case(pending, position, &log);
+
+        match next {
+            Next::Nothing(outcome) => {
+                let steps = self.take_steps(&log, outcome.status);
+
+                Next::Nothing(Outcome { steps, ..outcome })
+            }
+            next => next,
+        }
+    }
+
+    /// Los pasos de lo que acaba de terminar. Nada, si no se piden o ya son demasiados.
+    fn take_steps(&self, log: &RefCell<TestSteps>, status: TestStatus) -> Option<TestSteps> {
+        let steps = log.take();
+        let is_correct = matches!(status, TestStatus::Passed | TestStatus::Skipped);
+        let count = steps.steps.len();
+        let reserved = if is_correct { RESERVED_STEPS } else { 0 };
+
+        let available = self.available_steps.get();
+
+        if !self.settings.records_steps || count + reserved > available {
+            return None;
+        }
+        self.available_steps.set(available - count);
+        Some(steps)
+    }
+
+    /// Lo que pasa mientras se ejecuta un caso.
+    fn hear(&self, event: TraceEvent, log: &RefCell<TestSteps>) {
+        match event {
+            TraceEvent::Step(step) => log.borrow_mut().steps.push(step),
+            TraceEvent::Truncated => log.borrow_mut().is_truncated = true,
+            event => (self.listen.borrow_mut())(TestEvent::Debug(event)),
+        }
+    }
+
+    /// Empieza el plazo de un paso.
+    fn start_watch(&self) {
+        if self.settings.control.is_none() {
+            self.watch.start(self.settings.step_limit);
+        }
+    }
+
+    fn follow_case(
+        &self,
+        pending: &Pending<'p>,
+        position: usize,
+        log: &RefCell<TestSteps>,
+    ) -> Next {
         let mut console = NoConsole;
+        let mut listen = |event| self.hear(event, log);
+        let is_followed = self.settings.records_steps || self.settings.control.is_some();
         let mut machine = Machine::new(
             &self.program,
             Environment {
                 console: &mut console,
                 folder: self.settings.folder.clone(),
                 seed: Some(SEED),
+                following: is_followed.then_some(Following {
+                    listen: &mut listen,
+                    limit: TEST_STEPS,
+                    control: self.settings.control,
+                }),
             },
             Stop {
                 expired: Some(self.watch.expired()),
@@ -350,7 +446,7 @@ impl<'p> Session<'_, 'p> {
             },
         );
 
-        self.watch.start(self.settings.step_limit);
+        self.start_watch();
 
         let functions = match machine.run_main() {
             Ok(value) => value,
@@ -380,7 +476,9 @@ impl<'p> Session<'_, 'p> {
             let rows = match self.read_rows(&mut machine, pending, cases, source) {
                 Ok(rows) => rows,
                 Err(outcome) => {
-                    self.publish(pending.index, None, outcome);
+                    let steps = self.take_steps(log, outcome.status);
+
+                    self.publish(pending.index, None, Outcome { steps, ..*outcome });
                     return Next::Test;
                 }
             };
@@ -405,11 +503,16 @@ impl<'p> Session<'_, 'p> {
             }
         }
 
-        (self.listen)(TestEvent::Started {
+        (self.listen.borrow_mut())(TestEvent::Started {
             name: pending.name,
             case: case.as_ref(),
         });
         machine.testing.start();
+        if let Some(follower) = &mut machine.follower {
+            *log.borrow_mut() = TestSteps::default();
+            follower.restart();
+        }
+        machine.testing.echoes = self.settings.control.is_some();
 
         let started = Instant::now();
         let outcome =
@@ -425,6 +528,7 @@ impl<'p> Session<'_, 'p> {
             outcome.output = machine.testing.output_text(KEPT_OUTPUT, &mut machine.heap);
             outcome.coverage = Some(machine.coverage());
         }
+        outcome.steps = self.take_steps(log, outcome.status);
         self.publish(pending.index, case, outcome);
         Next::Case(total)
     }
@@ -437,7 +541,7 @@ impl<'p> Session<'_, 'p> {
         target: Value,
         arguments: &[Value],
     ) -> Outcome {
-        self.watch.start(self.settings.step_limit);
+        self.start_watch();
 
         let result = machine.call(pending.test.name, target, arguments);
 
@@ -467,42 +571,45 @@ impl<'p> Session<'_, 'p> {
         pending: &Pending<'_>,
         function: TextId,
         source: Value,
-    ) -> Result<ArrayRef, Outcome> {
+    ) -> Result<ArrayRef, Box<Outcome>> {
         let cases = self.program.text(function);
 
         if source == Value::Null {
-            return Err(Outcome::errored(format!(
+            return Err(Box::new(Outcome::errored(format!(
                 "«{}» tiene parámetros, y falta la función «{cases}» que retorna sus casos.",
                 pending.name
-            )));
+            ))));
         }
 
-        self.watch.start(self.settings.step_limit);
+        self.start_watch();
 
         let rows = machine.call(function, source, &[]).map_err(|error| {
             if let Some((status, reason)) = self.explain_interruption(&error) {
-                return Outcome::problem(status, format!("«{cases}», que da los casos, {reason}"));
+                return Box::new(Outcome::problem(
+                    status,
+                    format!("«{cases}», que da los casos, {reason}"),
+                ));
             }
-            Outcome {
+            Box::new(Outcome {
                 place: error.place,
                 ..Outcome::errored(introduce(
                     &format!("«{cases}» no pudo dar los casos."),
                     &error.message,
                 ))
-            }
+            })
         })?;
         let Value::Array(rows) = rows else {
-            return Err(Outcome::errored(format!(
+            return Err(Box::new(Outcome::errored(format!(
                 "«{cases}» debe retornar un arreglo con una fila por cada caso, y retornó {}.",
                 rows.kind().describe()
-            )));
+            ))));
         };
 
         if machine.heap.array(rows).len() == 0 {
-            return Err(Outcome::errored(format!(
+            return Err(Box::new(Outcome::errored(format!(
                 "«{cases}» no retornó ningún caso para «{}».",
                 pending.name
-            )));
+            ))));
         }
         Ok(rows)
     }
@@ -591,25 +698,30 @@ impl<'p> Session<'_, 'p> {
                 TestStatus::Errored,
                 "agotó la memoria. Revisa si hay un arreglo que crece sin parar.".to_owned(),
             )),
+            ErrorKind::Cancelled => {
+                self.is_terminated.set(true);
+                Some((TestStatus::Errored, "se canceló.".to_owned()))
+            }
             _ => None,
         }
     }
 
     /// Ninguna de las que faltan se puede ejecutar, y por lo mismo.
-    fn fail_all(&mut self, pending: &mut Vec<Pending<'p>>, outcome: &Outcome) {
+    fn fail_all(&self, pending: &mut Vec<Pending<'p>>, outcome: &Outcome) {
         while let Some(test) = pending.pop() {
             self.publish(
                 test.index,
                 None,
                 Outcome {
                     place: outcome.place,
+                    steps: outcome.steps.clone(),
                     ..Outcome::problem(outcome.status, outcome.message.clone().unwrap_or_default())
                 },
             );
         }
     }
 
-    fn publish(&mut self, index: usize, case: Option<TestCase>, outcome: Outcome) {
+    fn publish(&self, index: usize, case: Option<TestCase>, outcome: Outcome) {
         if self.is_cancelled() {
             return;
         }
@@ -617,7 +729,7 @@ impl<'p> Session<'_, 'p> {
         let test = &self.program.program().tests[index];
         let name = self.program.text(test.name);
 
-        (self.listen)(TestEvent::Finished(TestResult {
+        (self.listen.borrow_mut())(TestEvent::Finished(TestResult {
             name: name.to_owned(),
             title: title_of(name),
             case,
@@ -628,6 +740,7 @@ impl<'p> Session<'_, 'p> {
             output: outcome.output,
             duration: outcome.duration,
             coverage: outcome.coverage,
+            steps: outcome.steps,
         }));
     }
 }
@@ -637,7 +750,7 @@ const fn status_of(kind: ErrorKind) -> TestStatus {
         ErrorKind::Failed(_) => TestStatus::Failed,
         ErrorKind::Skipped => TestStatus::Skipped,
         ErrorKind::Exhausted(Limit::Time) => TestStatus::TimedOut,
-        ErrorKind::Error | ErrorKind::Exhausted(_) => TestStatus::Errored,
+        ErrorKind::Error | ErrorKind::Exhausted(_) | ErrorKind::Cancelled => TestStatus::Errored,
     }
 }
 

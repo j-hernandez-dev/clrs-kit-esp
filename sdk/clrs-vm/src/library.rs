@@ -219,12 +219,20 @@ pub(crate) fn native_at(index: u32) -> &'static Native {
         .unwrap_or_else(|| &TESTING[index - STANDARD.len() - MEMORY.len()])
 }
 
-/// Si una función necesita saber desde qué línea se la llama: para decir después dónde se reservó un bloque, o dónde se
-/// liberó.
-pub(crate) const fn needs_line(index: u32) -> bool {
+/// Si una función es de `clrs.lib.mem`. Todas necesitan saber desde qué línea se las llama: para decir después dónde se
+/// reservó un bloque, o dónde se liberó.
+pub(crate) const fn is_memory(index: u32) -> bool {
     let index = index as usize;
 
     index >= STANDARD.len() && index < STANDARD.len() + MEMORY.len()
+}
+
+/// El número de una función en las tablas.
+pub(crate) fn find_function_index(name: &str) -> Option<u32> {
+    (0..)
+        .zip(STANDARD.iter().chain(&MEMORY).chain(&TESTING))
+        .find(|(_, function)| function.name == name)
+        .map(|(index, _)| index)
 }
 
 /// Las funciones que usa un programa, por el número que tienen en la tabla. Falla si nombra alguna que no existe.
@@ -233,13 +241,9 @@ pub(crate) fn find_used(program: &Program) -> Result<Vec<u32>, String> {
         .library
         .iter()
         .map(|name| {
-            (0..)
-                .zip(STANDARD.iter().chain(&MEMORY).chain(&TESTING))
-                .find(|(_, function)| function.name == name)
-                .map(|(index, _)| index)
-                .ok_or_else(|| {
-                    format!("El programa usa «{name}», que no existe en esta versión de CLRS.")
-                })
+            find_function_index(name).ok_or_else(|| {
+                format!("El programa usa «{name}», que no existe en esta versión de CLRS.")
+            })
         })
         .collect()
 }

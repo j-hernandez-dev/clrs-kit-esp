@@ -166,6 +166,7 @@ impl Machine<'_> {
             }
             self.frames.truncate(guard.depth);
         }
+        self.follow_unwinding(Some(guard.depth));
         if let Some(before) = &guard.loose {
             let now = self.find_loose(functions, stack, guard.resume);
 

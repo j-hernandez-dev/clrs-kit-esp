@@ -15,12 +15,14 @@ use std::thread;
 
 mod errors;
 mod execution;
+mod following;
 pub mod json;
 mod testing;
 mod tree;
 
 use clrsc::Sources;
 pub use execution::{run_file, show_bytecode};
+use following::Session;
 use json::{Kind, Value};
 
 /// Un programa, con todo lo que hace falta para analizarlo y ejecutarlo.
@@ -32,6 +34,8 @@ pub struct Program<'a> {
     pub is_fragment: bool,
     /// Lo que recibe por su entrada, que después se cierra.
     pub input: Cow<'a, str>,
+    /// Lo que pide quien lo depura.
+    pub session: Option<Session>,
 }
 
 /// Cada resultado que se compara.
@@ -43,13 +47,24 @@ pub enum Aspect {
     Errors,
     /// Lo que escribe, el error con el que se detiene y su código de salida.
     Run,
+    /// Por dónde pasa al ejecutarse.
+    Steps,
+    /// Dónde se detiene al depurarlo, y qué se ve entonces.
+    Stops,
     /// Cómo termina cada una de sus pruebas y por dónde pasa, si su archivo es de pruebas.
     Tests,
 }
 
 impl Aspect {
     /// Todos, en el orden en que se obtienen.
-    pub const ALL: [Self; 4] = [Self::Tree, Self::Errors, Self::Run, Self::Tests];
+    pub const ALL: [Self; 6] = [
+        Self::Tree,
+        Self::Errors,
+        Self::Run,
+        Self::Steps,
+        Self::Stops,
+        Self::Tests,
+    ];
 
     /// Su clave en un caso y en la respuesta del SDK.
     pub const fn key(self) -> &'static str {
@@ -57,8 +72,15 @@ impl Aspect {
             Self::Tree => "tree",
             Self::Errors => "errors",
             Self::Run => "run",
+            Self::Steps => "steps",
+            Self::Stops => "stops",
             Self::Tests => "tests",
         }
+    }
+
+    /// Si ocupa mucho más que su programa. Entonces, de lo que dio la 3.0.0 sólo se guarda la huella.
+    const fn is_long(self) -> bool {
+        matches!(self, Self::Tree | Self::Steps | Self::Stops)
     }
 }
 
@@ -68,6 +90,8 @@ impl Display for Aspect {
             Self::Tree => "árbol",
             Self::Errors => "errores",
             Self::Run => "ejecución",
+            Self::Steps => "pasos",
+            Self::Stops => "paradas",
             Self::Tests => "pruebas",
         })
     }
@@ -88,6 +112,8 @@ const FINISHED: &[(Aspect, &[&str])] = &[
         ],
     ),
     (Aspect::Run, &["incluir", "lenguaje", "mem", "std", "tst"]),
+    (Aspect::Steps, &["incluir", "lenguaje", "mem", "std", "tst"]),
+    (Aspect::Stops, &["incluir", "lenguaje", "mem", "std", "tst"]),
     (Aspect::Tests, &["incluir", "tst"]),
 ];
 
@@ -161,8 +187,21 @@ pub fn evaluate(program: &Program<'_>, is_run: bool) -> Results {
             ),
         ]));
 
-        if is_run && let Some(run) = execution::run_json(program) {
-            results.set(Aspect::Run, run);
+        if is_run {
+            let stops = program
+                .session
+                .as_ref()
+                .and_then(|session| following::stops_json(program, session));
+
+            for (aspect, json) in [
+                (Aspect::Run, execution::run_json(program)),
+                (Aspect::Steps, following::steps_json(program)),
+                (Aspect::Stops, stops),
+            ] {
+                if let Some(json) = json {
+                    results.set(aspect, json);
+                }
+            }
         }
         if let Some(tests) = testing::tests_json(program) {
             results.set(Aspect::Tests, tests);
@@ -231,6 +270,7 @@ impl<'a> Case<'a> {
                 files,
                 is_fragment: value.get("fragment").is_some_and(|flag| flag.raw == "true"),
                 input: text("input")?,
+                session: value.get("debug").map(Session::read).transpose()?,
             },
             expected: value,
         })
@@ -259,8 +299,7 @@ impl<'a> Case<'a> {
         let Some(json) = results.0.get(&aspect) else {
             return Outcome::Pending;
         };
-        // Un árbol ocupa mucho más que su programa: del de la 3.0.0 sólo se guarda la huella.
-        let actual = if aspect == Aspect::Tree && json != "null" {
+        let actual = if aspect.is_long() && json != "null" {
             Cow::Owned(json::quote(&fingerprint(json)))
         } else {
             Cow::Borrowed(json.as_str())

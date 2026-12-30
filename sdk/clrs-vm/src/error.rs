@@ -25,12 +25,14 @@ pub enum ErrorKind {
     Skipped,
     /// El programa usó demasiado de algo y no puede seguir.
     Exhausted(Limit),
+    /// Lo canceló quien lo ejecuta.
+    Cancelled,
 }
 
 /// Lo que se le puede acabar a un programa.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Limit {
-    /// El tiempo de una prueba, o alguien la canceló.
+    /// El tiempo de una prueba.
     Time,
     /// La memoria.
     Memory,
@@ -46,7 +48,9 @@ impl RuntimeError {
             ErrorKind::Skipped => return format!("○ Prueba omitida: {}", self.message),
             ErrorKind::Failed(Some(assertion)) => format!("Falló {assertion}"),
             ErrorKind::Failed(None) => "La prueba falló".to_owned(),
-            ErrorKind::Error | ErrorKind::Exhausted(_) => "Error de ejecución".to_owned(),
+            ErrorKind::Error | ErrorKind::Exhausted(_) | ErrorKind::Cancelled => {
+                "Error de ejecución".to_owned()
+            }
         };
         let place = self.place.map_or_else(String::new, |place| {
             let position = format!("ínea {}, columna {}", place.start_line, place.start_column);
@@ -69,7 +73,7 @@ impl RuntimeError {
     /// El código con el que termina el programa en la terminal.
     pub const fn exit_code(&self) -> u8 {
         match self.kind {
-            ErrorKind::Skipped => 0,
+            ErrorKind::Skipped | ErrorKind::Cancelled => 0,
             _ => 70,
         }
     }

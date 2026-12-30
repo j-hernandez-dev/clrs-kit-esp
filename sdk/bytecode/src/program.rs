@@ -30,6 +30,8 @@ pub struct Program {
     pub tests: Vec<Test>,
     /// El código cuya cobertura se mide.
     pub points: Vec<Point>,
+    /// Los pasos que se pueden seguir. Vacío, si no se compiló para eso.
+    pub steps: Vec<Step>,
     /// Sus funciones. La primera es el programa principal.
     pub functions: Vec<Function>,
 }
@@ -48,10 +50,12 @@ pub struct Function {
     /// Las variables que toma de la función que la contiene.
     pub captures: Vec<Capture>,
     /// De cada bloque de código que tiene alguna, las variables que pueden ser dueñas de un bloque de memoria.
-    pub owners: Vec<Vec<OwnerVariable>>,
+    pub owners: Vec<Vec<Variable>>,
     /// Lo que tienen que terminar unas instrucciones si un error las interrumpe y el programa sigue. De fuera hacia dentro.
     /// Sólo hace falta si algo puede atrapar un error.
     pub spans: Vec<Span>,
+    /// Lo que hace falta para seguirla paso a paso. Nada, si no se compiló para eso, o si no la escribió la persona.
+    pub outline: Option<Outline>,
     /// Lo que hace. Termina siempre con un salto o un `Return`.
     pub code: Vec<Instruction>,
     /// De qué lugar del programa es cada instrucción, en orden.
@@ -108,18 +112,18 @@ pub struct Line {
     pub line: u32,
 }
 
-/// Una variable que puede ser dueña de un bloque de memoria, o tenerlo prestado.
+/// Una variable de una función.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OwnerVariable {
+pub struct Variable {
     /// Su nombre en `texts`.
     pub name: TextId,
     /// Dónde está.
-    pub place: OwnerPlace,
+    pub place: VariablePlace,
 }
 
 /// Dónde está una variable de una función.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OwnerPlace {
+pub enum VariablePlace {
     /// En un registro.
     Register(Register),
     /// En una casilla lejana.
@@ -148,6 +152,49 @@ pub enum Held {
     Owners(OwnersId),
     /// Lo que dieron unas llamadas y nadie guardó, desde una casilla lejana hasta la anterior a otra.
     Slots(Slot, Slot),
+}
+
+/// Lo que hace falta para seguir una función paso a paso.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Outline {
+    /// Dónde está su declaración.
+    pub place: Place,
+    /// Sus parámetros, en orden.
+    pub parameters: Vec<Variable>,
+    /// Las variables que declara cada bloque de código, de fuera hacia dentro.
+    pub scopes: Vec<Scope>,
+}
+
+/// Las variables de un bloque de código, y dónde se ven.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Scope {
+    /// La primera instrucción.
+    pub start: u32,
+    /// La siguiente a la última.
+    pub end: u32,
+    /// Las variables, en el orden en que se declaran.
+    pub variables: Vec<Variable>,
+}
+
+/// Un paso del programa: una instrucción, la condición de una decisión o de un ciclo, o cómo avanza su variable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Step {
+    /// Dónde está.
+    pub place: Place,
+    /// Si el programa se puede detener ahí. No, en lo que un `para` hace solo, ni al llamar a `Principal`.
+    pub can_stop: bool,
+}
+
+impl Step {
+    /// Para el listado.
+    pub(crate) fn show(self) -> String {
+        format!(
+            "{}:{}{}",
+            self.place.start_line,
+            self.place.start_column,
+            if self.can_stop { "" } else { ", sin parada" }
+        )
+    }
 }
 
 /// Una prueba de un archivo.
@@ -217,6 +264,13 @@ impl TypeId {
             .ok()?
             .checked_add(Self::LIBRARY)
             .map(Self)
+    }
+}
+
+impl Function {
+    /// Los ámbitos de una función que se sigue.
+    pub fn scopes(&self) -> &[Scope] {
+        self.outline.as_ref().map_or(&[], |outline| &outline.scopes)
     }
 }
 

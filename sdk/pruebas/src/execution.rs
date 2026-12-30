@@ -7,8 +7,8 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use catalogo::find_function;
-use clrs_vm::{Console, Environment};
-use clrsc::{CompileFailure, Sources, normalize_path};
+use clrs_vm::{Console, Environment, ErrorKind, Following};
+use clrsc::{CompileFailure, CompileOptions, Sources, normalize_path};
 
 use crate::json::quote;
 use crate::{Files, Program};
@@ -65,11 +65,33 @@ impl Drop for Folder {
     }
 }
 
-/// Lo que hace un programa al ejecutarse, en JSON. Nada, si tiene errores o usa algo que el SDK todavía no sabe hacer.
-pub fn run_json(program: &Program<'_>) -> Option<String> {
+/// Compila el programa de un caso. Nada, si tiene errores o usa algo que el SDK todavía no sabe hacer.
+pub fn compile_case(program: &Program<'_>, options: CompileOptions) -> Option<bytecode::Program> {
     let (path, source) = &program.files[0];
     let path = normalize_path(path).unwrap_or_else(|| path.to_string());
-    let compiled = clrsc::compile(&path, source, &Files(&program.files)).ok()?;
+
+    clrsc::compile(&path, source, &Files(&program.files), options).ok()
+}
+
+/// Cómo termina un programa.
+#[derive(Debug, PartialEq, Eq)]
+pub struct RunResult {
+    /// Su código de salida.
+    pub status: u8,
+    /// Lo que escribe.
+    pub output: String,
+    /// Lo que escribe en la salida de errores.
+    pub error: String,
+    /// Si lo canceló quien lo depura.
+    pub is_cancelled: bool,
+}
+
+/// Ejecuta el programa de un caso, ya compilado.
+pub fn execute(
+    program: &Program<'_>,
+    compiled: &bytecode::Program,
+    following: Option<Following<'_>>,
+) -> RunResult {
     let mut console = Recorded {
         input: lines(&program.input),
         output: String::new(),
@@ -77,25 +99,41 @@ pub fn run_json(program: &Program<'_>) -> Option<String> {
 
     console.input.reverse();
 
-    let folder = Folder::for_program(&compiled);
+    let folder = Folder::for_program(compiled);
     let environment = Environment {
         console: &mut console,
         folder: folder.as_ref().map(|folder| folder.0.clone()),
         seed: Some(SEED),
+        following: following.map(Following::shortened),
     };
-
-    let (status, error) = match clrs_vm::run(&compiled, environment) {
+    let result = clrs_vm::run(compiled, environment);
+    let is_cancelled = matches!(&result, Err(error) if error.kind == ErrorKind::Cancelled);
+    let (status, error) = match result {
         Ok(notice) => (
             0,
             notice.map_or_else(String::new, |notice| format!("\n{notice}\n")),
         ),
-        Err(error) => (error.exit_code(), error.report(&compiled) + "\n"),
+        Err(error) => (error.exit_code(), error.report(compiled) + "\n"),
     };
 
+    RunResult {
+        status,
+        output: console.output,
+        error,
+        is_cancelled,
+    }
+}
+
+/// Lo que hace un programa al ejecutarse, en JSON.
+pub fn run_json(program: &Program<'_>) -> Option<String> {
+    let compiled = compile_case(program, CompileOptions::default())?;
+    let result = execute(program, &compiled, None);
+
     Some(format!(
-        "{{\"status\":{status},\"output\":{},\"error\":{}}}",
-        quote(&console.output),
-        quote(&error)
+        "{{\"status\":{},\"output\":{},\"error\":{}}}",
+        result.status,
+        quote(&result.output),
+        quote(&result.error)
     ))
 }
 
@@ -147,13 +185,13 @@ impl Sources for Disk {
     }
 }
 
-fn compile_file(path: &str) -> Result<bytecode::Program, String> {
+fn compile_file(path: &str, options: CompileOptions) -> Result<bytecode::Program, String> {
     let path = Disk
         .find(path)
         .ok_or_else(|| format!("no se encontró {path}"))?;
     let source = fs::read_to_string(&path).map_err(|error| format!("{path}: {error}"))?;
 
-    clrsc::compile(&path, &source, &Disk).map_err(|failure| match failure {
+    clrsc::compile(&path, &source, &Disk, options).map_err(|failure| match failure {
         CompileFailure::NotYet(what) => format!("el SDK todavía no sabe usar {what}"),
         CompileFailure::Errors(errors) => errors
             .iter()
@@ -169,7 +207,7 @@ fn compile_file(path: &str) -> Result<bytecode::Program, String> {
 
 /// Ejecuta un programa del disco en la terminal.
 pub fn run_file(path: &str) -> Result<ExitCode, String> {
-    let program = compile_file(path)?;
+    let program = compile_file(path, CompileOptions::default())?;
     let mut terminal = Terminal(io::BufWriter::new(io::stdout()));
     let result = clrs_vm::run(&program, Environment::new(&mut terminal));
 
@@ -189,7 +227,12 @@ pub fn run_file(path: &str) -> Result<ExitCode, String> {
 }
 
 /// Muestra el bytecode de un programa del disco.
-pub fn show_bytecode(path: &str) -> Result<ExitCode, String> {
-    print!("{}", compile_file(path)?.listing());
+pub fn show_bytecode(path: &str, steps: bool) -> Result<ExitCode, String> {
+    let options = CompileOptions {
+        steps,
+        ..CompileOptions::default()
+    };
+
+    print!("{}", compile_file(path, options)?.listing());
     Ok(ExitCode::SUCCESS)
 }

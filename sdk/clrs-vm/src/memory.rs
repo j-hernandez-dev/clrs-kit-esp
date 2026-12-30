@@ -8,8 +8,8 @@
 //! - `ownership` pasa, presta, comparte y copia los bloques con propiedad.
 //! - `variables` sabe qué termina con cada variable y qué usos copiarían un bloque sin querer.
 //! - `zones` copia, rellena, compara y busca varios elementos.
-//! - `report` avisa de lo que quedó sin liberar, `recovery` termina lo que un error dejó a medias e `inspection` describe un
-//!   puntero.
+//! - `report` avisa de lo que quedó sin liberar, `recovery` termina lo que un error dejó a medias `inspection` describe un puntero y
+//!   `view`, todos los bloques.
 //!
 //! Un bloque con propiedad tiene un solo dueño, que es quien guarda su puntero: una variable u otro bloque con propiedad.
 //! Los bloques manuales nunca se liberan solos, y por eso no pueden ser dueños de otro. Un bloque compartido tiene varios
@@ -31,6 +31,7 @@ mod report;
 mod space;
 mod types;
 mod variables;
+mod view;
 mod zones;
 
 use bytecode::{MemberId, Program};
@@ -48,6 +49,7 @@ pub(crate) use recovery::Loose;
 use space::Space;
 use types::{ElementType, Types};
 pub(crate) use variables::{Destination, Holding};
+pub(crate) use view::MemoryView;
 
 /// Lo que da una operación, o por qué se detiene el programa.
 pub(crate) type Checked<T> = Result<T, String>;
@@ -104,6 +106,11 @@ impl Memory {
     pub fn load(&mut self, program: &Program) {
         self.types = Types::load(program);
         self.files.clone_from(&program.files);
+    }
+
+    /// El número de un campo, por su nombre.
+    pub fn member_named(&mut self, name: &str) -> MemberId {
+        self.types.member_named(name)
     }
 
     // ---- Dónde está un puntero

@@ -4,20 +4,24 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { analyzeReference, runReference, testReference } from "./ReferenceResults.mjs";
+import { fingerprint } from "./Fingerprint.mjs";
+import { analyzeReference, debugReference, hasTests, runReference, testReference } from "./ReferenceResults.mjs";
 
 export const CASES_DIRECTORY = fileURLToPath(new URL("../../sdk/pruebas/casos/", import.meta.url));
 
 /** Los resultados que se comparan, con su nombre en los mensajes. */
-export const ASPECTS = Object.freeze({ tree: "árbol", errors: "errores", run: "ejecución", tests: "pruebas" });
+export const ASPECTS = Object.freeze({ tree: "árbol", errors: "errores", run: "ejecución", steps: "pasos", stops: "paradas", tests: "pruebas" });
+
+/** Ocupan mucho más que su programa: en un caso guardado sólo está su huella. */
+const LONG_ASPECTS = new Set(["tree", "steps", "stops"]);
 
 /**
  * Lo que hace la 3.0.0 con cada programa: el JSON de cada resultado. `run` falta en el que no se
- * ejecuta, porque tiene errores, abre ventanas o supera los límites. `tests` sólo está si su archivo
- * es de pruebas.
+ * ejecuta, porque tiene errores, abre ventanas o supera los límites. `stops` sólo está si se dice cómo
+ * depurarlo, y `tests`, si su archivo es de pruebas.
  *
  * @param {readonly import("./ReferenceResults.mjs").ReferenceProgram[]} programs
- * @returns {Promise<{ tree: string, errors: string, run?: string, tests?: string }[]>}
+ * @returns {Promise<{ tree: string, errors: string, run?: string, steps?: string, stops?: string, tests?: string }[]>}
  */
 export async function computeReferences(programs) {
     const directory = await mkdtemp(path.join(os.tmpdir(), "clrs-referencia-"));
@@ -26,14 +30,19 @@ export async function computeReferences(programs) {
     const work = async () => {
         while (next < programs.length) {
             const index = next++;
-            const { tree, errors, code, tested } = analyzeReference(programs[index]);
-            const options = { directory, name: String(index) };
-            const run = code == null ? null : await runReference(code, { ...options, input: programs[index].input });
-            const tests = tested == null ? null : await testReference(tested, options);
+            const { input, debug } = programs[index];
+            const { tree, errors, code, program } = analyzeReference(programs[index]);
+            const options = { directory, name: String(index), input, program };
+            const executed = code == null ? null : await runReference(code, options);
+            const found = {
+                run: executed?.run, steps: executed?.steps,
+                stops: executed == null || debug == null ? null : await debugReference(code, { ...options, debug }),
+                tests: code == null || !hasTests(program) ? null : await testReference(program, options)
+            };
 
             results[index] = {
-                tree: tree ?? "null", errors, ...(run == null ? {} : { run: JSON.stringify(run) }),
-                ...(tests == null ? {} : { tests: JSON.stringify(tests) })
+                tree: tree ?? "null", errors,
+                ...Object.fromEntries(Object.entries(found).filter(([, value]) => value != null).map(([aspect, value]) => [aspect, JSON.stringify(value)]))
             };
         }
     };
@@ -48,18 +57,25 @@ export async function computeReferences(programs) {
 }
 
 /**
- * La línea de un caso. Del árbol sólo se guarda la huella, porque ocupa mucho más que el programa.
+ * La línea de un caso. De los resultados largos sólo se guarda la huella.
  *
  * @param {string} group
  * @param {import("./ReferenceResults.mjs").ReferenceProgram} program
- * @param {{ tree: string, errors: string, run?: string, tests?: string }} reference
+ * @param {{ tree: string, errors: string, run?: string, steps?: string, stops?: string, tests?: string }} reference
  */
-export function writeCase(group, { files, fragment = false, input = "" }, { tree, errors, run, tests }) {
-    const program = JSON.stringify({ files, ...(fragment ? { fragment } : {}), ...(input === "" ? {} : { input }) });
-    const id = `${group}/${fingerprint(program).slice(0, 8)}`;
-    const hash = tree === "null" ? tree : JSON.stringify(fingerprint(tree));
+export function writeCase(group, { files, fragment = false, input = "", debug = null }, reference) {
+    const identity = JSON.stringify({ files, ...(fragment ? { fragment } : {}), ...(input === "" ? {} : { input }) });
+    const id = `${group}/${fingerprint(identity).slice(0, 8)}`;
+    const program = debug == null ? identity.slice(1, -1) : `${identity.slice(1, -1)},"debug":${JSON.stringify(debug)}`;
+    const results = Object.keys(ASPECTS)
+        .filter(aspect => reference[aspect] != null)
+        .map(aspect => {
+            const json = reference[aspect];
 
-    return `{"id":${JSON.stringify(id)},${program.slice(1, -1)},"tree":${hash},"errors":${errors}${run == null ? "" : `,"run":${run}`}${tests == null ? "" : `,"tests":${tests}`}}`;
+            return `"${aspect}":${LONG_ASPECTS.has(aspect) && json !== "null" ? JSON.stringify(fingerprint(json)) : json}`;
+        });
+
+    return `{"id":${JSON.stringify(id)},${program},${results.join(",")}}`;
 }
 
 /** @returns {Promise<{ group: string, line: string, program: import("./ReferenceResults.mjs").ReferenceProgram }[]>} */
@@ -83,22 +99,4 @@ export async function saveCases(cases, directory = CASES_DIRECTORY) {
 
         await writeFile(path.join(directory, `${group}.jsonl`), `${lines.join("\n")}\n`);
     }
-}
-
-/** Huella de un texto en UTF-8: FNV-1a de 64 bits, igual que en `sdk/pruebas/src/lib.rs`. */
-export function fingerprint(text) {
-    let high = 0xcbf29ce4;
-    let low = 0x84222325;
-
-    for (const byte of Buffer.from(text, "utf8")) {
-        low = (low ^ byte) >>> 0;
-
-        // Se multiplica por 2^40 + 0x1b3 en dos mitades: 64 bits no caben en un número.
-        const product = low * 0x1b3;
-
-        high = (high * 0x1b3 + Math.floor(product / 0x100000000) + ((low << 8) >>> 0)) % 0x100000000;
-        low = product % 0x100000000;
-    }
-
-    return high.toString(16).padStart(8, "0") + low.toString(16).padStart(8, "0");
 }

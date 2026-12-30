@@ -36,6 +36,16 @@ pub enum Library {
     Memory,
 }
 
+/// Si una función de biblioteca sólo calcula: usarla con el programa detenido no cambia nada de él.
+pub fn is_pure(name: &str) -> bool {
+    memory::PURE.contains(&name)
+        || Library::Standard
+            .functions()
+            .iter()
+            .any(|function| function.name == name)
+            && !standard::WITH_EFFECTS.contains(&name)
+}
+
 impl Library {
     /// Todas, en el orden en que se presentan.
     pub const ALL: [Self; 4] = [Self::Standard, Self::Gui, Self::Testing, Self::Memory];

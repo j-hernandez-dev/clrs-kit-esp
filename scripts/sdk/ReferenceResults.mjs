@@ -1,9 +1,10 @@
-// Lo que hace la 3.0.0 con un programa: su árbol, sus errores, el resultado de ejecutarlo y el de sus pruebas.
+// Lo que hace la 3.0.0 con un programa: su árbol, sus errores, el resultado de ejecutarlo, sus pasos, dónde se detiene al
+// depurarlo y cómo terminan sus pruebas.
 //
 // El SDK debe dar exactamente lo mismo. El formato de cada resultado se explica en
 // docs/sdk/programas-de-referencia.md.
 import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { includesFiles } from "../../src/ast/core/IncludeNode.js";
@@ -15,16 +16,21 @@ import { analyzeLinkedSemantics } from "../../src/language/linking/LinkedSemanti
 import { linkProgram } from "../../src/language/linking/ProgramLinker.js";
 import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";
 import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
+import { fingerprint } from "./Fingerprint.mjs";
 import { isTestFile } from "../../src/standard-library/testing/TestConventions.js";
 import { TestExecutor, TestSessionProcess } from "../../src/testing/index.js";
+import { compileSession, describeEvents, followingEnvironment, prepareFollowing } from "./FollowedPrograms.mjs";
 
 /**
- * @typedef {{ files: Record<string, string>, fragment?: boolean, input?: string }} ReferenceProgram
+ * @typedef {{
+ *   files: Record<string, string>, fragment?: boolean, input?: string, debug?: import("./FollowedPrograms.mjs").DebugSession
+ * }} ReferenceProgram
  * `files`: ruta y texto de cada archivo; el primero es el que se analiza y se ejecuta. Con un solo
  * archivo sin `incluir`, su ruta no aparece en ningún resultado. Si es la de un archivo de pruebas,
  * también se ejecutan.
  * `fragment`: unas líneas de un programa, con la sangría que tenían en él.
  * `input`: lo que el programa recibe por su entrada, que después se cierra.
+ * `debug`: lo que se pide al depurarlo.
  */
 
 /** La semilla de `Aleatorio` con la que se ejecuta cada programa. */
@@ -41,10 +47,10 @@ const STACK_OVERFLOW = /PromiseRejectCallback|Maximum call stack|a sí misma dem
 
 /**
  * @param {ReferenceProgram} program
- * @returns {{ tree: string|null, errors: string, code: string|null, tested?: any }}
+ * @returns {{ tree: string|null, errors: string, code: string|null, program?: any }}
  * `tree` y `errors` son JSON. Sin árbol hay un error de sintaxis o de enlace. `code` es el
- * JavaScript que se ejecuta, o null si hay errores o el programa abre ventanas. `tested` es lo que
- * necesita `testReference`, si además es un archivo de pruebas.
+ * JavaScript que se ejecuta, o null si hay errores o el programa abre ventanas. `program` es lo que
+ * necesitan `debugReference` y `testReference`.
  */
 export function analyzeReference({ files, fragment = false }) {
     const [[main, source]] = Object.entries(files);
@@ -63,7 +69,7 @@ export function analyzeReference({ files, fragment = false }) {
     if (!includesFiles(ast)) {
         const { model, errors } = new SemanticAnalyzer().collect(ast);
 
-        return withTests(describe(ast, model, errors, null), {
+        return withProgram(describe(ast, model, errors, null), {
             ast, rootAST: ast, semanticModel: model, sources: null, sourceCode: source, sourcePath: main
         });
     }
@@ -73,14 +79,16 @@ export function analyzeReference({ files, fragment = false }) {
 
     const sources = errors.length === 0 ? createRuntimeSources(linked) : null;
 
-    return withTests(describe(linked.ast, semanticModel, errors, sources), {
+    return withProgram(describe(linked.ast, semanticModel, errors, sources), {
         ast: linked.ast, rootAST: linked.root?.frontend.ast ?? ast, semanticModel, sources, sourceCode: source, sourcePath: main
     });
 }
 
-function withTests(result, program) {
-    return result.code != null && isTestFile(program.sourcePath) ? { ...result, tested: program } : result;
+function withProgram(result, program) {
+    return result.code != null ? { ...result, program } : result;
 }
+
+export const hasTests = program => isTestFile(program.sourcePath);
 
 function describe(ast, semanticModel, errors, sources) {
     const isRunnable = errors.length === 0 && !semanticModel.gui?.usage.requiresGui;
@@ -119,7 +127,7 @@ export async function testReference(program, { directory, name }) {
     const { results, coveragePoints } = await new TestExecutor({
         generator: new JavaScriptGenerator(),
         sessionProcess: new TestSessionProcess({ command: process.execPath, limits: { stepMs: TEST_STEP_MILLISECONDS } })
-    }).execute({ program, workingDirectory: folder, measuresCoverage: true });
+    }).execute({ program, workingDirectory: folder, measuresCoverage: true, recordsSteps: true });
 
     if (results.some(({ message }) => STACK_OVERFLOW.test(message ?? ""))) { return null; }
 
@@ -134,12 +142,32 @@ export async function testReference(program, { directory, name }) {
 
     return {
         points: points.map(({ kind, name: own = null, location, file }) => [kind, own, placeOf(file, location)]),
-        results: results.map(({ name: test, title, caseIndex, caseName, status, message, location, output, coverage }) => ({
+        results: results.map(({ name: test, title, caseIndex, caseName, status, message, location, output, coverage, steps }) => ({
             name: test, title, caseIndex, caseName, status, message,
             location: location == null ? null : placeOf(location.sourceName, location), output,
-            coverage: coverage == null ? null : sortCoverage(coverage, positions)
+            coverage: coverage == null ? null : sortCoverage(coverage, positions),
+            // De la que hubo que detener, hasta dónde llegó depende del equipo.
+            steps: steps == null || status === "timed-out" ? null : describeTestSteps(steps)
         }))
     };
+}
+
+/** Cuántos pasos dio una prueba y su huella: son demasiados para guardarlos. */
+function describeTestSteps({ locations, flows, steps, sourceNames, isTruncated }) {
+    const placeOf = position => {
+        const [line, column, endLine, endColumn, source] = locations[position];
+
+        return [sourceNames?.[source] ?? null, line, column, endLine, endColumn];
+    };
+    const list = steps.map(step => {
+        if (typeof step === "number") { return placeOf(step); }
+
+        const [position, flow, , frame, parent] = step;
+
+        return [flows[flow].kind, flows[flow].functionName, frame, parent === 0 ? null : parent, placeOf(position)];
+    });
+
+    return `${list.length}${isTruncated ? "+" : ""} ${fingerprint(JSON.stringify(list))}`;
 }
 
 /** El orden de dos listas, por el primer valor en que se distinguen. */
@@ -160,20 +188,47 @@ function sortCoverage(counts, positions) {
  * Ejecuta el JavaScript de un programa en su propio proceso y su propia carpeta, donde puede crear archivos.
  *
  * @param {string} code
- * @param {{ directory: string, name: string, input?: string }} options
- * @returns {Promise<{ status: number, output: string, error: string }|null>}
- * null si superó los límites o agotó la pila, y no sirve de referencia.
+ * @param {{ directory: string, name: string, input?: string, program?: any }} options
+ * @returns {Promise<{ run: { status: number, output: string, error: string }, steps: any[] }|null>}
+ * null si superó los límites o agotó la pila, y no sirve de referencia. `steps` son sus pasos, en orden.
  */
-export async function runReference(code, { directory, name, input = "" }) {
+export async function runReference(code, { directory, name, input = "", program = null }) {
+    const result = await follow(prepareFollowing(code), { directory, name, input, program, session: null });
+
+    if (result == null) { return null; }
+
+    const { events, ...run } = result;
+
+    return { run, steps: events };
+}
+
+/**
+ * Depura un programa.
+ *
+ * @param {string} code
+ * @param {{ directory: string, name: string, input?: string, program: any, debug: import("./FollowedPrograms.mjs").DebugSession }} options
+ * @returns {Promise<{ problems: (string|null)[], events: any[] }|null>} por qué no se admite cada punto de interrupción, y lo que
+ * pasó, sin los pasos.
+ */
+export async function debugReference(code, { directory, name, input = "", program, debug }) {
+    const { problems, session } = compileSession(debug, program);
+    const result = await follow(prepareFollowing(code), { directory, name: `${name}-paradas`, input, program, session });
+
+    return result == null ? null
+        : { problems, events: result.events.filter(([kind]) => ["stopped", "output", "end"].includes(kind)) };
+}
+
+async function follow(code, { directory, name, input, program, session }) {
     const folder = path.join(directory, name);
     const file = path.join(folder, "programa.mjs");
+    const trace = path.join(directory, `${name}.traza`);
 
     await mkdir(folder);
     await writeFile(file, code);
 
     const child = spawn(process.execPath, [file], {
         cwd: folder, windowsHide: true, timeout: RUN_LIMITS.milliseconds,
-        env: { ...process.env, CLRS_TEST_MODE: "1", CLRS_TEST_SEED: String(RANDOM_SEED) }
+        env: { ...process.env, CLRS_TEST_MODE: "1", CLRS_TEST_SEED: String(RANDOM_SEED), ...followingEnvironment(trace, session) }
     });
     const text = { stdout: "", stderr: "" };
 
@@ -188,8 +243,9 @@ export async function runReference(code, { directory, name, input = "" }) {
     child.stdin.end(input);
 
     const status = await new Promise((resolve, reject) => child.once("error", reject).once("close", resolve));
-
     const isReference = !child.killed && status != null && !STACK_OVERFLOW.test(text.stderr);
 
-    return isReference ? { status, output: text.stdout, error: text.stderr } : null;
+    return isReference
+        ? { status, output: text.stdout, error: text.stderr, events: describeEvents(await readFile(trace, "utf8"), program?.sources?.names) }
+        : null;
 }

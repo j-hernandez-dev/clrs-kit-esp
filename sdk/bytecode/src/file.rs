@@ -12,8 +12,8 @@ use crate::instruction::{
     Capture, FunctionId, Instruction, LibraryId, MemberId, OwnersId, Register, Slot, TextId, TypeId,
 };
 use crate::program::{
-    Constant, Function, Held, Line, Mark, Note, OwnerPlace, OwnerVariable, Place, Point, PointKind,
-    Program, Span, Structure, Test,
+    Constant, Function, Held, Line, Mark, Note, Outline, Place, Point, PointKind, Program, Scope,
+    Span, Step, Structure, Test, Variable, VariablePlace,
 };
 
 const SIGNATURE: &[u8] = b"CLRSB";
@@ -153,6 +153,10 @@ impl Program {
         writer.byte(u8::from(self.uses_testing) | u8::from(self.is_test) << 1);
         writer.list(&self.tests, Test::write);
         writer.list(&self.points, Point::write);
+        writer.list(&self.steps, |step, writer| {
+            writer.byte(u8::from(step.can_stop));
+            step.place.write(writer);
+        });
         writer.list(&self.functions, Function::write);
         writer.0
     }
@@ -195,6 +199,12 @@ impl Program {
         program.is_test = testing & 2 != 0;
         program.tests = reader.list(Test::read)?;
         program.points = reader.list(Point::read)?;
+        program.steps = reader.list(|reader| {
+            Ok(Step {
+                can_stop: reader.byte()? != 0,
+                place: Place::read(reader)?,
+            })
+        })?;
         program.functions = reader.list(Function::read)?;
 
         if reader.0.is_empty() && program.is_valid() {
@@ -404,9 +414,13 @@ impl Function {
             Capture::Captured(capture) => writer.number(u64::from(capture.0) * 3 + 2),
         });
         writer.list(&self.owners, |variables, writer| {
-            writer.list(variables, OwnerVariable::write);
+            writer.list(variables, Variable::write);
         });
         writer.list(&self.spans, Span::write);
+        writer.byte(u8::from(self.outline.is_some()));
+        if let Some(outline) = &self.outline {
+            outline.write(writer);
+        }
         writer.list(&self.code, |instruction, writer| instruction.write(writer));
 
         let mut last = 0;
@@ -426,8 +440,11 @@ impl Function {
             far_slots: reader.narrow()?,
             constants: reader.list(Constant::read)?,
             captures: reader.list(read_capture)?,
-            owners: reader.list(|reader| reader.list(OwnerVariable::read))?,
+            owners: reader.list(|reader| reader.list(Variable::read))?,
             spans: reader.list(Span::read)?,
+            outline: (reader.byte()? != 0)
+                .then(|| Outline::read(reader))
+                .transpose()?,
             code: reader.list(Instruction::read)?,
             marks: reader.list(|reader| {
                 Ok(Mark {
@@ -490,6 +507,7 @@ impl Function {
                     Instruction::LoadOuter { slot, .. } | Instruction::StoreOuter { slot, .. } => {
                         (slot.0 as usize) < REGISTERS + program.functions[0].far_slots as usize
                     }
+                    Instruction::Enter {} | Instruction::Leave {} => self.outline.is_some(),
                     Instruction::ClearSlots { first, last }
                     | Instruction::SettleSlots { first, last } => {
                         first.0 <= last.0 && last.0 <= self.far_slots
@@ -498,11 +516,22 @@ impl Function {
                 }
         });
 
-        let owners = self.owners.iter().flatten().all(|variable| {
+        let named = self.outline.iter().flat_map(|outline| {
+            let scoped = outline.scopes.iter().flat_map(|scope| &scope.variables);
+
+            outline.parameters.iter().chain(scoped)
+        });
+        let scopes = self
+            .scopes()
+            .iter()
+            .all(|scope| scope.end as usize <= self.code.len());
+        let variables = self.owners.iter().flatten().chain(named).all(|variable| {
             (variable.name.0 as usize) < program.texts.len()
                 && match variable.place {
-                    OwnerPlace::Far(slot) | OwnerPlace::FarCell(slot) => slot.0 < self.far_slots,
-                    OwnerPlace::Register(_) | OwnerPlace::Cell(_) => true,
+                    VariablePlace::Far(slot) | VariablePlace::FarCell(slot) => {
+                        slot.0 < self.far_slots
+                    }
+                    VariablePlace::Register(_) | VariablePlace::Cell(_) => true,
                 }
         });
 
@@ -514,17 +543,48 @@ impl Function {
                 }
         });
 
-        constants && owners && spans && code && self.code.last().is_some_and(Instruction::is_final)
+        constants
+            && variables
+            && scopes
+            && spans
+            && code
+            && self.code.last().is_some_and(Instruction::is_final)
     }
 }
 
-impl OwnerVariable {
+impl Outline {
+    fn write(&self, writer: &mut Writer) {
+        self.place.write(writer);
+        writer.list(&self.parameters, Variable::write);
+        writer.list(&self.scopes, |scope, writer| {
+            writer.number(u64::from(scope.start));
+            writer.number(u64::from(scope.end));
+            writer.list(&scope.variables, Variable::write);
+        });
+    }
+
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        Ok(Self {
+            place: Place::read(reader)?,
+            parameters: reader.list(Variable::read)?,
+            scopes: reader.list(|reader| {
+                Ok(Scope {
+                    start: reader.narrow()?,
+                    end: reader.narrow()?,
+                    variables: reader.list(Variable::read)?,
+                })
+            })?,
+        })
+    }
+}
+
+impl Variable {
     fn write(&self, writer: &mut Writer) {
         let (kind, index) = match self.place {
-            OwnerPlace::Register(register) => (0, u32::from(register.0)),
-            OwnerPlace::Far(slot) => (1, slot.0),
-            OwnerPlace::Cell(register) => (2, u32::from(register.0)),
-            OwnerPlace::FarCell(slot) => (3, slot.0),
+            VariablePlace::Register(register) => (0, u32::from(register.0)),
+            VariablePlace::Far(slot) => (1, slot.0),
+            VariablePlace::Cell(register) => (2, u32::from(register.0)),
+            VariablePlace::FarCell(slot) => (3, slot.0),
         };
 
         writer.number(u64::from(self.name.0));
@@ -536,10 +596,10 @@ impl OwnerVariable {
         Ok(Self {
             name: TextId(reader.narrow()?),
             place: match reader.byte()? {
-                0 => OwnerPlace::Register(Register(reader.narrow()?)),
-                1 => OwnerPlace::Far(Slot(reader.narrow()?)),
-                2 => OwnerPlace::Cell(Register(reader.narrow()?)),
-                3 => OwnerPlace::FarCell(Slot(reader.narrow()?)),
+                0 => VariablePlace::Register(Register(reader.narrow()?)),
+                1 => VariablePlace::Far(Slot(reader.narrow()?)),
+                2 => VariablePlace::Cell(Register(reader.narrow()?)),
+                3 => VariablePlace::FarCell(Slot(reader.narrow()?)),
                 _ => return Err(ReadError::Damaged),
             },
         })
@@ -617,11 +677,11 @@ fn read_capture(reader: &mut Reader<'_>) -> Result<Capture, ReadError> {
 mod tests {
     use crate::instruction::{
         Capture, CaptureId, ConstantId, Count, FunctionId, Instruction, Label, LibraryId, MemberId,
-        NoteId, Operand, OwnersId, PointId, Register, Slot, TextId, TypeId,
+        NoteId, Operand, OwnersId, PointId, Register, Slot, StepId, TextId, TypeId,
     };
     use crate::program::{
-        Constant, Function, Held, Line, Mark, Note, OwnerPlace, OwnerVariable, Place, Point,
-        PointKind, Program, Span, Structure, Test,
+        Constant, Function, Held, Line, Mark, Note, Outline, Place, Point, PointKind, Program,
+        Scope, Span, Step, Structure, Test, Variable, VariablePlace,
     };
     use crate::{FORMAT_VERSION, ReadError};
 
@@ -667,6 +727,10 @@ mod tests {
                 name: None,
                 place: place(6),
             }],
+            steps: vec![Step {
+                place: place(7),
+                can_stop: true,
+            }],
             functions: vec![
                 Function {
                     far_slots: 2,
@@ -680,13 +744,13 @@ mod tests {
                         Constant::Type(TypeId(11)),
                     ],
                     owners: vec![vec![
-                        OwnerVariable {
+                        Variable {
                             name: TextId(1),
-                            place: OwnerPlace::Register(Register(9)),
+                            place: VariablePlace::Register(Register(9)),
                         },
-                        OwnerVariable {
+                        Variable {
                             name: TextId(2),
-                            place: OwnerPlace::FarCell(Slot(1)),
+                            place: VariablePlace::FarCell(Slot(1)),
                         },
                     ]],
                     spans: vec![
@@ -701,6 +765,18 @@ mod tests {
                             held: Held::Slots(Slot(0), Slot(2)),
                         },
                     ],
+                    outline: Some(Outline {
+                        place: place(8),
+                        parameters: Vec::new(),
+                        scopes: vec![Scope {
+                            start: 1,
+                            end: 7,
+                            variables: vec![Variable {
+                                name: TextId(1),
+                                place: VariablePlace::Far(Slot(1)),
+                            }],
+                        }],
+                    }),
                     code: vec![
                         Instruction::OpenOwners {
                             owners: OwnersId(0),
@@ -768,7 +844,13 @@ mod tests {
                     name: TextId(1),
                     parameters: 1,
                     constants: vec![Constant::Null],
-                    code: vec![Instruction::Return { value: constant(0) }],
+                    outline: Some(Outline::default()),
+                    code: vec![
+                        Instruction::Enter {},
+                        Instruction::Step { step: StepId(0) },
+                        Instruction::Leave {},
+                        Instruction::Return { value: constant(0) },
+                    ],
                     ..Function::default()
                 },
             ],
@@ -823,7 +905,7 @@ mod tests {
 
     #[test]
     fn what_a_program_names_must_exist() {
-        let breaks: [fn(&mut Program); 21] = [
+        let breaks: [fn(&mut Program); 25] = [
             |program| program.functions.clear(),
             |program| program.functions[1].name = TextId(9),
             |program| program.functions[0].constants[4] = Constant::Text(TextId(9)),
@@ -841,7 +923,7 @@ mod tests {
             |program| program.notes[0].label = TextId(9),
             |program| program.functions[0].owners.clear(),
             |program| {
-                program.functions[0].owners[0][1].place = OwnerPlace::Far(Slot(2));
+                program.functions[0].owners[0][1].place = VariablePlace::Far(Slot(2));
             },
             |program| program.structures[0].fields[0].1 = TypeId(11),
             // El método usaría variables de otra función.
@@ -849,6 +931,16 @@ mod tests {
             |program| program.points.clear(),
             |program| program.points[0].name = Some(TextId(9)),
             |program| program.tests[0].cases = Some(TextId(9)),
+            |program| program.steps.clear(),
+            |program| program.functions[2].outline = None,
+            |program| {
+                program.functions[0].outline.as_mut().unwrap().scopes[0].end = 8;
+            },
+            |program| {
+                let scope = &mut program.functions[0].outline.as_mut().unwrap().scopes[0];
+
+                scope.variables[0].place = VariablePlace::Far(Slot(2));
+            },
             |program| program.functions[0].spans[0].end = 8,
             |program| program.functions[0].spans[1].held = Held::Slots(Slot(1), Slot(3)),
             |program| {

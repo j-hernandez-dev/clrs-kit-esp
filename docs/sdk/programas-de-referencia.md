@@ -10,11 +10,13 @@ El SDK debe hacer lo mismo que la 3.0.0. Para comprobarlo hay miles de programas
 | Árbol | `tree` | El árbol del programa, o `null` si tiene un error de sintaxis |
 | Errores | `errors` | Los que se encuentran antes de ejecutarlo, en orden, con su código, su texto y su posición |
 | Ejecución | `run` | Lo que escribe, el error con el que se detiene y su código de salida |
+| Pasos | `steps` | Por dónde pasa: cada instrucción, y cada función que empieza o termina |
+| Paradas | `stops` | Dónde se detiene al depurarlo, por qué, y todo lo que se ve entonces |
 | Pruebas | `tests` | Cómo termina cada una de sus pruebas, qué escribe y por dónde pasa |
 
 Son JSON, y se comparan como texto: un número escrito de otra forma o dos claves en otro orden son
-una diferencia. `run` falta en los programas que no se ejecutan, porque tienen errores o abren ventanas, y `tests` sólo está
-en los archivos `.prueba.clrs`.
+una diferencia. `run` falta en los programas que no se ejecutan, porque tienen errores o abren ventanas. `stops` sólo está en los que
+llevan una sesión de depuración, y `tests`, en los archivos `.prueba.clrs`.
 
 - El árbol y los errores son los que da `JSON.stringify` con los objetos de la 3.0.0. De los errores se
   guarda lo que recibe quien usa el lenguaje: código, texto, lugar, datos para corregirlo y los de un archivo incluido.
@@ -24,8 +26,10 @@ en los archivos `.prueba.clrs`.
   texto: qué son, su nombre si son una función, y su archivo, sus líneas y sus columnas. La `coverage` de una prueba son
   ternas: la posición de un punto, las veces que se pasó por él y, si es una condición, las que no se cumplió. Cada paso
   tiene 2.5 segundos en lugar de 5, para no esperar a los que no terminan.
-- Las ventanas se comparan aparte, con los programas de [aceptación](../gui/acceptance.md). Los pasos del depurador se
-  añadirán en el bloque 10.
+- Una sesión de depuración, `debug`, dice si se detiene al empezar, qué puntos de interrupción tiene y qué orden recibe cada vez
+  que se detiene: `stepIn`, `stepOver`, `stepOut`, `continue` o `terminate`. Cuando se acaban, sigue hasta el final. De cada
+  parada se comparan todas las variables, todas las llamadas y toda la memoria.
+- Las ventanas se comparan aparte, con los programas de [aceptación](../gui/acceptance.md).
 
 ## Los casos guardados
 
@@ -34,8 +38,8 @@ Están en [`sdk/pruebas/casos/`](../../sdk/pruebas/casos/), con un archivo por g
 | Grupo | Programas | Contenido |
 | --- | ---: | --- |
 | `sintaxis` | 1,400 | Programas con un error de sintaxis |
-| `lenguaje` | 1,802 | Sin bibliotecas |
-| `std`, `mem`, `tst`, `gui` | 971, 1,176, 344 y 450 | Los que usan cada biblioteca |
+| `lenguaje` | 1,813 | Sin bibliotecas |
+| `std`, `mem`, `tst`, `gui` | 974, 1,194, 361 y 450 | Los que usan cada biblioteca |
 | `incluir` | 400 | De varios archivos |
 
 ```json
@@ -43,8 +47,8 @@ Están en [`sdk/pruebas/casos/`](../../sdk/pruebas/casos/), con un archivo por g
 ```
 
 El primer archivo de `files` es el que se ejecuta. `fragment` marca unas líneas sueltas, como las que se
-eligen para ver su diagrama. Del árbol sólo se guarda la huella, FNV-1a de 64 bits, porque ocupa unas veinte
-veces más que su programa.
+eligen para ver su diagrama. Del árbol, de los pasos y de las paradas sólo se guarda la huella, FNV-1a de 64 bits, porque ocupan
+mucho más que su programa.
 
 Se eligieron entre los más de 23,000 programas distintos que usan las pruebas del kit, grabándolos mientras se
 ejecutaban. A ellos se añadieron cientos escritos al azar. Hay al menos un ejemplo de cada
@@ -64,8 +68,8 @@ cargo run --package pruebas
 Compara todos los casos y dice cuántos son iguales, distintos o están pendientes. `cargo test` hace lo mismo, y
 falla si algo es distinto o si falta algo que ya se dio por terminado.
 
-Con el bloque 9 coinciden el árbol y los errores de todos los grupos, la ejecución de todos los programas que no abren
-ventanas y los resultados de sus pruebas. Los de `clrs.lib.gui` se ejecutarán en el bloque 11.
+Con el bloque 10 coinciden el árbol y los errores de todos los grupos y, en todos los programas que no abren ventanas, la
+ejecución, los pasos, las paradas y los resultados de sus pruebas. Los de `clrs.lib.gui` se ejecutarán en el bloque 11.
 
 Cada bloque del plan añade su parte a `evaluate`, en [`lib.rs`](../../sdk/pruebas/src/lib.rs), y anota en
 `FINISHED` los resultados y grupos que termina.
@@ -139,6 +143,9 @@ de 1,577 programas y 1,410 programas de memoria que siguen después de cada erro
 | --- | --- | --- |
 | Una función `Casos…` que devuelve un puntero, o lo pone en el lugar de una fila | Es «un objeto de JavaScript» | Es «un puntero» |
 | Una afirmación que falla al llamarla con `AfirmarError(AfirmarIgual, [1, 2])`, dentro de otra instrucción | Señala toda la instrucción | Señala la llamada a `AfirmarError` |
+
+Los pasos y las paradas se compararon además en unos 1,500 programas, cada uno con su sesión al azar: avances, puntos en cualquier
+línea, cuentas, mensajes, y condiciones con toda clase de operaciones. No hay ninguna diferencia nueva.
 
 ## Volver a calcular los resultados
 

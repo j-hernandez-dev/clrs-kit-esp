@@ -21,15 +21,6 @@ use crate::location::{FileId, Location, size};
 use crate::program::Program;
 use crate::semantics::symbols::SymbolId;
 
-/// Para qué se compila un programa.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Mode {
-    /// Para ejecutarlo.
-    Run,
-    /// Para ejecutar sus pruebas.
-    Test { measures_coverage: bool },
-}
-
 /// El código cuya cobertura se mide.
 pub(super) struct Coverage {
     /// Los archivos que incluye, que es lo que se prueba. Nada, si no incluye ninguno.

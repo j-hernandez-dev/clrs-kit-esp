@@ -4,7 +4,7 @@
 //! El error de algo que no puede terminar todavía es de la última instrucción que se ejecutó. Si un bloque de código acaba
 //! con un `si`, depende de por dónde se fue: por eso lo que lo cierra va al final de cada una de sus ramas.
 
-use bytecode::{Held, Instruction, Operand, OwnerVariable, OwnersId, Register, Slot};
+use bytecode::{Held, Instruction, Operand, OwnersId, Register, Slot, Variable};
 
 use super::builder::Home;
 use super::{Generated, Generator};
@@ -121,8 +121,10 @@ impl Generator<'_> {
             return None;
         }
 
-        let declared = self.describe_owners(&declared);
-        let mut all = self.describe_owners(&received);
+        self.builder().held.extend(received.iter().chain(&declared));
+
+        let declared = self.describe_variables(&declared);
+        let mut all = self.describe_variables(&received);
 
         if !declared.is_empty() {
             all.extend(&declared);
@@ -151,15 +153,15 @@ impl Generator<'_> {
         self.end_span();
     }
 
-    fn describe_owners(&mut self, symbols: &[SymbolId]) -> Vec<OwnerVariable> {
+    /// Cómo se llaman unas variables y dónde están.
+    pub(super) fn describe_variables(&mut self, symbols: &[SymbolId]) -> Vec<Variable> {
         let names = self.names;
 
-        self.builder().held.extend(symbols);
         symbols
             .iter()
-            .map(|&symbol| OwnerVariable {
+            .map(|&symbol| Variable {
                 name: self.text(&names.symbol(symbol).name),
-                place: self.owner_place(symbol),
+                place: self.variable_place(symbol),
             })
             .collect()
     }

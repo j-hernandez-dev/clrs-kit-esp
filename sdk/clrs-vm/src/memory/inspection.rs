@@ -40,6 +40,30 @@ impl Memory {
         )
     }
 
+    /// `Nodo[3], reservado en la línea 4, con dueño`. El puntero es a su comienzo.
+    pub(super) fn describe_block(&self, pointer: &Pointer) -> String {
+        let origin = self.origin_of(pointer);
+        let shape = self.describe_shape(pointer, self.length_of(pointer));
+        let mut text = format!("{shape}, reservado en {}", self.describe_line(origin.line));
+
+        if origin.is_shared {
+            text.push_str(&match self.blocks.owners(pointer.block) {
+                1 => ", con un dueño".to_owned(),
+                owners => format!(", con {owners} dueños"),
+            });
+        } else if origin.is_owned {
+            text.push_str(", con dueño");
+        }
+        if let Some((_, usage)) = self.blocks.usage_of(pointer.block) {
+            if usage.writer.is_some() {
+                text.push_str(", prestado para escribir");
+            } else if usage.readers > 0 {
+                text.push_str(", prestado para leer");
+            }
+        }
+        text
+    }
+
     /// `Nodo`, `Entero32[5]` o `campo «clave»`.
     fn describe_shape(&self, pointer: &Pointer, count: i64) -> String {
         if let Some(field) = pointer.field() {
@@ -86,7 +110,7 @@ impl Memory {
     }
 
     /// Por qué un puntero ya no sirve, en pocas palabras.
-    fn describe_end(&self, pointer: &Pointer) -> Option<String> {
+    pub(super) fn describe_end(&self, pointer: &Pointer) -> Option<String> {
         if let Some(End::At(line)) = pointer.loan.map(|loan| self.loans.get(loan).end) {
             return Some(match line {
                 None => "préstamo terminado".to_owned(),

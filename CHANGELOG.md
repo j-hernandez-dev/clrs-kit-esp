@@ -15,6 +15,7 @@ Work on 4.0.0 has started. The plan is in `docs/sdk/plan-4.0.md`.
 - The SDK runs the 59 functions of `clrs.lib.std`, with the same results, messages and lines as 3.0.0. Mathematical functions give the same last digit on every computer. `Ordenar` always uses Spanish alphabetical order, where 3.0.0 used the order of the computer's language.
 - The SDK runs `clrs.lib.mem`: manual memory, structures and methods, ownership, loans and shared blocks, with the same messages, lines and unreleased-memory notice as 3.0.0. Programs that use it take about the same time or less, and use less memory.
 - The SDK runs `clrs.lib.tst` and measures coverage: every assertion, `AfirmarError`, test cases, time limits and covered points give the same results, messages and lines as 3.0.0. A file with hundreds of tests runs in one process, without starting Node.js.
+- The SDK follows a program step by step: it records the same steps as 3.0.0, with the same limits, and can stop it at breakpoints, with conditions, hit counts and log messages, or step by step. While stopped, it shows the same variables, calls and memory as 3.0.0. A program compiled to run normally carries none of this.
 - JavaScript names such as `parseInt`, `Math` or `process`, which worked in 3.0.0 only because programs ran on Node.js, do not exist in the SDK.
 
 ## [3.0.0] - 2026-12-28
