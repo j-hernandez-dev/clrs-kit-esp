@@ -123,6 +123,19 @@ jobs:
           test "$(echo 21 | limpio /entrega/consola)" = "> Doble: 42"
           limpio /entrega/ventanas --licencias | grep -q "Letra Inter"
 
+      # No siempre está en marcha al empezar.
+      - name: Arrancar Docker en Windows
+        if: ${{ !cancelled() && steps.export.outcome == 'success' && runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          Start-Service docker
+          foreach ($intento in 1..30) {
+            docker version *> $null
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep -Seconds 2
+          }
+          throw 'Docker no responde.'
+
       - name: Ejecutarlo en un Windows limpio
         if: ${{ !cancelled() && steps.export.outcome == 'success' && runner.os == 'Windows' }}
         shell: bash

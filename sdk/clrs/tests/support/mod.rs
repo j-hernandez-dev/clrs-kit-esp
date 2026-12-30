@@ -1,10 +1,11 @@
 //! Lo que comparten las pruebas del comando.
 #![allow(dead_code, reason = "cada archivo de pruebas usa una parte")]
 
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 use std::{fs, thread};
 
 /// El comando, con esos argumentos.
@@ -17,12 +18,12 @@ pub fn clrs(arguments: &[&str]) -> Command {
 
 /// Ejecuta algo que recibe esa entrada, y espera a que termine.
 pub fn run(command: &mut Command, input: &str) -> Output {
-    let mut child = command
+    command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("se puede ejecutar");
+        .stderr(Stdio::piped());
+
+    let mut child = start(command);
     let mut entry = child.stdin.take().expect("tiene entrada");
     let input = input.to_owned();
     // Si termina sin leerla toda, no pasa nada.
@@ -31,6 +32,19 @@ pub fn run(command: &mut Command, input: &str) -> Output {
 
     let _ = writer.join();
     output
+}
+
+/// En Linux, un ejecutable recién copiado puede seguir abierto un momento: lo tiene el proceso que otra prueba está creando.
+fn start(command: &mut Command) -> Child {
+    for _ in 0..100 {
+        match command.spawn() {
+            Err(error) if error.kind() == ErrorKind::ExecutableFileBusy => {
+                thread::sleep(Duration::from_millis(20));
+            }
+            result => return result.expect("se puede ejecutar"),
+        }
+    }
+    panic!("el ejecutable sigue ocupado");
 }
 
 /// Lo que escribió algo, como texto.
