@@ -139,7 +139,8 @@ function createDebug({ testDebugger, traceService, resolver, breakpoints = [], o
 
             let sequence = 0;
             const adapter = new CLRSDebugAdapter({
-                messageEmitter: { event() {}, dispose() {}, fire: message => queueMicrotask(() => receive(message)) },
+                // VS Code está en otro proceso: entre un aviso y su respuesta, la extensión lee lo que ya envió la prueba.
+                messageEmitter: { event() {}, dispose() {}, fire: message => setImmediate(() => receive(message)) },
                 executionTraceService: traceService,
                 launchProgram: (request, owner) => testDebugger.launch(request, owner),
                 createDebugSources: program => new CLRSDebugSources(program, { resolver })
