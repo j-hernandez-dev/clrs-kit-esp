@@ -11,7 +11,7 @@ use clrsc::{CompileOptions, WatchSource, read_watch};
 
 use crate::Program;
 use crate::execution::{compile_case, execute};
-use crate::json::{Kind, Value, quote};
+use clrs::json::{Kind, Value, quote};
 
 /// Lo que pide quien depura.
 #[derive(Debug, Default)]

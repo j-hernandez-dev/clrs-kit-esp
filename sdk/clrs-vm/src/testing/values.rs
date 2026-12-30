@@ -3,10 +3,9 @@
 use std::collections::HashSet;
 
 use bytecode::Program;
-use catalogo::number_text;
 use catalogo::values::Kind;
+use catalogo::{number_text, without_accents};
 
-use super::accents::without_accents;
 use crate::convert::is_equal;
 use crate::heap::Heap;
 use crate::library::texts::lowercase;
@@ -265,7 +264,7 @@ impl Values<'_> {
         if lowercase(expected).is_same(&lowercase(actual)) {
             return Some("Sólo cambian las mayúsculas y las minúsculas.".to_owned());
         }
-        if without_accents(expected) == without_accents(actual) {
+        if without_accents(expected.codes()) == without_accents(actual.codes()) {
             return Some("Sólo cambian los acentos.".to_owned());
         }
         if expected.len().max(actual.len()) <= SHORT_TEXT {

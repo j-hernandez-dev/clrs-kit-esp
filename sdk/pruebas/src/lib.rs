@@ -17,15 +17,14 @@ pub mod components;
 mod errors;
 mod execution;
 mod following;
-pub mod json;
 mod testing;
-mod tree;
 mod windows;
 
+use clrs::json::{Kind, Value};
+use clrs::{json, tree};
 use clrsc::Sources;
 pub use execution::show_steps;
 use following::Session;
-use json::{Kind, Value};
 pub use windows::{Person, Played, follow_script, play, play_in};
 
 /// Un programa, con todo lo que hace falta para analizarlo y ejecutarlo.

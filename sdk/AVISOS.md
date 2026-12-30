@@ -28,7 +28,7 @@ La letra de las ventanas, [`ventanas/letras/Inter.ttf`](ventanas/letras/), con s
 Dos tablas salen de los datos que publica Unicode, por medio de los que trae Node.js:
 
 - [`clrs-vm/src/collation.bin`](clrs-vm/src/collation.bin), el orden alfabético.
-- [`clrs-vm/src/testing/accents.bin`](clrs-vm/src/testing/accents.bin), las letras con acento.
+- [`catalogo/src/accents.bin`](catalogo/src/accents.bin), las letras con acento.
 
 > UNICODE LICENSE V3
 >

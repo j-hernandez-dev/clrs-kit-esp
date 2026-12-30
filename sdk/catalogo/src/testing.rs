@@ -71,6 +71,10 @@ pub const TEST_PREFIX: &str = "Probar";
 /// Cómo empieza el de la función que le da sus casos.
 pub const CASES_PREFIX: &str = "Casos";
 
+/// Lo que se dice de un archivo de pruebas que no tiene ninguna.
+pub const NO_TESTS: &str = "Este archivo no tiene pruebas. Cada una es una función cuyo nombre empieza con «Probar» seguido de una \
+                            mayúscula o un número, como «ProbarOrdenar».";
+
 /// Lo que sigue a un prefijo, si es otra palabra: «Probarla» no es una prueba.
 fn after<'a>(name: &'a str, prefix: &str) -> Option<&'a str> {
     name.strip_prefix(prefix)

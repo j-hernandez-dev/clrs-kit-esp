@@ -217,7 +217,7 @@ fn indentation_width(line: &str) -> u32 {
 
 /// Si unas líneas son el encabezado de una función sin instrucciones, con su marca debajo. Por sus
 /// parámetros o por un comentario de bloque, un encabezado puede ocupar varias.
-fn is_empty_function(lines: &[&str], first: u32, last: u32) -> bool {
+pub fn is_empty_function(lines: &[&str], first: u32, last: u32) -> bool {
     let below = line_at(lines, comment_end(lines, last) + 1).unwrap_or_default();
 
     trim(below) == EMPTY_FUNCTION_BODY

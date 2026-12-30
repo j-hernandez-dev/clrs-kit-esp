@@ -34,6 +34,7 @@ const PIECES: &[(&str, &[&str])] = &[
         &[
             "bytecode",
             "catalogo",
+            "clrs",
             "clrs-vm",
             "clrsc",
             "servicio-lenguaje",

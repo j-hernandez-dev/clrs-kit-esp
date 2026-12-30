@@ -1,5 +1,5 @@
-// Vuelve a sacar de Node.js los datos de Unicode que usa CLRS VM: el orden alfabético español de «Ordenar» y los acentos que
-// ignoran las pruebas para explicar una diferencia.
+// Vuelve a sacar de Node.js los datos de Unicode que usa el SDK: el orden alfabético español de «Ordenar» y los acentos que
+// ignoran las pruebas, para explicar una diferencia, y sus etiquetas.
 //
 // Uso:
 //   node scripts/sdk/update-unicode.mjs [--check]
@@ -15,12 +15,12 @@ import { buildCollation, encodeCollation } from "./CollationTable.mjs";
 const collation = buildCollation();
 const accents = buildAccents();
 const tables = [
-    { name: "Orden alfabético", file: "collation.bin", count: collation.characters.length, bytes: encodeCollation(collation) },
-    { name: "Acentos", file: "testing/accents.bin", count: accents.length, bytes: encodeAccents(accents) }
+    { name: "Orden alfabético", file: "clrs-vm/src/collation.bin", count: collation.characters.length, bytes: encodeCollation(collation) },
+    { name: "Acentos", file: "catalogo/src/accents.bin", count: accents.length, bytes: encodeAccents(accents) }
 ];
 
 for (const { name, file, count, bytes } of tables) {
-    const path = fileURLToPath(new URL(`../../sdk/clrs-vm/src/${file}`, import.meta.url));
+    const path = fileURLToPath(new URL(`../../sdk/${file}`, import.meta.url));
     const summary = `${count} caracteres, ${bytes.length} bytes, Unicode ${process.versions.unicode}`;
 
     if (process.argv.includes("--check")) {

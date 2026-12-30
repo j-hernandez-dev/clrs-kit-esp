@@ -4,11 +4,14 @@ use crate::location::Location;
 
 /// Un símbolo del programa, o uno que se añade para marcar su estructura.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Token {
+pub struct Token {
+    /// Qué es.
     pub kind: Kind,
-    /// Dónde empieza y dónde termina en el texto, en bytes. No incluye el final.
+    /// Dónde empieza en el texto, en bytes.
     pub start: usize,
+    /// Dónde termina, sin incluirlo.
     pub end: usize,
+    /// Lo mismo, en líneas y columnas.
     pub location: Location,
 }
 
@@ -23,7 +26,8 @@ macro_rules! kinds {
     ($($(#[$note:meta])* $name:ident = $label:literal,)*) => {
         /// La clase de un símbolo.
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-        pub(crate) enum Kind {
+        #[allow(missing_docs, reason = "cada una se llama como su símbolo")]
+        pub enum Kind {
             $($(#[$note])* $name,)*
         }
 
@@ -87,6 +91,12 @@ kinds! {
     Dot = ".",
 
     BlockComment = "bloqueComentario",
+    /// Un comentario sin su `*/`. Como los dos que siguen, sólo está en la lectura de un texto con errores.
+    UnclosedComment = "comentario sin cerrar",
+    /// Un `*/` que no cierra nada.
+    StrayCommentEnd = "cierre de comentario",
+    /// Una cadena sin sus comillas de cierre.
+    UnclosedText = "cadena sin cerrar",
 
     /// Empieza un bloque.
     Indent = "indentación",
@@ -156,6 +166,7 @@ impl Kind {
         matches!(self, Self::Indent | Self::Dedent | Self::EndOfLine)
     }
 
+    /// Si compara dos valores.
     pub const fn is_comparison(self) -> bool {
         matches!(
             self,
@@ -168,10 +179,12 @@ impl Kind {
         )
     }
 
+    /// Si abre un grupo: `(` o `[`.
     pub const fn opens_group(self) -> bool {
         matches!(self, Self::LParen | Self::LBracket)
     }
 
+    /// Si lo cierra.
     pub const fn closes_group(self) -> bool {
         matches!(self, Self::RParen | Self::RBracket)
     }

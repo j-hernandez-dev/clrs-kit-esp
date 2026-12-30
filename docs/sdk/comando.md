@@ -1,6 +1,6 @@
 # El comando `clrs`
 
-`clrs` une el compilador y la máquina virtual. Es lo que usa la terminal, y lo que usarán los editores.
+`clrs` une el compilador y la máquina virtual. Es lo que usan la terminal y los editores.
 
 ```text
 clrs programa.clrs
@@ -15,8 +15,9 @@ clrs programa.clrs
 | `compilar` | Crea un archivo `.clrsb`: se ejecuta igual y no necesita el código |
 | `exportar` | Crea un ejecutable, que funciona en un equipo sin CLRS SDK |
 | `bytecode` | Muestra las [instrucciones](bytecode.md) en las que se compila un programa |
+| `lsp` | Atiende a un [editor](editores.md). La ejecuta él |
 
-- Todas reciben un archivo. `compilar` y `exportar` lo dejan junto al programa, o donde diga `--salida`.
+- Todas reciben un archivo, menos `lsp`. `compilar` y `exportar` lo dejan junto al programa, o donde diga `--salida`.
 - Un `.clrsb` se puede ejecutar, exportar y mostrar como texto.
 - `--ayuda` explica las órdenes, `--version` dice la versión y `--licencias` muestra las de todo lo que lleva dentro.
 - `compilar` y `exportar` no admiten un archivo de pruebas, ni sustituyen un `.clrs`: un descuido con el nombre no se lleva

@@ -12,8 +12,8 @@ use clrs_vm::gui::{Screen, Shared};
 use clrs_vm::{Console, Environment, ErrorKind, Following};
 use clrsc::{CompileOptions, Sources, normalize_path};
 
-use crate::json::quote;
 use crate::{Files, Program};
+use clrs::json::quote;
 
 /// La semilla de los números al azar con la que se guardaron los resultados.
 const SEED: u32 = 1;

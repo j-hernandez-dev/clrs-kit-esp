@@ -8,7 +8,7 @@ use clrsc::CompileOptions;
 
 use crate::Program;
 use crate::execution::{compile_case, execute};
-use crate::json::{Kind, Value, parse};
+use clrs::json::{Kind, Value, parse};
 
 /// La fecha con la que empieza un `SelectorFecha`: la de cuando se guardaron las operaciones no se compara.
 const TODAY: [i32; 3] = [2000, 1, 1];

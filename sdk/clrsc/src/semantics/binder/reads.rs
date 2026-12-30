@@ -45,7 +45,7 @@ impl<'a> Read<'a> {
 impl<'a> Binder<'a> {
     pub(super) fn read(&mut self, read: Read<'a>) {
         match self.visible(read.name, read.place.file, |_| true) {
-            Some(symbol) => self.names.bind(read.place, symbol),
+            Some(symbol) => self.names.bind_read(read.place, symbol, read.scope),
             None => self.region.pending.push(read),
         }
     }
@@ -119,7 +119,7 @@ impl<'a> Binder<'a> {
         }
 
         if let Some(outer) = outer {
-            self.names.bind(place, outer);
+            self.names.bind_read(place, outer, read.scope);
             return None;
         }
         if self.region.missing_arrays.contains(name) {

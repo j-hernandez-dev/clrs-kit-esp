@@ -11,6 +11,7 @@
 pub mod ast;
 mod codegen;
 mod errors;
+mod index;
 mod lexer;
 mod lexer_messages;
 mod location;
@@ -27,11 +28,19 @@ mod watch;
 
 pub use codegen::Options as CompileOptions;
 pub use errors::{Code, Data, Declared, DeclaredKind, Detail, Error, Related};
+pub use index::{Index, Mention, Method};
 pub use location::{FileId, Location};
 pub use parser::MAXIMUM_LEVELS;
-pub use paths::{PathProblem, normalize as normalize_path};
-pub use program::{Program, Sources};
+pub use paths::{
+    PathProblem, normalize as normalize_path, path_problem, relative as relative_path,
+    resolve as resolve_path,
+};
+pub use program::{Program, Sources, invalid_path as explain_path};
+pub use semantics::symbols::{Declaration, Scope, ScopeId, ScopeKind, Symbol, SymbolId};
 pub use stack::with_deep_stack;
+pub use structure::is_empty_function;
+pub use text::{decode as decode_text, find_similar, list_names};
+pub use tokens::{Kind as TokenKind, Token};
 pub use watch::{WatchSource, read_watch};
 
 use parser::Failure;
@@ -41,6 +50,8 @@ use parser::Failure;
 pub struct Analysis {
     /// Nada, si el archivo principal tiene un error de sintaxis.
     pub program: Option<Program>,
+    /// A qué se refiere cada nombre. Está siempre que hay un programa, aunque tenga errores.
+    pub index: Option<Index>,
     /// Sin ninguno, el programa se puede ejecutar.
     pub errors: Vec<Error>,
 }
@@ -53,19 +64,27 @@ pub fn analyze(path: &str, source: &str, sources: &dyn Sources) -> Analysis {
         Err(error) => {
             return Analysis {
                 program: None,
+                index: None,
                 errors: vec![error],
             };
         }
     };
+    let semantics::Meaning {
+        names,
+        usages,
+        errors,
+    } = semantics::analyze(&program);
+    let index = Index::new(names, &usages);
     // Si falta un archivo, los demás errores podrían ser consecuencia de eso.
     let errors = if link_errors.is_empty() {
-        program.surface(semantics::analyze(&program).errors)
+        program.surface(errors)
     } else {
         link_errors
     };
 
     Analysis {
         program: Some(program),
+        index: Some(index),
         errors,
     }
 }
@@ -95,6 +114,13 @@ pub fn compile(
 /// Lee un archivo y construye su árbol. Uno con muchos niveles necesita [`with_deep_stack`].
 pub fn read_file(source: &str) -> Result<ast::File, Error> {
     read(source, FileId::MAIN, false)
+}
+
+/// Los símbolos de un texto que puede tener errores: los que no se reconocen se omiten. Los comentarios de bloque van aparte.
+pub fn scan(source: &str) -> (Vec<Token>, Vec<Token>) {
+    let (lexer::Lexed { tokens, comments }, _) = lexer::scan(source, FileId::MAIN);
+
+    (tokens, comments)
 }
 
 /// Lee unas líneas de un programa, con la sangría que tenían en él.

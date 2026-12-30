@@ -48,6 +48,17 @@ fn main() -> ExitCode {
             print!("{}", help::NOTICES.concat());
             ExitCode::SUCCESS
         }
+        Request::Serve => {
+            let input = std::io::BufReader::new(std::io::stdin());
+            let has_left_well = clrsc::with_deep_stack(move || {
+                clrs::editor::serve(input, &mut std::io::stdout().lock())
+            });
+
+            match has_left_well {
+                Ok(true) => ExitCode::SUCCESS,
+                _ => ExitCode::from(FAILURE),
+            }
+        }
         Request::Do(order) => {
             // Antes que nada: lo siguiente ya abre otro hilo.
             clrs::system::watch_interrupts();

@@ -5,8 +5,6 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use crate::text::Units;
-
 static BYTES: &[u8] = include_bytes!("accents.bin");
 
 /// Cada carácter con acento y cuál es sin él. Cero, si es una marca que se une al anterior.
@@ -44,10 +42,10 @@ fn load() -> HashMap<u32, u32> {
 }
 
 /// Los códigos de un texto sin sus acentos. Las sílabas coreanas se separan en letras.
-pub(super) fn without_accents(text: &Units) -> Vec<u32> {
+pub fn without_accents(codes: impl IntoIterator<Item = u32>) -> Vec<u32> {
     let mut result = Vec::new();
 
-    for code in text.codes() {
+    for code in codes {
         if (0xac00..0xd7a4).contains(&code) {
             let place = code - 0xac00;
 
@@ -66,14 +64,22 @@ pub(super) fn without_accents(text: &Units) -> Vec<u32> {
     result
 }
 
+/// Un texto para compararlo con otro: sin mayúsculas ni acentos.
+pub fn fold(text: &str) -> String {
+    without_accents(text.chars().map(u32::from))
+        .into_iter()
+        .filter_map(char::from_u32)
+        .collect::<String>()
+        .to_lowercase()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::without_accents;
-    use crate::text::Units;
+    use super::{fold, without_accents};
 
     #[test]
     fn a_letter_loses_its_accent_however_it_is_written() {
-        let clean = |text: &str| without_accents(&Units::from(text));
+        let clean = |text: &str| without_accents(text.chars().map(u32::from));
 
         for (with, without) in [
             ("canción", "cancion"),
@@ -87,5 +93,6 @@ mod tests {
             assert_eq!(clean(with), clean(without), "{with}");
         }
         assert_ne!(clean("ñ"), clean("m"));
+        assert_eq!(fold("Integración"), "integracion");
     }
 }

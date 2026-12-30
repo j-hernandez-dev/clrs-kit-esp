@@ -2,10 +2,9 @@
 //!
 //! - `functions` son sus funciones. `AfirmarError` no está: es una función del programa, que escribe el compilador, con las
 //!   instrucciones que atrapan un error.
-//! - `values` compara dos valores, los muestra y explica en qué se distinguen. `accents` le dice si es sólo en los acentos.
+//! - `values` compara dos valores, los muestra y explica en qué se distinguen.
 //! - `session` ejecuta las pruebas de un archivo.
 
-mod accents;
 mod functions;
 mod session;
 mod values;

@@ -1,5 +1,5 @@
-//! Lo justo de JSON para los casos de referencia. Cada valor conserva su texto original, porque los
-//! resultados se comparan tal como los escribió la 3.0.0.
+//! Lo justo de JSON para hablar con un editor. Cada valor conserva su texto original: un mensaje puede devolver una parte de
+//! otro tal como llegó, y las pruebas comparan los resultados con los que escribió la 3.0.0.
 
 use std::borrow::Cow;
 use std::fmt::Write;
@@ -26,6 +26,16 @@ pub enum Kind<'a> {
     Object(Vec<(Cow<'a, str>, Value<'a>)>),
 }
 
+impl Default for Value<'_> {
+    /// `null`.
+    fn default() -> Self {
+        Self {
+            raw: "null",
+            kind: Kind::Plain,
+        }
+    }
+}
+
 impl<'a> Value<'a> {
     /// El valor de una clave, si esto es un objeto que la tiene.
     pub fn get(&self, key: &str) -> Option<&Value<'a>> {
@@ -42,6 +52,88 @@ impl<'a> Value<'a> {
             _ => None,
         }
     }
+
+    /// El número, si es entero y no negativo.
+    pub fn as_index(&self) -> Option<u32> {
+        match self.kind {
+            Kind::Plain => self.raw.parse().ok(),
+            _ => None,
+        }
+    }
+
+    /// Si esto es `true`.
+    pub fn is_true(&self) -> bool {
+        self.raw == "true"
+    }
+
+    /// Lo que tiene, si esto es una lista.
+    pub fn items(&self) -> &[Value<'a>] {
+        match &self.kind {
+            Kind::List(items) => items,
+            _ => &[],
+        }
+    }
+}
+
+/// Un objeto a medio escribir. Las claves quedan en el orden en que se añaden.
+#[derive(Debug, Default)]
+pub struct Object(String);
+
+impl Object {
+    /// Uno sin nada.
+    pub const fn new() -> Self {
+        Self(String::new())
+    }
+
+    /// Añade una clave y su valor, que ya es JSON.
+    pub fn field(mut self, name: &str, json: impl AsRef<str>) -> Self {
+        self.0.push(if self.0.is_empty() { '{' } else { ',' });
+        self.0.push_str(&quote(name));
+        self.0.push(':');
+        self.0.push_str(json.as_ref());
+        self
+    }
+
+    /// Añade una clave y un texto.
+    pub fn text(self, name: &str, text: &str) -> Self {
+        self.field(name, quote(text))
+    }
+
+    /// Añade una clave si hay algo que poner en ella.
+    pub fn optional(self, name: &str, json: Option<String>) -> Self {
+        match json {
+            Some(json) => self.field(name, json),
+            None => self,
+        }
+    }
+
+    /// Añade una clave y una lista.
+    pub fn list(self, name: &str, items: impl IntoIterator<Item = String>) -> Self {
+        self.field(name, list(items))
+    }
+
+    /// El objeto terminado.
+    pub fn end(mut self) -> String {
+        if self.0.is_empty() {
+            self.0.push('{');
+        }
+        self.0.push('}');
+        self.0
+    }
+}
+
+/// Escribe una lista de valores que ya son JSON.
+pub fn list(items: impl IntoIterator<Item = String>) -> String {
+    let mut written = String::from("[");
+
+    for (index, item) in items.into_iter().enumerate() {
+        if index > 0 {
+            written.push(',');
+        }
+        written.push_str(&item);
+    }
+    written.push(']');
+    written
 }
 
 /// Lee un texto que contiene un solo valor. El error dice en qué byte está el problema.
@@ -234,24 +326,23 @@ impl<'a> Reader<'a> {
         })
     }
 
-    /// Un carácter fuera del plano básico ocupa dos escapes seguidos.
+    /// Un carácter fuera del plano básico ocupa dos escapes seguidos. Un editor puede enviar sólo una mitad, si se borró la otra.
     fn unicode(&mut self) -> Result<char, String> {
         let first = self.hexadecimal()?;
+        let after = self.at;
 
-        if !(0xd800..0xdc00).contains(&first) {
-            return char::from_u32(first).ok_or_else(|| self.fail("carácter incompleto"));
-        }
-        if !self.text[self.at..].starts_with("\\u") {
-            return Err(self.fail("carácter incompleto"));
-        }
-        self.at += 2;
-        let second = self.hexadecimal()?;
+        if (0xd800..0xdc00).contains(&first) && self.text[self.at..].starts_with("\\u") {
+            self.at += 2;
+            let second = self.hexadecimal()?;
 
-        if !(0xdc00..0xe000).contains(&second) {
-            return Err(self.fail("carácter incompleto"));
+            if (0xdc00..0xe000).contains(&second) {
+                let code = 0x10000 + ((first - 0xd800) << 10) + (second - 0xdc00);
+
+                return Ok(char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER));
+            }
+            self.at = after;
         }
-        char::from_u32(0x10000 + ((first - 0xd800) << 10) + (second - 0xdc00))
-            .ok_or_else(|| self.fail("carácter incompleto"))
+        Ok(char::from_u32(first).unwrap_or(char::REPLACEMENT_CHARACTER))
     }
 
     fn hexadecimal(&mut self) -> Result<u32, String> {
@@ -268,7 +359,7 @@ impl<'a> Reader<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, parse, quote};
+    use super::{Kind, Object, list, parse, quote};
 
     #[test]
     fn values_keep_their_original_text() {
@@ -292,6 +383,28 @@ mod tests {
             parse(r#""\ud83d\ude00\u00e9""#).unwrap().as_text(),
             Some("😀é")
         );
+        assert_eq!(
+            parse(r#""\ud83da\ude00\ud83d\u0041""#).unwrap().as_text(),
+            Some("\u{fffd}a\u{fffd}\u{fffd}A")
+        );
+    }
+
+    #[test]
+    fn an_object_keeps_its_order() {
+        let object = Object::new()
+            .text("b", "x")
+            .optional("falta", None)
+            .list("a", ["1".to_owned(), "2".to_owned()])
+            .end();
+
+        assert_eq!(object, r#"{"b":"x","a":[1,2]}"#);
+        assert_eq!(Object::new().end(), "{}");
+        assert_eq!(list([]), "[]");
+
+        let value = parse(&object).unwrap();
+
+        assert_eq!(value.get("a").unwrap().items()[1].as_index(), Some(2));
+        assert!(!value.is_true());
     }
 
     #[test]
@@ -302,7 +415,6 @@ mod tests {
             "[1,]",
             "\"a",
             "\"\\x\"",
-            "\"\\ud83d\"",
             "\"\\u12\"",
             "nul",
             "nan",

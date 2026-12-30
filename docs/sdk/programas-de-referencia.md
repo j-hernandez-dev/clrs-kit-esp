@@ -166,6 +166,25 @@ de 1,577 programas y 1,410 programas de memoria que siguen después de cada erro
 Los pasos y las paradas se compararon además en unos 1,500 programas, cada uno con su sesión al azar: avances, puntos en cualquier
 línea, cuentas, mensajes, y condiciones con toda clase de operaciones. No hay ninguna diferencia nueva.
 
+## El editor
+
+Lo que contesta [`clrs lsp`](editores.md) se compara con lo que veía el editor de la 3.0.0: los proveedores de la propia
+extensión, con un VS Code simulado. [`preguntas.jsonl`](../../sdk/pruebas/editor/) guarda 330 programas y más de 10,000
+preguntas, con la huella de cada respuesta. Entre los programas de referencia y otros al azar, enteros y a medio escribir, se
+compararon además más de un millón de respuestas. Sólo quedan estas diferencias, a propósito:
+
+| Caso | 3.0.0 | SDK |
+| --- | --- | --- |
+| Las ayudas y los avisos que hablaban de GTK | «Al ejecutarlo se prepara GTK de todos modos» | No lo dicen |
+| Dos funciones con el mismo nombre en bloques distintos | Fallaba por dentro, y el editor se quedaba sin ningún aviso | Los da |
+| Un aviso de memoria, si el programa es de un solo archivo | No enseñaba dónde se liberó, se transfirió o se prestó | Lo enseña, como con varios archivos |
+| «Programa CLRS» en la jerarquía de llamadas | No decía a quién llama | Lo dice |
+| Las sugerencias dentro de un método que todavía no tiene instrucciones | `este` era «de undefined» | Dice su estructura |
+| Un emoji en un comentario anterior a unas `@etiquetas` | Podía avisar de que no eran de ninguna prueba | No se confunde |
+| Nombres de JavaScript, como `console` | Se explicaban, tenían color y no dejaban llamar igual a otra cosa | Son como cualquier otro nombre |
+
+Las guarda `scripts/sdk/update-editor.mjs`, y `test/sdk.editor.test.js` comprueba que la 3.0.0 sigue respondiendo lo mismo.
+
 ## Volver a calcular los resultados
 
 La 3.0.0 está congelada, así que no deberían cambiar. Sólo hace falta al guardar un resultado nuevo:

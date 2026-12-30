@@ -7,6 +7,7 @@ members = [
     "clrs-vm",
     "clrsc",
     "pruebas",
+    "servicio-lenguaje",
     "ventanas",
 ]
 
@@ -21,8 +22,10 @@ publish = false
 [workspace.dependencies]
 bytecode = { path = "bytecode" }
 catalogo = { path = "catalogo" }
+clrs = { path = "clrs" }
 clrs-vm = { path = "clrs-vm" }
 clrsc = { path = "clrsc" }
+servicio-lenguaje = { path = "servicio-lenguaje" }
 ventanas = { path = "ventanas" }
 
 [workspace.lints.rust]
@@ -41,6 +44,16 @@ debug = false
 
 # Sin optimizar, los programas que ejecutan las pruebas tardan mucho más y algunos no terminan a tiempo.
 [profile.dev.package.clrs-vm]
+opt-level = 1
+
+# Lo mismo para contestar a un editor miles de preguntas.
+[profile.dev.package.clrs]
+opt-level = 1
+[profile.dev.package.clrsc]
+opt-level = 1
+[profile.dev.package.pruebas]
+opt-level = 1
+[profile.dev.package.servicio-lenguaje]
 opt-level = 1
 
 # Lo mismo para dibujar ventanas en una imagen.

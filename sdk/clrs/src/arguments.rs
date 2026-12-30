@@ -9,6 +9,8 @@ pub enum Request {
     Version,
     Help,
     Notices,
+    /// Atender a un editor.
+    Serve,
     Do(Order),
 }
 
@@ -67,6 +69,7 @@ pub fn read_arguments(arguments: impl IntoIterator<Item = OsString>) -> Result<R
     let order = match name {
         "ejecutar" | "probar" | "compilar" | "exportar" | "bytecode" => name.to_owned(),
         "ayuda" => return Ok(Request::Help),
+        "lsp" => return alone(Request::Serve, &[], words),
         _ => String::new(),
     };
     let path = if order.is_empty() {
@@ -204,6 +207,12 @@ mod tests {
         ] {
             assert_eq!(read(line), Err(problem.to_owned()), "{line}");
         }
+    }
+
+    #[test]
+    fn an_editor_needs_no_file() {
+        assert_eq!(read("lsp"), Ok(Request::Serve));
+        assert_eq!(read("lsp a.clrs"), Err("Sobra «a.clrs».".to_owned()));
     }
 
     #[test]

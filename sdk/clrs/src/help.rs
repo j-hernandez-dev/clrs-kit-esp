@@ -22,6 +22,7 @@ const ORDERS: &str = "Uso: clrs <archivo>
   compilar   Crea un archivo .clrsb, que se ejecuta igual y no necesita el código.
   exportar   Crea un ejecutable, que funciona en un equipo sin CLRS SDK.
   bytecode   Muestra las instrucciones en las que se compila un programa.
+  lsp        Atiende a un editor. La ejecuta él, y no lleva archivo.
 
 Opciones:
   -o, --salida <ruta>   Dónde se crea el archivo, al compilar o exportar.

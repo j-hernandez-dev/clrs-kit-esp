@@ -90,7 +90,7 @@ impl<'a> Binder<'a> {
             name.location,
         );
 
-        self.names.bind(name.location, symbol);
+        self.names.bind(name.location, symbol, self.scope);
         if self
             .names
             .structures
@@ -133,7 +133,12 @@ impl<'a> Binder<'a> {
                     field.name.location,
                 ));
             }
-            if !memory::is_type(&field.value_type.text) {
+            if memory::is_type(&field.value_type.text) {
+                if let Some(known) = self.names.own(Names::ENVIRONMENT, &field.value_type.text) {
+                    self.names
+                        .bind_read(field.value_type.location, known, self.scope);
+                }
+            } else {
                 let is_structure = self.names.structure(&field.value_type.text, file).is_some();
 
                 self.report(explain_field_type(
@@ -202,7 +207,7 @@ impl<'a> Binder<'a> {
             name.location,
         );
 
-        self.names.bind(name.location, symbol);
+        self.names.bind(name.location, symbol, self.scope);
         self.region.functions.push((function, self.scope));
     }
 
@@ -225,11 +230,11 @@ impl<'a> Binder<'a> {
             name.location,
         );
 
-        self.names.bind(name.location, symbol);
+        self.names.bind(name.location, symbol, self.scope);
         self.region.functions.push((function, self.scope));
 
         if let Some(owner) = owner {
-            self.names.bind(structure.location, owner);
+            self.names.bind_read(structure.location, owner, self.scope);
             // De uno repetido vale el primero.
             if self
                 .names
@@ -403,7 +408,7 @@ impl<'a> Binder<'a> {
                 name.location,
             );
 
-            self.names.bind(name.location, symbol);
+            self.names.bind(name.location, symbol, self.scope);
         }
     }
 
@@ -418,7 +423,7 @@ impl<'a> Binder<'a> {
         if let Some(symbol) = visible {
             self.check_receiver(place, symbol);
             self.names.declare(symbol, DeclaredKind::Variable, place);
-            self.names.bind(place, symbol);
+            self.names.bind(place, symbol, self.scope);
             return;
         }
 
@@ -431,7 +436,7 @@ impl<'a> Binder<'a> {
             .names
             .define(self.scope, name, DeclaredKind::Variable, place);
 
-        self.names.bind(place, symbol);
+        self.names.bind(place, symbol, self.scope);
         self.region
             .declarations
             .entry(name)

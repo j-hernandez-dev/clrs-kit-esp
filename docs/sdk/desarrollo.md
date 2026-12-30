@@ -11,10 +11,10 @@ extensión. Su alcance y sus bloques están en el [plan](plan-4.0.md).
 | `clrsc` | Compilador | `bytecode`, `catalogo` |
 | `clrs-vm` | Máquina virtual | `bytecode`, `catalogo` |
 | `ventanas` | Dibuja los componentes de `clrs.lib.gui` y [abre las ventanas](ventanas.md) | `clrs-vm` |
-| `clrs` | [Comando](comando.md) para la terminal y los editores, y las bases de los ejecutables que exporta | Todas menos `pruebas` |
-| `pruebas` | Compara el SDK con la 3.0.0 en miles de [programas de referencia](programas-de-referencia.md) | Todas menos `clrs` |
-| `catalogo` | Funciones y tipos de las bibliotecas, y cómo se nombran y se escriben los valores | Nada |
-| `servicio-lenguaje` | Ayudas del editor, sin protocolos. Se crea en el bloque 14 | `clrsc`, `catalogo` |
+| `servicio-lenguaje` | [Ayudas del editor](editores.md#cómo-está-hecho), sin protocolos | `clrsc`, `catalogo` |
+| `clrs` | [Comando](comando.md) para la terminal, [servidor](editores.md) para los editores y bases de los ejecutables que exporta | Todas menos `pruebas` |
+| `pruebas` | Compara el SDK con la 3.0.0 en miles de [programas de referencia](programas-de-referencia.md) | Todas |
+| `catalogo` | Funciones y tipos de las bibliotecas, sus ayudas, y cómo se nombran y se escriben los valores | Nada |
 
 [`boundaries.rs`](../../sdk/clrs/tests/boundaries.rs) comprueba esta tabla. También falla si una pieza usa un
 archivo de fuera de `sdk/` o una dependencia externa que no esté aprobada en él. Antes de aprobar una se
@@ -47,7 +47,8 @@ compilado en un Linux reciente puede no abrir en uno anterior.
 ## Cómo analiza un programa clrsc
 
 `analyze`, en [`lib.rs`](../../sdk/clrsc/src/lib.rs), recibe un archivo y da el programa y sus errores: lo lee, lo
-une con los que incluye y busca lo que fallaría siempre. Analiza 1000 líneas en unos 3.5 ms; la 3.0.0, en unos 45, y
+une con los que incluye y busca lo que fallaría siempre. También da un `Index`, que dice a qué se refiere cada nombre: es lo que
+usan los editores para navegar. Analiza 1000 líneas en unos 3.5 ms; la 3.0.0, en unos 45, y
 90 la primera vez.
 
 ### Lectura
@@ -67,7 +68,8 @@ Va por pasos y se detiene en el primero que falla.
   esperaba. Algunas decisiones miran hasta tres símbolos antes de empezar: así el error señala el mismo lugar que
   en la 3.0.0.
 - **Árbol.** Es más simple que el de la 3.0.0, que guardaba un `para` como tres operaciones.
-  [`tree.rs`](../../sdk/pruebas/src/tree.rs), en `pruebas`, lo escribe con la forma de entonces para compararlo.
+  [`tree.rs`](../../sdk/clrs/src/tree.rs), en `clrs`, lo escribe con la forma de entonces, que es la que reciben los
+  diagramas y la que se compara.
 - **Niveles.** Un programa admite 5000, uno dentro de otro; también cuentan las operaciones seguidas, como
   `a + b + c`. Al pasar el límite da un error claro. Quien usa clrsc envuelve su trabajo en `with_deep_stack`,
   porque la pila normal de un programa no alcanza para tantos.
@@ -176,7 +178,7 @@ Cómo se escriben está en el [diseño de la biblioteca](../testing/library-3.0.
 | Archivo | Qué hace |
 | --- | --- |
 | `functions.rs` | Las afirmaciones y las demás funciones de `clrs.lib.tst` |
-| `values.rs`, `accents.rs` | Busca la primera diferencia entre dos valores, los muestra y explica en qué se distinguen |
+| `values.rs` | Busca la primera diferencia entre dos valores, los muestra y explica en qué se distinguen |
 | `session.rs`, `watch.rs` | Ejecuta las pruebas de un archivo, y el tiempo de cada paso |
 
 - **Cada caso empieza de cero.** `run_tests` ejecuta otra vez el código de fuera de las funciones, pide los datos y llama a la
@@ -189,7 +191,8 @@ Cómo se escriben está en el [diseño de la biblioteca](../testing/library-3.0.
   que usa `AfirmarError` llevan apuntado en qué instrucciones tiene dueños cada bloque de código; no cuesta nada mientras no
   haya un error. Está en [`guards.rs`](../../sdk/clrs-vm/src/machine/guards.rs).
 
-Los acentos que se ignoran al explicar una diferencia están en `accents.bin`, que crea también `update-unicode.mjs`.
+Los acentos que se ignoran al explicar una diferencia, y al leer las etiquetas de una prueba, están en el catálogo, en
+`accents.bin`, que crea también `update-unicode.mjs`.
 
 ### Seguir un programa
 

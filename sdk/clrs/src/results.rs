@@ -14,9 +14,6 @@ use crate::style::Style;
 /// Cuántas líneas se ven de lo que escribió una prueba que no pasa.
 const OUTPUT_LINES: usize = 20;
 
-const NO_TESTS: &str = "Este archivo no tiene pruebas. Cada una es una función cuyo nombre empieza con «Probar» seguido de una \
-                        mayúscula o un número, como «ProbarOrdenar».";
-
 /// Cómo se cuenta cada resultado en el resumen, y en qué orden.
 const COUNTS: [(TestStatus, &str, &str); 5] = [
     (TestStatus::Failed, "falló", "fallaron"),
@@ -111,7 +108,7 @@ impl<'p> Results<'p> {
         } else if run.is_cancelled {
             self.style.cancellation(&format!("Cancelado: {summary}"))
         } else if self.statuses.is_empty() {
-            self.style.warning(NO_TESTS)
+            self.style.warning(catalogo::testing::NO_TESTS)
         } else if is_correct {
             self.style.success(&summary)
         } else {

@@ -9,7 +9,7 @@ use crate::paths::PathProblem;
 use crate::text::list_names;
 
 /// Lo escrito en `incluir` no es una ruta ni una biblioteca que exista.
-pub(crate) fn invalid_path(path: &Name, problem: PathProblem) -> Error {
+pub fn invalid_path(path: &Name, problem: PathProblem) -> Error {
     let written = &path.text;
     let message = match problem {
         PathProblem::Empty => "La ruta de «incluir» está vacía; escribe la ruta del archivo, \

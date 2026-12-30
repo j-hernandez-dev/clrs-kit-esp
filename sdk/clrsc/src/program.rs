@@ -22,7 +22,8 @@ use crate::location::{FileId, Location, size};
 use crate::paths::{normalize, path_problem, relative, resolve};
 use crate::read;
 
-pub(crate) use messages::{included_file, invalid_path, repeated_library};
+pub use messages::invalid_path;
+pub(crate) use messages::{included_file, repeated_library};
 
 /// De dónde salen los archivos que se incluyen: el disco, o lo que hay abierto en un editor.
 pub trait Sources {
@@ -77,9 +78,31 @@ impl Program {
         self.files.iter().map(|file| file.path.as_str())
     }
 
+    /// Los archivos y su ruta, en el mismo orden.
+    pub fn files(&self) -> impl Iterator<Item = (FileId, &str)> {
+        self.paths()
+            .enumerate()
+            .map(|(index, path)| (FileId(size(index)), path))
+    }
+
     /// El árbol del archivo principal. Un programa sólo existe si se pudo leer.
     pub fn main(&self) -> &File {
         self.files[0].tree.as_ref().expect("el principal se leyó")
+    }
+
+    /// El árbol de un archivo. Nada, si tiene un error de sintaxis.
+    pub fn tree(&self, id: FileId) -> Option<&File> {
+        self.file(id).tree.as_ref()
+    }
+
+    /// Los archivos, en el orden en que se ejecutan. El principal va al final.
+    pub fn order(&self) -> &[FileId] {
+        &self.order
+    }
+
+    /// La línea del archivo principal por la que se llega a otro.
+    pub fn entry(&self, id: FileId) -> Option<&Include> {
+        self.main().includes.get(self.file(id).entry?)
     }
 
     /// Las instrucciones de todos los archivos, en el orden en que se ejecutan.
@@ -103,17 +126,17 @@ impl Program {
     }
 
     /// Si un archivo puede usar los nombres de otro.
-    pub(crate) fn sees(&self, from: FileId, other: FileId) -> bool {
+    pub fn sees(&self, from: FileId, other: FileId) -> bool {
         self.file(from).visible.contains(&other)
     }
 
     /// Si un archivo puede usar una biblioteca.
-    pub(crate) fn uses(&self, from: FileId, library: Library) -> bool {
+    pub fn uses(&self, from: FileId, library: Library) -> bool {
         self.file(from).libraries.contains(library)
     }
 
     /// Qué lugar ocupa un archivo en el orden de ejecución.
-    pub(crate) fn position(&self, id: FileId) -> usize {
+    pub fn position(&self, id: FileId) -> usize {
         self.order
             .iter()
             .position(|&other| other == id)

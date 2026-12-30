@@ -25,7 +25,7 @@ pub enum PathProblem {
 }
 
 /// Qué tiene mal lo que se escribió en `incluir`, si tiene algo. No mira si el archivo existe.
-pub(crate) fn path_problem(path: &str) -> Option<PathProblem> {
+pub fn path_problem(path: &str) -> Option<PathProblem> {
     Some(if path.trim().is_empty() {
         PathProblem::Empty
     } else if Library::is_library(path) {
@@ -96,7 +96,7 @@ fn directory_of(path: &str) -> &str {
 }
 
 /// La ruta del archivo que se incluye desde otro. Lo escrito debe tener una forma válida.
-pub(crate) fn resolve(from: &str, written: &str) -> Option<String> {
+pub fn resolve(from: &str, written: &str) -> Option<String> {
     let base = if written.starts_with('/') {
         root_of(from)
     } else {
@@ -108,7 +108,7 @@ pub(crate) fn resolve(from: &str, written: &str) -> Option<String> {
 
 /// Cómo se nombra un archivo respecto de la carpeta de otro: `lib/util.clrs` o `../comun/mat.clrs`. Si
 /// están en unidades distintas, la ruta completa.
-pub(crate) fn relative(from: &str, path: &str) -> String {
+pub fn relative(from: &str, path: &str) -> String {
     let root = root_of(from);
 
     if root != root_of(path) {

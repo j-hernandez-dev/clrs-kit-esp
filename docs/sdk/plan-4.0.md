@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 13 terminados. Cómo se compila y se prueba está en
+**Estado:** en marcha, con los bloques 1 a 14 terminados. Cómo se compila y se prueba está en
 [desarrollo del SDK](desarrollo.md), y cómo se compara con la 3.0.0, en
 [programas de referencia](programas-de-referencia.md).
 
@@ -27,7 +27,8 @@ CLRS VM ┘          ├── LSP: errores, autocompletado, ayudas, navegación
 ```
 
 LSP y DAP son los protocolos comunes con los que un editor habla con un lenguaje y con un depurador.
-Los datos propios viajan por la misma conexión que LSP. Son para lo que LSP no cubre, como los diagramas.
+Los datos propios viajan por la misma conexión que LSP. Son para lo que LSP no cubre, como los diagramas. Está en
+[CLRS en un editor](editores.md).
 
 ## 2. Decisiones
 
@@ -240,7 +241,7 @@ Se vuelven a medir en los bloques 6, 8 y 14.
 | Diferencias pequeñas con la 3.0.0, como la forma de escribir un número | Comparación automática en cada bloque |
 | El editor cuenta las columnas de otra forma que Rust cuando hay acentos o emojis | Se prueba desde el bloque 4 |
 | Un `clrs` compilado en un Linux reciente no abre en uno anterior | Se compila en el más antiguo que se admita y se prueba en otro |
-| La complejidad tarda más por recibir el árbol de otro proceso | Se mide en el bloque 14, antes de adaptar la extensión |
+| La complejidad tarda más por recibir el árbol de otro proceso | Medido en el bloque 14: recibirlo tarda [menos](editores.md#rapidez) que leer el programa en JavaScript |
 | SignPath Foundation no acepta el proyecto | Se publica sin firma y se vuelve a pedir |
 | Alguien instala la extensión y no entiende que falta el SDK | El primer uso es un bloque propio (21) y se prueba en un equipo limpio |
 

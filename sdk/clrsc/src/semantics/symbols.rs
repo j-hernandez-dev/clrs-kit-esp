@@ -6,11 +6,13 @@ use catalogo::{Library, RECEIVER};
 
 use crate::ast::{Function, Structure};
 use crate::errors::DeclaredKind;
+use crate::index::Mention;
 use crate::location::{FileId, Location};
 use crate::program::Program;
 
+/// Uno de los símbolos de un programa.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(crate) struct SymbolId(usize);
+pub struct SymbolId(pub(crate) usize);
 
 impl SymbolId {
     /// Su lugar entre todos los símbolos.
@@ -19,16 +21,19 @@ impl SymbolId {
     }
 }
 
+/// Uno de los ámbitos de un programa.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct ScopeId(usize);
+pub struct ScopeId(pub(crate) usize);
 
 /// Lo que nombra un nombre: una variable, una función, un parámetro, una estructura o algo de una
 /// biblioteca. Si se declara más de una vez, sigue siendo el mismo.
 #[derive(Debug)]
-pub(crate) struct Symbol {
+pub struct Symbol {
+    /// Cómo se llama. Un método lleva delante el nombre de su estructura.
     pub name: String,
     /// Lo que fue al declararse por primera vez. Nada, si es de una biblioteca.
     pub kind: Option<DeclaredKind>,
+    /// Dónde existe.
     pub scope: ScopeId,
     /// La biblioteca que hay que incluir para usarlo.
     pub library: Option<Library>,
@@ -38,9 +43,12 @@ pub(crate) struct Symbol {
     pub is_receiver: bool,
 }
 
+/// Dónde se declara un nombre.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Declaration {
+pub struct Declaration {
+    /// Qué declara.
     pub kind: DeclaredKind,
+    /// El lugar del nombre.
     pub location: Location,
 }
 
@@ -59,6 +67,29 @@ impl Symbol {
             && !self.is(DeclaredKind::Parameter)
     }
 
+    /// Lo que es sobre todo, si se declara de varias formas.
+    pub fn main_kind(&self) -> Option<DeclaredKind> {
+        [
+            DeclaredKind::Function,
+            DeclaredKind::Parameter,
+            DeclaredKind::Variable,
+        ]
+        .into_iter()
+        .find(|kind| self.is(*kind))
+        .or(self.kind)
+    }
+
+    /// Dónde nace: la primera declaración de lo que es sobre todo. Nada, si es de una biblioteca.
+    pub fn definition(&self) -> Option<Location> {
+        let kind = self.main_kind();
+
+        self.declarations
+            .iter()
+            .find(|declaration| Some(declaration.kind) == kind)
+            .or(self.declarations.first())
+            .map(|declaration| declaration.location)
+    }
+
     /// Una estructura que se llama como otra cosa. Es un error que ya se avisó, y no hay más que decir de
     /// sus usos.
     pub fn is_ambiguous_structure(&self) -> bool {
@@ -73,18 +104,36 @@ impl Symbol {
 /// Dónde se puede usar un nombre. El programa y cada función abren un ámbito; dentro, los cuerpos de `si`,
 /// `sino`, `mientras` y `para`, y el propio `para` para su variable, abren bloques.
 #[derive(Debug)]
-pub(crate) struct Scope {
+pub struct Scope {
+    /// Qué lo abre.
     pub kind: ScopeKind,
+    /// El que lo contiene.
     pub parent: Option<ScopeId>,
     names: HashMap<String, SymbolId>,
 }
 
+impl Scope {
+    /// Un nombre declarado en él, y no en uno exterior.
+    pub fn own(&self, name: &str) -> Option<SymbolId> {
+        self.names.get(name).copied()
+    }
+
+    /// Todos los que declara, sin ningún orden.
+    pub fn symbols(&self) -> impl Iterator<Item = SymbolId> {
+        self.names.values().copied()
+    }
+}
+
+/// Lo que abre un ámbito.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ScopeKind {
+pub enum ScopeKind {
     /// Lo que ya existe antes del programa: las bibliotecas.
     Environment,
+    /// Todos los archivos del programa.
     Program,
+    /// Una función o un método.
     Function,
+    /// El cuerpo de una instrucción, o un `para`.
     Block,
 }
 
@@ -92,12 +141,12 @@ pub(crate) enum ScopeKind {
 #[derive(Debug)]
 pub(crate) struct Names<'a> {
     pub program: &'a Program,
-    symbols: Vec<Symbol>,
-    scopes: Vec<Scope>,
-    /// El símbolo de cada nombre, por el lugar donde está escrito.
-    found: HashMap<Location, SymbolId>,
+    pub(crate) symbols: Vec<Symbol>,
+    pub(crate) scopes: Vec<Scope>,
+    /// A qué se refiere cada nombre, por el lugar donde está escrito.
+    pub(crate) found: HashMap<Location, Mention>,
     /// El ámbito de cada función, por el lugar donde está su nombre.
-    function_scopes: HashMap<Location, ScopeId>,
+    pub(crate) function_scopes: HashMap<Location, ScopeId>,
     /// Las estructuras, en el orden en que se declaran.
     pub structures: Vec<(SymbolId, &'a Structure)>,
     /// Los métodos de cada estructura.
@@ -256,14 +305,31 @@ impl<'a> Names<'a> {
         self.symbols.len()
     }
 
-    /// Apunta a qué se refiere un nombre.
-    pub fn bind(&mut self, place: Location, symbol: SymbolId) {
-        self.found.insert(place, symbol);
+    /// Apunta qué símbolo declara o cambia un nombre.
+    pub fn bind(&mut self, place: Location, symbol: SymbolId, scope: ScopeId) {
+        self.mention(place, symbol, scope, false);
+    }
+
+    /// Apunta a qué se refiere un nombre que se usa.
+    pub fn bind_read(&mut self, place: Location, symbol: SymbolId, scope: ScopeId) {
+        self.mention(place, symbol, scope, true);
+    }
+
+    fn mention(&mut self, place: Location, symbol: SymbolId, scope: ScopeId, is_read: bool) {
+        self.found.insert(
+            place,
+            Mention {
+                place,
+                symbol,
+                scope,
+                is_read,
+            },
+        );
     }
 
     /// A qué se refiere el nombre que está en un lugar. Nada, si no existe.
     pub fn at(&self, place: Location) -> Option<SymbolId> {
-        self.found.get(&place).copied()
+        self.found.get(&place).map(|mention| mention.symbol)
     }
 
     /// Lo mismo, con el símbolo.
@@ -279,7 +345,7 @@ impl<'a> Names<'a> {
 
     /// Un nombre declarado en ese ámbito, y no en uno exterior.
     pub fn own(&self, scope: ScopeId, name: &str) -> Option<SymbolId> {
-        self.scope(scope).names.get(name).copied()
+        self.scope(scope).own(name)
     }
 
     /// Los ámbitos desde uno hasta el de su función, o hasta el del programa si no está en ninguna.

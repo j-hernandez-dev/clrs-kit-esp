@@ -147,7 +147,6 @@ Con 40 el nivel es `normal`; con 70, `atencion`; con 90, `critico`.
 
 | Qué | Bloque |
 | --- | ---: |
-| Ayuda y autocompletado en el editor, como los demás componentes | 14 |
 | Colores y fragmentos del editor | 18 |
 | Complejidad: el costo de crearlos, cambiarlos y atender sus eventos | 19 |
 | README e instrucciones de Copilot | 22 |

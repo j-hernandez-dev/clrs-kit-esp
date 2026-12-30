@@ -1,17 +1,21 @@
 //! Lo que el compilador y la máquina virtual saben de las bibliotecas y de los valores de CLRS.
 //!
 //! Las tablas de `standard`, `memory`, `testing` y `gui` dicen qué funciones hay, qué reciben y qué
-//! devuelven. `values` y `numbers` son del lenguaje: cómo se nombran y se escriben sus valores.
+//! devuelven, y `help` lo explica. `values` y `numbers` son del lenguaje: cómo se nombran y se escriben sus valores.
 
+mod accents;
 mod functions;
 pub mod gui;
+mod help;
 pub mod memory;
 mod numbers;
 pub mod standard;
 pub mod testing;
 pub mod values;
 
+pub use accents::{fold, without_accents};
 pub use functions::{Accepts, Constant, Function, Parameter, Returns};
+pub use help::{Cost, Help, help_for};
 pub use numbers::{grouped_text, is_space, number_text, read_number};
 
 use std::collections::HashMap;

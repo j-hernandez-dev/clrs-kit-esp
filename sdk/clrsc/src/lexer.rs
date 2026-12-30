@@ -28,6 +28,17 @@ enum Piece {
 
 /// Lee todos los símbolos, o todos los errores si hay alguno.
 pub(crate) fn read_tokens(source: &str, file: FileId) -> Result<Lexed, Error> {
+    let (lexed, details) = scan(source, file);
+
+    if details.is_empty() {
+        Ok(lexed)
+    } else {
+        Err(Error::several(Code::Lexical, details))
+    }
+}
+
+/// Lee todo lo que se reconoce de un texto, y sus errores. Lo que no se cierra también es un símbolo.
+pub(crate) fn scan(source: &str, file: FileId) -> (Lexed, Vec<Detail>) {
     let mut lexed = Lexed::default();
     let mut details = Vec::new();
     let mut offset = 0;
@@ -79,6 +90,7 @@ pub(crate) fn read_tokens(source: &str, file: FileId) -> Result<Lexed, Error> {
             Piece::Space | Piece::LineComment => {}
             // De un comentario se señala el delimitador, no todo lo que abarca.
             Piece::UnclosedComment => {
+                lexed.comments.push(token(Kind::UnclosedComment));
                 details.push(detail(
                     messages::UNCLOSED_COMMENT.to_owned(),
                     file,
@@ -88,6 +100,8 @@ pub(crate) fn read_tokens(source: &str, file: FileId) -> Result<Lexed, Error> {
                 ));
             }
             Piece::StrayCommentEnd => {
+                lexed.tokens.push(token(Kind::StrayCommentEnd));
+                is_new_line = false;
                 details.push(detail(
                     messages::STRAY_COMMENT_END.to_owned(),
                     file,
@@ -97,6 +111,8 @@ pub(crate) fn read_tokens(source: &str, file: FileId) -> Result<Lexed, Error> {
                 ));
             }
             Piece::UnclosedText => {
+                lexed.tokens.push(token(Kind::UnclosedText));
+                is_new_line = false;
                 details.push(detail(
                     messages::unclosed_text(text),
                     file,
@@ -111,11 +127,7 @@ pub(crate) fn read_tokens(source: &str, file: FileId) -> Result<Lexed, Error> {
         offset += length;
     }
 
-    if details.is_empty() {
-        Ok(lexed)
-    } else {
-        Err(Error::several(Code::Lexical, details))
-    }
+    (lexed, details)
 }
 
 fn detail(message: String, file: FileId, line: u32, column: u32, length: u32) -> Detail {

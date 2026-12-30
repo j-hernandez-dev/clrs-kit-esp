@@ -8,8 +8,8 @@ use clrsc::CompileOptions;
 
 use crate::execution::{Folder, compile_case};
 use crate::following::{file_name, place_json, step_json};
-use crate::json::quote;
 use crate::{Program, fingerprint};
+use clrs::json::quote;
 
 /// Lo que puede tardar cada paso. Es menos de lo normal, para no esperar a los que no terminan.
 const STEP_LIMIT: Duration = Duration::from_millis(2500);

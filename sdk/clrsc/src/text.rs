@@ -1,7 +1,7 @@
 //! Textos que comparten varios mensajes.
 
 /// «a», «b» y «c».
-pub(crate) fn list_names<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
+pub fn list_names<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
     let quoted: Vec<_> = names.into_iter().map(|name| format!("«{name}»")).collect();
 
     match quoted.as_slice() {
@@ -13,7 +13,7 @@ pub(crate) fn list_names<'a>(names: impl IntoIterator<Item = &'a str>) -> String
 
 /// El nombre que probablemente se quiso escribir: el mismo con otras mayúsculas, o el más parecido. Nada,
 /// si ninguno se parece.
-pub(crate) fn find_similar<'a>(
+pub fn find_similar<'a>(
     written: &str,
     candidates: impl IntoIterator<Item = &'a str>,
 ) -> Option<&'a str> {
@@ -65,7 +65,7 @@ pub(crate) fn suggest(similar: Option<&str>) -> String {
 
 /// El texto de una cadena, con sus `\n`, `\t`, `\r`, `\b` y `\"` convertidos. Una barra doble no convierte
 /// nada: se queda como está.
-pub(crate) fn decode(literal: &str) -> String {
+pub fn decode(literal: &str) -> String {
     let mut result = String::with_capacity(literal.len());
     let mut rest = literal;
 

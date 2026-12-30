@@ -4,8 +4,8 @@ use catalogo::number_text;
 use catalogo::values::Kind;
 use clrsc::{Code, Data, Declared, DeclaredKind, Detail, Error, FileId, PathProblem};
 
-use crate::json::quote;
-use crate::tree::location_json;
+use clrs::json::quote;
+use clrs::tree::location_json;
 
 /// Los errores, en JSON. `paths` son los archivos del programa, si hay más de uno.
 pub fn errors_json(errors: &[Error], paths: &[String]) -> String {
