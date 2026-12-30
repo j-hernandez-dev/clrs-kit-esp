@@ -8,7 +8,7 @@ use catalogo::testing::ASSERT_ERROR;
 use catalogo::values::explain_argument_count;
 
 use super::memory::owner_value;
-use super::{Loaded, Machine, Position, far_index, native_at};
+use super::{Loaded, Machine, Position, WINDOW, far_index, main_base, native_at};
 use crate::error::{ErrorKind, RuntimeError};
 use crate::memory::Loose;
 use crate::show::function_name;
@@ -216,13 +216,31 @@ impl Machine<'_> {
         stack: &[Packed],
         current: Position,
     ) -> Vec<Value> {
+        let positions = self.frames.iter().map(|frame| frame.position);
+        let mut values = self.values_at(
+            functions,
+            stack,
+            positions.chain([current]).chain(self.main_end),
+        );
+
+        // Las funciones que esperan a una persona también guardan lo suyo.
+        for (registers, positions) in self.schedule.calls() {
+            let mut own = stack[..main_base(self.program) + WINDOW].to_vec();
+
+            own.extend_from_slice(registers);
+            values.extend(self.values_at(functions, &own, positions));
+        }
+        values
+    }
+
+    /// Lo que guardan unas llamadas en unos registros.
+    fn values_at(
+        &self,
+        functions: &[Loaded<'_>],
+        stack: &[Packed],
+        positions: impl Iterator<Item = Position>,
+    ) -> Vec<Value> {
         let mut values = Vec::new();
-        let positions = self
-            .frames
-            .iter()
-            .map(|frame| frame.position)
-            .chain([current])
-            .chain(self.main_end);
 
         for position in positions {
             let function = functions[position.function].source;

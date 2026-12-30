@@ -15,7 +15,7 @@ use crate::value::{ArrayRef, Packed, Value};
 /// Cuántos elementos caben en la memoria de un programa.
 const MAXIMUM_ITEMS: usize = 1 << 29;
 
-impl Context<'_> {
+impl Context<'_, '_> {
     /// Todos los elementos de un arreglo, también las posiciones sin valor.
     pub(super) fn items(&self, array: ArrayRef) -> Result<Vec<Packed>, String> {
         let array = self.heap.array(array);
@@ -86,7 +86,7 @@ impl Context<'_> {
     }
 }
 
-pub(super) fn append(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn append(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let array = list(arguments);
 
     context.check_growth(array)?;
@@ -94,7 +94,7 @@ pub(super) fn append(context: &mut Context<'_>, arguments: &[Packed]) -> Answer 
     Ok(Value::Array(array))
 }
 
-pub(super) fn remove(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn remove(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let array = list(arguments);
     let length = context.heap.array(array).len();
     let index = position(context.number(arguments[1])?, length);
@@ -105,7 +105,7 @@ pub(super) fn remove(context: &mut Context<'_>, arguments: &[Packed]) -> Answer 
     Ok(Value::Array(array))
 }
 
-pub(super) fn insert(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn insert(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let array = list(arguments);
     let length = context.heap.array(array).len();
     let index = position(context.number(arguments[1])?, length);
@@ -115,7 +115,7 @@ pub(super) fn insert(context: &mut Context<'_>, arguments: &[Packed]) -> Answer 
     Ok(Value::Array(array))
 }
 
-pub(super) fn index_of(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn index_of(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let place = match arguments[0].value() {
         Value::Array(array) => context.find(array, arguments[1], false),
         _ => context.find_text(arguments),
@@ -125,7 +125,7 @@ pub(super) fn index_of(context: &mut Context<'_>, arguments: &[Packed]) -> Answe
     Ok(Value::Number(place.map_or(-1.0, |place| place as f64)))
 }
 
-pub(super) fn contains(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn contains(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let place = match arguments[0].value() {
         Value::Array(array) => context.find(array, arguments[1], true),
         _ => context.find_text(arguments),
@@ -135,7 +135,7 @@ pub(super) fn contains(context: &mut Context<'_>, arguments: &[Packed]) -> Answe
 }
 
 /// Ordena un arreglo: dos números, como números, y lo demás, por orden alfabético. Las posiciones sin valor van al final.
-pub(super) fn sort(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn sort(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let array = list(arguments);
     let length = context.heap.array(array).len();
     let mut items: Vec<_> = context
@@ -169,7 +169,11 @@ fn is_nan(item: Packed) -> bool {
     item.as_number().is_some_and(f64::is_nan)
 }
 
-fn sort_as_texts(context: &mut Context<'_>, items: &[Packed], has_numbers: bool) -> Vec<Packed> {
+fn sort_as_texts(
+    context: &mut Context<'_, '_>,
+    items: &[Packed],
+    has_numbers: bool,
+) -> Vec<Packed> {
     let keys: Vec<_> = items
         .iter()
         .map(|&item| {
@@ -195,7 +199,7 @@ fn sort_as_texts(context: &mut Context<'_>, items: &[Packed], has_numbers: bool)
     order.into_iter().map(|index| items[index]).collect()
 }
 
-pub(super) fn reverse(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn reverse(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let array = list(arguments);
 
     context.heap.array_mut(array).reverse();
@@ -203,7 +207,7 @@ pub(super) fn reverse(context: &mut Context<'_>, arguments: &[Packed]) -> Answer
 }
 
 /// Un arreglo independiente en todos sus niveles. Lo que comparte por dentro se sigue compartiendo en la copia.
-pub(super) fn copy(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn copy(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let Value::Array(array) = arguments[0].value() else {
         return Ok(arguments[0].value());
     };
@@ -237,14 +241,14 @@ pub(super) fn copy(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
 }
 
 /// Otro arreglo con los mismos elementos.
-fn duplicate(context: &mut Context<'_>, array: ArrayRef) -> ArrayRef {
+fn duplicate(context: &mut Context<'_, '_>, array: ArrayRef) -> ArrayRef {
     let array = context.heap.array(array);
     let copy = array.slice(0..array.len());
 
     context.heap.add_whole_array(copy)
 }
 
-pub(super) fn join(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn join(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let items = context.items(list(arguments))?;
     let separator = if arguments[1].or_null() == Packed::NULL {
         context.heap.letter(u16::from(b','))

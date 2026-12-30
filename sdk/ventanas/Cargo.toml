@@ -1,0 +1,47 @@
+[package]
+name = "ventanas"
+description = "Las ventanas de los programas de CLRS"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+clrs-vm.workspace = true
+egui = { version = "=0.38.1", default-features = false }
+epaint_default_fonts = "=0.38.1"
+image = { version = "=0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png"] }
+resvg = { version = "=0.50.0", default-features = false }
+# Las ventanas del sistema.
+egui_system_font_provider = "=0.38.1"
+egui-winit = { version = "=0.38.1", default-features = false, features = ["accesskit", "clipboard", "links", "wayland", "x11"] }
+winit = { version = "=0.30.13", default-features = false, features = ["rwh_06", "wayland", "wayland-dlopen", "x11"] }
+# OpenGL.
+egui_glow = { version = "=0.38.1", default-features = false }
+glow = "=0.17.0"
+glutin = "=0.32.3"
+glutin-winit = "=0.5.0"
+# Para donde no lo hay.
+egui-wgpu = { version = "=0.38.1", default-features = false, features = ["wayland", "winit", "x11"] }
+pollster = "=1.0.3"
+wgpu = { version = "=30.0.2", default-features = false, features = ["dx12", "std", "vulkan", "wgsl"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_SystemInformation",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(not(windows))'.dependencies]
+libc = "0.2"
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+
+[lints]
+workspace = true

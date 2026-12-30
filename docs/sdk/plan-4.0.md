@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 10 terminados. Cómo se compila y se prueba está en
+**Estado:** en marcha, con los bloques 1 a 11 terminados. Cómo se compila y se prueba está en
 [desarrollo del SDK](desarrollo.md), y cómo se compara con la 3.0.0, en
 [programas de referencia](programas-de-referencia.md).
 
@@ -44,16 +44,17 @@ Los datos propios viajan por la misma conexión que LSP. Son para lo que LSP no 
 | 9 | Los programas que alguien exporta llevan dentro CLRS VM y salen sin firma. |
 | 10 | La firma de SignPath Foundation se pide cuando haya una beta publicada. La 4.0.0 no depende de ella. |
 | 11 | Sólo se da soporte a VS Code, pero nada del SDK depende de él. |
-| 12 | El lenguaje queda congelado en la 3.0.0 (etiqueta `v3.0.0`), con sus cuatro bibliotecas. El SDK lo iguala en Rust: no quita ni cambia nada, y sólo añade los cuatro componentes de la decisión 15. |
+| 12 | El lenguaje queda congelado en la 3.0.0 (etiqueta `v3.0.0`), con sus cuatro bibliotecas. El SDK lo iguala en Rust: no quita ni cambia nada, con dos excepciones: los cuatro componentes de la decisión 15 y los temas de la 16. |
 | 13 | Desaparece **Generar código JavaScript**. clrsc genera sólo bytecode, y para entregar un programa se exporta un ejecutable. |
 | 14 | Las ventanas se hacen con egui, que superó el [ensayo](ensayo-ventanas.md) ([sección 6](#6-ventanas-egui)). |
 | 15 | `clrs.lib.gui` gana cuatro componentes: `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor` ([diseño](componentes-nuevos.md)). Se añaden después de igualar los 44 actuales. |
+| 16 | Un solo diseño con dos juegos de colores. `EstablecerTema` admite `"sistema"`, `"claro"` y `"oscuro"`, y `ObtenerTema` da el que se eligió. Desaparecen `EstablecerModoTema` y `ObtenerModoTema`. |
 
 ## 3. Reglas del trabajo
 
-1. **El lenguaje está congelado.** Sintaxis, reglas, bibliotecas y mensajes son los de la 3.0.0. La única
-   excepción son los [cuatro componentes nuevos](componentes-nuevos.md), que van en su propio bloque. Las
-   demás novedades, incluido el simulador, esperan a que la 4.0.0 esté publicada.
+1. **El lenguaje está congelado.** Sintaxis, reglas, bibliotecas y mensajes son los de la 3.0.0. Las únicas
+   excepciones son los [cuatro componentes nuevos](componentes-nuevos.md), que van en su propio bloque, y los
+   [temas](apariencia-gui.md#3-temas). Las demás novedades, incluido el simulador, esperan a que la 4.0.0 esté publicada.
 2. **La 3.0.0 es la referencia.** El SDK debe dar la misma salida, los mismos errores en la misma línea
    y columna, y los mismos resultados. Una diferencia es un fallo del SDK. Si lo que está mal es la
    3.0.0, se anota y se decide aparte; no se corrige de paso.
@@ -104,7 +105,8 @@ Cómo es por dentro está en [el bytecode y su máquina virtual](bytecode.md).
 
 ## 6. Ventanas: egui
 
-Los programas que ya usan `clrs.lib.gui` se escriben igual. Cambia lo que dibuja las ventanas.
+Los programas que ya usan `clrs.lib.gui` se escriben igual, menos los [temas](apariencia-gui.md#3-temas). Cambia lo que
+dibuja las ventanas. Cómo funciona por dentro está en [las ventanas del SDK](ventanas.md).
 
 | Opción | Accesibilidad | Licencia | Lo que decide |
 | --- | --- | --- | --- |
@@ -133,7 +135,7 @@ GTK. De él salen cuatro decisiones:
   los dibuja, los pone CLRS. La propiedad `decorada` sigue decidiendo si se muestran. El diálogo para elegir
   archivos también es el del sistema.
 - **El contenido es nuestro:** un solo diseño para los 48 componentes, igual en Windows y Linux.
-- **Hay un tema claro y uno oscuro.** Se usa el que tenga el sistema, o el que pida `EstablecerModoTema`.
+- **Hay un tema claro y uno oscuro.** Se usa el que tenga el sistema, o el que pida `EstablecerTema`.
 - **El estilo es minimalista** y ya está aprobado. Colores, medidas y estados: [apariencia de la biblioteca](apariencia-gui.md).
 
 ## 7. Cómo se organiza `sdk/`
@@ -144,6 +146,7 @@ sdk/
 ├── catalogo/            funciones y tipos de std, gui, mem y tst
 ├── clrsc/               compilador
 ├── clrs-vm/             máquina virtual
+├── ventanas/            dibuja los componentes de clrs.lib.gui y abre las ventanas
 ├── servicio-lenguaje/   autocompletado, ayudas, formato y nombres, sin saber de protocolos
 ├── clrs/                comando, LSP y DAP
 └── pruebas/             programas de referencia, sus resultados y la comparación
@@ -245,5 +248,4 @@ Se vuelven a medir en los bloques 6, 8 y 14.
 
 | Pregunta | Propuesta | Antes del bloque |
 | --- | --- | ---: |
-| ¿Qué hacen `EstablecerTema` y `ObtenerTema` sin los temas de GTK? | Conservarlas para no romper programas: hay un solo diseño, y otro nombre se recuerda sin cambiar nada | 11 |
 | ¿Qué ve quien tiene macOS cuando se le actualice la extensión? | Un aviso claro de que la 4.0 no lo admite y de cómo quedarse en la 3.0 | 21 |

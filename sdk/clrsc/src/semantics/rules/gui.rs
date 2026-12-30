@@ -1,9 +1,9 @@
 //! Las llamadas a la biblioteca gráfica: los datos que se conocen sin ejecutar y las funciones que atienden
 //! eventos.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
-use catalogo::gui::{CONNECT, Event, SET_THEME, SET_THEME_MODE};
+use catalogo::gui::{CONNECT, Event, Moment, SET_THEME, events_named};
 use catalogo::{Accepts, Constant, Library, find_function};
 
 use super::is_function;
@@ -83,8 +83,7 @@ fn check_arguments(
         if is_wrong {
             let code = match (parameter.accepts, function.name) {
                 (Accepts::Component, _) => Code::GuiIdentifier,
-                (_, SET_THEME) => Code::GuiThemeName,
-                (_, SET_THEME_MODE) => Code::GuiThemeMode,
+                (_, SET_THEME) => Code::GuiTheme,
                 _ => Code::GuiArgument,
             };
 
@@ -127,8 +126,8 @@ fn check_arguments(
 struct Callback {
     symbol: SymbolId,
     place: Location,
-    /// El evento, si se conoce sin ejecutar.
-    event: Option<&'static Event>,
+    /// Los eventos con ese nombre, si se conoce sin ejecutar. Lo que dan depende del componente.
+    events: Vec<&'static Event>,
 }
 
 fn check_callback(
@@ -156,9 +155,9 @@ fn check_callback(
         ));
         return None;
     };
-    let event = match constant(event) {
-        Some(Constant::Text(name)) => Event::from_name(&name),
-        _ => None,
+    let events = match constant(event) {
+        Some(Constant::Text(name)) => events_named(&name),
+        _ => Vec::new(),
     };
 
     // De una repetida, la última es la que cuenta.
@@ -167,8 +166,8 @@ fn check_callback(
         .iter()
         .rfind(|declared| names.at(declared.name.location) == Some(symbol));
 
-    if let (Some(event), Some(declaration)) = (event, declaration)
-        && let Some(problem) = explain_parameters(declaration, event)
+    if let Some(declaration) = declaration
+        && let Some(problem) = explain_parameters(declaration, &events)
     {
         errors.push(Error::new(Code::GuiCallbackParameters, problem, place));
     }
@@ -176,19 +175,17 @@ fn check_callback(
     Some(Callback {
         symbol,
         place,
-        event,
+        events,
     })
 }
 
 /// Una función puede declarar menos parámetros, si no le interesa todo lo que da el evento; con más, los
 /// últimos no tendrían ningún valor.
-fn explain_parameters(function: &Function, event: &Event) -> Option<String> {
+fn explain_parameters(function: &Function, events: &[&Event]) -> Option<String> {
     let count = function.parameters.len();
-    let given = event
-        .signatures
-        .iter()
-        .map(|signature| signature.len())
-        .max()?;
+    // Además de lo suyo, todos dan el identificador del componente.
+    let given = events.iter().map(|event| event.gives.len() + 1).max()?;
+    let first = events[0];
 
     if count <= given {
         return None;
@@ -199,14 +196,15 @@ fn explain_parameters(function: &Function, event: &Event) -> Option<String> {
     } else {
         format!("{given} valores")
     };
-    let names = match event.signatures {
-        [only] => format!(": {}", only.join(", ")),
-        _ => String::new(),
+    let names = if events.iter().all(|event| event.gives == first.gives) {
+        format!(": {}", [&["id"], first.gives].concat().join(", "))
+    } else {
+        String::new()
     };
 
     Some(format!(
         "«{}» tiene {count} parámetros, y el evento «{}» sólo da {values}{names}.",
-        function.name.text, event.name
+        function.name.text, first.name
     ))
 }
 
@@ -219,15 +217,15 @@ fn check_immediate_callbacks(
 ) {
     let immediate: Vec<_> = callbacks
         .iter()
-        .filter_map(|callback| Some((callback, callback.event?)))
-        .filter(|(_, event)| event.is_immediate)
+        .filter_map(|callback| Some((callback, *callback.events.first()?)))
+        .filter(|(_, event)| event.moment == Moment::Response)
         .collect();
 
     if immediate.is_empty() {
         return;
     }
 
-    let waiting = functions_that_wait(names, usages);
+    let waiting = functions_that_wait(names, usages, false);
 
     for (callback, event) in immediate {
         if waiting.contains(&callback.symbol) {
@@ -244,17 +242,111 @@ fn check_immediate_callbacks(
     }
 }
 
+/// Cuándo deja un programa con ventanas que se atienda lo que ocurre en ellas.
+///
+/// Lo que hace en sus componentes puede provocar eventos. Se atienden después de cada llamada, menos dentro de una función que
+/// responde a otro evento en el acto.
+#[derive(Debug, Default)]
+pub(crate) struct Pace {
+    /// Las funciones que pueden tener que esperar a una persona o al disco.
+    pub waiting: HashSet<SymbolId>,
+    /// Las que responden en el acto, y las que llaman.
+    immediate: HashSet<SymbolId>,
+    /// Las que usan la biblioteca o esperan. En las demás no se atiende nada: sólo calculan.
+    active: HashSet<SymbolId>,
+}
+
+impl Pace {
+    /// El de un programa que usa la biblioteca.
+    pub fn find(names: &Names<'_>, usages: &Usages<'_>) -> Self {
+        let waiting = functions_that_wait(names, usages, false);
+        let calls = own_calls(names, usages);
+        let mut immediate = HashSet::new();
+        let mut pending: Vec<_> = usages
+            .calls
+            .iter()
+            .filter_map(|usage| match &usage.expression.kind {
+                ExpressionKind::Call {
+                    function,
+                    arguments,
+                } if is_function(names, function, CONNECT) => names.at(arguments.get(2)?.location),
+                _ => None,
+            })
+            .filter(|symbol| !waiting.contains(symbol))
+            .collect();
+
+        while let Some(symbol) = pending.pop() {
+            if immediate.insert(symbol) {
+                pending.extend(
+                    calls
+                        .iter()
+                        .filter(|(owner, _)| *owner == symbol)
+                        .map(|(_, called)| *called),
+                );
+            }
+        }
+        Self {
+            active: functions_that_wait(names, usages, true),
+            waiting,
+            immediate,
+        }
+    }
+
+    /// Si en una función se atiende lo que ocurre después de cada llamada.
+    pub fn attends(&self, function: SymbolId) -> bool {
+        self.active.contains(&function) && !self.immediate.contains(&function)
+    }
+
+    /// Si después de llamar a una función del programa se atiende lo que ocurrió.
+    pub fn follows(&self, called: SymbolId) -> bool {
+        !self.immediate.contains(&called)
+    }
+}
+
+/// Las funciones del programa a las que llama cada una. A un método, a cualquiera de los que se llaman así.
+fn own_calls(names: &Names<'_>, usages: &Usages<'_>) -> Vec<(SymbolId, SymbolId)> {
+    let symbol_of = |function: &Function| names.at(function.name.location);
+    let mut calls = Vec::new();
+
+    for usage in usages.calls.iter().chain(&usages.method_calls) {
+        let Some(owner) = usage.owner.and_then(symbol_of) else {
+            continue;
+        };
+
+        match &usage.expression.kind {
+            ExpressionKind::MethodCall { method, .. } => calls.extend(
+                names
+                    .methods
+                    .iter()
+                    .filter(|own| own.name == method.text)
+                    .map(|own| (owner, own.symbol)),
+            ),
+            ExpressionKind::Call { function, .. } => calls.extend(
+                names
+                    .at(function.location)
+                    .filter(|&called| names.symbol(called).is_only_function())
+                    .map(|called| (owner, called)),
+            ),
+            _ => {}
+        }
+    }
+    calls
+}
+
 /// Las funciones del programa que pueden tener que esperar: leen de la consola, usan archivos o diálogos, o
-/// llaman a otras que lo hacen o que no se sabe cuáles son.
-fn functions_that_wait(names: &Names<'_>, usages: &Usages<'_>) -> HashSet<SymbolId> {
+/// llaman a otras que lo hacen o que no se sabe cuáles son. Con `or_uses_gui`, también las que usan la biblioteca gráfica.
+fn functions_that_wait(
+    names: &Names<'_>,
+    usages: &Usages<'_>,
+    or_uses_gui: bool,
+) -> HashSet<SymbolId> {
     let symbol_of = |function: &Function| names.at(function.name.location);
     let mut waiting: HashSet<_> = usages
         .readers
         .iter()
         .filter_map(|function| symbol_of(function))
         .collect();
-    let mut calls: Vec<(SymbolId, SymbolId)> = Vec::new();
-    let mut methods: HashMap<&str, Vec<SymbolId>> = HashMap::new();
+    let calls = own_calls(names, usages);
 
     for function in &usages.functions {
         let Some(symbol) = symbol_of(function) else {
@@ -264,45 +356,27 @@ fn functions_that_wait(names: &Names<'_>, usages: &Usages<'_>) -> HashSet<Symbol
         if !names.symbol(symbol).is_only_function() {
             waiting.insert(symbol);
         }
-        if function.structure.is_some() {
-            methods.entry(&function.name.text).or_default().push(symbol);
-        }
     }
 
-    for usage in usages.calls.iter().chain(&usages.method_calls) {
-        let Some(owner) = usage.owner.and_then(symbol_of) else {
+    for usage in &usages.calls {
+        let ExpressionKind::Call { function, .. } = &usage.expression.kind else {
             continue;
         };
-
-        match &usage.expression.kind {
-            // Podría ser cualquiera de los que se llaman así.
-            ExpressionKind::MethodCall { method, .. } => calls.extend(
-                methods
-                    .get(method.text.as_str())
-                    .into_iter()
-                    .flatten()
-                    .map(|&called| (owner, called)),
-            ),
-            ExpressionKind::Call { function, .. } => {
-                let called = names.at(function.location);
-                let symbol = called.map(|called| names.symbol(called));
-
-                match (called, symbol) {
-                    (Some(called), Some(symbol)) if symbol.is_only_function() => {
-                        calls.push((owner, called));
-                    }
-                    (_, Some(symbol)) if symbol.library.is_some() => {
-                        if find_function(&symbol.name).is_none_or(|function| function.waits) {
-                            waiting.insert(owner);
-                        }
-                    }
-                    // Una variable puede tener cualquier función.
-                    _ => {
-                        waiting.insert(owner);
-                    }
-                }
+        let symbol = names
+            .at(function.location)
+            .map(|called| names.symbol(called));
+        let may_wait = match symbol {
+            Some(symbol) if symbol.is_only_function() => false,
+            Some(symbol) if symbol.library.is_some() => {
+                (or_uses_gui && symbol.library == Some(Library::Gui))
+                    || find_function(&symbol.name).is_none_or(|function| function.waits)
             }
-            _ => {}
+            // Una variable puede tener cualquier función.
+            _ => true,
+        };
+
+        if may_wait && let Some(owner) = usage.owner.and_then(symbol_of) {
+            waiting.insert(owner);
         }
     }
 

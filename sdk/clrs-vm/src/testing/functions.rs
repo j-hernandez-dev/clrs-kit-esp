@@ -58,7 +58,7 @@ pub(crate) const FUNCTIONS: [Native; 10] = [
 ];
 
 /// No se cumplió una afirmación.
-fn failed(context: &mut Context<'_>, name: &'static str, lines: &[String]) -> Answer {
+fn failed(context: &mut Context<'_, '_>, name: &'static str, lines: &[String]) -> Answer {
     context.testing.kind = ErrorKind::Failed(Some(name));
     Err(lines.join("\n"))
 }
@@ -70,7 +70,7 @@ fn expectation(expected: &str, actual: &str) -> Vec<String> {
     ]
 }
 
-fn assert_equal(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+fn assert_equal(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let [expected, actual] = [0, 1].map(|index| arguments[index].value());
     let mut values = context.values();
     let Some(difference) = values.find_difference(expected, actual) else {
@@ -82,7 +82,7 @@ fn assert_equal(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
     failed(context, ASSERT_EQUAL, &lines)
 }
 
-fn assert_not_equal(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+fn assert_not_equal(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let [unexpected, actual] = [0, 1].map(|index| arguments[index].value());
     let mut values = context.values();
 
@@ -99,7 +99,7 @@ fn assert_not_equal(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
 }
 
 fn assert_condition(
-    context: &mut Context<'_>,
+    context: &mut Context<'_, '_>,
     name: &'static str,
     expected: bool,
     arguments: &[Packed],
@@ -123,7 +123,7 @@ fn assert_condition(
     failed(context, name, &lines)
 }
 
-fn assert_close(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+fn assert_close(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let [expected, actual, tolerance] = [0, 1, 2].map(|index| arguments[index].value());
     let read = |name: &str, value: Value| match value {
         Value::Number(number) if !number.is_nan() => Ok(number),
@@ -210,7 +210,7 @@ fn rounded(number: f64) -> f64 {
     round().unwrap_or(number)
 }
 
-fn assert_contains(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+fn assert_contains(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let [element, collection] = [0, 1].map(|index| arguments[index].value());
     let mut values = context.values();
     let hint = match collection {
@@ -266,7 +266,7 @@ fn assert_contains(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
 }
 
 /// Por qué falla o se omite una prueba. El argumento se puede omitir.
-fn describe_reason(context: &mut Context<'_>, arguments: &[Packed]) -> String {
+fn describe_reason(context: &mut Context<'_, '_>, arguments: &[Packed]) -> String {
     match arguments.first().map(|reason| reason.or_null().value()) {
         None | Some(Value::Null) => String::new(),
         Some(Value::Text(text)) => {
@@ -279,7 +279,7 @@ fn describe_reason(context: &mut Context<'_>, arguments: &[Packed]) -> String {
     }
 }
 
-fn set_input(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+fn set_input(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let lines = arguments[0].value();
     let Value::Array(array) = lines else {
         return Err(format!(
@@ -309,7 +309,7 @@ fn set_input(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
     Ok(Value::Null)
 }
 
-impl Context<'_> {
+impl Context<'_, '_> {
     pub(super) fn values(&mut self) -> Values<'_> {
         Values {
             heap: &mut *self.heap,

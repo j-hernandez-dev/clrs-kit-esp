@@ -1,5 +1,7 @@
 //! Cómo se describe una función de biblioteca.
 
+use std::collections::HashSet;
+
 /// Los nombres de unas funciones, como constantes.
 macro_rules! names {
     ($($(#[$note:meta])* $constant:ident = $name:literal,)*) => {
@@ -64,12 +66,22 @@ pub enum Accepts {
     Text,
     /// Un texto que no esté vacío.
     NonEmptyText,
+    /// Un texto, o NULO.
+    OptionalText,
+    /// Un texto que no esté vacío, o NULO.
+    OptionalNonEmptyText,
     /// Uno de estos textos.
     Choice(&'static [&'static str]),
+    /// Uno de estos textos, o NULO.
+    OptionalChoice(&'static [&'static str]),
+    /// VERDAD o FALSO.
+    Boolean,
     /// Un número.
     Number,
     /// Un número mayor que cero.
     PositiveNumber,
+    /// Un número entre 0 y 1.
+    Unit,
     /// Un número entero.
     Integer {
         /// El menor.
@@ -87,6 +99,18 @@ pub enum Accepts {
     NonEmptyTexts,
     /// Un arreglo de textos, números, valores lógicos o NULO.
     Row,
+    /// Un arreglo de filas.
+    Rows,
+    /// Una fecha: `[año, mes, día]`.
+    Date,
+    /// Una hora: `[hora, minuto]` o `[hora, minuto, segundo]`.
+    Time,
+    /// La posición de una fila o -1, o un arreglo de posiciones.
+    Selection,
+    /// Un arreglo de filtros de archivos: `[nombre, [patrón, …]]`.
+    Filters,
+    /// Un arreglo de elementos con ramas: `[clave, clave de su rama o NULO, texto]`. Cada rama va antes que lo suyo.
+    Nodes,
     /// Cualquier valor que no sea una función ni un puntero.
     Value,
     /// El nombre de una función del programa.
@@ -154,7 +178,16 @@ impl Accepts {
             Self::Text => is_text(value, |_| true),
             Self::NonEmptyText | Self::Component => is_text(value, |text| !text.is_empty()),
             Self::OptionalComponent => *value == Constant::Null || Self::Component.admits(value),
+            Self::OptionalText => *value == Constant::Null || Self::Text.admits(value),
+            Self::OptionalNonEmptyText => {
+                *value == Constant::Null || Self::NonEmptyText.admits(value)
+            }
             Self::Choice(texts) => is_text(value, |text| texts.contains(&text)),
+            Self::OptionalChoice(texts) => {
+                *value == Constant::Null || Self::Choice(texts).admits(value)
+            }
+            Self::Boolean => matches!(value, Constant::Boolean(_)),
+            Self::Unit => is_number(value, |number| (0.0..=1.0).contains(&number)),
             Self::Number => is_number(value, |_| true),
             Self::PositiveNumber => is_number(value, |number| number > 0.0),
             Self::Integer { minimum, maximum } => is_number(value, |number| {
@@ -169,6 +202,34 @@ impl Accepts {
                     || Self::Text.admits(item)
                     || Self::Number.admits(item)
             }),
+            Self::Rows => is_array(value, |row| Self::Row.admits(row)),
+            Self::Date => integers(value).is_some_and(|date| is_date(&date)),
+            Self::Time => integers(value).is_some_and(|time| {
+                matches!(time.len(), 2 | 3)
+                    && time[0] < 24.0
+                    && time.iter().all(|part| (0.0..60.0).contains(part))
+            }),
+            Self::Selection => {
+                Self::Integer {
+                    minimum: -1,
+                    maximum: None,
+                }
+                .admits(value)
+                    || is_array(value, |item| {
+                        Self::Integer {
+                            minimum: 0,
+                            maximum: None,
+                        }
+                        .admits(item)
+                    })
+            }
+            Self::Filters => is_array(value, |filter| match filter {
+                Constant::Array(parts) => {
+                    matches!(&parts[..], [name, patterns] if Self::Text.admits(name) && Self::Texts.admits(patterns))
+                }
+                _ => false,
+            }),
+            Self::Nodes => are_nodes(value),
             Self::Value => match value {
                 Constant::Number(number) => number.is_finite(),
                 Constant::Array(items) => items.iter().all(|item| self.admits(item)),
@@ -188,16 +249,86 @@ fn is_number(value: &Constant, admits: impl Fn(f64) -> bool) -> bool {
 }
 
 fn is_array(value: &Constant, admits: impl Fn(&Constant) -> bool) -> bool {
+    is_list(value, admits)
+}
+
+fn is_list<'a>(value: &'a Constant, admits: impl FnMut(&'a Constant) -> bool) -> bool {
     matches!(value, Constant::Array(items) if items.iter().all(admits))
+}
+
+/// Los números de un arreglo, si todos son enteros.
+fn integers(value: &Constant) -> Option<Vec<f64>> {
+    let Constant::Array(items) = value else {
+        return None;
+    };
+
+    items
+        .iter()
+        .map(|item| match item {
+            Constant::Number(number) if number.is_finite() && number.fract() == 0.0 => {
+                Some(*number)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn is_date(date: &[f64]) -> bool {
+    let &[year, month, day] = date else {
+        return false;
+    };
+    let is_leap = year % 4.0 == 0.0 && (year % 100.0 != 0.0 || year % 400.0 == 0.0);
+    let last = match month {
+        2.0 => {
+            if is_leap {
+                29.0
+            } else {
+                28.0
+            }
+        }
+        4.0 | 6.0 | 9.0 | 11.0 => 30.0,
+        _ => 31.0,
+    };
+
+    (1.0..=12.0).contains(&month) && (1.0..=last).contains(&day)
+}
+
+/// Si cada clave es distinta y cada rama va antes que lo que tiene. Así no puede haber vueltas.
+fn are_nodes(value: &Constant) -> bool {
+    let mut keys = HashSet::new();
+
+    is_list(value, |node| {
+        let Constant::Array(parts) = node else {
+            return false;
+        };
+        let [key, parent, text] = &parts[..] else {
+            return false;
+        };
+        let Constant::Text(name) = key else {
+            return false;
+        };
+
+        Accepts::NonEmptyText.admits(key)
+            && Accepts::Text.admits(text)
+            && match parent {
+                Constant::Null => true,
+                Constant::Text(parent) => keys.contains(parent.as_str()),
+                _ => false,
+            }
+            && keys.insert(name.as_str())
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Accepts, Constant};
 
+    fn text(text: &str) -> Constant {
+        Constant::Text(text.to_owned())
+    }
+
     #[test]
     fn a_domain_only_admits_its_values() {
-        let text = |text: &str| Constant::Text(text.to_owned());
         let natural = Accepts::Integer {
             minimum: 0,
             maximum: Some(31),
@@ -216,5 +347,50 @@ mod tests {
         assert!(Accepts::Row.admits(&Constant::Array(vec![Constant::Null, text("a")])));
         assert!(!Accepts::Row.admits(&Constant::Array(vec![Constant::Array(Vec::new())])));
         assert!(Accepts::Value.admits(&Constant::Array(vec![Constant::Array(Vec::new())])));
+    }
+
+    #[test]
+    fn dates_times_and_nodes_have_their_own_rules() {
+        let numbers =
+            |items: &[f64]| Constant::Array(items.iter().copied().map(Constant::Number).collect());
+
+        for (date, is_valid) in [
+            ([2024.0, 2.0, 29.0], true),
+            ([2023.0, 2.0, 29.0], false),
+            ([1900.0, 2.0, 29.0], false),
+            ([2026.0, 4.0, 31.0], false),
+            ([2026.0, 13.0, 1.0], false),
+        ] {
+            assert_eq!(Accepts::Date.admits(&numbers(&date)), is_valid, "{date:?}");
+        }
+        for (time, is_valid) in [
+            (&[23.0, 59.0][..], true),
+            (&[0.0, 0.0, 0.0], true),
+            (&[24.0, 0.0], false),
+            (&[1.0, 60.0], false),
+            (&[1.0], false),
+        ] {
+            assert_eq!(Accepts::Time.admits(&numbers(time)), is_valid, "{time:?}");
+        }
+
+        let nodes = |nodes: &[(&str, Option<&str>)]| {
+            Constant::Array(
+                nodes
+                    .iter()
+                    .map(|(key, parent)| {
+                        Constant::Array(vec![
+                            text(key),
+                            parent.map_or(Constant::Null, text),
+                            text(""),
+                        ])
+                    })
+                    .collect(),
+            )
+        };
+
+        assert!(Accepts::Nodes.admits(&nodes(&[("a", None), ("b", Some("a"))])));
+        assert!(!Accepts::Nodes.admits(&nodes(&[("b", Some("a")), ("a", None)])));
+        assert!(!Accepts::Nodes.admits(&nodes(&[("a", None), ("a", None)])));
+        assert!(!Accepts::Nodes.admits(&nodes(&[("a", Some("a"))])));
     }
 }

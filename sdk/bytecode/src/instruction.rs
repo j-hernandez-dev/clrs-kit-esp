@@ -396,6 +396,8 @@ instructions! {
     CallGuarded = "llamar_vigilada" { target: Register, callee: Operand, arguments: Operand, to: Label }
     /// Falla porque esa función terminó sin ningún error, con un resultado.
     RejectSuccess = "fallar_sin_error" { callee: Operand, result: Operand }
+    /// Deja que se atienda lo que el programa provocó en sus ventanas. Va después de una llamada.
+    Attend = "atender" { }
     /// Si se agotó el tiempo de una prueba, la detiene. Va en cada función y en cada vuelta de un ciclo.
     CheckStop = "revisar_parada" { }
     /// Cuenta que se pasó por un punto.

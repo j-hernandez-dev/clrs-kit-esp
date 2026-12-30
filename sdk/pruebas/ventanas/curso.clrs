@@ -1,0 +1,23 @@
+incluir "clrs.lib.gui"
+
+Elegir(id, indice, texto)
+    Establecer("paginas", "seleccion", indice)
+
+Principal()
+    Ventana("ventana", "Curso")
+    Caja("base", "vertical", 6)
+    Contener("ventana", "base")
+    BarraMenu("barra")
+    Menu("ver", "Ver", ["Grupo", "Temario"])
+    Anexar("barra", "ver")
+    Anexar("base", "barra")
+    Pestanas("paginas")
+    Tabla("alumnos", ["Nombre", "Turno"])
+    AnexarFila("alumnos", ["Ana", "Vespertino"])
+    ListaJerarquica("temas")
+    Establecer("temas", "datos", [["u1", NULO, "Unidad 1"], ["t1", "u1", "Eventos"]])
+    AgregarSeccion("paginas", "Grupo", "alumnos")
+    AgregarSeccion("paginas", "Temario", "temas")
+    Anexar("base", "paginas")
+    Conectar("ver", "opcion_activada", Elegir)
+    Mostrar("ventana")

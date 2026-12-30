@@ -5,6 +5,7 @@ mod following;
 mod guards;
 mod memory;
 mod operations;
+mod windows;
 
 use std::cmp::Ordering;
 use std::io;
@@ -23,7 +24,9 @@ use crate::console::Console;
 use crate::convert::{add, compare, is_equal, is_true, to_number};
 use crate::error::{ErrorKind, Limit, RuntimeError};
 use crate::following::{Follower, Following, TraceEvent};
+use crate::gui::{Model, Screen};
 use crate::heap::Heap;
+use crate::library::gui::{Gui, Pause};
 use crate::library::{Context, Native, Outside, find_used, is_memory, native_at};
 use crate::memory::Name;
 use crate::power::power;
@@ -33,6 +36,7 @@ use crate::text::{TextBuilder, Units};
 use crate::value::{CellRef, ClosureRef, Packed, Value};
 use guards::{Callee, Failure, Guard};
 use memory::{Call, note};
+use windows::{Next, Schedule, Turn};
 
 /// Cuántos registros ve una llamada.
 const WINDOW: usize = 256;
@@ -82,6 +86,10 @@ pub struct Environment<'a> {
     pub seed: Option<u32>,
     /// Quien lo sigue paso a paso. Hace falta que el programa se compilara para eso.
     pub following: Option<Following<'a>>,
+    /// Quien muestra sus ventanas. Sin nadie, un programa que las usa no puede esperar a la persona.
+    pub screen: Option<&'a dyn Screen>,
+    /// La fecha de hoy: año, mes y día.
+    pub today: [i32; 3],
 }
 
 impl<'a> Environment<'a> {
@@ -92,6 +100,8 @@ impl<'a> Environment<'a> {
             folder: None,
             seed: None,
             following: None,
+            screen: None,
+            today: [2000, 1, 1],
         }
     }
 }
@@ -112,6 +122,10 @@ impl Stop<'_> {
             .flatten()
             .any(|signal| signal.load(Order::Relaxed))
     }
+
+    const fn is_used(self) -> bool {
+        self.expired.is_some() || self.cancelled.is_some()
+    }
 }
 
 /// Ejecuta un programa hasta que termina. Si queda memoria sin liberar, da el aviso.
@@ -126,7 +140,7 @@ pub fn run(
         following: environment.following.map(Following::shortened),
         ..environment
     };
-    let mut machine = Machine::new(&program, environment, Stop::default());
+    let mut machine = Machine::new(&program, environment, Stop::default())?;
 
     machine.run_main()?;
     Ok(machine.heap.memory.describe_unreleased())
@@ -229,6 +243,12 @@ pub(crate) struct Machine<'a> {
     stop: Stop<'a>,
     /// Quien sigue el programa.
     pub follower: Option<Follower<'a>>,
+    /// Sus ventanas, si las usa.
+    gui: Option<Gui<'a>>,
+    /// Lo que falta atender de ellas.
+    schedule: Schedule,
+    /// Lo que dio el programa principal, mientras se atienden sus ventanas.
+    main_value: Option<Value>,
 }
 
 /// Dónde están los argumentos de una llamada, al explicar que faltan o sobran.
@@ -257,8 +277,32 @@ fn row(registers: &Registers, first: Register, count: Count) -> &[Packed] {
 }
 
 impl<'a> Machine<'a> {
-    pub fn new(program: &'a Linked<'a>, environment: Environment<'a>, stop: Stop<'a>) -> Self {
+    /// Prepara un programa. Falla si tiene ventanas y no hay dónde mostrarlas.
+    pub fn new(
+        program: &'a Linked<'a>,
+        environment: Environment<'a>,
+        stop: Stop<'a>,
+    ) -> Result<Self, RuntimeError> {
         let Linked { program, library } = program;
+        let gui = if Gui::is_used(program) {
+            let model = Model::new(
+                environment.folder.clone(),
+                environment.today,
+                environment.screen.is_some(),
+            );
+
+            Some(
+                Gui::open(model, environment.screen, program.is_test).map_err(|message| {
+                    RuntimeError {
+                        message,
+                        place: None,
+                        kind: ErrorKind::Error,
+                    }
+                })?,
+            )
+        } else {
+            None
+        };
         let mut heap = Heap::new();
 
         if program.uses_memory {
@@ -293,7 +337,7 @@ impl<'a> Machine<'a> {
             })
             .collect();
 
-        Self {
+        Ok(Self {
             program,
             functions,
             stack: vec![Packed::UNSET; main_base(program) + WINDOW * 4],
@@ -311,7 +355,10 @@ impl<'a> Machine<'a> {
             follower: environment
                 .following
                 .map(|following| Follower::new(following, program.is_test)),
-        }
+            gui,
+            schedule: Schedule::default(),
+            main_value: None,
+        })
     }
 
     // ---- Ejecutar
@@ -371,19 +418,12 @@ impl<'a> Machine<'a> {
         })
     }
 
-    /// Ejecuta desde una instrucción hasta que termina la llamada que la contiene.
-    fn run_from(&mut self, mut start: Position) -> Result<Value, RuntimeError> {
+    /// Ejecuta desde una instrucción hasta que termina la llamada que la contiene. Con ventanas, hasta que no quede nada que
+    /// atender.
+    fn run_from(&mut self, start: Position) -> Result<Value, RuntimeError> {
         let functions = std::mem::take(&mut self.functions);
         let mut stack = std::mem::take(&mut self.stack);
-        let result = loop {
-            match self.execute(&functions, &mut stack, start) {
-                Ok(value) => break Ok(value.value()),
-                Err(failure) => match self.recover(&functions, &mut stack, *failure) {
-                    Ok(position) => start = position,
-                    Err(error) => break Err(error),
-                },
-            }
-        };
+        let result = self.run_turns(&functions, &mut stack, start);
 
         // De un programa que se detuvo no se sabe más. Si falló, sus funciones terminaron.
         if let Err(error) = &result
@@ -395,7 +435,81 @@ impl<'a> Machine<'a> {
         self.stack = stack;
         self.frames.clear();
         self.guards.clear();
+        self.schedule = Schedule::default();
         result
+    }
+
+    fn run_turns(
+        &mut self,
+        functions: &[Loaded<'_>],
+        stack: &mut Vec<Packed>,
+        start: Position,
+    ) -> Result<Value, RuntimeError> {
+        let mut turn = Turn::Main;
+        let mut position = start;
+
+        self.main_value = None;
+        self.schedule.start();
+        loop {
+            let next = match self.execute(functions, stack, position) {
+                Ok(value) => match turn {
+                    // Sin ventanas no hay nada más que hacer.
+                    Turn::Main if self.gui.is_none() => return Ok(value.value()),
+                    Turn::Main => {
+                        self.main_value = Some(value.value());
+                        None
+                    }
+                    Turn::Event { reserves } => {
+                        if reserves {
+                            self.release_turn();
+                        }
+                        None
+                    }
+                    Turn::Question(question) => {
+                        self.decide(functions, stack, question, value.value())?
+                    }
+                },
+                Err(failure) => {
+                    let paused = match self.take_pause() {
+                        Some(pause) => self.pause(stack, failure.at, turn, pause),
+                        None => {
+                            position = self.recover(functions, stack, *failure)?;
+                            continue;
+                        }
+                    };
+
+                    paused
+                        .map_err(|message| RuntimeError {
+                            message,
+                            place: self.place_of(functions, failure.at),
+                            kind: ErrorKind::Error,
+                        })?
+                        .map(|question| self.ask(stack, question))
+                }
+            };
+            let next = match next {
+                Some(next) => next,
+                None => self.next_turn(functions, stack, self.main_value.is_some())?,
+            };
+
+            match next {
+                Next::Run(next, place) => (turn, position) = (next, place),
+                Next::Nothing => return Ok(self.main_value.take().unwrap_or(Value::Null)),
+            }
+        }
+    }
+
+    /// Por qué quedó a medias la función que se acaba de detener. Nada, si fue por un error.
+    fn take_pause(&mut self) -> Option<Pause> {
+        self.gui.as_mut()?.pause.take()
+    }
+
+    fn explain_stop(&mut self) -> RuntimeError {
+        RuntimeError {
+            message: TOO_MUCH_TIME.to_owned(),
+            place: None,
+            kind: ErrorKind::Exhausted(Limit::Time),
+        }
     }
 
     /// Conserva un valor hasta el final.
@@ -696,6 +810,8 @@ impl<'a> Machine<'a> {
                         $line.or_else(|| is_memory(index).then(|| current_line!()).flatten());
                     let arguments = row(registers, $first, $count);
                     let value = attempt!(self.call_library(function, arguments, line));
+
+                    self.place_callback(functions, here!());
 
                     set!($target, value);
                 }
@@ -1383,7 +1499,14 @@ impl<'a> Machine<'a> {
                 }
                 Instruction::Read { target } => {
                     make_room!();
-                    set!(target, attempt!(self.read()));
+                    if let Some(line) = attempt!(self.next_line()) {
+                        set!(target, self.read_value(line));
+                    } else {
+                        if let Some(gui) = &mut self.gui {
+                            gui.pause = Some(Pause::Line);
+                        }
+                        fail!("");
+                    }
                 }
                 Instruction::CallGuarded {
                     target,
@@ -1446,6 +1569,11 @@ impl<'a> Machine<'a> {
                     let message = self.explain_success(callee, result);
 
                     fail!(message);
+                }
+                Instruction::Attend {} => {
+                    if self.must_attend() {
+                        fail!("");
+                    }
                 }
                 Instruction::CheckStop {} => {
                     if self.stop.is_set() {
@@ -1531,10 +1659,15 @@ impl<'a> Machine<'a> {
             .flatten()
             .map(Value::Closure);
 
+        let windows = self.gui.iter().flat_map(|gui| &gui.callbacks).copied();
+        let paused = self.schedule.values();
         let used = self
             .kept
             .iter()
             .copied()
+            .chain(windows)
+            .chain(paused)
+            .chain(self.main_value)
             .chain(self.testing.output.iter().copied().map(Value::Text))
             .chain(stack.iter().map(|value| value.value()));
 
@@ -1620,6 +1753,19 @@ impl<'a> Machine<'a> {
         ))
     }
 
+    /// Si se acaba de conectar una función con un evento, apunta dónde, por si después falla.
+    fn place_callback(&mut self, functions: &[Loaded<'_>], at: Position) {
+        if let Some(gui) = &mut self.gui
+            && gui.places.len() < gui.callbacks.len()
+        {
+            // La función es el último argumento, que se prepara justo antes de la llamada.
+            let argument = at.next.checked_sub(2);
+
+            gui.places
+                .push(argument.and_then(|index| functions[at.function].source.place_of(index)));
+        }
+    }
+
     /// Llama a una función de biblioteca, que no usa registros.
     fn call_library(
         &mut self,
@@ -1631,11 +1777,13 @@ impl<'a> Machine<'a> {
 
         function.call(
             &mut Context {
+                function: function.name,
                 heap: &mut self.heap,
                 program,
                 outside: &mut self.outside,
                 testing: &mut self.testing,
                 line,
+                gui: self.gui.as_mut(),
             },
             arguments,
         )
@@ -1696,23 +1844,14 @@ impl<'a> Machine<'a> {
     }
 
     /// Lo que se escribió, con su clase: un número, un valor lógico o una cadena.
-    fn read(&mut self) -> Result<Value, String> {
-        let line = match self.testing.next_line()? {
-            Some(line) => line,
-            None => self
-                .console
-                .read_line()
-                .map_err(|error| explain_console(&error))?
-                .map(|line| Units::from(line.as_str()))
-                .ok_or(END_OF_INPUT)?,
-        };
+    fn read_value(&mut self, line: Units) -> Value {
         let mut text = String::new();
 
         line.push_to(&mut text);
 
         let word = text.trim_matches(is_space);
 
-        Ok(match word {
+        match word {
             "VERDAD" => Value::Boolean(true),
             "FALSO" => Value::Boolean(false),
             "" => Value::Text(self.heap.add_text(line)),
@@ -1720,7 +1859,7 @@ impl<'a> Machine<'a> {
                 Some(number) => Value::Number(number),
                 None => Value::Text(self.heap.add_text(line)),
             },
-        })
+        }
     }
 }
 

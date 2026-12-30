@@ -1,7 +1,7 @@
 # Apariencia de `clrs.lib.gui` en la 4.0.0
 
-**Estado:** estilo aprobado con una maqueta. Se programa en el bloque 11 del [plan](plan-4.0.md#8-bloques),
-después del ensayo del bloque 3.
+**Estado:** estilo aprobado con una maqueta y programado para los 44 componentes de la 3.0. Los cuatro nuevos van en el
+bloque 12 del [plan](plan-4.0.md#8-bloques). Cómo se dibuja está en [las ventanas del SDK](ventanas.md).
 
 El diseño es uno solo para los 48 componentes, igual en Windows y en Linux: los 44 de la
 [biblioteca 3.0](../gui/library-3.0.md), que se escriben igual, y los
@@ -33,12 +33,18 @@ El diseño es uno solo para los 48 componentes, igual en Windows y en Linux: los
 
 ## 3. Temas
 
-Hay un tema claro y uno oscuro. Por omisión se usa el del sistema, también si cambia con la ventana
-abierta. Un programa puede elegir con una función que ya existe: `EstablecerModoTema("claro")`,
-`"oscuro"` o `"sistema"`.
+Hay un solo diseño, con dos juegos de colores. `EstablecerTema(nombre)` elige uno:
 
-`EstablecerTema(nombre)` elige hoy un tema de GTK por su nombre, y en la 4.0.0 no habrá temas de GTK. Qué
-hace entonces es una [decisión pendiente](plan-4.0.md#12-decisiones-pendientes).
+| Tema | Qué hace |
+| --- | --- |
+| `"sistema"` | El del equipo, también si cambia con la ventana abierta. Si no se puede saber cuál es, el oscuro. Es el que se usa si el programa no elige |
+| `"claro"` | Siempre los colores claros |
+| `"oscuro"` | Siempre los oscuros |
+
+`ObtenerTema()` da uno de esos tres nombres. Más adelante puede haber otros juegos de colores, que se elegirían igual.
+
+En la 3.0.0, `EstablecerTema` elegía un tema de GTK, y el modo claro u oscuro tenía sus propias funciones,
+`EstablecerModoTema` y `ObtenerModoTema`. En la 4.0 desaparecen: basta con quitar `Modo` del nombre.
 
 | Color | Dónde se usa | Claro | Oscuro |
 | --- | --- | --- | --- |
@@ -88,8 +94,8 @@ deshabilitado se ve al 45 % y queda fuera de esa regla.
 Son los valores cuando el programa no indica otros. `separacion`, `ancho_minimo` y las demás propiedades
 mandan sobre ellos. Todo crece con la escala de pantalla del sistema.
 
-La letra será la misma en los dos sistemas e irá dentro de CLRS VM. Se elige en el bloque 3, con una
-licencia que permita repartirla.
+La letra es [Inter](https://rsms.me/inter/), con licencia OFL, y va dentro del programa: se ve igual en los dos sistemas. Los
+caracteres que no tiene, como los japoneses o los emojis, se toman del sistema.
 
 ## 5. Estados
 
@@ -106,9 +112,24 @@ seminegrita, una rama del árbol su flecha y un `Medidor` un icono cuando pide a
 
 ## 6. Iconos
 
-La propiedad `icono` admite los nombres comunes que ya usa la 3.0.0, como `document-save` o `edit-delete`. Los
-dibujos son del banco propio, así que se ven igual en los dos sistemas y siguen el color del tema. Con un
-nombre que no está, el programa avisa y se ve una figura neutra. La lista se cierra en el bloque 11.
+La propiedad `icono` admite los nombres comunes que ya usa la 3.0.0, con `-symbolic` al final o sin él. Los dibujos son del
+banco propio, así que se ven igual en los dos sistemas y siguen el color del tema. Con un nombre que no está, el
+programa avisa en la terminal y se ve una figura neutra.
+
+| Para | Nombres |
+| --- | --- |
+| Documentos | `document-new`, `document-open`, `document-save`, `document-save-as`, `document-print`, `document-properties`, `text-x-generic`, `folder`, `folder-new` |
+| Editar | `edit`, `edit-copy`, `edit-cut`, `edit-paste`, `edit-delete`, `edit-undo`, `edit-redo`, `edit-find`, `edit-find-replace`, `edit-clear`, `edit-select-all`, `insert-link`, `insert-image` |
+| Texto | `format-text-bold`, `format-text-italic`, `format-text-underline`, `format-justify-left`, `format-justify-center`, `format-justify-right`, `format-justify-fill` |
+| Listas y vistas | `list-add`, `list-remove`, `view-list`, `view-grid`, `view-refresh`, `view-more`, `view-reveal`, `view-conceal`, `view-fullscreen`, `view-restore`, `open-menu`, `zoom-in`, `zoom-out`, `zoom-original` |
+| Moverse | `go-home`, `go-previous`, `go-next`, `go-up`, `go-down`, `go-first`, `go-last`, `pan-up`, `pan-down`, `pan-start`, `pan-end` |
+| Sonido e imagen | `media-playback-start`, `media-playback-pause`, `media-playback-stop`, `media-record`, `media-skip-backward`, `media-skip-forward`, `media-seek-backward`, `media-seek-forward`, `audio-volume-high`, `audio-volume-muted`, `audio-input-microphone`, `camera-photo` |
+| Avisos y estados | `dialog-information`, `dialog-warning`, `dialog-error`, `dialog-question`, `dialog-password`, `changes-allow`, `object-select`, `emblem-important`, `starred`, `non-starred` |
+| Ventanas | `window-close`, `window-minimize`, `window-maximize`, `window-restore` |
+| Personas, correo y equipo | `avatar-default`, `mail-send`, `send-to`, `x-office-calendar`, `preferences-system-time`, `preferences-system`, `system-run`, `system-shutdown`, `network-wireless`, `network-server`, `web-browser`, `weather-clear`, `weather-clear-night` |
+
+Algunos tienen además otros nombres habituales, como `folder-open` o `system-search`. Todos están en
+[`icons.rs`](../../sdk/ventanas/src/icons.rs).
 
 ## 7. Movimiento
 

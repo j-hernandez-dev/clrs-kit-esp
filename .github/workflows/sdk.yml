@@ -27,7 +27,7 @@ jobs:
   check:
     name: SDK · ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -53,6 +53,42 @@ jobs:
       - name: Pruebas y límites entre piezas
         if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
         run: cargo test --workspace --locked
+
+      # Windows abre las ventanas en su escritorio. Sin tarjeta gráfica, con la reserva de OpenGL.
+      - name: Ventanas de verdad
+        if: ${{ !cancelled() && steps.rust.outcome == 'success' && runner.os == 'Windows' }}
+        timeout-minutes: 10
+        run: cargo test --locked --package pruebas --test system -- --ignored --nocapture
+
+      - name: Escritorios virtuales
+        id: desktop
+        if: ${{ !cancelled() && steps.rust.outcome == 'success' && runner.os == 'Linux' }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy xvfb openbox weston dbus-x11 libgl1-mesa-dri libegl1 libxkbcommon-x11-0
+
+      - name: Ventanas de verdad, en X11
+        if: ${{ !cancelled() && steps.desktop.outcome == 'success' }}
+        timeout-minutes: 10
+        run: |
+          xvfb-run --auto-servernum --server-args="-screen 0 1280x900x24" dbus-run-session -- bash -c '
+            openbox & sleep 1
+            cargo test --locked --package pruebas --test system -- --ignored --nocapture
+          '
+
+      # GNOME no dibuja la barra de título: así se prueba también la de CLRS.
+      - name: Ventanas de verdad, en Wayland
+        if: ${{ !cancelled() && steps.desktop.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          XDG_CURRENT_DESKTOP: GNOME
+          WAYLAND_DISPLAY: prueba
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          weston --backend=headless-backend.so --width=1280 --height=900 --socket=prueba > weston.txt 2>&1 &
+          sleep 3
+          dbus-run-session -- cargo test --locked --package pruebas --test system -- --ignored --nocapture \
+            || { cat weston.txt; exit 1; }
 
       - name: Compilar y ejecutar clrs
         if: ${{ !cancelled() && steps.rust.outcome == 'success' }}

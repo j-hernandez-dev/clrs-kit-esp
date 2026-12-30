@@ -5,6 +5,7 @@
 
 mod arrays;
 mod files;
+pub(crate) mod gui;
 mod memory;
 mod numbers;
 mod order;
@@ -22,6 +23,7 @@ use crate::show::value_text;
 use crate::testing::{self, Testing};
 use crate::text::Units;
 use crate::value::{ArrayRef, Packed, TextRef, Value};
+use gui::Gui;
 use random::Random;
 
 /// Lo que devuelve una función, o por qué se detiene el programa.
@@ -33,7 +35,7 @@ pub(crate) struct Native {
     /// Las clases que admite su primer argumento. Vacío, si admite cualquiera.
     accepts: &'static [Kind],
     quick: Option<Quick>,
-    run: fn(&mut Context<'_>, &[Packed]) -> Answer,
+    run: fn(&mut Context<'_, '_>, &[Packed]) -> Answer,
 }
 
 /// El resultado con los argumentos más comunes, si no hace falta comprobar nada, ocupar memoria ni explicar un error. En un
@@ -41,13 +43,17 @@ pub(crate) struct Native {
 type Quick = fn(&mut Heap, &[Packed]) -> Option<Packed>;
 
 /// Lo que puede usar una función mientras se ejecuta.
-pub(crate) struct Context<'a> {
+pub(crate) struct Context<'a, 'g> {
+    /// Cómo se llama.
+    pub function: &'static str,
     pub heap: &'a mut Heap,
     pub program: &'a Program,
     pub outside: &'a mut Outside,
     pub testing: &'a mut Testing,
     /// La línea desde donde se la llama, si la necesita.
     pub line: Option<Line>,
+    /// Sus ventanas, si las usa.
+    pub gui: Option<&'a mut Gui<'g>>,
 }
 
 /// Lo que un programa usa de fuera, además de la consola.
@@ -88,7 +94,7 @@ macro_rules! math {
 pub(crate) const fn native(
     name: &'static str,
     accepts: &'static [Kind],
-    run: fn(&mut Context<'_>, &[Packed]) -> Answer,
+    run: fn(&mut Context<'_, '_>, &[Packed]) -> Answer,
 ) -> Native {
     Native {
         name,
@@ -208,6 +214,9 @@ static MEMORY: [Native; 27] = memory::FUNCTIONS;
 /// Las de `clrs.lib.tst`, después de ésas.
 static TESTING: [Native; 10] = testing::FUNCTIONS;
 
+/// Dónde empiezan las de `clrs.lib.gui`, que van al final.
+const GUI: usize = STANDARD.len() + MEMORY.len() + TESTING.len();
+
 /// Una función de las tablas, por su número.
 #[inline]
 pub(crate) fn native_at(index: u32) -> &'static Native {
@@ -216,7 +225,8 @@ pub(crate) fn native_at(index: u32) -> &'static Native {
     STANDARD
         .get(index)
         .or_else(|| MEMORY.get(index - STANDARD.len()))
-        .unwrap_or_else(|| &TESTING[index - STANDARD.len() - MEMORY.len()])
+        .or_else(|| TESTING.get(index - STANDARD.len() - MEMORY.len()))
+        .unwrap_or_else(|| &gui::FUNCTIONS[index - GUI])
 }
 
 /// Si una función es de `clrs.lib.mem`. Todas necesitan saber desde qué línea se las llama: para decir después dónde se
@@ -230,7 +240,13 @@ pub(crate) const fn is_memory(index: u32) -> bool {
 /// El número de una función en las tablas.
 pub(crate) fn find_function_index(name: &str) -> Option<u32> {
     (0..)
-        .zip(STANDARD.iter().chain(&MEMORY).chain(&TESTING))
+        .zip(
+            STANDARD
+                .iter()
+                .chain(&MEMORY)
+                .chain(&TESTING)
+                .chain(gui::FUNCTIONS.iter()),
+        )
         .find(|(_, function)| function.name == name)
         .map(|(index, _)| index)
 }
@@ -261,7 +277,7 @@ impl Native {
     }
 
     /// Llama a la función.
-    pub fn call(&self, context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+    pub fn call(&self, context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
         if !self.accepts.is_empty() {
             let kind = arguments[0].value().kind();
 
@@ -281,7 +297,7 @@ impl Native {
     }
 }
 
-impl Context<'_> {
+impl Context<'_, '_> {
     fn number(&mut self, value: Packed) -> Result<f64, String> {
         match value.as_number() {
             Some(number) => Ok(number),

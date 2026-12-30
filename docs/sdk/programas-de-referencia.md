@@ -39,7 +39,7 @@ Están en [`sdk/pruebas/casos/`](../../sdk/pruebas/casos/), con un archivo por g
 | --- | ---: | --- |
 | `sintaxis` | 1,400 | Programas con un error de sintaxis |
 | `lenguaje` | 1,813 | Sin bibliotecas |
-| `std`, `mem`, `tst`, `gui` | 974, 1,194, 361 y 450 | Los que usan cada biblioteca |
+| `std`, `mem`, `tst`, `gui` | 974, 1,194, 361 y 444 | Los que usan cada biblioteca |
 | `incluir` | 400 | De varios archivos |
 
 ```json
@@ -68,8 +68,27 @@ cargo run --package pruebas
 Compara todos los casos y dice cuántos son iguales, distintos o están pendientes. `cargo test` hace lo mismo, y
 falla si algo es distinto o si falta algo que ya se dio por terminado.
 
-Con el bloque 10 coinciden el árbol y los errores de todos los grupos y, en todos los programas que no abren ventanas, la
-ejecución, los pasos, las paradas y los resultados de sus pruebas. Los de `clrs.lib.gui` se ejecutarán en el bloque 11.
+Coinciden el árbol y los errores de todos los grupos y, en todos los programas que no abren ventanas, la ejecución, los
+pasos, las paradas y los resultados de sus pruebas.
+
+## Los programas con ventanas
+
+Sus resultados necesitan GTK, así que se guardan aparte, en [`sdk/pruebas/ventanas`](../../sdk/pruebas/ventanas/). Se
+grabaron con la 3.0.0 y GTK 4.22 en Windows, sin que nadie usara las ventanas:
+
+| Archivo | Qué guarda |
+| --- | --- |
+| `operaciones.jsonl` | 16 sesiones con operaciones al azar sobre los 44 componentes. De cada una, lo que da y de qué avisa |
+| `programas.jsonl` | 158 programas, con lo que escriben y cómo terminan: la [matriz mínima](../gui/acceptance.md#2-matriz-mínima) y 120 con eventos al azar |
+
+Son una selección. Para el bloque 11 se compararon 270,000 operaciones y 380 programas, y sólo quedan estas diferencias, a
+propósito:
+
+| Caso | 3.0.0 | SDK |
+| --- | --- | --- |
+| `EstablecerModoTema` y `ObtenerModoTema` | Elegían el modo claro u oscuro | No existen. Lo hacen [`EstablecerTema` y `ObtenerTema`](apariencia-gui.md#3-temas) |
+| La respuesta a `cerrar` da algo que no es un valor lógico, y fue el programa quien cerró la ventana | Se detiene un poco después: aún ejecuta lo que sigue a `Cerrar` | Se detiene en ese momento |
+| Un cálculo largo con una ventana abierta | La ventana no responde hasta que termina | Sigue respondiendo |
 
 Cada bloque del plan añade su parte a `evaluate`, en [`lib.rs`](../../sdk/pruebas/src/lib.rs), y anota en
 `FINISHED` los resultados y grupos que termina.

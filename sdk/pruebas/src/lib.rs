@@ -13,17 +13,20 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
+pub mod components;
 mod errors;
 mod execution;
 mod following;
 pub mod json;
 mod testing;
 mod tree;
+mod windows;
 
 use clrsc::Sources;
 pub use execution::{run_file, show_bytecode};
 use following::Session;
 use json::{Kind, Value};
+pub use windows::{Person, Played, follow_script, play, play_in};
 
 /// Un programa, con todo lo que hace falta para analizarlo y ejecutarlo.
 #[derive(Debug)]

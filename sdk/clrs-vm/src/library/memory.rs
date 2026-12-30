@@ -166,7 +166,7 @@ enum Kind {
     Shared,
 }
 
-impl Context<'_> {
+impl Context<'_, '_> {
     fn pointer_or_null(&mut self, pointer: Option<Pointer>) -> Value {
         pointer.map_or(Value::Null, |pointer| {
             self.heap.memory.pointer_value(pointer)
@@ -203,7 +203,7 @@ fn require_type(value: Packed, name: &str) -> Result<u16, String> {
 }
 
 /// La cantidad puede faltar, y es uno; pero no puede ser NULO.
-fn reserve(context: &mut Context<'_>, arguments: &[Packed], name: &str, kind: Kind) -> Answer {
+fn reserve(context: &mut Context<'_, '_>, arguments: &[Packed], name: &str, kind: Kind) -> Answer {
     let number = require_type(arguments[0], name)?;
     let count = arguments.get(1).copied().unwrap_or(Packed::number(1.0));
     let count = context.heap.memory.require_count(count, name)?;
@@ -221,7 +221,7 @@ fn reserve(context: &mut Context<'_>, arguments: &[Packed], name: &str, kind: Ki
     Ok(context.pointer_or_null(pointer))
 }
 
-fn reserve_aligned(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+fn reserve_aligned(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let kind = require_type(arguments[0], RESERVE_ALIGNED)?;
     let count = context
         .heap
@@ -255,7 +255,7 @@ fn is_power_of_two(number: f64) -> bool {
     number.is_finite() && number.to_bits() << 12 == 0
 }
 
-fn size(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+fn size(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let value = arguments[0].value();
     let size = match value {
         Value::Type(kind) => context.heap.memory.measure_type(kind).0,
@@ -273,7 +273,7 @@ fn size(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
     Ok(Value::Number(f64::from(size)))
 }
 
-fn copy(context: &mut Context<'_>, arguments: &[Packed], allows_overlap: bool) -> Answer {
+fn copy(context: &mut Context<'_, '_>, arguments: &[Packed], allows_overlap: bool) -> Answer {
     context.heap.memory.copy_zone(
         arguments[0].value(),
         arguments[1].value(),
@@ -283,7 +283,7 @@ fn copy(context: &mut Context<'_>, arguments: &[Packed], allows_overlap: bool) -
     Ok(Value::Null)
 }
 
-fn lend(context: &mut Context<'_>, arguments: &[Packed], is_mutable: bool) -> Answer {
+fn lend(context: &mut Context<'_, '_>, arguments: &[Packed], is_mutable: bool) -> Answer {
     let value = arguments[0].or_null().value();
 
     if value == Value::Null {

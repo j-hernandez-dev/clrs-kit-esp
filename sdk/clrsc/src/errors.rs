@@ -121,10 +121,8 @@ codes! {
     GuiIdentifier = "CLRS_GUI_INVALID_ID",
     /// Un dato de una función gráfica.
     GuiArgument = "CLRS_GUI_INVALID_ARGUMENT",
-    /// El nombre de un tema.
-    GuiThemeName = "CLRS_GUI_INVALID_THEME_NAME",
-    /// Claro, oscuro o el del sistema.
-    GuiThemeMode = "CLRS_GUI_INVALID_THEME_MODE",
+    /// Un tema que no existe.
+    GuiTheme = "CLRS_GUI_INVALID_THEME",
     /// Lo que atiende un evento no es una función.
     GuiCallback = "CLRS_GUI_INVALID_CALLBACK",
     /// La función de un evento recibe más de lo que el evento da.

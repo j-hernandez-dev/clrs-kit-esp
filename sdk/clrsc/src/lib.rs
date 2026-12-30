@@ -25,7 +25,7 @@ mod text;
 mod tokens;
 mod watch;
 
-pub use codegen::{Failure as CompileFailure, Options as CompileOptions};
+pub use codegen::Options as CompileOptions;
 pub use errors::{Code, Data, Declared, DeclaredKind, Detail, Error, Related};
 pub use location::{FileId, Location};
 pub use parser::MAXIMUM_LEVELS;
@@ -70,28 +70,25 @@ pub fn analyze(path: &str, source: &str, sources: &dyn Sources) -> Analysis {
     }
 }
 
-/// Compila un programa. Uno con muchos niveles necesita [`with_deep_stack`].
+/// Compila un programa, o da sus errores. Uno con muchos niveles necesita [`with_deep_stack`].
 pub fn compile(
     path: &str,
     source: &str,
     sources: &dyn Sources,
     options: CompileOptions,
-) -> Result<bytecode::Program, CompileFailure> {
-    let (program, errors) = program::link(path, source, sources)
-        .map_err(|error| CompileFailure::Errors(vec![error]))?;
+) -> Result<bytecode::Program, Vec<Error>> {
+    let (program, errors) = program::link(path, source, sources).map_err(|error| vec![error])?;
 
     if !errors.is_empty() {
-        return Err(CompileFailure::Errors(errors));
+        return Err(errors);
     }
 
     let mut meaning = semantics::analyze(&program);
 
     if meaning.errors.is_empty() {
-        codegen::generate(&meaning, options)
+        codegen::generate(&meaning, options).map_err(|error| vec![*error])
     } else {
-        Err(CompileFailure::Errors(
-            program.surface(std::mem::take(&mut meaning.errors)),
-        ))
+        Err(program.surface(std::mem::take(&mut meaning.errors)))
     }
 }
 

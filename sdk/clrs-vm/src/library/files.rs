@@ -8,7 +8,7 @@ use super::{Answer, Context, text};
 use crate::text::Units;
 use crate::value::{Packed, Value};
 
-impl Context<'_> {
+impl Context<'_, '_> {
     /// Lo que hace algo con el archivo que dice el primer argumento.
     fn with_file<T>(
         &mut self,
@@ -75,7 +75,7 @@ fn or_missing<T: Default>(result: io::Result<T>) -> io::Result<T> {
     }
 }
 
-pub(super) fn read(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn read(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     if context.heap.text_length(text(arguments)) == 0 {
         return context.new_text(Units::from(""));
     }
@@ -85,13 +85,13 @@ pub(super) fn read(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
     context.new_text(Units::from(&*String::from_utf8_lossy(&bytes)))
 }
 
-pub(super) fn exists(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn exists(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let is_file = context.with_file(arguments, |path| Ok(path.is_file()));
 
     Ok(Value::Boolean(is_file.unwrap_or(false)))
 }
 
-pub(super) fn size(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn size(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     if context.heap.text_length(text(arguments)) == 0 {
         return Ok(Value::Number(0.0));
     }
@@ -105,13 +105,13 @@ pub(super) fn size(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
 }
 
 /// Un archivo que ya existe se queda vacío.
-pub(super) fn create(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn create(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     context.with_file(arguments, |path| fs::write(path, ""))?;
     Ok(Value::Null)
 }
 
 /// Añade al final de lo que ya tiene el archivo.
-pub(super) fn append(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn append(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let content = context.text_of(arguments[1]);
     let content = context.written(content);
 
@@ -126,7 +126,7 @@ pub(super) fn append(context: &mut Context<'_>, arguments: &[Packed]) -> Answer 
 }
 
 /// Borrar uno que no existe no es un error.
-pub(super) fn delete(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn delete(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     if context.heap.text_length(text(arguments)) > 0 {
         context.with_file(arguments, |path| or_missing(fs::remove_file(path)))?;
     }

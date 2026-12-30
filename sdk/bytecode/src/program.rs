@@ -43,6 +43,9 @@ pub struct Function {
     pub name: TextId,
     /// Cuántos parámetros recibe. El primero de un método es la estructura con la que se le llama.
     pub parameters: u8,
+    /// Si puede tener que esperar a una persona o al disco. Sólo se mira en un programa con ventanas: hay eventos que no admiten
+    /// una función así.
+    pub can_wait: bool,
     /// Cuántas casillas necesita además de sus registros.
     pub far_slots: u32,
     /// Las constantes que usa.

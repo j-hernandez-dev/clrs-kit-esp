@@ -27,13 +27,13 @@ pub(super) fn to_degrees(x: f64) -> f64 {
     x * (180.0 / std::f64::consts::PI)
 }
 
-pub(super) fn minimum(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn minimum(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let (left, right) = (context.number(arguments[0])?, context.number(arguments[1])?);
 
     Ok(Value::Number(least(left, right)))
 }
 
-pub(super) fn maximum(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn maximum(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let (left, right) = (context.number(arguments[0])?, context.number(arguments[1])?);
 
     Ok(Value::Number(greatest(left, right)))
@@ -61,7 +61,7 @@ pub(super) fn least(left: f64, right: f64) -> f64 {
 }
 
 /// `Aleatorio(minimo, maximo)`. Si falta un límite, desde cero hasta uno.
-pub(super) fn random(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn random(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let number = context.outside.random.next();
     let [minimum, maximum] = [arguments[0], arguments[1]].map(|limit| limit.or_null().value());
 
@@ -74,12 +74,12 @@ pub(super) fn random(context: &mut Context<'_>, arguments: &[Packed]) -> Answer 
     context.add(Value::Number(number * size), minimum)
 }
 
-pub(super) fn sum(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn sum(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     total(context, list(arguments))
 }
 
 /// La suma de los elementos. Una posición sin valor no cuenta.
-fn total(context: &mut Context<'_>, array: ArrayRef) -> Answer {
+fn total(context: &mut Context<'_, '_>, array: ArrayRef) -> Answer {
     let mut total = 0.0;
     let mut others = Vec::new();
 
@@ -100,7 +100,7 @@ fn total(context: &mut Context<'_>, array: ArrayRef) -> Answer {
     Ok(total)
 }
 
-pub(super) fn mean(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn mean(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let array = list(arguments);
     let total = total(context, array)?;
 
@@ -117,7 +117,7 @@ fn average(total: f64, count: usize) -> f64 {
     total / count
 }
 
-pub(super) fn median(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn median(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let items = context.items(list(arguments))?;
 
     // Con uno solo no hay nada que comparar.
@@ -153,7 +153,7 @@ pub(super) fn median(context: &mut Context<'_>, arguments: &[Packed]) -> Answer 
     Ok(Value::Number(context.number(both.into())? / 2.0))
 }
 
-pub(super) fn variance(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn variance(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let Value::Number(mean) = mean(context, arguments)? else {
         unreachable!("un promedio es un número")
     };

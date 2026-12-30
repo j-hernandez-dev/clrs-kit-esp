@@ -7,6 +7,7 @@ members = [
     "clrs-vm",
     "clrsc",
     "pruebas",
+    "ventanas",
 ]
 
 [workspace.package]
@@ -22,6 +23,7 @@ bytecode = { path = "bytecode" }
 catalogo = { path = "catalogo" }
 clrs-vm = { path = "clrs-vm" }
 clrsc = { path = "clrsc" }
+ventanas = { path = "ventanas" }
 
 [workspace.lints.rust]
 # Si una pieza lo necesita, lo permite en el lugar exacto y explica por qué es seguro.
@@ -33,6 +35,18 @@ codegen-units = 1
 lto = true
 strip = true
 
+# Lo de fuera no se depura: así ocupa menos y se compila antes.
+[profile.dev.package."*"]
+debug = false
+
 # Sin optimizar, los programas que ejecutan las pruebas tardan mucho más y algunos no terminan a tiempo.
 [profile.dev.package.clrs-vm]
+opt-level = 1
+
+# Lo mismo para dibujar ventanas en una imagen.
+[profile.dev.package.ventanas]
+opt-level = 1
+[profile.dev.package.egui]
+opt-level = 1
+[profile.dev.package.epaint]
 opt-level = 1

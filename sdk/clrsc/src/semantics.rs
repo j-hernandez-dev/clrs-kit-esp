@@ -11,6 +11,7 @@ pub(crate) mod usages;
 pub(crate) mod values;
 
 pub(crate) use rules::calls::explain_library_arguments;
+pub(crate) use rules::gui::Pace;
 
 use crate::errors::Error;
 use crate::program::Program;

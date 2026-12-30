@@ -4,12 +4,14 @@
 //! - `pruebas evaluar` lee un caso por línea y escribe, en otra línea, lo que da el SDK con él. Lo
 //!   usa `scripts/sdk/compare.mjs`.
 //! - `pruebas ejecutar archivo` ejecuta un programa en la terminal y `pruebas bytecode archivo` muestra en qué se
-//!   compila. Con `--pasos`, para seguirlo. Los dos son provisionales: serán órdenes de `clrs`.
+//!   compila. Con `--pasos`, para seguirlo, y con `--sin-ventanas`, sin abrir las suyas. Los dos son provisionales: serán órdenes de `clrs`.
+//! - `pruebas ventanas archivo guion carpeta` usa las ventanas de un programa siguiendo un guion, sin abrirlas, y guarda
+//!   imágenes de ellas.
 
 use std::io::{self, BufRead, Write};
 use std::process::ExitCode;
 
-use pruebas::{Case, check_all, run_file, show_bytecode};
+use pruebas::{Case, check_all, follow_script, run_file, show_bytecode};
 
 fn main() -> ExitCode {
     let arguments: Vec<_> = std::env::args().skip(1).collect();
@@ -17,12 +19,18 @@ fn main() -> ExitCode {
     let result = match arguments[..] {
         [] => compare_saved_cases(),
         ["evaluar"] => clrsc::with_deep_stack(evaluate_input),
-        ["ejecutar", path] => clrsc::with_deep_stack(|| run_file(path)),
+        ["ejecutar", path] => clrsc::with_deep_stack(|| run_file(path, true)),
+        ["ejecutar", path, "--sin-ventanas"] => clrsc::with_deep_stack(|| run_file(path, false)),
         ["bytecode", path] => clrsc::with_deep_stack(|| show_bytecode(path, false)),
         ["bytecode", path, "--pasos"] => clrsc::with_deep_stack(|| show_bytecode(path, true)),
-        _ => {
-            Err("Uso: pruebas [evaluar | ejecutar archivo | bytecode archivo [--pasos]]".to_owned())
+        ["componentes", path] => compare_components(path),
+        ["ventanas", path, script, folder] => {
+            clrsc::with_deep_stack(|| follow_script(path, script, folder))
         }
+        _ => Err(
+            "Uso: pruebas [evaluar | ejecutar archivo [--sin-ventanas] | bytecode archivo [--pasos] | componentes archivo | ventanas archivo guion carpeta]"
+                .to_owned(),
+        ),
     };
 
     match result {
@@ -61,4 +69,23 @@ fn evaluate_input() -> Result<ExitCode, String> {
     }
 
     Ok(ExitCode::SUCCESS)
+}
+
+/// Repite unas operaciones de la biblioteca gráfica que ya se hicieron con la 3.0.0.
+fn compare_components(path: &str) -> Result<ExitCode, String> {
+    let text = std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?;
+    let mut count = 0;
+    let mut different = 0;
+
+    for (line, session) in text.lines().enumerate() {
+        match pruebas::components::compare(session) {
+            Ok(operations) => count += operations,
+            Err(difference) => {
+                different += 1;
+                println!("Sesión {}, {difference}\n", line + 1);
+            }
+        }
+    }
+    println!("{count} operaciones iguales; {different} sesiones distintas.");
+    Ok(ExitCode::from(u8::from(different > 0)))
 }

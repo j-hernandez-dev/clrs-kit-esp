@@ -1,0 +1,2 @@
+# Cada caso es una línea exacta, igual en Windows y en Linux.
+*.jsonl text eol=lf linguist-generated

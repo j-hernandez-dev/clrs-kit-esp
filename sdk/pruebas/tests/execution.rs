@@ -6,7 +6,7 @@ use std::io;
 
 use bytecode::{Constant, Instruction, LibraryId, Register};
 use clrs_vm::{Console, Environment};
-use clrsc::{CompileFailure, CompileOptions, Sources, compile, with_deep_stack};
+use clrsc::{CompileOptions, Sources, compile, with_deep_stack};
 
 struct NoFiles;
 
@@ -244,9 +244,7 @@ fn what_does_not_fit_is_an_error_of_the_program() {
             "[0]".repeat(101)
         ),
     ] {
-        let Err(CompileFailure::Errors(errors)) =
-            compile("/p/a.clrs", &source, &NoFiles, CompileOptions::default())
-        else {
+        let Err(errors) = compile("/p/a.clrs", &source, &NoFiles, CompileOptions::default()) else {
             panic!("no cabe");
         };
 
@@ -442,10 +440,8 @@ fn a_program_uses_the_files_of_its_folder() {
     let result = clrs_vm::run(
         &program,
         Environment {
-            console: &mut console,
             folder: Some(folder.clone()),
-            seed: None,
-            following: None,
+            ..Environment::new(&mut console)
         },
     );
     let written = std::fs::read_to_string(folder.join("nota.txt"));

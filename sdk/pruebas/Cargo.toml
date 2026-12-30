@@ -13,6 +13,7 @@ catalogo.workspace = true
 bytecode.workspace = true
 clrs-vm.workspace = true
 clrsc.workspace = true
+ventanas.workspace = true
 
 [lints]
 workspace = true

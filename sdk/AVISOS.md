@@ -12,6 +12,14 @@ Las funciones de [`clrs-vm/src/math`](clrs-vm/src/math/) siguen los cálculos de
 > Developed at SunPro, a Sun Microsystems, Inc. business. Permission to use, copy, modify, and distribute this software is
 > freely granted, provided that this notice is preserved.
 
+## Inter
+
+La letra de las ventanas, [`ventanas/letras/Inter.ttf`](ventanas/letras/), con su licencia al lado, en `Inter-OFL.txt`.
+
+> Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+>
+> This Font Software is licensed under the SIL Open Font License, Version 1.1.
+
 ## Unicode
 
 Dos tablas salen de los datos que publica Unicode, por medio de los que trae Node.js:

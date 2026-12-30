@@ -15,6 +15,8 @@ const PIECES: &[(&str, &[&str])] = &[
     ("clrsc", &["bytecode", "catalogo"]),
     ("clrs-vm", &["bytecode", "catalogo"]),
     ("servicio-lenguaje", &["catalogo", "clrsc"]),
+    // Dibuja los componentes que guarda CLRS VM. Es la única que usa bibliotecas de fuera.
+    ("ventanas", &["clrs-vm"]),
     (
         "clrs",
         &[
@@ -23,6 +25,7 @@ const PIECES: &[(&str, &[&str])] = &[
             "clrs-vm",
             "clrsc",
             "servicio-lenguaje",
+            "ventanas",
         ],
     ),
     // Compara lo que hacen las demás con la 3.0.0. Ninguna la usa: no llega a quien instala el SDK.
@@ -34,12 +37,36 @@ const PIECES: &[(&str, &[&str])] = &[
             "clrs-vm",
             "clrsc",
             "servicio-lenguaje",
+            "ventanas",
         ],
     ),
 ];
 
-/// Dependencias externas aprobadas. Al añadir una se comprueba su licencia y las de lo que trae.
-const EXTERNAL: &[&str] = &[];
+/// Las dependencias externas aprobadas: quién las usa, cómo se llaman y su licencia. Al añadir una se comprueban también las
+/// de lo que trae.
+const EXTERNAL: &[(&str, &str, &str)] = &[
+    ("ventanas", "egui", "MIT o Apache-2.0"),
+    ("ventanas", "egui-wgpu", "MIT o Apache-2.0"),
+    ("ventanas", "egui-winit", "MIT o Apache-2.0"),
+    ("ventanas", "egui_glow", "MIT o Apache-2.0"),
+    ("ventanas", "egui_system_font_provider", "MIT o Apache-2.0"),
+    (
+        "ventanas",
+        "epaint_default_fonts",
+        "MIT o Apache-2.0; la letra Hack, MIT",
+    ),
+    ("ventanas", "glow", "MIT, Apache-2.0 o Zlib"),
+    ("ventanas", "glutin", "Apache-2.0"),
+    ("ventanas", "glutin-winit", "MIT"),
+    ("ventanas", "image", "MIT o Apache-2.0"),
+    ("ventanas", "libc", "MIT o Apache-2.0"),
+    ("ventanas", "pollster", "MIT o Apache-2.0"),
+    ("ventanas", "resvg", "MIT o Apache-2.0"),
+    ("ventanas", "wgpu", "MIT o Apache-2.0"),
+    ("ventanas", "windows", "MIT o Apache-2.0"),
+    ("ventanas", "winit", "Apache-2.0"),
+    ("ventanas", "zbus", "MIT"),
+];
 
 fn sdk() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -73,7 +100,10 @@ fn dependencies(manifest: &str) -> BTreeSet<String> {
             if let Some((_, name)) = section.rsplit_once("dependencies.") {
                 names.insert(name.to_owned());
             }
-        } else if inside && !line.is_empty() && !line.starts_with('#') {
+        } else if inside
+            // Una lista de rasgos puede ocupar varias líneas.
+            && line.starts_with(|first: char| first.is_ascii_alphabetic())
+        {
             let name = line.split(['=', '.', ' ']).next().unwrap_or_default();
             names.insert(name.to_owned());
         }
@@ -90,7 +120,13 @@ fn violations(piece: &str, manifest: &str) -> Vec<String> {
 
     dependencies(manifest)
         .into_iter()
-        .filter(|name| !allowed.contains(&name.as_str()) && !EXTERNAL.contains(&name.as_str()))
+        .filter(|name| {
+            let is_approved = EXTERNAL
+                .iter()
+                .any(|(user, own, _)| *user == piece && own == name);
+
+            !allowed.contains(&name.as_str()) && !is_approved
+        })
         .map(|name| format!("{piece} no puede usar {name}"))
         .collect()
 }

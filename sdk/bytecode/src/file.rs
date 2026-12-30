@@ -406,6 +406,7 @@ impl Function {
     fn write(&self, writer: &mut Writer) {
         writer.number(u64::from(self.name.0));
         writer.byte(self.parameters);
+        writer.byte(u8::from(self.can_wait));
         writer.number(u64::from(self.far_slots));
         writer.list(&self.constants, Constant::write);
         writer.list(&self.captures, |capture, writer| match capture {
@@ -437,6 +438,7 @@ impl Function {
         let mut function = Self {
             name: TextId(reader.narrow()?),
             parameters: reader.byte()?,
+            can_wait: reader.byte()? != 0,
             far_slots: reader.narrow()?,
             constants: reader.list(Constant::read)?,
             captures: reader.list(read_capture)?,

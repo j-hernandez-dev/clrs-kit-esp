@@ -16,6 +16,8 @@ Work on 4.0.0 has started. The plan is in `docs/sdk/plan-4.0.md`.
 - The SDK runs `clrs.lib.mem`: manual memory, structures and methods, ownership, loans and shared blocks, with the same messages, lines and unreleased-memory notice as 3.0.0. Programs that use it take about the same time or less, and use less memory.
 - The SDK runs `clrs.lib.tst` and measures coverage: every assertion, `AfirmarError`, test cases, time limits and covered points give the same results, messages and lines as 3.0.0. A file with hundreds of tests runs in one process, without starting Node.js.
 - The SDK follows a program step by step: it records the same steps as 3.0.0, with the same limits, and can stop it at breakpoints, with conditions, hit counts and log messages, or step by step. While stopped, it shows the same variables, calls and memory as 3.0.0. A program compiled to run normally carries none of this.
+- The SDK runs `clrs.lib.gui` with its own windows, without GTK: the 44 components, their events and their dialogs, on Windows and Linux. It draws them with one design in light and dark, reads them to screen readers, and opens in less than half a second. A long calculation no longer freezes the window. File dialogs are the ones of the system.
+- `EstablecerTema` now takes `"sistema"` (the default), `"claro"` or `"oscuro"`, and `ObtenerTema` returns one of them. `EstablecerModoTema` and `ObtenerModoTema` do not exist in the SDK.
 - JavaScript names such as `parseInt`, `Math` or `process`, which worked in 3.0.0 only because programs ran on Node.js, do not exist in the SDK.
 
 ## [3.0.0] - 2026-12-28

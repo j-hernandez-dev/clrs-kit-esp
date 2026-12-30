@@ -4,7 +4,7 @@ use bytecode::{Outline, Place, Scope, StepId, TextId, Variable};
 
 use super::memory::owner_value;
 use super::{Loaded, Machine, Position};
-use crate::error::ErrorKind;
+use crate::error::{ErrorKind, RuntimeError};
 use crate::following::{
     Breakpoint, Debugger, FollowedFrame, Follower, ShownFrame, ShownState, ShownVariable, Stop,
     StopReason, TraceEvent, unnamed,
@@ -161,6 +161,15 @@ impl<'a> Machine<'a> {
 
     fn debugger(&mut self) -> Option<&mut Debugger<'a>> {
         self.follower.as_mut()?.debugger.as_mut()
+    }
+
+    /// El programa se canceló mientras esperaba.
+    pub(super) fn explain_cancelled(&mut self) -> RuntimeError {
+        RuntimeError {
+            message: CANCELLED.to_owned(),
+            place: None,
+            kind: ErrorKind::Cancelled,
+        }
     }
 
     fn cancel(&mut self) -> String {

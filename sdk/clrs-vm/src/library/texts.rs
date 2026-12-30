@@ -28,7 +28,7 @@ pub(super) fn known_character_at(heap: &mut Heap, arguments: &[Packed]) -> Optio
         .map(|letter| Value::Text(letter).into())
 }
 
-pub(super) fn character_at(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn character_at(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let place = context.number(arguments[1])?.trunc();
     // Lo que no es un número cuenta como cero.
     let place = if place.is_nan() { 0.0 } else { place };
@@ -49,7 +49,7 @@ pub(super) fn character_at(context: &mut Context<'_>, arguments: &[Packed]) -> A
 }
 
 /// `Subcadena(cadena, inicio, fin)`. También da una parte de un arreglo.
-pub(super) fn part(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn part(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let length = match arguments[0].value() {
         Value::Array(array) => context.heap.array(array).len(),
         _ => context.heap.text_length(text(arguments)),
@@ -75,7 +75,7 @@ pub(super) fn part(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
     context.new_text(part)
 }
 
-pub(super) fn to_uppercase(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn to_uppercase(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let text = change_case(context.heap.units(text(arguments)), |text| {
         text.to_uppercase()
     });
@@ -83,7 +83,7 @@ pub(super) fn to_uppercase(context: &mut Context<'_>, arguments: &[Packed]) -> A
     context.new_text(text)
 }
 
-pub(super) fn to_lowercase(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn to_lowercase(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let text = lowercase(context.heap.units(text(arguments)));
 
     context.new_text(text)
@@ -113,7 +113,7 @@ fn change_case(text: &Units, change: fn(&str) -> String) -> Units {
     result.finish()
 }
 
-pub(super) fn trim(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn trim(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let text = trimmed(context.heap.units(text(arguments)));
 
     context.new_text(text)
@@ -131,7 +131,7 @@ pub(crate) fn trimmed(units: &Units) -> Units {
     units.slice(start..end)
 }
 
-pub(super) fn replace(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn replace(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let (old, new) = (context.text_of(arguments[1]), context.text_of(arguments[2]));
     let whole = text(arguments);
     let places = places(context, whole, old);
@@ -156,7 +156,7 @@ pub(super) fn replace(context: &mut Context<'_>, arguments: &[Packed]) -> Answer
 }
 
 /// Dónde está un texto dentro de otro, sin que una vez se monte en la siguiente. Uno vacío está entre cada dos unidades.
-fn places(context: &mut Context<'_>, whole: TextRef, part: TextRef) -> Vec<usize> {
+fn places(context: &mut Context<'_, '_>, whole: TextRef, part: TextRef) -> Vec<usize> {
     let (whole, part) = context.heap.both_units(whole, part);
 
     if part.len() == 0 {
@@ -168,7 +168,7 @@ fn places(context: &mut Context<'_>, whole: TextRef, part: TextRef) -> Vec<usize
     .collect()
 }
 
-pub(super) fn split(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn split(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let whole = text(arguments);
 
     if arguments[1].or_null() == Packed::NULL {
@@ -204,7 +204,7 @@ pub(super) fn split(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
     Ok(Value::Array(context.heap.add_array(parts)))
 }
 
-pub(super) fn is_numeric(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn is_numeric(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     Ok(Value::Boolean(match arguments[0].value() {
         Value::Number(number) => !number.is_nan(),
         Value::Text(text) => {
@@ -217,14 +217,14 @@ pub(super) fn is_numeric(context: &mut Context<'_>, arguments: &[Packed]) -> Ans
     }))
 }
 
-pub(super) fn starts_with(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn starts_with(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let part = context.text_of(arguments[1]);
     let (whole, part) = context.heap.both_units(text(arguments), part);
 
     Ok(Value::Boolean(whole.has_at(part, 0)))
 }
 
-pub(super) fn ends_with(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
+pub(super) fn ends_with(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let part = context.text_of(arguments[1]);
     let (whole, part) = context.heap.both_units(text(arguments), part);
 

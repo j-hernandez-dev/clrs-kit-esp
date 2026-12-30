@@ -56,6 +56,9 @@ cargo run --release --package pruebas -- ejecutar programa.clrs
   *cajas*, que las dos comparten. Las demás funciones son siempre la misma y se llaman directamente.
 - **Las funciones de biblioteca se llaman con `llamar_biblioteca`.** No usan registros propios: reciben los argumentos y
   dan un valor.
+- **Un programa con ventanas lleva `atender`** después de cada llamada que puede provocar un evento: ahí se
+  [responde a lo pendiente](ventanas.md#en-qué-orden-se-responde). Cada función dice además si puede tener que esperar a una
+  persona.
 - **Un método se busca al llamarlo**, con `llamar_metodo`: cuál es depende de la estructura a la que apunte el primer
   registro.
 - **Lo que hace falta para explicar un error de la memoria** va aparte, en las *notas* del programa: cómo se escribió algo y en

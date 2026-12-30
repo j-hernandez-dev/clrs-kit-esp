@@ -73,6 +73,8 @@ pub(super) struct Builder {
     scopes: Vec<usize>,
     /// De dónde sale lo que se genera.
     pub place: Option<Place>,
+    /// Si después de cada llamada se atiende lo que ocurrió en las ventanas.
+    pub attends: bool,
     function: Function,
 }
 
@@ -106,6 +108,7 @@ impl Builder {
             spans: Vec::new(),
             scopes: Vec::new(),
             place: None,
+            attends: false,
             function: Function {
                 name,
                 ..Function::default()
@@ -116,6 +119,11 @@ impl Builder {
     pub fn set_parameters(&mut self, count: usize) {
         self.function.parameters = u8::try_from(count).expect("ya se comprobó cuántos son");
         self.level.register = count;
+    }
+
+    /// La función puede tener que esperar a una persona o al disco.
+    pub const fn set_waiting(&mut self) {
+        self.function.can_wait = true;
     }
 
     pub fn ends_with_return(&self) -> bool {

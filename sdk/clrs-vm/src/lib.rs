@@ -18,6 +18,7 @@ mod console;
 mod convert;
 mod error;
 mod following;
+pub mod gui;
 mod heap;
 mod library;
 mod machine;
@@ -30,7 +31,7 @@ mod testing;
 mod text;
 mod value;
 
-pub use console::Console;
+pub use console::{Console, Line, Waker};
 pub use error::{ErrorKind, Limit, RuntimeError};
 pub use following::{
     Breakpoint, DebugControl, DebugOrder, Flow, Following, PROGRAM_STEPS, ShownContent, ShownFrame,

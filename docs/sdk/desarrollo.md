@@ -113,7 +113,7 @@ Va por pasos y se detiene en el primero que falla.
 [`watch.rs`](../../sdk/clrsc/src/watch.rs) lee lo que se escribe en un punto de interrupción: su condición, en cuáles de las veces
 cuenta y su mensaje. Rechaza lo que podría cambiar el programa, como llamar a una de sus funciones.
 
-Lo que todavía no sabe ejecutar, las ventanas, da `CompileFailure::NotYet`. Desaparece en el bloque 11.
+Cómo se ejecutan y se muestran los programas con ventanas está en [las ventanas del SDK](ventanas.md).
 
 ## Cómo ejecuta CLRS VM las bibliotecas
 

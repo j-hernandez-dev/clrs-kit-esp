@@ -29,9 +29,9 @@ use catalogo::testing::ASSERT_ERROR;
 
 use crate::ast::Function;
 use crate::errors::{Code, Error};
-use crate::location::{Location, size};
-use crate::semantics::Meaning;
+use crate::location::{FileId, Location, size};
 use crate::semantics::symbols::{Names, SymbolId};
+use crate::semantics::{Meaning, Pace};
 use builder::Builder;
 use captures::Captures;
 use owners::{Owners, uses_function, uses_memory};
@@ -55,28 +55,23 @@ pub struct Options {
     pub steps: bool,
 }
 
-/// Por qué no se pudo generar el bytecode.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Failure {
-    /// El programa tiene errores.
-    Errors(Vec<Error>),
-    /// Usa algo que el SDK todavía no sabe ejecutar. Desaparece al terminar las bibliotecas.
-    NotYet(&'static str),
-}
-
-type Generated<T> = Result<T, Box<Failure>>;
+type Generated<T> = Result<T, Box<Error>>;
 
 /// El bytecode de un programa que ya se analizó y no tiene errores.
 pub(crate) fn generate(
     meaning: &Meaning<'_>,
     options: Options,
-) -> Result<bytecode::Program, Failure> {
+) -> Result<bytecode::Program, Box<Error>> {
     let names = &meaning.names;
     // Va después de todas las demás.
     let assert_error_id = uses_function(names, &meaning.usages, ASSERT_ERROR)
         .then(|| FunctionId(size(meaning.usages.functions.len() + 1)));
     let mut generator = Generator {
         names,
+        pace: names
+            .program
+            .uses(FileId::MAIN, Library::Gui)
+            .then(|| Pace::find(names, &meaning.usages)),
         captures: Captures::find(meaning),
         owners: Owners::find(names, &meaning.usages),
         functions: HashMap::new(),
@@ -131,6 +126,8 @@ pub(crate) fn generate(
 
 struct Generator<'a> {
     names: &'a Names<'a>,
+    /// Cuándo se atiende lo que ocurre en sus ventanas, si las tiene.
+    pace: Option<Pace>,
     captures: Captures,
     owners: Owners<'a>,
     /// La función que declara cada símbolo.
@@ -208,7 +205,10 @@ impl<'a> Generator<'a> {
     fn main(&mut self) -> Generated<()> {
         let name = self.text("<programa>");
 
-        self.builders.push(Builder::new(name, Names::PROGRAM));
+        let mut builder = Builder::new(name, Names::PROGRAM);
+
+        builder.attends = self.pace.is_some();
+        self.builders.push(builder);
         self.outline(None, &[]);
 
         let statements: Vec<_> = self.names.program.statements().collect();
@@ -255,6 +255,14 @@ impl<'a> Generator<'a> {
             .collect();
 
         builder.set_parameters(parameters.len());
+        if let Some(pace) = &self.pace
+            && let Some(symbol) = self.names.at(function.name.location)
+        {
+            if pace.waiting.contains(&symbol) {
+                builder.set_waiting();
+            }
+            builder.attends = pace.attends(symbol);
+        }
         self.builders.push(builder);
         self.check_stop();
         self.count(PointKind::Function, place, Some(&function.full_name()));
@@ -357,9 +365,8 @@ impl<'a> Generator<'a> {
 
         match symbol.library {
             None => return Ok(None),
-            Some(Library::Standard | Library::Memory) => {}
+            Some(Library::Standard | Library::Memory | Library::Gui) => {}
             Some(Library::Testing) => self.program.uses_testing = true,
-            Some(Library::Gui) => return Err(Box::new(Failure::NotYet("las ventanas"))),
         }
         if let Some(&known) = self.library.get(&id) {
             return Ok(Some(known));
@@ -385,10 +392,6 @@ const fn library_type(kind: Type) -> TypeId {
     TypeId(kind as u16)
 }
 
-fn too_large(place: Location, message: &str) -> Box<Failure> {
-    Box::new(Failure::Errors(vec![Error::new(
-        Code::TooLarge,
-        message,
-        place,
-    )]))
+fn too_large(place: Location, message: &str) -> Box<Error> {
+    Box::new(Error::new(Code::TooLarge, message, place))
 }

@@ -18,6 +18,7 @@ use super::watch::{Closing, Watch};
 use crate::console::Console;
 use crate::error::{ErrorKind, Limit, RuntimeError};
 use crate::following::{DebugControl, Following, TEST_STEPS, TraceEvent, TraceStep};
+use crate::gui::Screen;
 use crate::library::texts::trimmed;
 use crate::machine::{Environment, Linked, Machine, Stop};
 use crate::show::value_text;
@@ -50,6 +51,10 @@ pub struct TestSettings<'a> {
     pub records_steps: bool,
     /// Con qué se detienen, si se depuran. Entonces no hay límite de tiempo: una pausa dura lo que quiera quien depura.
     pub control: Option<&'a DebugControl>,
+    /// Quien muestra las ventanas de un programa que las usa. Sin nadie, las pruebas las usan sin verlas.
+    pub screen: Option<&'a dyn Screen>,
+    /// La fecha de hoy: año, mes y día.
+    pub today: [i32; 3],
 }
 
 impl Default for TestSettings<'_> {
@@ -62,6 +67,8 @@ impl Default for TestSettings<'_> {
             cancelled: None,
             records_steps: false,
             control: None,
+            screen: None,
+            today: [2000, 1, 1],
         }
     }
 }
@@ -428,7 +435,7 @@ impl<'p> Session<'_, 'p> {
         let mut console = NoConsole;
         let mut listen = |event| self.hear(event, log);
         let is_followed = self.settings.records_steps || self.settings.control.is_some();
-        let mut machine = Machine::new(
+        let machine = Machine::new(
             &self.program,
             Environment {
                 console: &mut console,
@@ -439,12 +446,19 @@ impl<'p> Session<'_, 'p> {
                     limit: TEST_STEPS,
                     control: self.settings.control,
                 }),
+                screen: self.settings.screen,
+                today: self.settings.today,
             },
             Stop {
                 expired: Some(self.watch.expired()),
                 cancelled: self.settings.cancelled,
             },
         );
+
+        let mut machine = match machine {
+            Ok(machine) => machine,
+            Err(error) => return Next::Nothing(self.explain_load(error)),
+        };
 
         self.start_watch();
 
