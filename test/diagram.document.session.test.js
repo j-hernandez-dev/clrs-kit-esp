@@ -122,12 +122,14 @@ async function open(source = PROGRAM, options = {}) {
 const labelsOf = model => getDiagramEntities(model).map(({ label }) => label ?? "");
 
 test("al guardar no se vuelve a enviar el diagrama", async () => {
-    const { editor, count } = await open();
+    const { editor, view, count } = await open();
     const sent = count("diagram-model");
 
     editor.save(MAIN);
+    await view.settle();
     assert.equal(sent(), 0);
     editor.type(MAIN, 0, 0, "// nota\n");
+    await view.settle();
     assert.equal(sent(), 1);
 });
 
@@ -189,6 +191,7 @@ test("un archivo que cambió mientras estaba cerrado se ve como está, aunque su
     const { editor, view, change, text } = await open();
 
     for (const value of ["2", "3", "4"]) { editor.type(MAIN, 20, 21, value); }
+    await view.settle();
     assert.equal(view.store.getState().version, 4);
 
     editor.close(MAIN);
@@ -202,6 +205,7 @@ test("un archivo que cambió mientras estaba cerrado se ve como está, aunque su
     assert.ok(labelsOf(view.store.getState().model).includes("x = 50"));
 
     editor.type(MAIN, 20, 22, "51");
+    await view.settle();
     assert.ok(labelsOf(view.store.getState().model).includes("x = 51"));
 });
 
@@ -239,6 +243,7 @@ test("«Guardar como» sigue en el mismo panel, con el archivo nuevo", async () 
     assert.ok(view.store.getState().bindingId > previous);
 
     editor.type(other, 20, 21, "7");
+    await view.settle();
     assert.ok(labelsOf(view.store.getState().model).includes("x = 7"));
 });
 

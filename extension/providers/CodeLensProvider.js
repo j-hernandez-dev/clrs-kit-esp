@@ -7,11 +7,15 @@ export class CLRSCodeLensProvider {
 
     constructor(options = {}) {
         this.vscode = requireObject(options.vscodeApi, "vscodeApi");
-        this.documentAnalysisService = requirePort(options.documentAnalysisService, "documentAnalysisService", ["analyzeDocument"]);
+        this.documentAnalysisService = requirePort(options.documentAnalysisService, "documentAnalysisService", ["analyzeDocumentAsync", "onDidInvalidate"]);
         this.viewState = requireObject(options.viewState, "viewState");
         this.languageId = options.languageId;
         this.eventEmitter = new this.vscode.EventEmitter();
         this.onDidChangeCodeLenses = this.eventEmitter.event;
+        // VS Code sólo los vuelve a pedir cuando cambia el texto del documento.
+        this.invalidations = this.documentAnalysisService.onDidInvalidate(() => {
+            if (this.viewState.showCost) { this.refresh(); }
+        });
     }
 
     refresh() {
@@ -19,13 +23,16 @@ export class CLRSCodeLensProvider {
     }
 
     dispose() {
+        this.invalidations.dispose();
         this.eventEmitter.dispose();
     }
 
-    provideCodeLenses(document) {
+    async provideCodeLenses(document) {
         if (document.languageId !== this.languageId || !this.viewState.showCost) { return []; }
 
-        return findFunctions(readDocumentCost(this.documentAnalysisService, document)?.statementsCost ?? [])
+        const cost = await readDocumentCost(this.documentAnalysisService, document);
+
+        return findFunctions(cost?.statementsCost ?? [])
             .map(node => this.createLens(node));
     }
 

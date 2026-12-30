@@ -174,6 +174,16 @@ impl Schedule {
         Some((paused.id, &paused.activity))
     }
 
+    /// La función a medias que espera a que se conteste a un diálogo, y cómo se sigue. De varias, la parte principal o, si no es una de
+    /// ellas, la última.
+    pub fn dialog(&self) -> Option<(Position, &Activity)> {
+        self.paused
+            .iter()
+            .filter(|paused| matches!(paused.waiting, Waiting::Dialog(_)))
+            .max_by_key(|paused| matches!(paused.turn, Turn::Main))
+            .map(|paused| (paused.at, &paused.activity))
+    }
+
     /// Por dónde va la parte principal, si está a medias.
     pub fn main_position(&self) -> Option<Position> {
         self.halfway(self.main()?.0)?.1.first().copied()
@@ -597,6 +607,7 @@ impl Machine<'_> {
         if self.stop.is_set() {
             return Err(self.explain_stop());
         }
+        self.follow_rest(functions);
 
         let news = self.read_news();
 

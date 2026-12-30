@@ -31,6 +31,8 @@ pub struct Document {
     reading: Reading,
     libraries: Vec<Library>,
     dependencies: Vec<String>,
+    /// La ruta de cada archivo que incluye y la marca de su texto.
+    marks: Vec<(String, u64)>,
     errors: Vec<Problem>,
     calls: OnceCell<Option<CallGraph>>,
     warnings: OnceCell<Vec<Problem>>,
@@ -74,6 +76,10 @@ impl Document {
         };
         let libraries =
             included_libraries(std::iter::once(source).chain(files.iter().map(|file| &*file.text)));
+        let marks = files
+            .iter()
+            .map(|file| (file.path.clone(), mark_of(&file.path, &file.text)))
+            .collect();
         let included = files
             .iter()
             .map(|file| IncludedReading {
@@ -90,6 +96,7 @@ impl Document {
             reading: Reading::new(source, included),
             libraries,
             dependencies: recorder.looked_for.into_inner(),
+            marks,
             errors,
             calls: OnceCell::new(),
             warnings: OnceCell::new(),
@@ -124,6 +131,16 @@ impl Document {
         } else {
             self.program.as_ref()?.paths().nth(file.index())
         }
+    }
+
+    /// La marca de un archivo incluido: mientras sea la misma, su texto no ha cambiado.
+    pub fn mark_of(&self, file: FileId) -> Option<u64> {
+        let path = self.path_of(file)?;
+
+        self.marks
+            .iter()
+            .find(|(known, _)| known == path)
+            .map(|(_, mark)| *mark)
     }
 
     /// Sus errores. Sin ninguno, el programa se puede ejecutar.
@@ -223,6 +240,16 @@ impl Sources for Recorder<'_> {
             .insert(path.to_owned(), text.clone());
         Ok(text)
     }
+}
+
+/// FNV-1a de 64 bits, de la ruta y el texto.
+fn mark_of(path: &str, text: &str) -> u64 {
+    [path, "\0", text]
+        .iter()
+        .flat_map(|part| part.bytes())
+        .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+        })
 }
 
 /// Ningún archivo.

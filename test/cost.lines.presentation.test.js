@@ -269,8 +269,8 @@ test("lo desconocido se muestra como ? con un código breve y su motivo", () => 
     );
 });
 
-test("el decorador adjunta la explicación como hover de cada costo", () => {
-    const decorations = decorate(INSERTION);
+test("el decorador adjunta la explicación como hover de cada costo", async () => {
+    const decorations = await decorate(INSERTION);
 
     assert.equal(
         decorations[0].renderOptions.after.contentText,
@@ -407,12 +407,12 @@ class FakeMarkdown {
     }
 }
 
-function decorate(source) {
+async function decorate(source) {
     const report = analyze(source);
     const decorations = [];
     const decorator = new CLRSCostDecorator({
         documentAnalysisService: {
-            analyzeDocument: () => ({ getDocumentCostAnalysisResult: () => ({ ok: true, value: report }) }), onDidInvalidate() {}
+            analyzeDocumentAsync: async () => ({ getDocumentCostAnalysisResult: () => ({ ok: true, value: report }) }), onDidInvalidate() {}
         },
         vscodeApi: {
             Range: class {
@@ -433,7 +433,7 @@ function decorate(source) {
         languageId: "clrs-es"
     });
 
-    decorator.update({
+    await decorator.update({
         document: {
             languageId: "clrs-es",
             lineCount: source.length,

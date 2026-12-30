@@ -278,9 +278,8 @@ function revisionDrift(value) {
 }
 /** @param {unknown} value */
 function diagramDiagnostic(value) {
-    return isWebviewRecord(value) && keys(value, ["code", "message", "phase", "severity", "location"]) &&
-        identifier(value.code, 128) && isWebviewText(value.message, 8192) && identifier(value.phase, 48) &&
-        typeof value.severity === "string" && ["error", "warning", "information", "hint"].includes(value.severity) &&
+    return isWebviewRecord(value) && keys(value, ["code", "message", "location"]) &&
+        identifier(value.code, 128) && isWebviewText(value.message, 8192) &&
         (value.location === null || location(value.location));
 }
 /** @type {PayloadCheck} */

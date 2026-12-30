@@ -9,7 +9,7 @@ use std::time::Duration;
 use clrs_vm::gui::{Datum, Model, Screen, Shared};
 use clrs_vm::{
     Breakpoint, Console, DebugControl, DebugOrder, Environment, ErrorKind, Following, RuntimeError,
-    Stop, StopReason, TraceEvent, run,
+    StepKind, Stop, StopReason, TraceEvent, run,
 };
 use clrsc::{CompileOptions, Sources, WatchSource, compile, read_watch};
 
@@ -85,6 +85,30 @@ impl Person<'_> {
                 self.events.recv_timeout(PATIENCE).expect("se detiene")
             {
                 return *stop;
+            }
+        }
+    }
+
+    /// Los pasos que da hasta que no tiene nada que hacer. Cada uno, con la parte del programa a la que pertenece.
+    fn steps_until(&self, is_last: impl Fn(StepKind) -> bool) -> Vec<String> {
+        let mut steps = Vec::new();
+
+        loop {
+            let TraceEvent::Step(step) = self.events.recv_timeout(PATIENCE).expect("sigue") else {
+                continue;
+            };
+            let line = step.place.map_or(0, |place| place.start_line);
+            let kind = match step.kind {
+                StepKind::Statement => String::new(),
+                StepKind::Enter(_) => "entra ".to_owned(),
+                StepKind::Leave(_) => "sale ".to_owned(),
+                StepKind::Dialog(function) => format!("espera {function} "),
+                StepKind::Idle => "nada ".to_owned(),
+            };
+
+            steps.push(format!("{kind}{line}@{}", step.activity));
+            if is_last(step.kind) {
+                return steps;
             }
         }
     }
@@ -414,6 +438,44 @@ fn each_answer_keeps_its_own_variables() {
 
     assert_eq!(result, Ok(None));
     assert_eq!(written, "primero /primero.clrs\nsegundo /segundo.clrs\n");
+}
+
+#[test]
+fn the_steps_of_each_answer_are_its_own() {
+    let source = program(CHANGING, &FILES);
+    let control = DebugControl::new(Vec::new(), false);
+    let is_idle = |kind| kind == StepKind::Idle;
+    let is_dialog = |kind| matches!(kind, StepKind::Dialog(_));
+    let (result, _) = debug(&source, &control, |person| {
+        let first = person.steps_until(is_idle);
+
+        // Lo que se espera se dice una vez, y no es de ninguna línea.
+        assert_eq!(first.last().unwrap(), "nada 0@0");
+        assert!(first.iter().all(|step| step.ends_with("@0")), "{first:?}");
+
+        person.write("primero");
+        assert_eq!(
+            person.steps_until(is_dialog),
+            ["entra 2@1", "3@1", "4@1", "espera AbrirArchivo 4@1"]
+        );
+        person.write("segundo");
+        assert_eq!(
+            person.steps_until(is_dialog),
+            ["entra 2@2", "3@2", "4@2", "espera AbrirArchivo 4@2"]
+        );
+
+        // Al terminar una, se vuelve a esperar a la otra.
+        person.answer(1, "/segundo.clrs");
+        assert_eq!(
+            person.steps_until(is_dialog),
+            ["5@2", "sale 5@2", "espera AbrirArchivo 4@1"]
+        );
+        person.answer(0, "/primero.clrs");
+        assert_eq!(person.steps_until(is_idle), ["5@1", "sale 5@1", "nada 0@0"]);
+        person.close_window();
+    });
+
+    assert_eq!(result, Ok(None));
 }
 
 #[test]

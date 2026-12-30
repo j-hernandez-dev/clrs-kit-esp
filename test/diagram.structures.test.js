@@ -15,8 +15,6 @@ import { createDiagramFigureGeometry } from "../frontend/src/scene/DiagramFigure
 import { createDiagramLabelMeasurer } from "../frontend/src/scene/DiagramLabelMetrics.js";
 import { createDiagramScene } from "../frontend/src/scene/DiagramScene.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
-import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
-import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { createDiagramPlaybackTrace } from "../src/diagram/execution/DiagramExecutionProjection.js";
 import { getDiagramEdges, getDiagramNodes } from "../src/api/shared/visualization.js";
 import { isDiagramModelPacket, restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
@@ -25,6 +23,7 @@ import { readDiagram } from "./support/DiagramReading.js";
 import { run } from "./support/MemoryPrograms.js";
 import { createMethodProgram, STRUCTURE } from "./support/MethodPrograms.js";
 import { createRandom } from "./support/RandomPrograms.js";
+import { planFromProjection, readProjection } from "./support/ProgramReader.js";
 
 /** Las estructuras en el diagrama: su figura, su paso, su formulario y sus métodos. */
 
@@ -36,7 +35,7 @@ const text = (...lines) => `${lines.join("\n")}\n`;
 /** El documento como lo tiene el panel: su modelo, después de cruzar el canal, y lo que se puede enlazar. */
 function open(source, { files = {}, wholeDocument = true } = {}) {
     const session = createSession(PATH, source, { wholeDocument });
-    const capture = new DiagramDocumentProjection(createServices(files)).read(session);
+    const capture = readProjection(session, createServices(files));
 
     assert.notEqual(capture.model, null, capture.presentation.errors[0]?.message);
     if (wholeDocument) { createVisualizationMessage("diagram", "host_to_webview", { type: "diagram-includes", documentVersion: 1, ...capture.includes }); }
@@ -49,7 +48,7 @@ function open(source, { files = {}, wholeDocument = true } = {}) {
         apply(intent) {
             const { intent: received } = decodeVisualizationMessage("diagram", "webview_to_host", JSON.parse(JSON.stringify(
                 createVisualizationMessage("diagram", "webview_to_host", { type: "diagram-edit", requestId: "e1", expectedDocumentVersion: 1, intent }))));
-            const plan = new DiagramSourceEditService().planFromProjection(capture, { expectedDocumentVersion: session.version, intent: received });
+            const plan = planFromProjection(capture, { expectedDocumentVersion: session.version, intent: received });
 
             // VS Code aplica todos los cambios sobre el texto original: no se pueden pisar.
             plan.edits.forEach(({ endOffset }, index) => assert.ok(index === 0 || endOffset < plan.edits[index - 1].startOffset));

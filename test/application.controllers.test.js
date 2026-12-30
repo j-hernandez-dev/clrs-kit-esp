@@ -37,6 +37,8 @@ import {
 import {
     DiagramCommandController
 } from "../extension/controllers/DiagramCommandController.js";
+import { settle } from "./support/DiagramHostHarness.js";
+import { programReader } from "./support/ProgramReader.js";
 
 const sourceCode = [
     "Principal()",
@@ -455,6 +457,7 @@ test("DiagramCommandController gestiona panel, mensajes y limpieza", async () =>
                     stopped: true
                 });
             },
+            programReader,
             initialSourceDelay: 500
         });
 
@@ -604,6 +607,7 @@ test("DiagramCommandController conserva el panel vinculado al documento", async 
                 subscribe: () =>
                     disposable(resources)
             },
+            programReader,
             initialSourceDelay: 0
         });
 
@@ -629,7 +633,7 @@ test("DiagramCommandController conserva el panel vinculado al documento", async 
     controller.dispose();
 });
 
-test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear el modelo", () => {
+test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear el modelo", async () => {
     let analysisVersion = 7;
     const messages = [];
     const resources = [];
@@ -687,7 +691,7 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear el
                     disposable(resources)
             },
             documentAnalysisService: {
-                analyzeDocument(received) {
+                async analyzeDocumentAsync(received) {
                     assert.equal(
                         received,
                         rawDocument
@@ -703,32 +707,26 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear el
                                     "CLRS_SEMANTIC_UNDEFINED",
                                 message:
                                     "El identificador no está definido.",
-                                phase: "semantic",
-                                severity: "error",
                                 location: {
                                     startLine: 2,
                                     startColumn: 14,
                                     endLine: 2,
                                     endColumn: 20
                                 }
-                            },
-                            {
-                                code: "CLRS_PARSER_TEST",
-                                message: "Sintaxis inválida.",
-                                phase: "parser"
                             }
                         ]
                     };
                 }
             },
+            programReader,
             initialSourceDelay: 0
         });
 
     controller.openDiagram({}, document);
-    controller.postDiagramModel();
+    await controller.postDiagramModel();
     rawDocument.version = 8;
     analysisVersion = 6;
-    assert.equal(controller.postDiagramModel(), false);
+    assert.equal(await controller.postDiagramModel(), false);
     controller.dispose();
 
     assert.deepEqual(messages.map(message => message.type), ["diagram-model", "diagram-includes"]);
@@ -739,8 +737,6 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear el
             code: "CLRS_SEMANTIC_UNDEFINED",
             message:
                 "El identificador no está definido.",
-            phase: "semantic",
-            severity: "error",
             location: {
                 startLine: 2,
                 startColumn: 14,
@@ -827,7 +823,7 @@ test("DiagramCommandController aplica una edición correlacionada y responde al 
                 }
             },
             editingService: {
-                planFromProjection(capture, request) {
+                prepare(capture, request) {
                     assert.equal(
                         capture.documentVersion,
                         9
@@ -836,7 +832,7 @@ test("DiagramCommandController aplica una edición correlacionada y responde al 
                         request.expectedDocumentVersion,
                         9
                     );
-                    return plan;
+                    return { sources: [], complete: () => plan };
                 }
             },
             executionTraceService: {
@@ -844,6 +840,7 @@ test("DiagramCommandController aplica una edición correlacionada y responde al 
                 subscribe: () =>
                     disposable([])
             },
+            programReader,
             initialSourceDelay: 0
         });
 
@@ -932,6 +929,7 @@ test("DiagramCommandController agrupa y reenvía pasos de ejecución", async () 
             },
             executionTraceService:
                 traceService,
+            programReader,
             initialSourceDelay: 0
         });
 
@@ -1066,10 +1064,12 @@ test("DiagramCommandController publica y descarta cobertura según la versión e
                 return resource;
             }
         },
+        programReader,
         initialSourceDelay: 0
     });
 
     await controller.toggleDiagram({});
+    await settle();
 
     const projected = messages.findLast(message =>
         message.type === "test-coverage"

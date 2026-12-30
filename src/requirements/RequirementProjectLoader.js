@@ -19,7 +19,8 @@ const FILES_AT_ONCE = 64;
  *  - sin él, el documento y los archivos que incluye.
  *
  * @param {{
- *   sourceCode: string|null, documentName: string, sourcePath?: string|null,
+ *   sourceCode: string|null, documentName: string,
+ *   readFunctions: (source: string) => Promise<import("./LinkTargets.js").FunctionLines>, sourcePath?: string|null,
  *   resolver?: import("../language/linking/SourceResolver.js").SourceResolver|null,
  *   sources?: RequirementSourceCache, maxDirectories?: number
  * }} document
@@ -28,13 +29,13 @@ const FILES_AT_ONCE = 64;
  *   archivo ya no existe pero está dentro de un proyecto, se carga el proyecto.
  */
 export async function loadRequirementProject({
-    sourceCode, documentName, sourcePath = null, resolver = null,
+    sourceCode, documentName, readFunctions, sourcePath = null, resolver = null,
     sources = new RequirementSourceCache(), maxDirectories = MAX_DIRECTORIES
 }) {
     const documentId = sourcePath == null || resolver == null ? null : canonicalSource(resolver, sourcePath);
 
     if (documentId != null) {
-        const reader = new ProjectReader({ resolver, sources, documentId, documentSource: sourceCode });
+        const reader = new ProjectReader({ resolver, sources, readFunctions, documentId, documentSource: sourceCode });
         const root = await reader.findRoot();
 
         if (root != null) {
@@ -51,6 +52,8 @@ export async function loadRequirementProject({
     // declararlo uno sin guardar.
     const declarations = documentId == null ? declarationsOf(files.slice(0, 1)) : [];
 
+    await readFunctionsOf(files, readFunctions);
+
     return createRequirementProject({
         title: declarations[0]?.title ?? files[0].name,
         files,
@@ -61,14 +64,16 @@ export async function loadRequirementProject({
 class ProjectReader {
     #resolver;
     #sources;
+    #readFunctions;
     #documentId;
     #documentSource;
     #files = new Map();
     #unreadable = new Set();
 
-    constructor({ resolver, sources, documentId, documentSource }) {
+    constructor({ resolver, sources, readFunctions, documentId, documentSource }) {
         this.#resolver = resolver;
         this.#sources = sources;
+        this.#readFunctions = readFunctions;
         this.#documentId = documentId;
         this.#documentSource = documentSource;
     }
@@ -123,6 +128,8 @@ class ProjectReader {
             }
         }
 
+        await readFunctionsOf(files, this.#readFunctions);
+
         const named = new Map(files.map(file => [file, { ...file, name: relativeSourcePath(root, file.sourceId) }]));
 
         return createRequirementProject({
@@ -173,6 +180,8 @@ class ProjectReader {
         }
     }
 }
+
+const readFunctionsOf = (files, readFunctions) => Promise.all(files.map(({ source }) => source.readFunctions(readFunctions)));
 
 function declarationsOf(files) {
     return files.flatMap(file => file.source.comments.projects.map(project => ({ file, ...project })));

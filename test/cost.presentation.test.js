@@ -9,7 +9,7 @@ import {
 } from "../extension/providers/CodeLensProvider.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 
-test("el decorador dibuja una vez cada línea del programa, también fuera de las funciones", () => {
+test("el decorador dibuja una vez cada línea del programa, también fuera de las funciones", async () => {
     const fake = createFakeVSCode();
     const source = [
         "n = 0",
@@ -34,7 +34,7 @@ test("el decorador dibuja una vez cada línea del programa, también fuera de la
     });
     const editor = createEditor(source);
 
-    decorator.update(editor);
+    await decorator.update(editor);
     assert.deepEqual(editor.decorations.map(({ range, renderOptions }) => [
         range.start.line, renderOptions.after.contentText
     ]), [
@@ -116,7 +116,7 @@ test("el costo de los editores visibles sigue a sus cambios, a los archivos incl
 
     const decorator = new CLRSCostDecorator({
         documentAnalysisService: {
-            analyzeDocument(document) {
+            async analyzeDocumentAsync(document) {
                 analyzed.push(document);
 
                 return { getDocumentCostAnalysisResult: () => ({ ok: true, value: cost }) };
@@ -127,6 +127,7 @@ test("el costo de los editores visibles sigue a sus cambios, a los archivos incl
     });
 
     decorator.start();
+    await rest();
     assert.deepEqual([main, same, library].map(editor => editor.decorations.length), [1, 1, 1]);
     assert.equal(text.decorations, "intactas");
 
@@ -157,7 +158,7 @@ test("el costo de los editores visibles sigue a sus cambios, a los archivos incl
     assert.deepEqual(listeners, {});
 });
 
-test("el CodeLens comparte la visibilidad del costo algorítmico", () => {
+test("el CodeLens comparte la visibilidad del costo algorítmico", async () => {
     const fake = createFakeVSCode();
     const viewState = {
         showCost: false
@@ -193,7 +194,7 @@ test("el CodeLens comparte la visibilidad del costo algorítmico", () => {
         ]).document;
 
     assert.deepEqual(
-        provider.provideCodeLenses(
+        await provider.provideCodeLenses(
             document
         ),
         []
@@ -203,7 +204,7 @@ test("el CodeLens comparte la visibilidad del costo algorítmico", () => {
     viewState.showCost = true;
 
     const lenses =
-        provider.provideCodeLenses(
+        await provider.provideCodeLenses(
             document
         );
 
@@ -245,7 +246,7 @@ function createEditor(lines) {
 /** Un análisis que da el costo que calcula `read` para cada documento. */
 function analysisOf(read) {
     return {
-        analyzeDocument: document => ({ getDocumentCostAnalysisResult: () => ({ ok: true, value: read(document) }) }),
+        analyzeDocumentAsync: async document => ({ getDocumentCostAnalysisResult: () => ({ ok: true, value: read(document) }) }),
         onDidInvalidate: () => ({ dispose() {} })
     };
 }

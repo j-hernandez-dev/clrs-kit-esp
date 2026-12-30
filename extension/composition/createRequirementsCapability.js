@@ -12,11 +12,13 @@ import { CLRSRequirementIntelligenceProvider } from "../providers/RequirementInt
  * Requisitos escritos en comentarios: reúne los del proyecto, publica sus
  * avisos, ayuda a escribirlos y los muestra en una ventana.
  */
-export function createRequirementsCapability(host, { sourceResolver, clrsDocumentResolver }) {
+export function createRequirementsCapability(host, { sourceResolver, clrsDocumentResolver, languageServer, programReader }) {
     const { vscode, context, config, capabilities, product, presenter, performanceMonitor, developerLogger } = host;
     const { languageId } = config;
     const lifecycle = host.createScope();
-    const projectService = new RequirementProjectService({ sourceResolver });
+    const projectService = new RequirementProjectService({
+        sourceResolver, readFunctions: source => programReader.readFunctions(source)
+    });
     const changeMonitor = new RequirementChangeMonitor({ vscodeApi: vscode, languageId });
 
     lifecycle.add(changeMonitor);
@@ -65,6 +67,8 @@ export function createRequirementsCapability(host, { sourceResolver, clrsDocumen
     });
 
     lifecycle.add(requirementsController);
+    // Al instalar el SDK se sabe de qué función es cada enlace.
+    lifecycle.add(languageServer.onDidConnect(() => { void requirementsController.refresh(); }));
 
     return {
         hosts: { requirements: requirementsHost },

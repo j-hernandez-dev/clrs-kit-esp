@@ -22,7 +22,7 @@ export class CodeCommandController {
                 "showGeneratedPath"
             ]
         );
-        this.sdk = requirePort(options.sdk, "sdk", ["find", "explain"]);
+        this.sdk = requirePort(options.sdk, "sdk", ["find", "explain", "explainIfMissing"]);
         this.runner = requirePort(options.runner, "programRunner", ["run", "stop"]);
         this.presenter = requirePort(
             options.presenter,
@@ -152,6 +152,8 @@ export class CodeCommandController {
     ) {
         viewState.showCost =
             !viewState.showCost;
+
+        if (viewState.showCost) { void this.sdk.explainIfMissing(); }
 
         this.presenter.info(
             viewState.showCost

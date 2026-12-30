@@ -226,20 +226,13 @@ impl<W: Write> Server<'_, W> {
                 self.is_leaving = true;
                 return reply(self.output, id, "null");
             }
-            // Las que no dependen de ningún documento abierto.
-            "clrs/catalog" => return reply(self.output, id, &own::catalog()),
-            "clrs/tests" => {
-                let text = parameters
-                    .get("text")
-                    .and_then(Value::as_text)
-                    .unwrap_or_default();
-
-                return match panic::catch_unwind(|| own::tests(text)) {
-                    Ok(result) => reply(self.output, id, &result),
-                    Err(_) => fail_inside(self.output, id),
-                };
-            }
             _ => {}
+        }
+        // Las que no son sobre ningún documento.
+        match panic::catch_unwind(|| own::answer(method, parameters)) {
+            Ok(Some(result)) => return reply(self.output, id, &result),
+            Ok(None) => {}
+            Err(_) => return fail_inside(self.output, id),
         }
 
         // Una petición sobre las llamadas de una función lleva el documento desde el que se preguntó.
@@ -252,7 +245,7 @@ impl<W: Write> Server<'_, W> {
             .to_owned();
         // Un fallo del servidor no lo detiene: el editor sigue sin esa respuesta.
         let answered = panic::catch_unwind(AssertUnwindSafe(|| {
-            let document = self.analyze(&uri)?;
+            let document = self.asked(&uri, parameters)?;
             let shaper = Shaper {
                 document: &document,
                 uri: &uri,
@@ -315,6 +308,7 @@ impl<W: Write> Server<'_, W> {
                 "snippetSupport",
             ]),
             explanations: can(&["initializationOptions", "explanations"]),
+            program_changes: can(&["initializationOptions", "programChanges"]),
         };
         self.watches.is_possible = can(&[
             "capabilities",
@@ -412,14 +406,11 @@ impl<W: Write> Server<'_, W> {
 
                 self.open(uri, version, text)
             }
-            "textDocument/didChange" => {
-                self.change(
-                    uri,
-                    version,
-                    parameters.get("contentChanges").map_or(&[], Value::items),
-                );
-                Ok(())
-            }
+            "textDocument/didChange" => self.change(
+                uri,
+                version,
+                parameters.get("contentChanges").map_or(&[], Value::items),
+            ),
             "textDocument/didSave" => {
                 if self
                     .documents
@@ -442,7 +433,7 @@ impl<W: Write> Server<'_, W> {
                             change.get("type").and_then(Value::as_index) == Some(DELETED);
 
                         self.files.set_deleted(&path, is_deleted);
-                        self.invalidate(&path);
+                        self.invalidate(&path)?;
                     }
                 }
                 Ok(())
@@ -469,14 +460,19 @@ impl<W: Write> Server<'_, W> {
             },
         );
         if let Some(path) = path {
-            self.invalidate(&path);
+            self.invalidate(&path)?;
         }
         self.publish(uri)
     }
 
-    fn change(&mut self, uri: &str, version: Option<String>, changes: &[Value<'_>]) {
+    fn change(
+        &mut self,
+        uri: &str,
+        version: Option<String>,
+        changes: &[Value<'_>],
+    ) -> io::Result<()> {
         let Some(document) = self.documents.get_mut(uri) else {
-            return;
+            return Ok(());
         };
 
         for change in changes {
@@ -502,8 +498,9 @@ impl<W: Write> Server<'_, W> {
 
         if let Some(path) = document.path.clone() {
             self.files.open(&path, uri, document.text.as_str());
-            self.invalidate(&path);
+            self.invalidate(&path)?;
         }
+        Ok(())
     }
 
     fn close(&mut self, uri: &str) -> io::Result<()> {
@@ -514,7 +511,7 @@ impl<W: Write> Server<'_, W> {
         // Al cerrarse sin guardar, su contenido vuelve a ser el del disco.
         if let Some(path) = &document.path {
             self.files.close(path);
-            self.invalidate(path);
+            self.invalidate(path)?;
         }
         notify(
             self.output,
@@ -526,19 +523,47 @@ impl<W: Write> Server<'_, W> {
         )
     }
 
-    /// Un archivo cambió: los documentos que lo incluyen se vuelven a analizar.
-    fn invalidate(&mut self, path: &str) {
+    /// Un archivo cambió: los documentos que lo incluyen se vuelven a analizar. Si el editor pidió algo de ellos, ya no vale.
+    fn invalidate(&mut self, path: &str) -> io::Result<()> {
         let changed = key(path);
 
-        for document in self.documents.values_mut() {
+        for (uri, document) in &mut self.documents {
             if document.dependencies.contains(&changed) {
-                document.analyzed = None;
+                let was_analyzed = document.analyzed.take().is_some();
+
                 document.due = Some(Instant::now() + PAUSE);
+                if was_analyzed && self.abilities.program_changes {
+                    notify(
+                        self.output,
+                        "clrs/programChanged",
+                        &Object::new().text("uri", uri).end(),
+                    )?;
+                }
             }
         }
+        Ok(())
     }
 
     // ---- Análisis
+
+    /// El análisis del documento de una petición. Una puede llevar su texto: entonces no importa si está abierto, ni si el servidor ya
+    /// sabe lo último que se escribió en él.
+    fn asked(&mut self, uri: &str, parameters: &Value<'_>) -> Option<Rc<Document>> {
+        let is_known = |text: &str| {
+            self.documents
+                .get(uri)
+                .is_some_and(|document| document.text.as_str() == text)
+        };
+
+        match parameters.get("text").and_then(Value::as_text) {
+            Some(text) if !is_known(text) => Some(Rc::new(Document::open(
+                uris::to_path(uri).as_deref(),
+                text,
+                &self.files,
+            ))),
+            _ => self.analyze(uri),
+        }
+    }
 
     /// El análisis de un documento abierto.
     fn analyze(&mut self, uri: &str) -> Option<Rc<Document>> {

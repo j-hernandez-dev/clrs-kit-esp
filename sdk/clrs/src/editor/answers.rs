@@ -21,6 +21,8 @@ pub struct Abilities {
     pub snippets: bool,
     /// Sabe enseñar una explicación: ver `docs/sdk/editores.md`.
     pub explanations: bool,
+    /// Quiere saber cuándo cambia un programa por uno de los archivos que incluye.
+    pub program_changes: bool,
 }
 
 /// Una respuesta y, si lo hay, algo que conviene decir a la persona.
@@ -123,7 +125,7 @@ pub fn answer(
                 .iter()
                 .map(|calls| shaper.calls(calls, "to")),
         ),
-        "clrs/program" => own::program(document),
+        "clrs/program" => own::program(document, parameters),
         _ => return None,
     };
 

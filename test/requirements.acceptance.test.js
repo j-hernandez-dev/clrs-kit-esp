@@ -17,6 +17,7 @@ import { RequirementProjectService } from "../src/requirements/RequirementProjec
 import { createRequirementSpecification } from "../src/requirements/RequirementSpecification.js";
 import { createSpecificationMarkdown } from "../src/requirements/SpecificationMarkdown.js";
 import { FONTS, ICON, parsePdf, readTexts } from "./fixtures/pdf/PdfReader.js";
+import { programReader } from "./support/ProgramReader.js";
 
 /**
  * Aceptación del módulo de requisitos: un proyecto de varios archivos en el
@@ -31,7 +32,7 @@ const read = file => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 const readFile = name => read(path.join(PROJECT, ...name.split("/")));
 
 async function specify(name) {
-    const service = new RequirementProjectService({ sourceResolver: new NodeSourceResolver() });
+    const service = new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: new NodeSourceResolver() });
 
     return createRequirementSpecification(await service.load({
         sourceCode: readFile(name), documentName: path.basename(name), sourcePath: path.join(PROJECT, ...name.split("/"))
@@ -103,7 +104,7 @@ test("los ejemplos de la guía son válidos y forman un proyecto sin avisos", as
         "/p/principal.clrs": project + complete, "/p/orden.clrs": links,
         "/p/memoria.clrs": "/*\n#id RNF-001\n#requisito Memoria\n#descripcion O(1).\n*/\n"
     };
-    const service = new RequirementProjectService({ sourceResolver: new MemorySourceResolver(files) });
+    const service = new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: new MemorySourceResolver(files) });
     const { title, requirements, warnings } = await service.load({
         sourceCode: files["/p/principal.clrs"], documentName: "principal.clrs", sourcePath: "/p/principal.clrs"
     });

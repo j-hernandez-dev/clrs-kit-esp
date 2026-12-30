@@ -17,8 +17,9 @@ Referencia: [catálogo GUI](../gui/api-catalog.md).
 
 ## Los servicios en JavaScript
 
-Lo que sigue describe los servicios de la 3.0.0 que daban esas ayudas. El editor ya no los usa, salvo la
-[sesión documental](#sesión-documental-compartida), de la que salen el costo, los diagramas y el informe de complejidad. Se conservan
+Lo que sigue describe los servicios de la 3.0.0 que daban esas ayudas. La extensión ya no los usa, salvo la
+[sesión documental](#sesión-documental-compartida), de la que salen el costo, los diagramas y el informe de complejidad, con los
+programas que [lee CLRS SDK](../extension/sdk.md#los-diagramas-los-informes-y-los-requisitos). Los demás se conservan
 como referencia para [comparar el SDK](../sdk/programas-de-referencia.md#el-editor), con los adaptadores que tenían, en
 [`test/reference`](../../test/reference/README.md), y se retiran en el [bloque 20](../sdk/plan-4.0.md#etapa-4-la-extensión). Las
 reglas que explican son también las del SDK.
@@ -38,20 +39,19 @@ LRU global de 16 entradas. Un snapshot representa exactamente una versión y su
 texto. Contiene:
 
 - código fuente;
-- resultado del frontend;
 - AST;
 - modelo semántico, también con errores semánticos: sólo falta si el documento no se
-  pudo leer, y `ok` dice si es correcto;
+  pudo leer, y `ok` dice si es correcto. Se calcula la primera vez que alguien lo pide;
 - diagnósticos;
 - análisis de costo perezoso.
 
 El costo, el diagrama y el informe
 reutilizan el snapshot. La caché tiene dos formas de lectura:
 
-- **Documento abierto:** `analyzeDocument(document)` atiende consultas
-  inmediatas. `analyzeDocumentAsync(document, { signal })` permite a varios
+- **Documento abierto:** `analyzeDocumentAsync(document, { signal })` permite a varios
   lectores esperar la misma tarea por revisión, con
-  cancelación independiente.
+  cancelación independiente. `analyzeDocument(document)` contesta en el momento, y
+  sólo sirve con el compilador en JavaScript: es la de las pruebas.
 - **Captura de código:** `analyze({ key, version, sourceCode })` analiza ese
   texto, aunque el editor haya avanzado. Sólo reutiliza un snapshot que
   coincida con la clave, versión y texto; nunca desplaza la revisión de un
@@ -114,7 +114,7 @@ Un documento con [`incluir`](../language/frontend.md#inclusión-de-archivos) se 
 
 La identidad de cada archivo es la ruta con la que lo muestra el editor. Si el proyecto se abrió por un enlace simbólico, una unidad de `subst` o un nombre corto de Windows, `VSCodeSourceResolver` traduce la ruta real a la de la carpeta abierta: así las definiciones, los cambios sin guardar y los breakpoints son los del mismo documento. `ParsedSources` conserva el análisis de cada archivo incluido mientras su texto no cambie.
 
-`IncludeDependencyMonitor` vigila esas dependencias en los buffers abiertos y en el disco, también fuera del workspace. Cuando una cambia, `DocumentAnalysisService.invalidateSource(ruta)` descarta los snapshots que la usaban, y sus costos y diagramas se actualizan sin editar el documento.
+Cuando cambia un archivo incluido, en el editor o en el disco, CLRS SDK avisa de qué documentos lo usan, y `DocumentAnalysisService.invalidateDocuments(claves)` descarta sus snapshots: sus costos y diagramas se actualizan sin editarlos. En la referencia de la 3.0.0 lo hacen `IncludeDependencyMonitor` e `invalidateSource(ruta)`.
 
 | Servicio | Comportamiento con archivos incluidos |
 |---|---|

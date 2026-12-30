@@ -4,8 +4,8 @@ use std::cell::RefCell;
 
 use bytecode::Place;
 use clrs_vm::{
-    Breakpoint, DebugControl, DebugOrder, Following, PROGRAM_STEPS, ShownState, ShownVariable,
-    StopReason, TraceEvent, TraceStep,
+    Breakpoint, CallStep, DebugControl, DebugOrder, Following, PROGRAM_STEPS, ShownState,
+    ShownVariable, StepKind, StopReason, TraceEvent, TraceStep,
 };
 use clrsc::{CompileOptions, WatchSource, read_watch};
 
@@ -259,18 +259,25 @@ pub fn place_json(program: &bytecode::Program, place: Place) -> String {
 }
 
 pub fn step_json(program: &bytecode::Program, step: &TraceStep) -> String {
-    let place = place_json(program, step.place);
-
-    match step.flow {
-        None => place,
-        Some(flow) => format!(
-            "[\"{}\",{},{},{},{place}]",
-            if flow.is_start { "enter" } else { "return" },
-            quote(&program.texts[flow.function.0 as usize]),
-            flow.frame,
-            flow.parent
+    let place = step
+        .place
+        .map_or("null".to_owned(), |place| place_json(program, place));
+    let call = |kind: &str, call: CallStep| {
+        format!(
+            "[\"{kind}\",{},{},{},{place}]",
+            quote(&program.texts[call.function.0 as usize]),
+            call.frame,
+            call.parent
                 .map_or("null".to_owned(), |parent| parent.to_string()),
-        ),
+        )
+    };
+
+    match step.kind {
+        StepKind::Statement => place,
+        StepKind::Enter(started) => call("enter", started),
+        StepKind::Leave(ended) => call("return", ended),
+        StepKind::Dialog(function) => format!("[\"wait\",{},{place}]", quote(function)),
+        StepKind::Idle => "[\"idle\"]".to_owned(),
     }
 }
 

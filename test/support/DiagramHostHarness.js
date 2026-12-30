@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 
 import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";
-import { DocumentAnalysisService } from "../../src/language/analysis/DocumentAnalysisService.js";
-import { LanguageDiagnosticsService } from "../../src/language/diagnostics/LanguageDiagnosticsService.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../../src/api/shared/webview.js";
 import { DiagramCommandController } from "../../extension/controllers/DiagramCommandController.js";
+import { createAnalysisService, programReader } from "./ProgramReader.js";
 
 /**
  * El controlador real del diagrama con archivos en memoria y un host
@@ -24,13 +23,12 @@ export function createServices(initial) {
         canonicalize: path => new MemorySourceResolver(files, { caseInsensitive: true }).canonicalize(path),
         read: sourceId => new MemorySourceResolver(files, { caseInsensitive: true }).read(sourceId)
     };
-    const documentAnalysisService = new DocumentAnalysisService({
-        languageDiagnosticsService: new LanguageDiagnosticsService({ sourceResolver }),
-        analyzeCost: () => null
-    });
 
-    return { files, sourceResolver, documentAnalysisService };
+    return { files, sourceResolver, documentAnalysisService: createAnalysisService({ sourceResolver }) };
 }
+
+/** Termina cuando ya se atendió todo lo que estaba en marcha. */
+export const settle = () => new Promise(resolve => { setImmediate(resolve); });
 
 let nextVersion = 1;
 
@@ -145,6 +143,7 @@ export function createController(session, services, overrides = {}) {
         },
         executionTraceService: { getSnapshot: () => null, subscribe: () => ({ dispose() {} }) },
         documentAnalysisService: services.documentAnalysisService,
+        programReader,
         sourceResolver: services.sourceResolver,
         initialSourceDelay: 0,
         ...overrides.controller
@@ -154,7 +153,13 @@ export function createController(session, services, overrides = {}) {
 
     return {
         controller, panel, posted, titles, scheduled, failures, infos, applied, subscriptions, watched,
-        send: message => controller.handlePanelMessage(message, panel),
+        async send(message) {
+            const result = await controller.handlePanelMessage(message, panel);
+
+            await settle();
+
+            return result;
+        },
         last: type => posted.filter(message => message.type === type).at(-1)
     };
 }

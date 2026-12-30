@@ -6,6 +6,8 @@ const MAX_SOURCES = 20000;
 /** El texto de un archivo con sus comentarios ya leídos. */
 export class RequirementSource {
     #locateTarget = null;
+    /** @type {import("./LinkTargets.js").FunctionLines|null} */
+    #functions = null;
 
     /** @param {string} text */
     constructor(text) {
@@ -20,9 +22,26 @@ export class RequirementSource {
         return [requirements, projects, links, warnings].some(items => items.length > 0);
     }
 
-    /** Ver `createTargetLocator`. El código sólo se analiza si hay enlaces. */
+    /**
+     * Averigua en qué función está cada línea, si hace falta: sólo si hay enlaces y todavía no se sabe. Si no se puede, los
+     * enlaces señalan su código sin decir de qué función es.
+     *
+     * @param {(source: string) => Promise<import("./LinkTargets.js").FunctionLines>} readFunctions
+     */
+    async readFunctions(readFunctions) {
+        if (this.comments.links.length === 0 || this.#functions != null) { return; }
+
+        try {
+            this.#functions = await readFunctions(this.text);
+            this.#locateTarget = null;
+        } catch {
+            // Se volverá a intentar la próxima vez.
+        }
+    }
+
+    /** Ver `createTargetLocator`. */
     locateTarget(commentEndOffset) {
-        this.#locateTarget ??= createTargetLocator(this.text);
+        this.#locateTarget ??= createTargetLocator(this.text, this.#functions ?? []);
 
         return this.#locateTarget(commentEndOffset);
     }

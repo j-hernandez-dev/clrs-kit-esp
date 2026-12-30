@@ -1534,7 +1534,7 @@ suite("CLRS Kit Extension Host", () => {
             const opened = await vscode.commands.executeCommand("CLRS.toggleDiagram");
             assert.equal(opened.ok, true);
             const { panel, document: session } = opened.value;
-            const capture = diagram.projection.read(session);
+            const capture = await diagram.projection.read(session);
             const node = getDiagramNodes(capture.model).find(item => item.identity?.figure === "assignment");
             assert.equal(node.location.startLine, 2);
             assert.equal(node.location.startColumn, 5);

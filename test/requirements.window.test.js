@@ -15,6 +15,7 @@ import { createRequirementSpecification } from "../src/requirements/RequirementS
 import {
     createVisualizationMessage, decodeVisualizationMessage, WebviewDirection, WebviewMode
 } from "../src/webview/VisualizationProtocol.js";
+import { programReader } from "./support/ProgramReader.js";
 
 const FILES = {
     "/p/principal.clrs": "/* #proyecto Orden */\n/*\n#id RF-001\n#requisito Ordenar\n#descripcion\n    Texto.\n    - Uno\n" +
@@ -30,7 +31,7 @@ function createDocument(path, files = FILES) {
     };
 }
 
-const createService = files => new RequirementProjectService({ sourceResolver: new MemorySourceResolver(files) });
+const createService = files => new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: new MemorySourceResolver(files) });
 
 async function openReady(window) {
     await window.controller.open({});

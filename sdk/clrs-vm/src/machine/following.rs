@@ -2,15 +2,16 @@
 
 use std::borrow::Cow;
 
-use bytecode::{Outline, Place, Scope, StepId, TextId, Variable};
+use bytecode::{Instruction, Outline, Place, Scope, StepId, TextId, Variable};
 
 use super::memory::owner_value;
 use super::{Loaded, Machine, Position, WINDOW, main_base};
 use crate::error::{ErrorKind, RuntimeError};
 use crate::following::{
-    Breakpoint, Debugger, FollowedFrame, News, ShownFrame, ShownState, ShownVariable, Spot, Stop,
-    StopReason, TraceEvent, WAITING, unnamed,
+    Breakpoint, Debugger, FollowedFrame, News, ShownFrame, ShownState, ShownVariable, Spot,
+    StepKind, Stop, StopReason, TraceEvent, TraceStep, WAITING, unnamed,
 };
+use crate::library::native_at;
 use crate::memory::MemoryView;
 use crate::show::{function_name, value_text};
 use crate::value::{ArrayRef, Packed, Value};
@@ -137,6 +138,33 @@ impl<'a> Machine<'a> {
                 .is_some_and(|frame| depth.is_none_or(|depth| frame.depth > depth))
         {
             self.follow_leave();
+        }
+    }
+
+    /// El programa no tiene nada que ejecutar: anota qué espera.
+    pub(super) fn follow_rest(&mut self, functions: &[Loaded<'_>]) {
+        let is_main_done = self.main_value.is_some();
+        let Some(follower) = &mut self.follower else {
+            return;
+        };
+
+        if let Some((at, activity)) = self.schedule.dialog() {
+            if let Instruction::CallLibrary { function, .. }
+            | Instruction::CallLibraryFrom { function, .. } =
+                functions[at.function].source.code[at.next - 1]
+            {
+                follower.rest(TraceStep {
+                    place: activity.place,
+                    activity: activity.id,
+                    kind: StepKind::Dialog(native_at(self.library[usize::from(function.0)]).name),
+                });
+            }
+        } else if is_main_done {
+            follower.rest(TraceStep {
+                place: None,
+                activity: 0,
+                kind: StepKind::Idle,
+            });
         }
     }
 

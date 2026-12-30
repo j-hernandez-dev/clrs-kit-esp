@@ -5,13 +5,12 @@ import {
 import {
     createDiagramNodeDeleteIntent, createDiagramNodeEditIntent, createDiagramNodeEditorDraft, updateDiagramNodeEditorDraft
 } from "../../frontend/src/editor/DiagramNodeEditorModel.js";
-import { DiagramDocumentProjection } from "../../src/diagram/document/DiagramDocumentProjection.js";
-import { DiagramSourceEditService } from "../../src/diagram/editing/DiagramSourceEditService.js";
 import { getDiagramEntities } from "../../src/diagram/model/DiagramEditableIdentity.js";
 import { restoreDiagramModel } from "../../src/diagram/model/DiagramModelPacket.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../../src/api/shared/webview.js";
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { applyPlan } from "./DiagramHostHarness.js";
+import { planFromProjection, readProjection } from "./ProgramReader.js";
 
 /**
  * Aplica a un programa cada edición que permite su diagrama, como lo haría una
@@ -45,7 +44,7 @@ export function openDiagram(source, { origin = { startLine: 1, startColumn: 1 },
         document: { version: 1, isClosed: false }, version: 1, getSource: () => source, getSourceOrigin: () => origin,
         isWholeDocument: () => surroundings == null, getSurroundings: () => surroundings
     };
-    const capture = new DiagramDocumentProjection().read(session);
+    const capture = readProjection(session);
 
     if (capture.model == null) { throw new Error(capture.presentation.errors[0]?.message ?? "Sin modelo."); }
 
@@ -58,7 +57,7 @@ export function applyIntent(source, capture, intent) {
         type: "diagram-edit", requestId: "edicion-1", expectedDocumentVersion: 1, intent
     });
 
-    return applyPlan(source, new DiagramSourceEditService().planFromProjection(
+    return applyPlan(source, planFromProjection(
         capture, decodeVisualizationMessage("diagram", "webview_to_host", JSON.parse(JSON.stringify(message)))));
 }
 

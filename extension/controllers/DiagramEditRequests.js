@@ -21,11 +21,12 @@ const SUCCESS = Object.freeze({
 export class DiagramEditRequests {
     #inFlight = null;
 
-    constructor({ host, capabilities, presenter, projection, editingService, presentFailure }) {
+    constructor({ host, capabilities, presenter, projection, readTree, editingService, presentFailure }) {
         this.host = host;
         this.capabilities = capabilities;
         this.presenter = presenter;
         this.projection = projection;
+        this.readTree = readTree;
         this.editingService = editingService;
         this.presentFailure = presentFailure;
     }
@@ -77,8 +78,9 @@ export class DiagramEditRequests {
             throw DiagramEditingError.invalidIntent("La fuente supera el límite del diagramador.");
         }
 
-        const capture = this.projection.read(document, source);
-        const plan = this.editingService.planFromProjection(capture, { expectedDocumentVersion, intent });
+        const capture = await this.projection.read(document, source);
+        const { sources, complete } = this.editingService.prepare(capture, { expectedDocumentVersion, intent });
+        const plan = complete(await Promise.all(sources.map(({ sourceCode, isFragment }) => this.readTree(sourceCode, { isFragment }))));
 
         if (!binding.isCurrent || document.document !== capture.rawDocument || binding.version !== capture.documentVersion) {
             throw DiagramEditingError.staleDocument();

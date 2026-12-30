@@ -20,9 +20,6 @@ import {
     readDiagram
 } from "./support/DiagramReading.js";
 import {
-    DiagramSourceEditService
-} from "../src/diagram/editing/DiagramSourceEditService.js";
-import {
     createDiagramNodeDeleteIntent,
     createDiagramNodeEditIntent,
     createDiagramNodeEditorDraft,
@@ -44,6 +41,7 @@ import {
 import {
     getDiagramEntities
 } from "../src/diagram/model/DiagramEditableIdentity.js";
+import { planEdit } from "./support/ProgramReader.js";
 
 test("el servicio rechaza versiones obsoletas, inyección multilínea y resultados inválidos", () => {
     const source = [
@@ -56,11 +54,8 @@ test("el servicio rechaza versiones obsoletas, inyección multilínea y resultad
     );
     const draft =
         createDiagramNodeEditorDraft(node);
-    const service =
-        new DiagramSourceEditService();
-
     assert.throws(
-        () => service.plan({
+        () => planEdit({
             sourceCode: source,
             sourceOrigin: {
                 startLine: 1,
@@ -90,7 +85,7 @@ test("el servicio rechaza versiones obsoletas, inyección multilínea y resultad
     };
 
     assert.throws(
-        () => service.plan({
+        () => planEdit({
             sourceCode: source,
             sourceOrigin: {
                 startLine: 1,
@@ -106,7 +101,7 @@ test("el servicio rechaza versiones obsoletas, inyección multilínea y resultad
     );
 
     assert.throws(
-        () => service.plan({
+        () => planEdit({
             sourceCode: source,
             sourceOrigin: {
                 startLine: 1,
@@ -264,8 +259,7 @@ test("la llamada Principal derivada abre una consulta de subproceso de solo lect
         });
 
     assert.throws(
-        () => new DiagramSourceEditService()
-            .plan({
+        () => planEdit({
             sourceCode: source,
             sourceOrigin: {
                 startLine: 1,
@@ -336,11 +330,8 @@ test("la creación de funciones rechaza duplicados y diagramas parciales", () =>
         createDiagramDeclarationIntent(
             duplicateDraft
         );
-    const service =
-        new DiagramSourceEditService();
-
     assert.throws(
-        () => service.plan({
+        () => planEdit({
             sourceCode: source,
             sourceOrigin: {
                 startLine: 1,
@@ -357,7 +348,7 @@ test("la creación de funciones rechaza duplicados y diagramas parciales", () =>
     );
 
     assert.throws(
-        () => service.plan({
+        () => planEdit({
             sourceCode: source,
             sourceOrigin: {
                 startLine: 4,
@@ -443,8 +434,6 @@ test("WebviewBridge recibe el modelo, exporta SVG y limpia listeners", async () 
             projection: modelProjection("dato = 1", [{
                 code: "CLRS_SEMANTIC_TEST",
                 message: "Identificador no definido.",
-                phase: "semantic",
-                severity: "error",
                 location: {
                     startLine: 4,
                     startColumn: 5

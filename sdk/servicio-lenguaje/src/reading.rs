@@ -88,6 +88,15 @@ pub struct Name {
 type Origin = (usize, usize);
 
 impl Name {
+    /// Cómo se llama. Un método, con su estructura delante.
+    fn full_text(&self) -> String {
+        if self.kind == NameKind::Method {
+            format!("{}.{}", self.owner, self.text)
+        } else {
+            self.text.clone()
+        }
+    }
+
     fn new(text: &str, kind: NameKind, token: Token, statement: usize) -> Self {
         Self {
             text: text.to_owned(),
@@ -229,6 +238,33 @@ impl Reading {
         self.statements
             .iter()
             .map(|statement| (&self.tokens[statement.tokens.clone()], statement.indent))
+    }
+
+    /// En qué función está el código de cada línea. Sólo las líneas en las que cambia: vale hasta la siguiente.
+    pub fn functions_by_line(&self) -> Vec<(u32, Option<String>)> {
+        let mut lines: Vec<(u32, Option<String>)> = Vec::new();
+
+        for statement in &self.statements {
+            let line = self.tokens[statement.tokens.start].location.start_line;
+            let declared = statement.declares.map(|id| self.name(id));
+            let function = match declared {
+                // Los campos de una estructura no son de ninguna función.
+                Some(name) if name.kind == NameKind::Structure => None,
+                Some(name) => Some(name),
+                None => {
+                    let region = self.scope(statement.scope).region;
+
+                    self.scope(region).owner.map(|id| self.name(id))
+                }
+            }
+            .map(Name::full_text);
+
+            lines.pop_if(|(known, _)| *known == line);
+            if lines.last().is_none_or(|(_, known)| *known != function) {
+                lines.push((line, function));
+            }
+        }
+        lines
     }
 
     /// Un nombre.

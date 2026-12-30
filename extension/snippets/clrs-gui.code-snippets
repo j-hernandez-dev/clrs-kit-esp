@@ -550,27 +550,41 @@
         "body": [
             "EstablecerTema(${1:nombre})"
         ],
-        "description": "Establece el tema GTK global de la sesión. No devuelve nada. Recibe nombre: Cadena."
+        "description": "Elige los colores de las ventanas: los del sistema, los claros o los oscuros. No devuelve nada. Recibe nombre: \"sistema\", \"claro\", \"oscuro\"."
     },
     "ObtenerTema": {
         "prefix": "guiObtenerTema",
         "body": [
             "ObtenerTema()"
         ],
-        "description": "Consulta el nombre de tema vigente en GTK. Devuelve Cadena."
+        "description": "Consulta el tema que se eligió; inicialmente sistema. Devuelve \"sistema\", \"claro\", \"oscuro\"."
     },
-    "EstablecerModoTema": {
-        "prefix": "guiEstablecerModoTema",
+    "SelectorColor": {
+        "prefix": "guiSelectorColor",
         "body": [
-            "EstablecerModoTema(${1:modo})"
+            "SelectorColor(${1:id})"
         ],
-        "description": "Establece la preferencia global de apariencia sin sustituir el nombre del tema. No devuelve nada. Recibe modo: \"sistema\", \"claro\", \"oscuro\"."
+        "description": "Crea un selector de color, con valores como \"#1F6CC9\". No devuelve nada. Recibe id: Cadena."
     },
-    "ObtenerModoTema": {
-        "prefix": "guiObtenerModoTema",
+    "BotonMenu": {
+        "prefix": "guiBotonMenu",
         "body": [
-            "ObtenerModoTema()"
+            "BotonMenu(${1:id}, ${2:texto}, ${3:opciones})"
         ],
-        "description": "Consulta la preferencia de apariencia; inicialmente sistema. Devuelve \"sistema\", \"claro\", \"oscuro\"."
+        "description": "Crea un botón que abre una lista de acciones. No devuelve nada. Recibe id: Cadena; texto: Cadena; opciones: Arreglo de Cadena."
+    },
+    "BarraEstado": {
+        "prefix": "guiBarraEstado",
+        "body": [
+            "BarraEstado(${1:id})"
+        ],
+        "description": "Crea una barra para la parte inferior de una ventana, con un mensaje y componentes que sólo informan. No devuelve nada. Recibe id: Cadena."
+    },
+    "Medidor": {
+        "prefix": "guiMedidor",
+        "body": [
+            "Medidor(${1:id}, ${2:minimo}, ${3:maximo})"
+        ],
+        "description": "Crea un medidor, que muestra una magnitud dentro de un rango. No devuelve nada. Recibe id: Cadena; minimo: Número; maximo: Número."
     }
 }

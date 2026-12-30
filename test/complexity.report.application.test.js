@@ -11,8 +11,10 @@ import {
 } from "../extension/adapters/VSCodeComplexityReportHost.js";
 import { createWorkspaceCapabilities } from "../extension/security/WorkspaceCapabilities.js";
 import { trustedTestCapabilities } from "./support/trusted-workspace.js";
+import { settle } from "./support/DiagramHostHarness.js";
+import { programReader } from "./support/ProgramReader.js";
 
-test("el panel comparte el snapshot documental y conserva su versión exacta", () => {
+test("el panel comparte el snapshot documental y conserva su versión exacta", async () => {
     const fixture = createFixture();
 
     const opened = fixture.controller
@@ -21,6 +23,7 @@ test("el panel comparte el snapshot documental y conserva su versión exacta", (
             { functionId: "TF" }
         );
 
+    await settle();
     assert.equal(opened.ok, true);
     assert.equal(
         fixture.analysisRequests.length,
@@ -42,6 +45,7 @@ test("el panel comparte el snapshot documental y conserva su versión exacta", (
 
     fixture.rawDocument.version = 4;
     fixture.documentChange();
+    await settle();
 
     assert.equal(
         fixture.analysisRequests.length,
@@ -53,7 +57,7 @@ test("el panel comparte el snapshot documental y conserva su versión exacta", (
     );
 });
 
-test("el informe se vuelve a hacer cuando cambia un archivo que incluye el programa", () => {
+test("el informe se vuelve a hacer cuando cambia un archivo que incluye el programa", async () => {
     let invalidate = null;
     let isListening = true;
     const fixture = createFixture({
@@ -70,8 +74,10 @@ test("el informe se vuelve a hacer cuando cambia un archivo que incluye el progr
 
     fixture.controller.openReport({ extensionUri: {} });
     invalidate(["file:///otro.clrs"]);
+    await settle();
     assert.equal(fixture.messages.length, 1);
     invalidate(["file:///otro.clrs", "file:///a.clrs"]);
+    await settle();
     assert.equal(fixture.messages.length, 2);
     assert.equal(fixture.messages[1].type, "complexity-report");
 
@@ -85,6 +91,7 @@ test("el panel navega al código mediante el host", async () => {
     fixture.controller.openReport(
         { extensionUri: {} }
     );
+    await settle();
 
     const location = {
         startLine: 2,
@@ -135,9 +142,9 @@ test("el informe cancela el análisis anterior y sólo muestra resultados de la 
     assert.deepEqual(fixture.loggedErrors, []);
 });
 
-test("un error de costo de una revisión anterior no se publica con la versión nueva", () => {
+test("un error de costo de una revisión anterior no se publica con la versión nueva", async () => {
     const fixture = createFixture({
-        analyzeDocument(document) {
+        async analyzeDocumentAsync(document) {
             return {
                 version: document.version,
                 getCostAnalysisResult() {
@@ -148,13 +155,14 @@ test("un error de costo de una revisión anterior no se publica con la versión 
         }
     });
     fixture.controller.openReport({ extensionUri: {} });
+    await settle();
     assert.equal(fixture.rawDocument.version, 4);
     assert.deepEqual(fixture.messages, []);
     assert.deepEqual(fixture.loggedErrors, []);
     fixture.controller.dispose();
 });
 
-test("un error sólo nombra el archivo si es otro, y cumple el protocolo", () => {
+test("un error sólo nombra el archivo si es otro, y cumple el protocolo", async () => {
     const position = { startLine: 1, startColumn: 9 };
 
     for (const [location, expected] of [
@@ -163,10 +171,11 @@ test("un error sólo nombra el archivo si es otro, y cumple el protocolo", () =>
         [undefined, null]
     ]) {
         const fixture = createFixture({
-            analyzeDocument: ({ version }) => costSnapshot(version, { ok: false, errors: [{ code: "E", message: "Falla.", location }] })
+            analyzeDocumentAsync: async ({ version }) => costSnapshot(version, { ok: false, errors: [{ code: "E", message: "Falla.", location }] })
         });
         fixture.document.isForeign = sourceId => sourceId !== "C:/p/a.clrs";
         fixture.controller.openReport({ extensionUri: {} });
+        await settle();
 
         const [message] = fixture.messages;
         assert.deepEqual(message.error, { code: "E", message: "Falla.", location: expected });
@@ -260,7 +269,7 @@ test("el host revela el informe en su grupo actual", () => {
 const PDF = Buffer.from("%PDF-1.7\n1 0 obj\n<< >>\nendobj\n%%EOF\n", "latin1");
 const FUNCTIONS = [{ id: "TF", name: "F", location: { startLine: 2, startColumn: 1, endLine: 3, endColumn: 14 } }];
 
-function analyzeSource(document) {
+async function analyzeSource(document) {
     return {
         version: document.version,
         sourceCode: "// F\nF(n)\n    retornar n\nG()\n    F(1)\n",
@@ -269,10 +278,11 @@ function analyzeSource(document) {
 }
 
 test("exporta el PDF de una función con su código y lo guarda una sola vez", async () => {
-    const fixture = createFixture({ analyzeDocument: analyzeSource }, { functions: FUNCTIONS });
+    const fixture = createFixture({ analyzeDocumentAsync: analyzeSource }, { functions: FUNCTIONS });
     const { controller, panel, messages, saved } = fixture;
     const ask = functionId => controller.handlePanelMessage({ type: "request-export-pdf", functionId, documentVersion: 3 }, panel);
     controller.openReport({ extensionUri: {} });
+    await settle();
 
     assert.equal((await ask("TOtra")).value.ignored, true);
     assert.equal((await ask("TF")).value.requested, true);
@@ -308,9 +318,10 @@ test("exporta el PDF de una función con su código y lo guarda una sola vez", a
 });
 
 test("no escribe un PDF inválido, fallido o pedido en un área restringida", async () => {
-    const fixture = createFixture({ analyzeDocument: analyzeSource }, { functions: FUNCTIONS });
+    const fixture = createFixture({ analyzeDocumentAsync: analyzeSource }, { functions: FUNCTIONS });
     const { controller, panel, messages, saved } = fixture;
     controller.openReport({ extensionUri: {} });
+    await settle();
     const answer = async message => {
         await controller.handlePanelMessage({ type: "request-export-pdf", functionId: "TF", documentVersion: 3 }, panel);
         return controller.handlePanelMessage({ requestId: messages.at(-1).requestId, documentVersion: 3, ...message }, panel);
@@ -327,10 +338,11 @@ test("no escribe un PDF inválido, fallido o pedido en un área restringida", as
     }
     assert.equal(fixture.presented.length, 4);
 
-    const restricted = createFixture({ analyzeDocument: analyzeSource }, {
+    const restricted = createFixture({ analyzeDocumentAsync: analyzeSource }, {
         functions: FUNCTIONS, capabilities: createWorkspaceCapabilities({ isTrusted: false })
     });
     restricted.controller.openReport({ extensionUri: {} });
+    await settle();
     const denied = await restricted.controller.handlePanelMessage(
         { type: "request-export-pdf", functionId: "TF", documentVersion: 3 }, restricted.panel
     );
@@ -470,7 +482,7 @@ function createFixture(analysisOverrides, { functions = [], capabilities = trust
             capabilities,
             product: { name: "CLRS Kit", version: "9.9.9" },
             documentAnalysisService: {
-                analyzeDocument(request) {
+                async analyzeDocumentAsync(request) {
                     analysisRequests.push(
                         request
                     );
@@ -490,6 +502,8 @@ function createFixture(analysisOverrides, { functions = [], capabilities = trust
                 },
                 ...analysisOverrides
             },
+            sourceResolver: { read: () => assert.fail("Es el código del documento.") },
+            programReader,
             reportBuilder: {
                 build(_report, metadata) {
                     buildMetadata.push(

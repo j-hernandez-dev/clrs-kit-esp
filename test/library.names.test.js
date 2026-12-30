@@ -91,6 +91,7 @@ const CONTENT = [
 const INTERFACE_LABELS = new Map([
     ["frontend/src/editor/DiagramInsertionEditorModel.js", ["Entrada"]],
     // Aquí «Menu» es la clave interna de un tipo de componente, que no cambia con el nombre público.
+    ["src/standard-library/gui/GuiAddedComponents.js", ["Menu"]],
     ["src/standard-library/gui/GuiComponentCatalog.js", ["Menu"]],
     ["src/standard-library/gui/GuiFunctionCatalog.js", ["Menu"]]
 ]);

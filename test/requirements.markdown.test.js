@@ -4,10 +4,11 @@ import test from "node:test";
 import { loadRequirementProject } from "../src/requirements/RequirementProjectLoader.js";
 import { createRequirementSpecification } from "../src/requirements/RequirementSpecification.js";
 import { createSpecificationMarkdown } from "../src/requirements/SpecificationMarkdown.js";
+import { programReader } from "./support/ProgramReader.js";
 
 async function exportSource(sourceCode) {
     return createSpecificationMarkdown(createRequirementSpecification(
-        await loadRequirementProject({ sourceCode, documentName: "orden.clrs" })
+        await loadRequirementProject({ readFunctions: programReader.readFunctions, sourceCode, documentName: "orden.clrs" })
     ).specification);
 }
 

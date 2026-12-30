@@ -185,6 +185,23 @@ compararon además más de un millón de respuestas. Sólo quedan estas diferenc
 
 Las guarda `scripts/sdk/update-editor.mjs`, y `test/sdk.editor.test.js` comprueba que la 3.0.0 sigue respondiendo lo mismo.
 
+## Los diagramas y los informes
+
+La extensión los hace con el árbol que da `clrs lsp`. Se comparan con los que hace si el programa lo lee el compilador en JavaScript:
+los errores, el diagrama, las inclusiones, el informe de complejidad, el costo de cada línea, las funciones de los requisitos y los
+colores del código.
+
+```powershell
+node scripts/sdk/compare-views.mjs --count 1000
+```
+
+```powershell
+node scripts/sdk/compare-views.mjs --count 1000 --random todas
+```
+
+Se compararon más de 14,000 programas, entre los de referencia y otros al azar, y no hay ninguna diferencia. También dice cuánto tarda
+cada uno en leerlos. Unos pocos de cada grupo se comprueban con las demás pruebas, en `test/sdk.programs.test.js`.
+
 ## El depurador
 
 De [`clrs dap`](depurador.md) se compara toda la conversación con el editor: dónde queda cada punto de interrupción, cada parada

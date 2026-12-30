@@ -15,11 +15,10 @@ export class DiagramIncludeActions {
     #isAdding = false;
 
     /** `showDocument` enlaza el panel con otro documento. */
-    constructor({ host, capabilities, presenter, projection, sourceResolver, showDocument, presentFailure }) {
+    constructor({ host, capabilities, presenter, sourceResolver, showDocument, presentFailure }) {
         this.host = host;
         this.capabilities = capabilities;
         this.presenter = presenter;
-        this.projection = projection;
         this.sourceResolver = sourceResolver;
         this.showDocument = showDocument;
         this.presentFailure = presentFailure;
@@ -138,7 +137,7 @@ export class DiagramIncludeActions {
 
         if (problem) { throw DiagramEditingError.includeNotAllowed(problem, name); }
 
-        if (this.projection.read(document, sourceCode).includes.includes.some(({ path }) => this.#resolve(document, path) === sourceId)) {
+        if (scanIncludeHeader(sourceCode).some(({ path }) => this.#resolve(document, path) === sourceId)) {
             throw DiagramEditingError.includeNotAllowed("duplicate", name);
         }
 

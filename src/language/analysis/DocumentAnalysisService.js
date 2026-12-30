@@ -122,6 +122,18 @@ export class DocumentAnalysisService {
             .filter(([, dependencies]) => dependencies.has(changed))
             .map(([key]) => key);
 
+        this.invalidateDocuments(keys);
+
+        return keys;
+    }
+
+    /**
+     * Lo que se sabía de unos documentos ya no vale, aunque su texto sea el mismo.
+     * Sin indicarlos, de todos.
+     *
+     * @param {readonly string[]} [keys]
+     */
+    invalidateDocuments(keys = [...this.#documents.keys()]) {
         // Sus dependencias se conservan hasta que el documento se vuelva a
         // analizar: un cambio posterior también debe avisar.
         for (const key of keys) {
@@ -135,8 +147,6 @@ export class DocumentAnalysisService {
                 listener(keys);
             }
         }
-
-        return keys;
     }
 
     /** Oyentes de las claves cuyos resultados se descartaron. */
@@ -288,6 +298,7 @@ export class DocumentAnalysisService {
     #analyze(source, signal) {
         const analyze = () => this.languageDiagnosticsService.analyze(source.sourceCode, {
             signal,
+            uri: source.key,
             sourcePath: source.sourcePath
         });
         return this.performanceMonitor == null ? analyze() : this.performanceMonitor.measure("analysis.document", analyze);

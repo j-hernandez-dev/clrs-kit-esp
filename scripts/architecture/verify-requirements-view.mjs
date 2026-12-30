@@ -11,6 +11,7 @@ import { RequirementProjectService } from "../../src/requirements/RequirementPro
 import { parsePdf, readTexts } from "../../test/fixtures/pdf/PdfReader.js";
 import { trustedTestCapabilities } from "../../test/support/trusted-workspace.js";
 import { createViewDriver, withView } from "./view-session.mjs";
+import { programReader } from "../../test/support/ProgramReader.js";
 
 const COUNT = 40;
 const idOf = number => `RF-${String(number).padStart(3, "0")}`;
@@ -236,7 +237,7 @@ function createHost() {
             async saveMarkdown(markdown) { saved.set("MD", markdown); return true; }
         },
         presenter: { present(result) { problems.push(`Aviso: ${result.error?.message}`); }, info() {} },
-        projectService: new RequirementProjectService({ sourceResolver: resolver }),
+        projectService: new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: resolver }),
         changeMonitor: { onDidChange(listener) { notify = listener; return none(); } },
         capabilities: trustedTestCapabilities,
         product: { name: "CLRS Kit Español", version: "9.9.9" }

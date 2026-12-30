@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { DIAGRAM_STRUCTURAL_FIGURES, getDiagramEdges, getDiagramNodes, isEditableDiagramEntity } from "../../src/api/shared/visualization.js";
-import { DiagramSourceEditService } from "../../src/diagram/editing/DiagramSourceEditService.js";
 import { readDiagram } from "../../test/support/DiagramReading.js";
 import {
     createDiagramNodeDeleteIntent, createDiagramNodeEditIntent, createDiagramNodeEditorDraft, updateDiagramNodeEditorDraft
@@ -16,6 +15,7 @@ import {
 } from "../../frontend/src/editor/DiagramDeclarationEditorModel.js";
 import { DIAGRAM_EXAMPLES } from "../../test/support/DiagramExamples.js";
 import { applyPlan } from "../../test/support/DiagramHostHarness.js";
+import { planEdit } from "../../test/support/ProgramReader.js";
 import { reportPanels, runPanels } from "./panel-session.mjs";
 
 const { positionals: [browser], values } = parseArgs({ allowPositionals: true, options: {
@@ -70,11 +70,10 @@ const build = source => readDiagram(source);
 const model = build(SOURCE);
 const nodes = getDiagramNodes(model).filter(isEditableDiagramEntity);
 const edges = getDiagramEdges(model).filter(isEditableDiagramEntity);
-const service = new DiagramSourceEditService();
 
 function expected(source, intent) {
     if (intent === null) { return source; }
-    return applyPlan(source, service.plan({
+    return applyPlan(source, planEdit({
         sourceCode: source, documentVersion: 1, expectedDocumentVersion: 1, wholeDocument: true,
         sourceOrigin: { startLine: 1, startColumn: 1 }, intent
     }));

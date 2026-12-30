@@ -208,6 +208,25 @@ test("GUI costos: modelos para cada propiedad y resolución local del tipo real"
     }
 });
 
+test("GUI costos: los componentes que añade CLRS SDK cuestan como los demás", () => {
+    for (const body of [
+        'SelectorColor("c")\nEstablecer("c", "color", color)\nescribir Obtener("c", "color")', 'BarraEstado("e")\nEstablecer("e", "visible", FALSO)',
+        'Medidor("m", 0, 100)\nEstablecer("m", "bajo", 60)\nescribir Obtener("m", "nivel")', 'BotonMenu("b", "Ver", ["Uno"])\nEstablecer("b", "marco", FALSO)'
+    ]) { assert.equal(notation(single(body, "color")), "O(1)", body); }
+    // Un color o un número son de tamaño fijo; un texto o unas opciones, no.
+    assert.equal(notation(single('BarraEstado("e")\nEstablecer("e", "texto", texto)', "texto")), "O(n)");
+    assert.equal(notation(single('BotonMenu("b", texto, ["Uno"])', "texto")), "O(n)");
+    assert.equal(notation(single('BotonMenu("b", "Ver", opciones)', "opciones")), "O(n)");
+    assert.equal(notation(single('BotonMenu("b", "Ver", ["Uno"])\nEstablecer("b", "opciones", opciones)', "opciones")), "O(?)", "depende también de las anteriores");
+
+    // Conectarlos no ejecuta lo que atiende sus eventos.
+    const events = analyze('ELEGIR(id, color)\n    escribir color\nPrincipal()\n    SelectorColor("c")\n    Conectar("c", "color_cambiado", ELEGIR)');
+    assert.equal(notation(events, 1), "O(1)");
+    // Una función del programa con uno de esos nombres es la suya.
+    const own = analyze("Medidor(n)\n    para i = 1 hasta n\n        escribir i\nPRUEBA(n)\n    Medidor(n)");
+    assert.equal(notation(own, 1), "O(n)");
+});
+
 test("GUI costos: registrar eventos de cambio considera su instantánea inicial", () => {
     const prefix = 'EVENTO(id, texto)\n    escribir texto\nPrincipal()\n    CampoEntrada("e")\n';
     assert.equal(notation(analyze(prefix + '    Conectar("e", "cambio", EVENTO)'), 1), "O(?)");
@@ -218,9 +237,9 @@ test("GUI costos: registrar eventos de cambio considera su instantánea inicial"
 });
 
 test("GUI costos: temas, ayuda y retorno GUI opaco mantienen el contrato", () => {
-    assert.equal(notation(single('EstablecerTema(nombre)', "nombre")), "O(n)");
+    assert.equal(notation(single('EstablecerTema(nombre)', "nombre")), "O(1)");
     assert.equal(notation(single('EstablecerModoTema("oscuro")')), "O(1)");
-    assert.equal(notation(single('ObtenerTema()')), "O(?)");
+    assert.equal(notation(single('ObtenerTema()')), "O(1)");
     for (const definition of Object.values(GUI_FUNCTION_DEFINITIONS)) {
         assert.equal(definition.symbolicEffect.kind, "opaque");
     }

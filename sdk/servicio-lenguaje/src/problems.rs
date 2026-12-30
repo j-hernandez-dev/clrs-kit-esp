@@ -69,7 +69,7 @@ impl Problem {
     }
 
     /// Los problemas de un error del compilador.
-    pub(crate) fn from_error(error: Error) -> Vec<Self> {
+    pub fn from_error(error: Error) -> Vec<Self> {
         let code = error.code.text();
 
         if error.details.is_empty() {

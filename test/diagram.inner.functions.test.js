@@ -11,8 +11,8 @@ import { findBlock, findStatement } from "../src/diagram/model/ProgramPaths.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { openDiagram } from "./support/DiagramEditContrast.js";
 import { createServices, createSession } from "./support/DiagramHostHarness.js";
-import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
 import { createRandom, createValidPrograms, programText } from "./support/RandomPrograms.js";
+import { readProjection } from "./support/ProgramReader.js";
 
 /** Funciones declaradas dentro de otras: cada una con su marco, su flujo y su identidad. */
 
@@ -111,8 +111,8 @@ test("un si que no se cumple y cuyo cuerpo es un ciclo enciende la flecha de No"
 
 test("el formulario de llamadas conoce las funciones interiores", () => {
     const services = createServices({ "C:/p/main.clrs": SOURCE });
-    const capture = new DiagramDocumentProjection({ documentAnalysisService: services.documentAnalysisService })
-        .read(createSession("C:/p/main.clrs", SOURCE.replace("G(x)\n        retornar x * 2", "Interna(x, y1)\n        retornar x * 2").replace("a = G(a)", "a = Interna(a, 1)")));
+    const capture = readProjection(createSession("C:/p/main.clrs",
+        SOURCE.replace("G(x)\n        retornar x * 2", "Interna(x, y1)\n        retornar x * 2").replace("a = G(a)", "a = Interna(a, 1)")), services);
     const functions = listCallableFunctions(capture.includes);
 
     assert.deepEqual(capture.includes.functions.map(({ name }) => name), ["F", "Interna", "G"]);

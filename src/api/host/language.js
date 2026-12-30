@@ -1,6 +1,7 @@
 // Servicios documentales del host y navegación semántica.
 export { highlightFunctionSource } from "../../language/SourceHighlighting.js";
 export { DocumentAnalysisService } from "../../language/analysis/DocumentAnalysisService.js";
+export { ProgramAnalysis } from "../../language/analysis/ProgramAnalysis.js";
 export { isDocumentAnalysisCancelled } from "../../language/analysis/DocumentAnalysisCancellation.js";
 
 export {

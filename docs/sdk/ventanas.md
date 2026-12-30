@@ -97,7 +97,3 @@ ver
 
 Si un cambio de aspecto es a propósito, las imágenes se rehacen con la variable `ACTUALIZAR_IMAGENES=1`, y se miran antes de
 guardarlas.
-
-## Lo que falta
-
-Los pasos de los eventos en el diagrama, que son del bloque 19.

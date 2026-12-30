@@ -13,13 +13,13 @@ import { tryParseSource } from "../src/language/LanguageFrontend.js";
 import { ParsedSources } from "../src/language/linking/ParsedSources.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { normalizeSourcePath, sourcePathKey } from "../src/language/linking/SourcePaths.js";
-import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
 import { VSCodeSourceResolver } from "../extension/adapters/VSCodeSourceResolver.js";
-import { IncludeDependencyMonitor } from "../extension/adapters/IncludeDependencyMonitor.js";
+import { IncludeDependencyMonitor } from "./reference/adapters/IncludeDependencyMonitor.js";
 import { CLRSDebugSources } from "./reference/debug/CLRSDebugSources.js";
 import { createVSCodeDiagnostic } from "../extension/adapters/VSCodeDiagnostics.js";
 import { CLRSStaticDiagnosticsProvider } from "./reference/providers/StaticDiagnosticsProvider.js";
+import { readProjection } from "./support/ProgramReader.js";
 
 /**
  * Bloque 6 de `incluir`: el editor analiza un documento con cabecera como
@@ -268,7 +268,7 @@ test("el diagrama de un documento con cabecera cruza el protocolo de la vista", 
             getSourceOrigin: () => null,
             isWholeDocument: () => true
         };
-        const capture = new DiagramDocumentProjection({ documentAnalysisService: service }).read(session);
+        const capture = readProjection(session, { documentAnalysisService: service });
         const message = createVisualizationMessage("diagram", "host_to_webview", {
             type: "diagram-model",
             projection: capture.presentation,

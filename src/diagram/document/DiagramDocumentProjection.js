@@ -1,4 +1,3 @@
-import { tryParseSource } from "../../language/LanguageFrontend.js";
 import { createLanguageDiagnostics } from "../../language/diagnostics/LanguageDiagnostic.js";
 import { documentAnalysisCancelled } from "../../language/analysis/DocumentAnalysisCancellation.js";
 import { DiagramModelProjector } from "../model/DiagramModelProjector.js";
@@ -14,55 +13,69 @@ export class DiagramDocumentProjection {
     // Texto de la última revisión con modelo: la que la vista sigue mostrando.
     #drawn = new WeakMap();
 
-    constructor({ documentAnalysisService = null, modelProjector = new DiagramModelProjector(), parseFragment = tryParseSource,
-        performanceMonitor = null } = {}) {
+    /**
+     * @param {{
+     *   documentAnalysisService?: import("../../language/analysis/DocumentAnalysisService.js").DocumentAnalysisService|null,
+     *   readTree: (sourceCode: string, options: { isFragment: boolean }) => Promise<{ ast: any|null, problems: readonly any[] }>,
+     *   modelProjector?: DiagramModelProjector, performanceMonitor?: any
+     * }} options `readTree` lee unas líneas, que no son un programa completo.
+     */
+    constructor({ documentAnalysisService = null, readTree, modelProjector = new DiagramModelProjector(), performanceMonitor = null }) {
         this.documentAnalysisService = documentAnalysisService;
         this.modelProjector = modelProjector;
-        this.parseFragment = parseFragment;
+        this.readTree = readTree;
         this.performanceMonitor = performanceMonitor;
     }
 
-    read(session, sourceCode = session.getSource()) {
-        const rawDocument = session.document;
-        const documentVersion = session.version ?? null;
-        const sourceOrigin = session.getSourceOrigin() ?? null;
-        const wholeDocument = session.isWholeDocument?.() === true;
+    /** Falla si mientras se lee el documento cambia: su revisión ya no es ésta. */
+    async read(session, sourceCode = session.getSource()) {
+        const revision = observe(session, sourceCode);
+        const requireCurrent = () => {
+            if (!isCurrent(session, revision)) { throw documentAnalysisCancelled(); }
+        };
+
+        requireCurrent();
+
+        const { rawDocument, wholeDocument } = revision;
+        const snapshot = wholeDocument && rawDocument && this.documentAnalysisService
+            ? await this.documentAnalysisService.analyzeDocumentAsync(rawDocument) : null;
+
+        requireCurrent();
+
+        const known = this.#find(session, revision, snapshot);
+
+        if (known !== null) { return known; }
+
+        const reading = snapshot ??
+            await this.#measure("diagram.fragment.syntax", () => this.readTree(sourceCode, { isFragment: !wholeDocument }));
+
+        requireCurrent();
+
+        return this.project(session, sourceCode, reading);
+    }
+
+    /**
+     * Dibuja una revisión que ya se leyó.
+     *
+     * @param {any} session
+     * @param {string} sourceCode
+     * @param {any} reading el análisis del documento completo o, de un fragmento, `{ ast, problems }`: su árbol o por qué no se puede leer
+     */
+    project(session, sourceCode, reading) {
+        const { rawDocument, documentVersion, sourceOrigin, wholeDocument } = observe(session, sourceCode);
+        // Un fragmento fuera de su contexto no valida ámbitos completos.
+        const snapshot = reading.diagnostics === undefined ? null : reading;
+
+        if (snapshot !== null && (snapshot.version !== documentVersion || snapshot.sourceCode !== sourceCode)) {
+            throw documentAnalysisCancelled();
+        }
+
+        const { ast } = reading;
+        const problems = snapshot === null ? reading.problems : snapshot.diagnostics;
+        // Los errores de un programa que se pudo leer no impiden dibujarlo: se muestran junto al diagrama.
+        const [syntaxErrors, semanticDiagnostics] = ast == null ? [problems, []] : [[], problems];
         // Las líneas de un fragmento pueden ir a medias: entonces no se inserta ni se elimina.
         const isAligned = session.isAligned?.() ?? (sourceOrigin?.startColumn ?? 1) === 1;
-        const previous = this.#captures.get(session);
-        const current = () => session.document === rawDocument && rawDocument?.isClosed !== true &&
-            (session.version ?? null) === documentVersion &&
-            (session.isWholeDocument?.() === true) === wholeDocument && equalOrigin(session.getSourceOrigin(), sourceOrigin);
-        if (!current()) { throw documentAnalysisCancelled(); }
-        // El análisis también cambia, con el mismo texto, cuando cambia un
-        // archivo incluido: la captura vale mientras valga su análisis.
-        const snapshot = wholeDocument && rawDocument && this.documentAnalysisService
-            ? this.documentAnalysisService.analyzeDocument(rawDocument) : null;
-        if (previous && previous.snapshot === snapshot &&
-            previous.rawDocument === rawDocument && previous.documentVersion === documentVersion &&
-            previous.wholeDocument === wholeDocument && previous.sourceCode === sourceCode && equalOrigin(previous.sourceOrigin, sourceOrigin)) {
-            return previous;
-        }
-
-        let ast, syntaxErrors, semanticDiagnostics;
-        if (snapshot != null) {
-            if (snapshot.version !== documentVersion || snapshot.sourceCode !== sourceCode || !current()) {
-                throw documentAnalysisCancelled();
-            }
-            ast = snapshot.ast;
-            // Los errores de inclusión, como los semánticos, no impiden dibujar
-            // el documento: se muestran junto al diagrama.
-            syntaxErrors = snapshot.diagnostics.filter(diagnostic => !isProgramDiagnostic(diagnostic));
-            semanticDiagnostics = snapshot.diagnostics.filter(isProgramDiagnostic);
-        } else {
-            const analyze = () => this.parseFragment(sourceCode, { isFragment: !wholeDocument });
-            const syntax = this.#measure("diagram.fragment.syntax", analyze);
-            ast = syntax.value?.ast ?? null;
-            syntaxErrors = syntax.ok ? [] : syntax.errors.flatMap(createLanguageDiagnostics);
-            // Un fragmento fuera de su contexto no valida ámbitos completos.
-            semanticDiagnostics = [];
-        }
-
         const empty = sourceCode.trim() === "";
         let model = null;
         let errors = syntaxErrors;
@@ -75,7 +88,6 @@ export class DiagramDocumentProjection {
                 errors = createLanguageDiagnostics(error);
             }
         }
-        if (!current()) { throw documentAnalysisCancelled(); }
         if (model != null) { this.#drawn.set(session, { sourceCode, sourceOrigin }); }
         const drawn = this.#drawn.get(session);
         const drift = model == null && drawn ? describeRevisionDrift(drawn, { sourceCode, sourceOrigin }) : null;
@@ -96,10 +108,35 @@ export class DiagramDocumentProjection {
         return capture;
     }
 
+    /** Lo que ya se dibujó, si vale. El análisis también cambia, con el mismo texto, cuando cambia un archivo incluido. */
+    #find(session, { rawDocument, documentVersion, sourceCode, sourceOrigin, wholeDocument }, snapshot) {
+        const known = this.#captures.get(session);
+
+        return known !== undefined && known.snapshot === snapshot && known.rawDocument === rawDocument &&
+            known.documentVersion === documentVersion && known.wholeDocument === wholeDocument &&
+            known.sourceCode === sourceCode && equalOrigin(known.sourceOrigin, sourceOrigin) ? known : null;
+    }
+
     #measure(stage, operation) {
         return typeof this.performanceMonitor?.measure === "function"
             ? this.performanceMonitor.measure(stage, operation) : operation();
     }
+}
+
+/** Qué se ve de un documento en este momento. */
+function observe(session, sourceCode) {
+    return {
+        rawDocument: session.document,
+        documentVersion: session.version ?? null,
+        sourceCode,
+        sourceOrigin: session.getSourceOrigin() ?? null,
+        wholeDocument: session.isWholeDocument?.() === true
+    };
+}
+
+function isCurrent(session, { rawDocument, documentVersion, sourceOrigin, wholeDocument }) {
+    return session.document === rawDocument && rawDocument?.isClosed !== true && (session.version ?? null) === documentVersion &&
+        (session.isWholeDocument?.() === true) === wholeDocument && equalOrigin(session.getSourceOrigin(), sourceOrigin);
 }
 
 /**
@@ -110,14 +147,8 @@ function toDiagramDiagnostic(diagnostic, location) {
     return {
         code: diagnostic.code,
         message: diagnostic.message,
-        phase: diagnostic.phase,
-        severity: diagnostic.severity,
         location
     };
-}
-
-function isProgramDiagnostic({ phase }) {
-    return phase === "semantic" || phase === "link";
 }
 
 function plainLocation(location) {

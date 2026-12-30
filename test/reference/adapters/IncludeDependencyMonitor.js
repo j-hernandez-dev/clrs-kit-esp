@@ -1,4 +1,4 @@
-import { watchSourceFile } from "./SourceFileWatcher.js";
+import { watchSourceFile } from "../../../extension/adapters/SourceFileWatcher.js";
 
 /**
  * Mantiene al día los análisis de los documentos que incluyen otros

@@ -251,10 +251,10 @@ test("revelar una función incluida abre su archivo y deja el informe en su docu
 
 // Visualizador ------------------------------------------------------------------------
 
-test("las lentes de costo solo marcan las funciones del documento", () => {
+test("las lentes de costo solo marcan las funciones del documento", async () => {
     const snapshot = analyze();
     const provider = new CLRSCodeLensProvider({
-        documentAnalysisService: { analyzeDocument: () => snapshot },
+        documentAnalysisService: { analyzeDocumentAsync: async () => snapshot, onDidInvalidate: () => ({ dispose() {} }) },
         vscodeApi: {
             EventEmitter: class {
                 constructor() {
@@ -277,7 +277,7 @@ test("las lentes de costo solo marcan las funciones del documento", () => {
         viewState: { showCost: true },
         languageId: "clrs-es"
     });
-    const lenses = provider.provideCodeLenses({ languageId: "clrs-es" });
+    const lenses = await provider.provideCodeLenses({ languageId: "clrs-es" });
 
     assert.deepEqual(
         lenses.map(lens => [lens.range.line, lens.command.arguments[0].functionId]),

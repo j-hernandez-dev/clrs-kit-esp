@@ -114,6 +114,46 @@ pub fn color_names(document: &Document) -> Vec<ColoredName> {
     names
 }
 
+/// Lo que distingue a una palabra de un programa que sólo se enseña, como en un informe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(missing_docs, reason = "cada una se llama como lo que es")]
+pub enum WordKind {
+    Keyword,
+    /// El nombre de una función, donde se declara o se llama.
+    Function,
+    Number,
+    Text,
+}
+
+/// Las palabras con color de un texto, en orden. Las demás son nombres y signos.
+pub fn color_words(source: &str) -> Vec<(Location, WordKind)> {
+    let (tokens, _) = clrsc::scan(source);
+    // Dentro de unos paréntesis, una instrucción sigue en la línea siguiente.
+    let mut open = 0_usize;
+    let mut words = Vec::new();
+
+    for (index, token) in tokens.iter().enumerate() {
+        let kind = match token.kind {
+            TokenKind::Text => Some(WordKind::Text),
+            TokenKind::Number | TokenKind::Scientific => Some(WordKind::Number),
+            TokenKind::Identifier => tokens
+                .get(index + 1)
+                .filter(|next| next.kind == TokenKind::LParen)
+                .filter(|next| open > 0 || next.location.start_line == token.location.start_line)
+                .map(|_| WordKind::Function),
+            _ => TokenKind::keyword(token.text(source)).map(|_| WordKind::Keyword),
+        };
+
+        match token.kind {
+            TokenKind::LParen | TokenKind::LBracket => open += 1,
+            TokenKind::RParen | TokenKind::RBracket => open = open.saturating_sub(1),
+            _ => {}
+        }
+        words.extend(kind.map(|kind| (token.location, kind)));
+    }
+    words
+}
+
 const fn kind_of(kind: NameKind) -> ColorKind {
     match kind {
         NameKind::Function => ColorKind::Function,

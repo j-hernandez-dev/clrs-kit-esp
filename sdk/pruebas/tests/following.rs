@@ -311,7 +311,7 @@ fn the_steps_of_a_test_are_only_its_own() {
             found.push((
                 result.status,
                 steps.steps.len(),
-                steps.steps[0].place.start_line,
+                steps.steps[0].place.unwrap().start_line,
                 steps.is_truncated,
             ));
         }

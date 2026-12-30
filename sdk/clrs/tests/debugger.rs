@@ -1479,12 +1479,31 @@ fn the_steps_of_a_program_are_told_while_it_runs() {
     );
     assert_eq!(
         text_at(&steps, "body.steps"),
-        r#"[0,1,[2,"enter","Doble",1,null],3,4,[2,"return","Doble",1,null],5]"#
+        r#"[0,1,[2,"enter",0,"Doble",1,null],3,4,[2,"return",0,"Doble",1,null],5]"#
     );
     assert_eq!(text_at(&steps, "body.isTruncated"), "false");
     assert_eq!(
         text_at(&editor.wait_event("clrs/finished"), "body.status"),
         "correct"
+    );
+    editor.finish();
+}
+
+#[test]
+fn the_steps_of_an_event_are_not_those_of_who_provoked_it() {
+    let source = "incluir \"clrs.lib.gui\"\nincluir \"clrs.lib.tst\"\n\nCambiar(id, texto)\n    copia = texto\n\nProbarCambio()\n    Ventana(\"v\", \"V\")\n    CampoEntrada(\"e\")\n    Conectar(\"e\", \"cambio\", Cambiar)\n    Establecer(\"e\", \"texto\", \"hola\")\n    AfirmarIgual(1, 1)\n";
+    let (mut editor, _) = Editor::launch(
+        &[("a.prueba.clrs", source)],
+        r#""noDebug":true,"reports":["results","steps"]"#,
+        &[],
+        false,
+    );
+    let finished = editor.wait_event("clrs/testFinished");
+
+    assert_eq!(text_at(&finished, "body.status"), "passed");
+    assert_eq!(
+        text_at(&finished, "body.steps.steps"),
+        r#"[[0,"enter",0,"ProbarCambio",1,null],1,2,3,4,[5,"enter",1,"Cambiar",2,null],6,[5,"return",1,"Cambiar",2,null],[7,"statement",0],[0,"return",0,"ProbarCambio",1,null]]"#
     );
     editor.finish();
 }

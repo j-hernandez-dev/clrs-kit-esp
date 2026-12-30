@@ -1,5 +1,6 @@
-import { readTestProgram, readTestSteps } from "../../src/api/host/testing.js";
-import { isTestFile } from "../../src/api/shared/standard-library.js";
+import { readTestSteps } from "../../src/api/host/testing.js";
+import { describeTestName, isTestFile, isTestFunction } from "../../src/api/shared/standard-library.js";
+import { NodeTypes } from "../../src/api/shared/syntax.js";
 import { toSingleLine } from "../testing/TestMessages.js";
 
 const FAILURES = new Set(["failed", "errored", "timed-out"]);
@@ -47,10 +48,14 @@ export class DiagramTests {
     }
 
     /** Las pruebas que declara el documento. Con un error de sintaxis se conservan las que había. */
-    update({ ast, sourceCode }) {
-        if (this.isActive && (ast != null || sourceCode.trim() === "")) {
+    update({ ast }) {
+        if (this.isActive && ast != null) {
+            const names = ast.statements
+                .filter(({ type, identifier }) => type === NodeTypes.FUNCTION_DECLARATION && isTestFunction(identifier.name))
+                .map(({ identifier }) => identifier.name);
+
             // Un nombre repetido es un error del programa, pero se dibuja.
-            this.#declared = [...new Map(readTestProgram({ ast, sourceCode }).tests.map(test => [test.name, test])).values()];
+            this.#declared = [...new Set(names)].map(name => ({ name, title: describeTestName(name) }));
         }
     }
 

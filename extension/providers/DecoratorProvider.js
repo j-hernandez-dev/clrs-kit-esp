@@ -15,7 +15,7 @@ export class CLRSCostDecorator {
 
     constructor(options = {}) {
         this.documentAnalysisService = requirePort(
-            options.documentAnalysisService, "documentAnalysisService", ["analyzeDocument", "onDidInvalidate"]);
+            options.documentAnalysisService, "documentAnalysisService", ["analyzeDocumentAsync", "onDidInvalidate"]);
         this.vscode = requireObject(options.vscodeApi, "vscodeApi");
         this.viewState = requireObject(options.viewState, "viewState");
         this.languageId = options.languageId;
@@ -47,7 +47,7 @@ export class CLRSCostDecorator {
     refresh(uris = null) {
         for (const editor of this.vscode.window.visibleTextEditors ?? []) {
             if (uris == null || uris.has(editor.document.uri.toString())) {
-                this.update(editor);
+                void this.update(editor);
             }
         }
     }
@@ -67,14 +67,20 @@ export class CLRSCostDecorator {
         }, this.updateDelay);
     }
 
-    update(editor) {
+    async update(editor) {
         const { document } = editor;
+        const { version } = document;
 
         if (document.languageId !== this.languageId) {
             return;
         }
 
-        const cost = this.viewState.showCost ? readDocumentCost(this.documentAnalysisService, document) : null;
+        const cost = this.viewState.showCost ? await readDocumentCost(this.documentAnalysisService, document) : null;
+
+        // Mientras se calculaba pudo cambiar el texto, y entonces ya se pidió otra vez, o dejar de mostrarse el costo.
+        if (cost === undefined || document.version !== version || (cost != null && !this.viewState.showCost)) {
+            return;
+        }
 
         if (cost == null) {
             editor.setDecorations(this.decoration, []);

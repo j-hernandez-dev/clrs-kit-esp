@@ -3,7 +3,7 @@
  * identidades en orden de ejecución y sus nombres relativos al archivo
  * principal. Ver `LinkedProgram.runtimeSources`.
  *
- * @param {import("../language/linking/ProgramLinker.js").LinkedProgram} linked
+ * @param {import("../language/linking/LinkedProgram.js").LinkedProgram} linked
  */
 export function createRuntimeSources(linked) {
     return linked.runtimeSources;

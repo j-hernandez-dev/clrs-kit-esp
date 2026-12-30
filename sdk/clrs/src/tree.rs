@@ -14,38 +14,16 @@ use clrsc::ast::{
 };
 use clrsc::{Location, Program};
 
-use crate::json::{Object, quote};
+use crate::json::quote;
 
 /// El árbol de un programa, en JSON.
 pub fn program_json(program: &Program) -> String {
     Writer::new(&paths_of(program)).file(program.main(), program.structures(), program.statements())
 }
 
-/// El de cada archivo de un programa, con su ruta y el nombre con el que se conoce desde el principal. `null`, si tiene un error de
-/// sintaxis.
-pub fn files_json(program: &Program, paths: &[String]) -> Vec<String> {
-    program
-        .files()
-        .map(|(id, path)| {
-            let tree = program.tree(id).map_or_else(
-                || "null".to_owned(),
-                |file| {
-                    Writer::new(paths).file(file, file.structures.iter(), file.statements.iter())
-                },
-            );
-
-            Object::new()
-                .text("path", path)
-                .text("name", &program.name(id))
-                .field("tree", tree)
-                .end()
-        })
-        .collect()
-}
-
-/// El de unas líneas de un programa.
-pub fn fragment_json(file: &File) -> String {
-    Writer::new(&[]).file(file, file.structures.iter(), file.statements.iter())
+/// El de un solo archivo. `paths`: las de todos los de su programa, si se dice en cuál está cada cosa.
+pub fn file_json(file: &File, paths: &[String]) -> String {
+    Writer::new(paths).file(file, file.structures.iter(), file.statements.iter())
 }
 
 /// La ruta de cada archivo. La 3.0.0 sólo decía en cuál está cada cosa si el programa incluye otros.

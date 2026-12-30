@@ -31,6 +31,15 @@ export class InstalledSdk {
         this.#host.explain(error);
     }
 
+    /** Si no hay ninguno que sirva, lo dice. Para lo que se puede abrir igualmente, y funcionará en cuanto lo haya. */
+    async explainIfMissing() {
+        try {
+            await this.find();
+        } catch (error) {
+            this.explain(error);
+        }
+    }
+
     /** Avisa cuando se encuentra uno distinto del anterior, también si es el mismo y se actualizó. */
     onDidChange(listener) {
         this.#listeners.add(listener);

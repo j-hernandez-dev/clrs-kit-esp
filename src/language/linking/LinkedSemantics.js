@@ -15,7 +15,7 @@ import { compareLocations } from "../SourceOrder.js";
  * detiene el análisis de un solo archivo. El modelo se construye de todos
  * modos para que el editor pueda navegar.
  *
- * @param {import("./ProgramLinker.js").LinkedProgram} linked
+ * @param {import("./LinkedProgram.js").LinkedProgram} linked
  * @param {{ semanticAnalyzer?: SemanticAnalyzer }} [options]
  */
 export function analyzeLinkedSemantics(linked, { semanticAnalyzer = new SemanticAnalyzer() } = {}) {
@@ -40,7 +40,7 @@ export function analyzeLinkedSemantics(linked, { semanticAnalyzer = new Semantic
  * Deja en el archivo analizado los errores de sus archivos incluidos,
  * agrupados por la inclusión por la que se llegó a cada uno.
  *
- * @param {import("./ProgramLinker.js").LinkedProgram} linked
+ * @param {import("./LinkedProgram.js").LinkedProgram} linked
  * @param {ReadonlyArray<import("../../errors/LanguageError.js").LanguageError>} errors
  */
 function surfaceLinkedErrors(linked, errors) {

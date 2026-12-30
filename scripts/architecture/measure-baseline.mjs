@@ -25,6 +25,7 @@ import { createSpecificationMarkdown } from "../../src/requirements/Specificatio
 import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
 import { compileScenario, scenarioNamed, scenarioProcess, scenarioSource } from "../../test/fixtures/gui/ScenarioRunner.js";
 import { projectCase } from "../diagram/reference.mjs";
+import { programReader } from "../../test/support/ProgramReader.js";
 
 const FUNCTIONS = 100;
 /** El análisis de costo es mucho más lento: se mide con menos funciones. */
@@ -185,7 +186,7 @@ function measureDiagram() {
 async function measureRequirements(root) {
     const sourcePath = path.join(root, REQUIREMENTS).replaceAll("\\", "/");
     const sourceCode = await readFile(sourcePath, "utf8");
-    const service = new RequirementProjectService({ sourceResolver: new NodeSourceResolver() });
+    const service = new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: new NodeSourceResolver() });
     const load = async () => createRequirementSpecification(await service.load({ sourceCode, sourcePath }));
     const { specification } = await load();
 

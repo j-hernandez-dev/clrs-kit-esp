@@ -29,7 +29,7 @@ export class LanguageServer {
     #documents = new Set();
     #watchers = [];
     #subscriptions = [];
-    #listeners = { connect: new Set(), disconnect: new Set(), diagnostics: new Set() };
+    #listeners = { connect: new Set(), disconnect: new Set(), diagnostics: new Set(), program: new Set() };
     #failures = [];
     #refreshing = null;
     #explained = null;
@@ -89,12 +89,18 @@ export class LanguageServer {
         return this.#refreshing;
     }
 
+    /** Termina cuando se sabe si hay servidor, también si se está abriendo otro. */
+    async whenSettled() {
+        await this.#refreshing;
+        await this.#opening;
+    }
+
     /**
-     * @returns {Promise<any>} lo que contesta. Falla con `LanguageRequestError`, también si no hay servidor.
+     * @returns {Promise<any>} lo que contesta. Falla con `LanguageRequestError` o, si no hay servidor, con lo que falló al buscar el SDK.
      */
     request(method, params, token = null) {
         return this.#connection == null
-            ? Promise.reject(new Error("CLRS SDK no está disponible."))
+            ? Promise.reject(this.#explained?.error ?? new Error("CLRS SDK no está disponible."))
             : this.#connection.request(method, params, token);
     }
 
@@ -102,6 +108,8 @@ export class LanguageServer {
     onDidDisconnect(listener) { return this.#listen("disconnect", listener); }
     /** Recibe el documento y sus problemas, con la forma de LSP. */
     onDidPublishDiagnostics(listener) { return this.#listen("diagnostics", listener); }
+    /** Recibe el URI de un documento cuyo programa cambió por uno de los archivos que incluye. */
+    onDidChangeProgram(listener) { return this.#listen("program", listener); }
 
     dispose() {
         this.#isDisposed = true;
@@ -181,7 +189,7 @@ export class LanguageServer {
                 textDocument: { completion: { completionItem: { snippetSupport: true } } },
                 workspace: { didChangeWatchedFiles: { dynamicRegistration: true, relativePatternSupport: true } }
             },
-            initializationOptions: { explanations: true }
+            initializationOptions: { explanations: true, programChanges: true }
         };
     }
 
@@ -235,6 +243,9 @@ export class LanguageServer {
                 }
                 break;
             }
+            case "clrs/programChanged":
+                this.#tell("program", params.uri);
+                break;
             case "window/showMessage":
                 // Un aviso breve, que no interrumpe.
                 this.#vscode.window.setStatusBarMessage(params.message, NOTICE_MS);

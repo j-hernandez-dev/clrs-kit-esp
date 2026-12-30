@@ -1,15 +1,21 @@
 import path from "node:path";
 
-// Todo ocurre en el programa. Los de cada evento de una ventana todavía no se distinguen.
-const PROGRAM_CONTEXT = 1;
+/** Por qué espera un programa que no tiene nada que ejecutar. */
+const REASONS = Object.freeze({ wait: "dialog", idle: "windows" });
 
 /**
  * Traduce lo que cuenta el SDK de un programa a los avisos que usan el diagrama y
  * los resultados de las pruebas.
  *
  * Un lugar llega como `[archivo, línea, columna, última línea, última columna]`, y un
- * paso, como la posición de su lugar. El de una función, como
- * `[lugar, "enter"|"return", función, llamada, llamada que la hizo]`.
+ * paso, como la posición de su lugar. Los demás son listas que empiezan por su lugar, lo
+ * que ocurre y de qué parte del programa es: la principal es la 0, y cada respuesta a un
+ * evento de una ventana, otra.
+ *
+ * - `[lugar, "statement", parte]`: una instrucción de otra parte que la anterior.
+ * - `[lugar, "enter"|"return", parte, función, llamada, llamada que la hizo]`
+ * - `[lugar, "wait", parte, función]`: espera a que se conteste el diálogo que abrió esa función.
+ * - `[null, "idle", 0]`: espera a que se usen sus ventanas.
  */
 export class SdkTrace {
     #accept;
@@ -42,16 +48,9 @@ export class SdkTrace {
         for (const step of steps) {
             if (typeof step === "number") {
                 this.#accept({ type: "location", location: this.#places[step] });
-                continue;
+            } else {
+                this.#accept({ type: "execution-flow", location: this.#places[step[0]] ?? null, flow: readFlow(step) });
             }
-
-            const [place, kind, functionName, frameId, parentFrameId] = step;
-
-            this.#accept({
-                type: "execution-flow",
-                location: this.#places[place],
-                flow: { kind, contextId: PROGRAM_CONTEXT, functionName, frameId, parentFrameId }
-            });
         }
 
         if (isTruncated) { this.#accept({ type: "truncated" }); }
@@ -77,14 +76,18 @@ function readPlace([file, startLine, startColumn, endLine, endColumn]) {
     return { startLine, startColumn, endLine, endColumn, ...(file === 0 ? {} : { sourceIndex: file }) };
 }
 
+function readFlow([, kind, activity, functionName, frameId, parentFrameId]) {
+    return { kind, contextId: activity + 1, functionName, frameId, parentFrameId, reason: REASONS[kind] };
+}
+
 /** Los pasos de una prueba, como los guarda `TestResultStore`. */
 function summarizeSteps({ places, steps, isTruncated }) {
     const flows = [];
     const positions = new Map();
-    const findFlow = (kind, functionName) => {
+    const findFlow = ({ kind, functionName, reason }) => {
         const key = `${kind} ${functionName}`;
 
-        if (!positions.has(key)) { positions.set(key, flows.push({ kind, functionName }) - 1); }
+        if (!positions.has(key)) { positions.set(key, flows.push({ kind, functionName, reason }) - 1); }
 
         return positions.get(key);
     };
@@ -94,9 +97,9 @@ function summarizeSteps({ places, steps, isTruncated }) {
         steps: steps.map(step => {
             if (typeof step === "number") { return step; }
 
-            const [place, kind, functionName, frameId, parentFrameId] = step;
+            const flow = readFlow(step);
 
-            return [place, findFlow(kind, functionName), PROGRAM_CONTEXT, frameId, parentFrameId ?? 0];
+            return [step[0] ?? -1, findFlow(flow), flow.contextId, flow.frameId ?? 0, flow.parentFrameId ?? 0];
         }),
         flows,
         isTruncated

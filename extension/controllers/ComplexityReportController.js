@@ -43,8 +43,11 @@ export class ComplexityReportController {
             requirePort(
                 options.documentAnalysisService,
                 "documentAnalysisService",
-                ["analyzeDocument"]
+                ["analyzeDocumentAsync"]
             );
+        // El código de una función, para el PDF: el texto de su archivo y sus colores.
+        this.sourceResolver = requirePort(options.sourceResolver, "sourceResolver", ["read"]);
+        this.programReader = requirePort(options.programReader, "programReader", ["readWords"]);
         this.reportBuilder = requirePort(
             options.reportBuilder,
             "complexityReportBuilder",
@@ -243,14 +246,7 @@ export class ComplexityReportController {
             }
         };
 
-        try {
-            const service = this.documentAnalysisService;
-            return typeof service.analyzeDocumentAsync === "function"
-                ? service.analyzeDocumentAsync(analysisDocument, { signal: controller.signal }).then(publish, fail)
-                : publish(service.analyzeDocument(analysisDocument));
-        } catch (error) {
-            return fail(error);
-        }
+        return this.documentAnalysisService.analyzeDocumentAsync(analysisDocument, { signal: controller.signal }).then(publish, fail);
     }
 
     cancelPendingAnalysis() {
@@ -315,17 +311,39 @@ export class ComplexityReportController {
         const item = report.functions.get(functionId);
         if (!item) { return applicationSuccess({ ignored: true }); }
 
+        const source = await this.readFunctionSource(report.snapshot, item.location);
+        // El informe pudo cambiar mientras se leía.
+        if (this.publishedReport !== report) { return applicationSuccess({ ignored: true, reason: "stale-document" }); }
+
         return this.pdfExport.request({
             panel,
             version: { documentVersion: report.documentVersion },
             content: {
                 functionId,
-                source: functionSource(report.snapshot, item.location),
+                source,
                 product: this.product
             },
             isCurrent: () => this.panel === panel && this.document === document,
             save: (pdf, isCurrent) => this.host.savePdf(pdf, { document, functionName: item.name, isCurrent })
         });
+    }
+
+    /** El código de una función, también si está en un archivo incluido. Sin él, null: el PDF se genera igual. */
+    async readFunctionSource(snapshot, location) {
+        const { linked } = snapshot;
+        const { sourceId } = location ?? {};
+
+        try {
+            const sourceCode = linked == null || sourceId == null || sourceId === linked.rootId
+                ? snapshot.sourceCode
+                : this.sourceResolver.read(sourceId);
+
+            return highlightFunctionSource(sourceCode, location, await this.programReader.readWords(sourceCode));
+        } catch (error) {
+            this.developerLogger.error?.("No se pudo leer el código de la función para el PDF.", error);
+
+            return null;
+        }
     }
 
     recordWebviewReady() {
@@ -385,13 +403,6 @@ export class ComplexityReportController {
         this.presenter.present(result);
         return result;
     }
-}
-
-/** Código de la función en la revisión analizada, también si está en un archivo incluido. */
-function functionSource(snapshot, location) {
-    const sourceCode = snapshot.linked?.unit(location?.sourceId)?.sourceCode ?? snapshot.sourceCode;
-
-    return highlightFunctionSource(sourceCode, location);
 }
 
 function presentableError(error, document) {

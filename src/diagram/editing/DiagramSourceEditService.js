@@ -1,7 +1,5 @@
 import { DiagramEditingError } from "../../errors/DiagramEditingError.js";
-import { parseSource } from "../../language/LanguageFrontend.js";
 import { freezeDeep } from "../model/DiagramImmutability.js";
-import { DiagramModelProjector } from "../model/DiagramModelProjector.js";
 import { getProgramStatements } from "../model/ProgramPaths.js";
 import { validateIntent, validateValues, validateVersion } from "./DiagramEditIntent.js";
 import { DIAGRAM_NODE_EDIT_OPERATIONS, DIAGRAM_STRUCTURAL_FIGURES } from "./DiagramEditSchema.js";
@@ -14,82 +12,78 @@ import { planStructure, visibleStructures } from "./StructurePlan.js";
 
 const { CREATE_FUNCTION, CREATE_STRUCTURE, INSERT, DELETE } = DIAGRAM_NODE_EDIT_OPERATIONS;
 
-/** Planifica offsets; el adaptador sigue siendo el único que modifica el documento. */
+/**
+ * Planifica offsets; el adaptador sigue siendo el único que modifica el documento.
+ *
+ * @typedef {{ sourceCode: string, isFragment: boolean }} DraftSource un texto que hay que leer para saber si el cambio vale
+ * @typedef {{ ast: any|null, problems: readonly { message: string, location: any|null }[] }} DraftReading su árbol, o por qué no
+ *   se puede leer
+ */
 export class DiagramSourceEditService {
 
-    constructor({ parse = parseSource } = {}) {
-        this.parse = parse;
-    }
-
-    /** Conveniencia para quien no tiene una captura del Host: dibuja el programa para encontrar sus figuras. */
-    plan(request = {}) {
-        const intent = requireRequest(request, request.intent);
-        const { sourceCode, sourceOrigin = null, wholeDocument = false } = request;
-        const ast = this.#parse(sourceCode, wholeDocument, intent.source?.location);
-        const model = new DiagramModelProjector().build(ast, { sourceCode, sourceOrigin, empty: sourceCode.trim() === "" });
-
-        return this.#plan({ ...request, ast, model }, intent);
-    }
-
-    /** Sólo el Host proporciona la captura; el Webview nunca proporciona un AST. */
-    planFromProjection(capture, { intent: input, expectedDocumentVersion }) {
+    /**
+     * Prepara una edición. Antes de aplicarla hay que leer el texto que quedaría: `complete` recibe lo que se leyó de cada uno de
+     * los `sources`, en su orden, y da el plan. Falla si el cambio no se puede hacer.
+     *
+     * Sólo el Host proporciona la captura; el Webview nunca proporciona un AST.
+     *
+     * @returns {{ sources: readonly DraftSource[], complete: (readings: readonly DraftReading[]) => any }}
+     */
+    prepare(capture, { intent: input, expectedDocumentVersion }) {
         const intent = requireRequest({ ...capture, expectedDocumentVersion }, input);
 
         if (capture.ast == null || capture.model == null) {
             throw DiagramEditingError.invalidResult(capture.syntaxErrors, intent.source?.location ?? null);
         }
 
-        return this.#plan(capture, intent);
-    }
-
-    #plan(request, intent) {
-        const { sourceCode, wholeDocument } = request;
-        const sourceOrigin = normalizeOrigin(request.sourceOrigin);
+        const { sourceCode, wholeDocument, surroundings = null } = capture;
+        const sourceOrigin = normalizeOrigin(capture.sourceOrigin);
         const layout = new SourceLayout(sourceCode);
         const { edit = null, edits = edit === null ? [] : [edit], isExpected, location = null } =
-            createEdit(layout, { ...request, isAligned: request.isAligned ?? sourceOrigin.startColumn === 1 }, intent);
+            createEdit(layout, { ...capture, isAligned: capture.isAligned ?? sourceOrigin.startColumn === 1 }, intent);
 
-        if (edits.length > 0) {
-            const edited = applyEdits(sourceCode, edits);
-            const after = this.#parse(edited, wholeDocument, location);
-
-            if (!isExpected(after)) { throw DiagramEditingError.scopeChanged(location); }
-            this.#requireValidDocument(request, edited, after, location);
-        }
-
-        return freezeDeep({
+        const plan = freezeDeep({
             schemaVersion: 1,
             operation: intent.operation,
             identityId: intent.identityId,
-            expectedDocumentVersion: request.documentVersion,
+            expectedDocumentVersion: capture.documentVersion,
             sourceOrigin,
             // Vacía si se aceptó sin cambiar nada. Si son varias, de la última a la primera: se
             // pueden aplicar una tras otra, y VS Code las deshace a la vez.
             edits: edits.map(item => ({ ...item, expectedText: sourceCode.slice(item.startOffset, item.endOffset) }))
         });
-    }
 
-    /**
-     * Un fragmento válido puede romper su archivo: por ejemplo, al borrar la
-     * única instrucción de un ciclo. Si el archivo ya tenía errores no se exige.
-     */
-    #requireValidDocument({ sourceCode, surroundings }, edited, after, location) {
-        const parse = fragment => this.#parse(surroundings.before + fragment + surroundings.after, true, location);
+        if (edits.length === 0) { return { sources: [], complete: () => plan }; }
 
-        if (surroundings == null) { return; }
-        try { parse(sourceCode); } catch { return; }
-        try { parse(edited); } catch (error) {
-            throw after.statements.length === 0 ? DiagramEditingError.emptyRequiredBlock(location) : error;
-        }
-    }
+        const edited = applyEdits(sourceCode, edits);
+        const inDocument = lines => ({ sourceCode: surroundings.before + lines + surroundings.after, isFragment: false });
 
-    #parse(sourceCode, wholeDocument, location) {
-        try {
-            return this.parse(sourceCode, { isFragment: wholeDocument !== true }).ast;
-        } catch (error) {
-            throw DiagramEditingError.invalidResult([error], location ?? null);
-        }
+        return {
+            sources: [
+                { sourceCode: edited, isFragment: wholeDocument !== true },
+                ...(surroundings === null ? [] : [inDocument(sourceCode), inDocument(edited)])
+            ],
+            complete([after, ...documents]) {
+                if (after.ast == null) { throw DiagramEditingError.invalidResult(after.problems, location); }
+                if (!isExpected(after.ast)) { throw DiagramEditingError.scopeChanged(location); }
+                requireValidDocument(documents, after.ast, location);
+
+                return plan;
+            }
+        };
     }
+}
+
+/**
+ * Un fragmento válido puede romper su archivo: por ejemplo, al borrar la
+ * única instrucción de un ciclo. Si el archivo ya tenía errores no se exige.
+ */
+function requireValidDocument([before, after], lines, location) {
+    if (before === undefined || before.ast == null || after.ast != null) { return; }
+
+    throw lines.statements.length === 0
+        ? DiagramEditingError.emptyRequiredBlock(location)
+        : DiagramEditingError.invalidResult(after.problems, location);
 }
 
 /** Lo que cambia una intención y cómo deben quedar las funciones y las estructuras del programa. */

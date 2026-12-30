@@ -7,6 +7,7 @@ import { RequirementIntelligenceService } from "../src/requirements/RequirementI
 import { RequirementProjectService } from "../src/requirements/RequirementProjectService.js";
 import { createRandom, pick } from "./support/RandomPrograms.js";
 import { createRequirementSheet } from "./support/RequirementSheets.js";
+import { programReader } from "./support/ProgramReader.js";
 
 /**
  * Requisitos al azar. Para explorar otros:
@@ -40,7 +41,7 @@ test("un requisito se lee igual con cualquier formato", () => {
 
 test("aceptar cualquier sugerencia no estropea el requisito", async () => {
     const service = new RequirementIntelligenceService({
-        projectService: new RequirementProjectService({ sourceResolver: new MemorySourceResolver({}) })
+        projectService: new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: new MemorySourceResolver({}) })
     });
     // Lo que queda por escribir no es un error de lo que se insertó.
     const unfinished = new Set(["EMPTY_LABEL", "UNNAMED_SECTION"].map(code => `CLRS_REQUIREMENT_${code}`));

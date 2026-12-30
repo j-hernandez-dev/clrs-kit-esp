@@ -5,18 +5,28 @@ import { bindSemanticContext } from "../../semantic/SemanticAnalyzer.js";
 import { DEFAULT_GLOBAL_SYMBOLS } from "../../semantic/StandardSymbols.js";
 import { resolvedGuiDefinition } from "../../semantic/gui/GuiUsageDetector.js";
 import { GUI_FUNCTION_DEFINITIONS } from "../../standard-library/gui/GuiFunctionCatalog.js";
-import { GUI_COMPONENTS } from "../../standard-library/gui/GuiComponentCatalog.js";
-import { GUI_COST_ASSUMPTIONS, GUI_VOLUME_MEASURE, guiPropertyCost, guiEventConnectionCost } from "../../standard-library/gui/GuiCostCatalog.js";
+import {
+    ADDED_GUI_DEFINITIONS, GUI_COST_ASSUMPTIONS, GUI_COST_COMPONENTS, GUI_VOLUME_MEASURE, guiEventConnectionCost, guiPropertyCost
+} from "../../standard-library/gui/GuiCostCatalog.js";
 import { decodeLanguageStringLiteral } from "../../language/StringLiteralSemantics.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { GUI_DATA_VALUE } from "./GuiCostMeasures.js";
-import { LIBRARY_MODULE_NAMES, StandardFunctionName as S, GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
+import { LIBRARY_MODULE_NAMES, LibraryModule, StandardFunctionName as S, GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
 import { COST_UNIT } from "../algebra/CostUnit.js";
 
 const C = COST_UNIT;
 const unknown = detail => Cost.unknown("GUI: " + detail);
-const isGuiName = name => Object.hasOwn(GUI_FUNCTION_DEFINITIONS, name);
+const isGuiName = name => Object.hasOwn(GUI_FUNCTION_DEFINITIONS, name) || Object.hasOwn(ADDED_GUI_DEFINITIONS, name);
+const GLOBAL_NAMES = Object.freeze([...DEFAULT_GLOBAL_SYMBOLS, ...Object.keys(ADDED_GUI_DEFINITIONS)]);
+
+/** La función gráfica a la que llama un nodo, o null. Una función del programa que se llame igual tiene preferencia. */
+function guiDefinitionOf(node, model) {
+    const definition = resolvedGuiDefinition(node, model);
+    if (definition !== null || node?.type !== N.FUNCTION_CALL || !Object.hasOwn(ADDED_GUI_DEFINITIONS, node.identifier.name)) { return definition; }
+    const symbol = model.getSymbol(node.identifier);
+    return symbol?.library === LibraryModule.GUI && symbol.declarations.length === 0 ? ADDED_GUI_DEFINITIONS[node.identifier.name] : null;
+}
 
 /**
  * Sólo datos estáticos y resolución de símbolos; no carga el runtime GTK.
@@ -27,11 +37,11 @@ const isGuiName = name => Object.hasOwn(GUI_FUNCTION_DEFINITIONS, name);
  */
 export function analyzeGuiCosts(ast, linkage = null) {
     let candidate = false;
-    walkAST(ast, node => { if (node.type === N.FUNCTION_CALL && Object.hasOwn(GUI_FUNCTION_DEFINITIONS, node.identifier.name)) { candidate = true; } });
+    walkAST(ast, node => { if (node.type === N.FUNCTION_CALL && isGuiName(node.identifier.name)) { candidate = true; } });
     if (!candidate) { return { get: () => null, isGuiName, assumptions: [], calls: [] }; }
     // El mismo análisis que la semántica; los diagnósticos siguen siendo
     // responsabilidad del frontend, no se relanza aquí un error de usuario.
-    const context = bindSemanticContext(ast, DEFAULT_GLOBAL_SYMBOLS,
+    const context = bindSemanticContext(ast, GLOBAL_NAMES,
         linkage == null ? { libraries: LIBRARY_MODULE_NAMES } : { linkage });
     const model = new SemanticModel(context);
     const byCall = new WeakMap(), calls = [], owners = new WeakMap();
@@ -60,7 +70,7 @@ export function analyzeGuiCosts(ast, linkage = null) {
             mutableOwners.add(owner);
         }
         if (node.type === N.FUNCTION_CALL && usesParameter(node.arguments)
-            && !resolvedGuiDefinition(node, model) && !readonlyBuiltin(node)) {
+            && !guiDefinitionOf(node, model) && !readonlyBuiltin(node)) {
             const callee = functions.get(node.identifier.name);
             if (callee) { forwarding.push({ owner, callee }); }
             else { mutableOwners.add(owner); }
@@ -85,7 +95,7 @@ export function analyzeGuiCosts(ast, linkage = null) {
             return fact && fact.assignment.location.endLine < at.location.startLine ? fact.value : null;
         });
     walkAST(ast, (node, owner) => {
-        const definition = resolvedGuiDefinition(node, model);
+        const definition = guiDefinitionOf(node, model);
         if (!definition) { return; }
         let profile = definition.cost;
         if (profile.kind === "property") { profile = resolveProperty(node, definition.name === G.SET, componentTypes.get(node)); }
@@ -146,15 +156,15 @@ function collectLocalComponentTypes(functions, model) {
             // llamada anidada desconocida invalida hechos antes de consultarlos.
             walkAST(statement, node => {
                 if (node.type !== N.FUNCTION_CALL) { return; }
-                const definition = resolvedGuiDefinition(node, model);
+                const definition = guiDefinitionOf(node, model);
                 if (!definition || definition.asynchronous || [G.CLOSE, G.CONNECT].includes(definition.name)) { known.clear(); }
             });
             walkAST(statement, node => {
-                if (resolvedGuiDefinition(node, model)?.cost.kind === "property") {
+                if (guiDefinitionOf(node, model)?.cost.kind === "property") {
                     types.set(node, known.get(literalString(node.arguments[0])));
                 }
             });
-            const definition = resolvedGuiDefinition(statement, model);
+            const definition = guiDefinitionOf(statement, model);
             const id = literalString(statement.arguments?.[0]);
             if (definition?.kind === "factory" && id != null) { known.set(id, definition.componentType); }
         }
@@ -184,7 +194,7 @@ function collectStableLiterals(ast, model, readonlyBuiltin) {
             if ((node.type === N.ASSIGNMENT && node !== fact.assignment && (uses(node.left, name) || uses(node.right, name)))
                 || (node.type === N.READ_STATEMENT && uses(node, name))
                 || (node.type === N.FUNCTION_CALL && uses(node.arguments, name)
-                    && !resolvedGuiDefinition(node, model) && !readonlyBuiltin(node))) { facts.delete(name); }
+                    && !guiDefinitionOf(node, model) && !readonlyBuiltin(node))) { facts.delete(name); }
         }
     });
     return byOwner;
@@ -204,7 +214,7 @@ function resolveProperty(node, write, componentType) {
     if (name == null) {
         return { kind: "state", formula: "costo de la propiedad efectiva", detail: "El nombre de propiedad es dinámico; no se supone que su valor sea escalar." };
     }
-    const components = componentType ? [GUI_COMPONENTS[componentType]] : Object.values(GUI_COMPONENTS);
+    const components = componentType ? [GUI_COST_COMPONENTS[componentType]] : Object.values(GUI_COST_COMPONENTS);
     const profiles = components.flatMap(component => {
         const descriptor = Object.hasOwn(component.properties, name) ? component.properties[name] : null;
         if (!descriptor || !descriptor.access.includes(write ? "W" : "R")) { return []; }

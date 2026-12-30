@@ -10,7 +10,6 @@ import { RenameService } from "../src/language/refactoring/RenameService.js";
 import { CLRSFormatter } from "../src/language/formatting/CLRSFormatter.js";
 import { CLRSCorrectionPlanner } from "../src/language/corrections/index.js";
 import { readDiagram } from "./support/DiagramReading.js";
-import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { getDiagramEntities } from "../src/diagram/model/DiagramEditableIdentity.js";
 import {
     createDiagramNodeEditIntent,
@@ -20,6 +19,7 @@ import {
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
 import { build } from "../src/diagram/model/DiagramVisitor.js";
 import { createDiagramPlaybackTrace, findDiagramExecutionNode } from "../src/diagram/execution/DiagramExecutionProjection.js";
+import { planEdit } from "./support/ProgramReader.js";
 
 /**
  * El editor y el diagrama conocen las cuatro formas del ciclo para de CLRS:
@@ -82,7 +82,7 @@ function editFor(source, figure, field, value) {
         field,
         value
     );
-    const plan = new DiagramSourceEditService().plan({
+    const plan = planEdit({
         sourceCode: source,
         sourceOrigin: { startLine: 1, startColumn: 1 },
         documentVersion: 1,

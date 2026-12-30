@@ -5,8 +5,6 @@ import { parseSource } from "../src/language/LanguageFrontend.js";
 import { createIncludeSpecifier, resolveIncludedSource, scanIncludeHeader } from "../src/language/linking/IncludeHeader.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { NodeSourceResolver } from "../src/infrastructure/sources/NodeSourceResolver.js";
-import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
-import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { planIncludeAddition, planIncludeRemoval } from "../src/diagram/editing/DiagramIncludeEdits.js";
 import { createVisualizationMessage } from "../src/api/shared/webview.js";
 import { DiagramDocumentSession } from "../extension/adapters/DiagramDocumentSession.js";
@@ -14,7 +12,9 @@ import { VSCodeDiagramHost } from "../extension/adapters/VSCodeDiagramHost.js";
 import { WebviewBridge } from "../frontend/src/extension/Bridge.js";
 import { DiagramModelStore } from "../frontend/src/state/DiagramModelStore.js";
 import { countArguments, describeCall, getCallSuggestions } from "../frontend/src/editor/DiagramCallCatalog.js";
-import { applyPlan, createController, createServices, createSession } from "./support/DiagramHostHarness.js";
+import { applyPlan, createController, createServices, createSession, settle } from "./support/DiagramHostHarness.js";
+import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
+import { createAnalysisService, planFromProjection, readProjection } from "./support/ProgramReader.js";
 
 /**
  * Bloque 10 de `incluir`: el diagramador conoce los archivos incluidos y sus
@@ -139,7 +139,7 @@ test("una unidad de red asignada conserva su letra como identidad", () => {
 // Proyección ----------------------------------------------------------------------------
 
 function project(services, text, options) {
-    return new DiagramDocumentProjection(services).read(createSession("C:/p/main.clrs", text, options));
+    return readProjection(createSession("C:/p/main.clrs", text, options), services);
 }
 
 test("la vista recibe las inclusiones directas y las funciones que puede llamar", () => {
@@ -203,7 +203,7 @@ test("un documento sin guardar explica por qué no se enlaza y un fragmento no s
 
 test("una función nueva no puede llamarse como una incluida", () => {
     const capture = project(createServices({ "C:/p/lib/util.clrs": LIB }), MAIN);
-    const create = identifier => new DiagramSourceEditService().planFromProjection(capture, {
+    const create = identifier => planFromProjection(capture, {
         expectedDocumentVersion: capture.documentVersion,
         intent: {
             schemaVersion: 1, operation: "create-function", identityId: "document:functions",
@@ -372,12 +372,34 @@ test("un cambio en un archivo incluido actualiza el diagrama del documento", asy
 
     assert.equal(refresh.length, 1);
     refresh[0].callback();
+    await settle();
     assert.deepEqual(context.last("diagram-includes").functions.map(item => item.name), ["Triple", "Propia"]);
     assert.equal(context.last("diagram-model").projection.semanticDiagnostics.length, 1);
 
     context.controller.dispose();
     assert.deepEqual(services.documentAnalysisService.invalidateSource("C:/p/lib/util.clrs").length, 1);
     assert.equal(context.scheduled.length, 2, "Cerrado, ya no programa actualizaciones.");
+});
+
+test("sin CLRS SDK el panel dice qué falta, y se dibuja solo en cuanto lo hay", async () => {
+    const problem = Object.assign(new Error("interno"), { code: "CLRS_SDK_NOT_FOUND", publicMessage: "Falta CLRS SDK." });
+    const language = new LanguageDiagnosticsService();
+    let isMissing = true;
+    const documentAnalysisService = createAnalysisService({ languageDiagnosticsService: {
+        async analyze(source) { if (isMissing) { throw problem; } return language.analyze(source); }
+    } });
+    const context = createController(createSession("C:/p/main.clrs", "escribir 1\n"), { ...createServices({}), documentAnalysisService },
+        { controller: { developerLogger: { error() {} } } });
+
+    await context.send({ type: "webview-ready" });
+    assert.equal(context.last("source-unavailable").error, "Falta CLRS SDK.");
+    assert.equal(context.last("diagram-model"), undefined);
+
+    isMissing = false;
+    documentAnalysisService.invalidateDocuments();
+    context.scheduled.at(-1).callback();
+    await settle();
+    assert.equal(context.last("diagram-model").projection.status, "ready");
 });
 
 // Adaptador de VS Code ----------------------------------------------------------------------
@@ -396,14 +418,16 @@ test("en un archivo grande se dibuja al dejar de escribir, no con cada tecla", a
         listeners.at(-1)();
     };
     const waiting = () => scheduled.filter(({ disposed, done, delay }) => delay === 200 && !disposed && !done);
-    const settle = () => { for (const entry of waiting()) { entry.done = true; entry.callback(); } };
+    const stopWriting = () => { for (const entry of waiting()) { entry.done = true; entry.callback(); } return settle(); };
     type("a = 2\n");
+    await settle();
     assert.equal(models().at(-1), session.version, "Un archivo corto se actualiza al momento");
     const before = models().length;
     for (let i = 0; i < 5; i++) { type(large + `b = ${i}\n`); }
+    await settle();
     assert.equal(models().length, before);
     assert.equal(waiting().length, 1, "Cada tecla reinicia la espera");
-    settle();
+    await stopWriting();
     assert.deepEqual(models().slice(before), [session.version]);
     // Quien pide un archivo de la revisión actual no debe esperar.
     type(large + "c = 1\n");
@@ -506,7 +530,7 @@ function createBridge() {
 }
 
 const modelMessage = (services, session) => {
-    const capture = new DiagramDocumentProjection(services).read(session);
+    const capture = readProjection(session, services);
 
     return {
         model: { type: "diagram-model", projection: capture.presentation, sourceOrigin: capture.sourceOrigin,

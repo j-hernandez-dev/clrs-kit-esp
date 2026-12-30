@@ -20,6 +20,7 @@ import { createDiagramScene, describeDiagramDrawing } from "../frontend/src/scen
 import { DiagramModelStore } from "../frontend/src/state/DiagramModelStore.js";
 import { createController, createServices, createSession } from "./support/DiagramHostHarness.js";
 import { createDiagramView } from "./support/DiagramViewDouble.js";
+import { readProjection, readTree } from "./support/ProgramReader.js";
 
 const modelOf = source => build(parseSource(source).ast);
 
@@ -152,7 +153,7 @@ function fakeView(model) {
 test("en un fragmento la cobertura se busca con las líneas del archivo", () => {
     const session = createSession("C:/p/main.clrs", "c = 3\nd = 4\n", { wholeDocument: false });
     session.getSourceOrigin = () => ({ startLine: 3, startColumn: 1 });
-    const { model } = new DiagramDocumentProjection(createServices({})).read(session);
+    const { model } = readProjection(session, createServices({}));
     const coverage = createDiagramCoverageState(coverageOf([point(1, 1), point(2, 1), point(3, 1), point(4, 0)]));
     const seen = highlightDiagramCoverage({ view: fakeView(model), diagram: model, coverage });
     const labels = new Map(getDiagramNodes(model).map(node => [node.id, node.label]));
@@ -185,9 +186,9 @@ test("una ubicación del texto actual se traduce a la revisión dibujada", () =>
 
 test("el Host informa del cambio sólo mientras el código no se puede dibujar", () => {
     const session = createSession("C:/p/main.clrs", "a = 1\nb = 2\n");
-    const projection = new DiagramDocumentProjection(createServices({}));
-    const read = text => { session.edit(text); return projection.read(session).presentation; };
-    assert.equal("drift" in projection.read(session).presentation, false);
+    const projection = new DiagramDocumentProjection({ ...createServices({}), readTree });
+    const read = text => { session.edit(text); return readProjection(session, projection).presentation; };
+    assert.equal("drift" in readProjection(session, projection).presentation, false);
     const broken = read("a = 1\nsi (\nb = 2\n");
     assert.equal(broken.status, "error");
     assert.deepEqual(broken.drift, { startLine: 2, removedLines: 0, addedLines: 1 });
@@ -335,9 +336,9 @@ test("la revisión de un dibujo se actualiza sin otro trabajo y la exportación 
 
 test("al pasar a otro archivo el dibujo conserva su enlace hasta que llega el nuevo", () => {
     const store = new DiagramModelStore();
-    const projection = new DiagramDocumentProjection(createServices({}));
+    const services = createServices({});
     const accept = (text, documentVersion) => store.acceptProjection({
-        projection: projection.read(createSession(`C:/p/${documentVersion}.clrs`, text)).presentation, sourceOrigin: null, documentVersion, wholeDocument: true
+        projection: readProjection(createSession(`C:/p/${documentVersion}.clrs`, text), services).presentation, sourceOrigin: null, documentVersion, wholeDocument: true
     });
     assert.equal(store.getState().model, null, "Hasta que responde el Host no hay nada que enseñar");
     store.startDocument(1);

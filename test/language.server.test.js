@@ -249,7 +249,7 @@ test("un SDK actualizado sustituye al servidor, y uno que se quita retira las ay
     install(missing("Ya no está."));
     await server.refresh();
     assert.deepEqual([server.isConnected, vscode.providers.size, servers[2].isDisposed], [false, 0, true]);
-    await assert.rejects(server.request("clrs/tests", {}), /no está disponible/u);
+    await assert.rejects(server.request("clrs/tests", {}), { publicMessage: "Ya no está." });
 });
 
 test("si el servidor se cierra se abre otra vez, pero no sin fin", async () => {

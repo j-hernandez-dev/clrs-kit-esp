@@ -21,6 +21,7 @@ import { getSemanticNavigationIndex } from "../src/semantic/SemanticNavigationIn
 import { applyIntent, openDiagram } from "./support/DiagramEditContrast.js";
 import { createMemory } from "./support/MemoryHarness.js";
 import { compile, diagnose, MAIN, main, MEM, run } from "./support/MemoryPrograms.js";
+import { programReader } from "./support/ProgramReader.js";
 
 /** Los métodos de las estructuras: `Persona.CumplirAnios()`, `este` y `p.CumplirAnios()`. */
 
@@ -457,7 +458,7 @@ Principal()
     p.Ver()
 `;
 
-test("el esquema, la navegación y los requisitos usan el nombre completo", () => {
+test("el esquema, la navegación y los requisitos usan el nombre completo", async () => {
     const snapshot = snapshotOf(PROGRAM);
     const index = getSemanticNavigationIndex(snapshot);
     const at = (line, column) => ({ line, column });
@@ -467,7 +468,7 @@ test("el esquema, la navegación y los requisitos usan el nombre completo", () =
         ["Personaestructura edad", "Persona.Cumplir(n) n", "Persona.Ver() ", "Principal() p"]);
     assert.deepEqual(index.getDefinitionsAt(at(6, 11)).map(({ location }) => [location.startLine, location.startColumn]), [[7, 9]]);
     assert.deepEqual(index.getReferencesAt(at(7, 10)).map(({ location }) => location.startLine), [6, 12]);
-    assert.equal(createTargetLocator(PROGRAM)(PROGRAM.indexOf("    este.Ver()")).functionName, "Persona.Cumplir");
+    assert.equal(createTargetLocator(PROGRAM, await programReader.readFunctions(PROGRAM))(PROGRAM.indexOf("    este.Ver()")).functionName, "Persona.Cumplir");
 
     // La estructura se renombra también en sus métodos; `este` es siempre `este`.
     assert.deepEqual(rename(at(4, 2)).edits.map(({ location }) => location.startLine), [2, 4, 7, 10]);

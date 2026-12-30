@@ -18,6 +18,12 @@ import { ExecutionTraceService } from "../src/runtime/ExecutionTraceService.js";
 import { readTestSteps } from "../src/testing/TestSteps.js";
 import { INSTALLED_SDK } from "./support/SdkDouble.js";
 import { trustedTestCapabilities } from "./support/trusted-workspace.js";
+import { describeExecutionStep } from "../frontend/src/execution/ExecutionTraceState.js";
+import { createDiagramPlaybackTrace, findDiagramExecutionNode } from "../src/diagram/execution/DiagramExecutionProjection.js";
+import { getDiagramNodes } from "../src/api/shared/visualization.js";
+import { readDiagram } from "./support/DiagramReading.js";
+
+const findNodeById = (model, id) => getDiagramNodes(model).find(node => node.id === id);
 
 const COMMAND = process.platform === "win32" ? "clrs.exe" : "clrs";
 const CURRENT = `clrs ${MINIMUM_SDK_VERSION} (bytecode 1)\n`;
@@ -117,11 +123,18 @@ test("quien encuentra un SDK distinto se lo cuenta a los demás, también si es 
     const { home, locator, install } = createComputer(t);
     const folder = path.join(home, "bin");
     const inTerminals = [], told = [];
-    const sdk = new InstalledSdk(locator, { explain() {}, addToTerminals: ({ version }) => inTerminals.push(version) });
+    const explained = [];
+    const sdk = new InstalledSdk(locator, {
+        explain: ({ code }) => explained.push(code), addToTerminals: ({ version }) => inTerminals.push(version)
+    });
     const listener = sdk.onDidChange(({ version }) => told.push(version));
 
     await assert.rejects(sdk.find());
+    // Lo que se abre aunque falte también lo dice.
+    await sdk.explainIfMissing();
     install(folder);
+    await sdk.explainIfMissing();
+    assert.deepEqual(explained, [SdkProblem.NOT_FOUND]);
     assert.equal(await sdk.find(), await sdk.find());
     install(folder, "clrs 4.0.0 (bytecode 1)");
     await sdk.find();
@@ -291,9 +304,9 @@ test("los pasos del SDK llegan al diagrama como los de siempre", () => {
     const trace = new SdkTrace(event => service.accept(traceId, event));
 
     trace.start({ files: [main, library] });
-    trace.addSteps({ places: [[0, 2, 1, 2, 8], [1, 1, 1, 3, 21]], steps: [0, [1, "enter", "Doble", 1, null]], isTruncated: false });
+    trace.addSteps({ places: [[0, 2, 1, 2, 8], [1, 1, 1, 3, 21]], steps: [0, [1, "enter", 0, "Doble", 1, null]], isTruncated: false });
     // Los lugares siguen contando desde el envío anterior.
-    trace.addSteps({ places: [[1, 2, 5, 2, 20]], steps: [2, [1, "return", "Doble", 1, null], 0], isTruncated: true });
+    trace.addSteps({ places: [[1, 2, 5, 2, 20]], steps: [2, [1, "return", 0, "Doble", 1, null], 0], isTruncated: true });
 
     const { steps, truncated } = service.getSnapshot();
 
@@ -304,6 +317,46 @@ test("los pasos del SDK llegan al diagrama como los de siempre", () => {
     assert.deepEqual(steps[1].flow, { kind: "enter", contextId: 1, frameId: 1, functionName: "Doble" });
 });
 
+test("cada respuesta a un evento sigue su propio camino en el diagrama, y se ve cuál espera a la persona", () => {
+    const model = readDiagram([
+        "incluir \"clrs.lib.gui\"", "CAMBIO(id, texto)", "    copia = texto", "    ruta = AbrirArchivo(\"f\", NULO)", "    escribir copia, ruta",
+        "", "Principal()", "    Ventana(\"v\", \"V\")", "    Mostrar(\"v\")"
+    ].join("\n"));
+    const service = new ExecutionTraceService();
+    const { traceId } = service.start({ sourcePath: path.resolve("/p/a.clrs"), documentVersion: 1 });
+    const trace = new SdkTrace(event => service.accept(traceId, event));
+    const at = (line, column = 5) => [0, line, column, line, 40];
+    const add = (places, ...steps) => {
+        trace.addSteps({ places, steps, isTruncated: false });
+
+        const playback = createDiagramPlaybackTrace(model, service.getSnapshot());
+        const waiting = findNodeById(model, playback.presentationState?.nodeId)?.label ?? null;
+
+        return [describeExecutionStep(service.getSnapshot().steps.at(-1)), waiting, playback.steps];
+    };
+    const idle = "Esperando eventos: la ventana permanece abierta";
+    const dialog = ["Esperando un cuadro de diálogo: AbrirArchivo", "ruta = AbrirArchivo(\"f\", NULO)"];
+
+    trace.start({ files: [path.resolve("/p/a.clrs")] });
+    assert.deepEqual(add([at(7, 1), at(8), at(9)],
+        [0, "enter", 0, "Principal", 1, null], 1, 2, [0, "return", 0, "Principal", 1, null], [null, "idle", 0]).slice(0, 2), [idle, null]);
+    assert.deepEqual(add([at(2, 1), at(3), at(4)],
+        [3, "enter", 1, "CAMBIO", 2, null], 4, 5, [5, "wait", 1, "AbrirArchivo"]).slice(0, 2), dialog);
+    // La segunda termina antes: se vuelve a esperar a la primera, que sigue donde estaba.
+    assert.deepEqual(add([at(5)],
+        [3, "enter", 2, "CAMBIO", 3, null], 4, 5, [5, "wait", 2, "AbrirArchivo"], 6, [6, "return", 2, "CAMBIO", 3, null],
+        [5, "wait", 1, "AbrirArchivo"]).slice(0, 2), dialog);
+
+    const [text, waiting, steps] = add([], [6, "statement", 1], [6, "return", 1, "CAMBIO", 2, null], [null, "idle", 0]);
+
+    assert.deepEqual([text, waiting], [idle, null]);
+    assert.deepEqual(steps.slice(5).map(step => [findDiagramExecutionNode(model, step).label, step.presentation.frameId]), [
+        ["CAMBIO(id, texto)", 2], ["copia = texto", 2], ["ruta = AbrirArchivo(\"f\", NULO)", 2],
+        ["CAMBIO(id, texto)", 3], ["copia = texto", 3], ["ruta = AbrirArchivo(\"f\", NULO)", 3], ["Salida copia, ruta", 3], ["Fin", 3],
+        ["Salida copia, ruta", 2], ["Fin", 2]
+    ]);
+});
+
 test("el resultado de cada prueba llega con sus pasos", () => {
     const results = [];
     const trace = new SdkTrace(event => { if (event.type === "test") { results.push(event.result); } });
@@ -311,7 +364,7 @@ test("el resultado de cada prueba llega con sus pasos", () => {
     trace.start({ files: [path.resolve("/p/a.prueba.clrs"), path.resolve("/p/doble.clrs")] });
     trace.addTest({
         name: "ProbarDoble", title: "Doble", case: { index: 1, name: "tres" }, status: "failed", message: "No.",
-        steps: { places: [[0, 9, 1, 11, 36], [1, 2, 5, 2, 20]], steps: [[0, "enter", "ProbarDoble", 1, null], [1, "enter", "Doble", 2, 1], 1, [1, "enter", "Doble", 3, 2]], isTruncated: false }
+        steps: { places: [[0, 9, 1, 11, 36], [1, 2, 5, 2, 20]], steps: [[0, "enter", 0, "ProbarDoble", 1, null], [1, "enter", 0, "Doble", 2, 1], 1, [1, "enter", 0, "Doble", 3, 2]], isTruncated: false }
     });
     trace.addTest({ name: "ProbarUno", title: "Uno", case: null, status: "passed", message: null, steps: null });
 

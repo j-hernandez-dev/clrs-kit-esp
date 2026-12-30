@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use bytecode::{Place, PointKind, Program};
-use clrs_vm::{TestCase, TestResult, TestStatus, TraceStep};
+use clrs_vm::{CallStep, StepKind, TestCase, TestResult, TestStatus, TraceStep};
 use clrsc::{Detail, Location};
 
 use super::launch::Reports;
@@ -24,6 +24,8 @@ pub struct Steps {
     /// Los que todavía no se enviaron.
     new_places: Vec<String>,
     steps: Vec<String>,
+    /// De qué parte del programa fue la última instrucción.
+    activity: u32,
     is_truncated: bool,
 }
 
@@ -37,22 +39,43 @@ impl Reports {
 impl Steps {
     pub fn add(&mut self, program: &Program, step: &TraceStep) {
         let next = self.places.len();
-        let place = *self.places.entry(step.place).or_insert_with(|| {
-            self.new_places.push(place_json(step.place));
-            next
+        let place = optional(step.place, |place| {
+            self.places
+                .entry(place)
+                .or_insert_with(|| {
+                    self.new_places.push(place_json(place));
+                    next
+                })
+                .to_string()
         });
+        let describe = |kind: &str, more: Vec<String>| {
+            list(
+                [place.clone(), quote(kind), step.activity.to_string()]
+                    .into_iter()
+                    .chain(more),
+            )
+        };
+        // Su función, su número y el de la que la hizo.
+        let call = |call: CallStep| {
+            vec![
+                quote(&program.texts[call.function.0 as usize]),
+                call.frame.to_string(),
+                optional(call.parent, |parent| parent.to_string()),
+            ]
+        };
 
-        self.steps.push(match step.flow {
-            None => place.to_string(),
-            // El principio o el final de una llamada: su función, su número y el de la que la hizo.
-            Some(flow) => list([
-                place.to_string(),
-                quote(if flow.is_start { "enter" } else { "return" }),
-                quote(&program.texts[flow.function.0 as usize]),
-                flow.frame.to_string(),
-                optional(flow.parent, |parent| parent.to_string()),
-            ]),
+        self.steps.push(match step.kind {
+            StepKind::Statement if step.activity == self.activity => place,
+            StepKind::Statement => describe("statement", Vec::new()),
+            StepKind::Enter(started) => describe("enter", call(started)),
+            StepKind::Leave(ended) => describe("return", call(ended)),
+            StepKind::Dialog(function) => describe("wait", vec![quote(function)]),
+            StepKind::Idle => describe("idle", Vec::new()),
         });
+        // Lo que se espera no cambia de parte: después puede seguir la misma.
+        if !matches!(step.kind, StepKind::Dialog(_) | StepKind::Idle) {
+            self.activity = step.activity;
+        }
     }
 
     /// Ya no se anotan más.
@@ -209,4 +232,58 @@ fn milliseconds(time: Duration) -> String {
 
 fn optional<T>(value: Option<T>, write: impl FnOnce(T) -> String) -> String {
     value.map_or_else(|| "null".to_owned(), write)
+}
+
+#[cfg(test)]
+mod tests {
+    use bytecode::{Place, Program, TextId};
+    use clrs_vm::{CallStep, StepKind, TraceStep};
+
+    use super::Steps;
+
+    #[test]
+    fn each_step_says_what_changes_from_the_last_one() {
+        let program = Program {
+            texts: vec!["Cambiar".to_owned()],
+            ..Program::default()
+        };
+        let call = CallStep {
+            function: TextId(0),
+            frame: 4,
+            parent: None,
+        };
+        let mut steps = Steps::default();
+
+        for (line, activity, kind) in [
+            (Some(1), 0, StepKind::Statement),
+            (Some(2), 0, StepKind::Dialog("AbrirArchivo")),
+            (Some(8), 1, StepKind::Enter(call)),
+            (Some(9), 1, StepKind::Statement),
+            (Some(8), 1, StepKind::Leave(call)),
+            // Lo que se espera no es de la parte que acaba de terminar.
+            (Some(2), 0, StepKind::Dialog("AbrirArchivo")),
+            (Some(3), 0, StepKind::Statement),
+            (None, 0, StepKind::Idle),
+        ] {
+            let place = line.map(|line| Place {
+                start_line: line,
+                ..Place::default()
+            });
+
+            steps.add(
+                &program,
+                &TraceStep {
+                    place,
+                    activity,
+                    kind,
+                },
+            );
+        }
+
+        assert!(
+            steps.take().ends_with(
+                r#""steps":[0,[1,"wait",0,"AbrirArchivo"],[2,"enter",1,"Cambiar",4,null],3,[2,"return",1,"Cambiar",4,null],[1,"wait",0,"AbrirArchivo"],[4,"statement",0],[null,"idle",0]],"isTruncated":false}"#
+            )
+        );
+    }
 }

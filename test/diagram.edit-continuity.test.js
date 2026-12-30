@@ -12,9 +12,9 @@ import {
     createDiagramInsertionDraft, selectDiagramInsertionFigure, updateDiagramInsertionDraft
 } from "../frontend/src/editor/DiagramInsertionEditorModel.js";
 import { getDiagramEdges, getDiagramNodes } from "../src/api/shared/visualization.js";
-import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { applyPlan } from "./support/DiagramHostHarness.js";
 import { project } from "./fixtures/diagram-layout.js";
+import { planEdit } from "./support/ProgramReader.js";
 
 const SOURCE = `AUX(n)
     escribir n
@@ -36,8 +36,7 @@ const follow = (label, next, nth = 0) => {
     const id = followDiagramEntity(model, diagram, byLabel(model, label, nth).identity.id);
     return id && getDiagramNodes(diagram).find(node => node.identity.id === id);
 };
-const editor = new DiagramSourceEditService();
-const apply = (source, intent) => applyPlan(source, editor.plan({
+const apply = (source, intent) => applyPlan(source, planEdit({
     sourceCode: source, documentVersion: 1, expectedDocumentVersion: 1, wholeDocument: true,
     sourceOrigin: { startLine: 1, startColumn: 1 }, intent
 }));

@@ -12,7 +12,7 @@ import {
 } from "../../../src/api/host/language.js";
 import { TestDiagnosticsService } from "../../../src/api/host/testing.js";
 import { VSCodeClrsDocumentResolver } from "../../../extension/adapters/VSCodeClrsDocumentResolver.js";
-import { IncludeDependencyMonitor } from "../../../extension/adapters/IncludeDependencyMonitor.js";
+import { IncludeDependencyMonitor } from "../adapters/IncludeDependencyMonitor.js";
 import { trackDisposable } from "../../../extension/application/DisposableStore.js";
 import { registerIncludePaths } from "../commands/IncludePaths.js";
 import { registerLanguageNavigation } from "../commands/LanguageNavigation.js";

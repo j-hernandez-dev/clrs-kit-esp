@@ -168,7 +168,7 @@ pub fn evaluate(program: &Program<'_>, is_run: bool) -> Results {
     let (tree, errors) = if program.is_fragment {
         // Sus nombres pueden venir de las líneas que faltan.
         match clrsc::read_fragment(source) {
-            Ok(file) => (Some(tree::fragment_json(&file)), Vec::new()),
+            Ok(file) => (Some(tree::file_json(&file, &[])), Vec::new()),
             Err(error) => (None, vec![error]),
         }
     } else {

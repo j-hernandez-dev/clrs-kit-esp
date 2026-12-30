@@ -8,7 +8,7 @@ export const INSTALLED_SDK = Object.freeze({ command: "/sdk/bin/clrs", folder: "
  */
 export function createSdkDouble({ run = () => {}, stop = () => false, find = () => INSTALLED_SDK, explain = () => {} } = {}) {
     return {
-        sdk: { find: async () => find(), explain },
+        sdk: { find: async () => find(), explain, explainIfMissing: async () => {} },
         runner: { run: async (sdk, document) => run(sdk, document), stop }
     };
 }

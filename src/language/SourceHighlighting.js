@@ -1,91 +1,54 @@
-import { tokenizeSource } from "./LanguageFrontend.js";
-import { findCommentRanges } from "./SourceComments.js";
+import { SourceText } from "./CommentLines.js";
+import { findCommentRanges, maskComments } from "./SourceComments.js";
 
-/** Clases de texto de un fragmento resaltado. */
-const SourceTextKind = Object.freeze({
-    PLAIN: "plain",
-    KEYWORD: "keyword",
-    FUNCTION: "function",
-    NUMBER: "number",
-    STRING: "string",
-    COMMENT: "comment"
-});
+/** Lo que no tiene ninguna clase: nombres de variables, operadores y signos. */
+const PLAIN = "plain";
 
 /**
  * Texto de una función, línea por línea, con la clase de cada tramo. Termina
  * en la última línea con código de la función: los comentarios que la separan
  * de la siguiente quedan fuera.
  *
- * @param {string} sourceCode Archivo completo donde está la función.
+ * @param {string|null} sourceCode Archivo completo donde está la función.
  * @param {{ startLine: number, startColumn: number, endLine?: number, endColumn?: number }|null} location
+ * @param {readonly [line: number, column: number, length: number, kind: string][]} words Las palabras con color del archivo, en orden:
+ *   `keyword`, `function`, `number` o `string`.
  * @returns {{ startLine: number, lines: { text: string, kind: string }[][] }|null}
  */
-export function highlightFunctionSource(sourceCode, location) {
+export function highlightFunctionSource(sourceCode, location, words) {
     if (typeof sourceCode !== "string" || !(location?.startLine > 0)) {
         return null;
     }
 
-    const { startLine, endLine = Infinity, endColumn = Infinity } = location;
-    // La sangría y los saltos de línea son tokens sin texto propio.
-    const tokens = tokenizeSource(sourceCode).filter(token =>
-        sourceCode.startsWith(token.image, token.startOffset) &&
-        token.image.trim() !== "" &&
-        token.startLine >= startLine &&
-        (token.startLine < endLine ||
-            (token.startLine === endLine && token.startColumn <= endColumn))
-    );
+    const { startLine, endLine, endColumn } = location;
+    const text = new SourceText(sourceCode);
+    const start = text.offsetAt({ line: startLine, column: 1 });
+    const end = endLine == null ? sourceCode.length : text.offsetAt({ line: endLine, column: endColumn + 1 });
+    const code = maskComments(sourceCode).slice(start, end).trimEnd();
 
-    if (tokens.length === 0) {
+    if (code === "") {
         return null;
     }
 
+    const lastLine = startLine + code.split("\n").length - 1;
     const marks = [
-        ...tokens.map((token, index) => ({
-            start: token.startOffset,
-            end: token.startOffset + token.image.length,
-            kind: kindOf(token, tokens[index + 1])
-        })),
-        ...findCommentRanges(sourceCode).map(comment => ({
-            start: comment.startOffset,
-            end: comment.endOffset,
-            kind: SourceTextKind.COMMENT
-        }))
+        ...words.filter(([line]) => line >= startLine && line <= lastLine).map(([line, column, length, kind]) => {
+            const offset = text.offsetAt({ line, column });
+
+            return { start: offset, end: offset + length, kind };
+        }),
+        ...findCommentRanges(sourceCode).map(({ startOffset, endOffset }) => ({ start: startOffset, end: endOffset, kind: "comment" }))
     ].sort((left, right) => left.start - right.start);
-    const last = tokens.at(-1);
-    const lastLine = startLine + countLines(
-        sourceCode.slice(
-            lineOffset(sourceCode, startLine),
-            last.startOffset + last.image.length
-        )
-    );
     const lines = [];
-    let offset = lineOffset(sourceCode, startLine);
 
     for (let line = startLine; line <= lastLine; line += 1) {
-        const end = lineEnd(sourceCode, offset);
+        const offset = text.offsetAt({ line, column: 1 });
+        const length = sourceCode.slice(offset).search(/\r?\n|$/u);
 
-        lines.push(splitLine(sourceCode, offset, end, marks));
-        offset = nextLine(sourceCode, end);
+        lines.push(splitLine(sourceCode, offset, offset + length, marks));
     }
 
     return { startLine, lines };
-}
-
-function kindOf(token, next) {
-    const name = token.tokenType.name;
-
-    if (name === "StringLiteral") { return SourceTextKind.STRING; }
-    if (name === "NumberLiteral" || name === "ScientificLiteral") { return SourceTextKind.NUMBER; }
-    if (name === "Identifier") {
-        return next?.tokenType.name === "LParen"
-            ? SourceTextKind.FUNCTION
-            : SourceTextKind.PLAIN;
-    }
-
-    // Las demás palabras son del lenguaje; el resto, operadores y signos.
-    return /^\p{L}/u.test(token.image)
-        ? SourceTextKind.KEYWORD
-        : SourceTextKind.PLAIN;
 }
 
 function splitLine(source, start, end, marks) {
@@ -107,35 +70,11 @@ function splitLine(source, start, end, marks) {
         const from = Math.max(cursor, mark.start);
         const to = Math.min(end, mark.end);
 
-        add(cursor, from, SourceTextKind.PLAIN);
+        add(cursor, from, PLAIN);
         add(from, to, mark.kind);
         cursor = Math.max(cursor, to);
     }
 
-    add(cursor, end, SourceTextKind.PLAIN);
+    add(cursor, end, PLAIN);
     return spans;
-}
-
-function lineOffset(source, line) {
-    let offset = 0;
-
-    for (let current = 1; current < line; current += 1) {
-        offset = nextLine(source, lineEnd(source, offset));
-    }
-
-    return offset;
-}
-
-function lineEnd(source, offset) {
-    const end = source.slice(offset).search(/\r?\n/u);
-
-    return end < 0 ? source.length : offset + end;
-}
-
-function nextLine(source, end) {
-    return end + (source.startsWith("\r\n", end) ? 2 : 1);
-}
-
-function countLines(text) {
-    return text.split("\n").length - 1;
 }

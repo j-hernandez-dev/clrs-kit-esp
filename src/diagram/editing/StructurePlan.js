@@ -1,5 +1,4 @@
 import { DiagramEditingError } from "../../errors/DiagramEditingError.js";
-import { LanguageAnalysis } from "../../language/analysis/LanguageAnalysis.js";
 import { mergeEdits, MethodLinking } from "../../language/refactoring/MethodLinking.js";
 import { describeMethodLinks, readMethodNames } from "../model/MethodLinkPreview.js";
 import { getProgramStatements } from "../model/ProgramPaths.js";
@@ -30,9 +29,7 @@ export function planStructure(layout, capture, { declaration = null, values }) {
 
     if (written !== null && written.name !== structure) { requireFreeName(capture, written.name); }
 
-    const linking = new MethodLinking({
-        ast, sourceCode, semanticModel: snapshot?.semanticModel ?? new LanguageAnalysis().collectAST(ast).model
-    });
+    const linking = new MethodLinking({ ast, sourceCode, semanticModel: snapshot.semanticModel });
     const chosen = readMethodNames(values?.methods ?? "").filter(name => name !== "");
     const links = describeMethodLinks({
         functions: linking.describe(), structure, name: written?.name ?? structure, methods: chosen,

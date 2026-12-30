@@ -26,7 +26,7 @@ mod walk;
 mod warnings;
 
 pub use calls::{Caller, Calls, caller_at, incoming_calls, outgoing_calls};
-pub use coloring::{ColorKind, ColorTrait, ColoredName, color_names};
+pub use coloring::{ColorKind, ColorTrait, ColoredName, WordKind, color_names, color_words};
 pub use corrections::{Correction, Guidance, correct};
 pub use document::Document;
 pub use explanations::{
@@ -42,3 +42,9 @@ pub use suggestions::{Suggestion, SuggestionKind, suggest};
 pub use tags::{TagSuggestion, suggest_tags};
 pub use test_list::{TestFunction, find_tests};
 pub use text::{Edit, Position, Text};
+
+/// En qué función está el código de cada línea de un texto, que puede tener errores. Sólo las líneas en las que cambia: vale hasta la
+/// siguiente.
+pub fn functions_by_line(source: &str) -> Vec<(u32, Option<String>)> {
+    reading::Reading::new(source, Vec::new()).functions_by_line()
+}

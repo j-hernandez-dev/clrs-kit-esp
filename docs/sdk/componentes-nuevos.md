@@ -145,11 +145,7 @@ Con 40 el nivel es `normal`; con 70, `atencion`; con 90, `critico`.
 
 ## 5. Qué más hay que hacer
 
-| Qué | Bloque |
-| --- | ---: |
-| Colores y fragmentos del editor | 18 |
-| Complejidad: el costo de crearlos, cambiarlos y atender sus eventos | 19 |
-| README e instrucciones de Copilot | 22 |
+El README y las instrucciones de Copilot, en el bloque 22.
 
 Un programa de la 3.0 no tiene que cambiar nada. Si incluye `clrs.lib.gui` y tiene una función con uno de estos cuatro
 nombres, la suya sigue teniendo preferencia, como con cualquier otra función de una biblioteca.

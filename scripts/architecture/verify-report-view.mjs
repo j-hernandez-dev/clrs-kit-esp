@@ -6,10 +6,9 @@ import { ComplexityReportController } from "../../extension/controllers/Complexi
 import { complexityReportBuilder } from "../../src/api/host/analysis.js";
 import { createVisualizationMessage, decodeVisualizationMessage, WebviewDirection, WebviewMode } from "../../src/api/shared/webview.js";
 import { CompilationService } from "../../src/compiler/services/CompilationService.js";
-import { DocumentAnalysisService } from "../../src/language/analysis/DocumentAnalysisService.js";
-import { LanguageDiagnosticsService } from "../../src/language/diagnostics/LanguageDiagnosticsService.js";
 import { trustedTestCapabilities } from "../../test/support/trusted-workspace.js";
 import { parsePdf, readTexts } from "../../test/fixtures/pdf/PdfReader.js";
+import { createAnalysisService, programReader } from "../../test/support/ProgramReader.js";
 
 const MAIN = "/p/orden.clrs";
 const LIBRARY = "/p/partir.clrs";
@@ -189,12 +188,8 @@ process.exitCode = problems.length > 0 ? 1 : 0;
 function createHost() {
     let library = PARTITION;
     const compilation = new CompilationService();
-    const analysis = new DocumentAnalysisService({
-        languageDiagnosticsService: new LanguageDiagnosticsService({
-            sourceResolver: { canonicalize: path => path === LIBRARY ? path : null, read: () => library }
-        }),
-        analyzeCost: ast => compilation.analyzeCostAST(ast)
-    });
+    const sourceResolver = { canonicalize: path => path === LIBRARY ? path : null, read: () => library };
+    const analysis = createAnalysisService({ sourceResolver, analyzeCost: ast => compilation.analyzeCostAST(ast) });
     const document = { uri: `file://${MAIN}`, version: 1, getText: () => SOURCE };
     const posted = [];
     const revealed = [];
@@ -220,6 +215,8 @@ function createHost() {
         capabilities: trustedTestCapabilities,
         product: { name: "CLRS Kit Español", version: "9.9.9" },
         documentAnalysisService: analysis,
+        sourceResolver,
+        programReader,
         reportBuilder: complexityReportBuilder
     });
 

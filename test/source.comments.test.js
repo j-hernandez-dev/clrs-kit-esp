@@ -23,10 +23,9 @@ import {
     updateDiagramNodeEditorDraft
 } from "../frontend/src/editor/DiagramNodeEditorModel.js";
 import { getDiagramEntities } from "../src/diagram/model/DiagramEditableIdentity.js";
-import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { readDiagram } from "./support/DiagramReading.js";
-import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
 import { createDiagramModelPacket, restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
+import { planFromProjection, readProjection } from "./support/ProgramReader.js";
 
 function ranges(source) {
     return findCommentRanges(source).map(comment => [
@@ -248,8 +247,8 @@ function edit(source, intent) {
         getSourceOrigin: () => ({ startLine: 1, startColumn: 1 }),
         isWholeDocument: () => true
     };
-    const plan = new DiagramSourceEditService().planFromProjection(
-        new DiagramDocumentProjection().read(session),
+    const plan = planFromProjection(
+        readProjection(session),
         { expectedDocumentVersion: 1, intent }
     );
 

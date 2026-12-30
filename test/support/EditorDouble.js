@@ -3,9 +3,8 @@ import { VSCodeClrsDocumentResolver } from "../../extension/adapters/VSCodeClrsD
 import { VSCodeDiagramHost } from "../../extension/adapters/VSCodeDiagramHost.js";
 import { WebviewBridge } from "../../frontend/src/extension/Bridge.js";
 import { DiagramModelStore } from "../../frontend/src/state/DiagramModelStore.js";
-import { DocumentAnalysisService } from "../../src/language/analysis/DocumentAnalysisService.js";
-import { LanguageDiagnosticsService } from "../../src/language/diagnostics/LanguageDiagnosticsService.js";
 import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";
+import { createAnalysisService, programReader } from "./ProgramReader.js";
 
 /**
  * Los documentos de VS Code, en memoria: con sus versiones y sus avisos. Al volver
@@ -277,9 +276,8 @@ export function openDiagrammer(editor, options = {}) {
         host, capabilities: trusted, sourceResolver, initialSourceDelay: 0,
         presenter: { info: message => infos.push(message), present: ({ errors }) => failures.push(errors[0]) },
         executionTraceService: { getSnapshot: () => null, subscribe: () => ({ dispose() {} }) },
-        documentAnalysisService: new DocumentAnalysisService({
-            languageDiagnosticsService: new LanguageDiagnosticsService({ sourceResolver }), analyzeCost: () => null
-        }),
+        documentAnalysisService: createAnalysisService({ sourceResolver }),
+        programReader,
         executeDocument: async () => ({ ok: true }),
         developerLogger: { error() {} }
     });

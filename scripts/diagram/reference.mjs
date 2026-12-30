@@ -35,7 +35,7 @@ export function projectCase(item) {
         const start = performance.now();
         const snapshot = analysis.analyzeDocument(document);
         const analyzed = performance.now();
-        const capture = projection.read(session);
+        const capture = projection.project(session, item.source, snapshot);
         const projected = performance.now();
         if (!capture.model || snapshot.diagnostics.length || capture.snapshot !== snapshot) {
             throw new Error(item.id + ": " + JSON.stringify(snapshot.diagnostics.slice(0, 2)));

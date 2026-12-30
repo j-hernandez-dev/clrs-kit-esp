@@ -114,7 +114,7 @@ errores. No resuelve nada entre comentarios: eso corresponde al
 | `RequirementWarnings.js` | Códigos y mensajes. |
 | `RequirementProjectLoader.js` | Qué archivos forman el proyecto. |
 | `RequirementProject.js` | Orden, identificadores repetidos y enlaces. |
-| `LinkTargets.js` | Código al que apunta un enlace. |
+| `LinkTargets.js` | Código al que apunta un enlace. De qué función es lo dice [CLRS SDK](../extension/sdk.md#los-diagramas-los-informes-y-los-requisitos). |
 | `RequirementSource.js` | Archivo ya leído, y su caché mientras no cambie el texto. |
 | `RequirementProjectService.js` | Entrada del Extension Host: proyectos con caché compartida. |
 | `RequirementTokens.js` | Colores de las marcas. |

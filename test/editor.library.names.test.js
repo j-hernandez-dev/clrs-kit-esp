@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { CLRS_STANDARD_LIBRARY_HELP } from "../src/standard-library/StandardLibraryHelpCatalog.js";
 import { CLRS_STANDARD_LIBRARY } from "../src/standard-library/StandardLibraryCatalog.js";
 import {
-    ENTRY_FUNCTION_NAME, GuiFunctionName, MemoryFunctionName, MemoryTypeName, StandardFunctionName, TestingFunctionName
+    AddedGuiFunctionName, ENTRY_FUNCTION_NAME, GuiFunctionName, MemoryFunctionName, MemoryTypeName, StandardFunctionName, TestingFunctionName
 } from "../src/standard-library/LibraryNames.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { CLRS_CLI_PROGRAM_SOURCE, CLRS_GUI_PROGRAM_SOURCE } from "../extension/getting-started/CLRSExampleProject.js";
@@ -44,7 +44,9 @@ test("la gramática reconoce exactamente la biblioteca", () => {
     const [gui, standard, testing, memory, types] = grammar.repository.stdlib.patterns;
 
     assert.deepEqual(listed(standard), Object.values(StandardFunctionName).sort());
-    assert.deepEqual(listed(gui), Object.values(GuiFunctionName).sort());
+    // CLRS SDK tiene cuatro componentes más que la 3.0.0, y sus temas no tienen modo.
+    assert.deepEqual(listed(gui), [...Object.values(GuiFunctionName), ...Object.values(AddedGuiFunctionName)]
+        .filter(name => ![GuiFunctionName.SET_THEME_MODE, GuiFunctionName.GET_THEME_MODE].includes(name)).sort());
     assert.deepEqual(listed(testing), Object.values(TestingFunctionName).sort());
     assert.deepEqual(listed(memory), Object.values(MemoryFunctionName).sort());
     assert.deepEqual(listed(types), Object.values(MemoryTypeName).sort());

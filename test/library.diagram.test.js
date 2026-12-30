@@ -8,10 +8,10 @@ import { build } from "esbuild";
 import { VSCodeDiagramHost } from "../extension/adapters/VSCodeDiagramHost.js";
 import { describeCall, getCallSuggestions, listCallableFunctions } from "../frontend/src/editor/DiagramCallCatalog.js";
 import { createIncludesPanelState, describeInclude, receiveIncludes } from "../frontend/src/includes/DiagramIncludesModel.js";
-import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
 import { GuiFunctionName, LIBRARY_MODULE_NAMES, libraryModuleOf, StandardFunctionName } from "../src/standard-library/LibraryNames.js";
 import { LIBRARY_MODULE_HELP } from "../src/standard-library/StandardLibraryHelpCatalog.js";
 import { createController, createServices, createSession } from "./support/DiagramHostHarness.js";
+import { readProjection } from "./support/ProgramReader.js";
 
 /**
  * Las bibliotecas en el diagrama: el panel «Inclusiones» las muestra, las
@@ -27,7 +27,7 @@ const MEM = "incluir \"clrs.lib.mem\"\n";
 const [STANDARD, GRAPHICS, TESTING, MEMORY] = LIBRARY_MODULE_NAMES;
 
 const project = (text, files = {}, options = {}) =>
-    new DiagramDocumentProjection(createServices(files)).read(createSession(MAIN, text, options)).includes;
+    readProjection(createSession(MAIN, text, options), createServices(files)).includes;
 const states = ({ includes }) => includes.map(item => [item.path, item.library, item.status]);
 
 // Proyección ----------------------------------------------------------------------------

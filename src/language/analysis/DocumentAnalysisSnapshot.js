@@ -6,8 +6,10 @@ const COST_STATE = new WeakMap();
  * mantener inmutable la superficie pública del snapshot.
  */
 export class DocumentAnalysisSnapshot {
+    #analysis;
 
     constructor(options = {}) {
+        this.#analysis = options.analysis;
         this.key = options.key;
         this.version = options.version;
         this.sourceCode = options.sourceCode;
@@ -18,9 +20,8 @@ export class DocumentAnalysisSnapshot {
             options.analysis.frontend;
         this.ast =
             options.analysis.frontend?.ast ??
+            options.analysis.ast ??
             null;
-        this.semanticModel =
-            options.analysis.semanticModel;
         // Ruta del documento y, si incluye otros archivos, el programa
         // enlazado y los archivos de los que depende este resultado.
         this.sourcePath = options.sourcePath ?? null;
@@ -41,6 +42,11 @@ export class DocumentAnalysisSnapshot {
         });
 
         Object.freeze(this);
+    }
+
+    /** Puede calcularse la primera vez que se pide. */
+    get semanticModel() {
+        return this.#analysis.semanticModel;
     }
 
     get hasCostAnalysis() {

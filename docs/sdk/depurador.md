@@ -57,9 +57,20 @@ El panel de pruebas y los diagramas necesitan más que un depurador. Sólo se en
 
 - **Un lugar** es `[archivo, línea, columna, última línea, última columna]`. El archivo es su posición en `files`.
 - **Unos pasos** llevan `places`, los lugares que todavía no se habían enviado, y `steps`. Cada paso es la posición de su lugar,
-  porque un ciclo repite los mismos miles de veces. El principio y el final de una función son
-  `[lugar, "enter" o "return", función, número de la llamada, número de la que la hizo]`. `isTruncated` dice si ya no se anotan
-  más.
+  porque un ciclo repite los mismos miles de veces. `isTruncated` dice si ya no se anotan más.
+
+Los demás pasos son listas. Empiezan por su lugar, lo que ocurre y de qué parte del programa es: la principal es la 0, y cada
+respuesta a un evento de una ventana, otra.
+
+| Paso | Qué ocurre |
+| --- | --- |
+| `[lugar, "enter" o "return", parte, función, llamada, llamada que la hizo]` | Empieza o termina una función |
+| `[lugar, "statement", parte]` | Una instrucción de otra parte que la anterior. Las que siguen son de ésa |
+| `[lugar, "wait", parte, función]` | Espera a que la persona conteste al diálogo que abrió esa función |
+| `[null, "idle", 0]` | Espera a que la persona use sus ventanas |
+
+Lo que espera se dice sólo cuando no queda nada más que ejecutar. Si hay varios diálogos abiertos, es el de la parte principal o, si
+no, el último.
 
 ## Rapidez
 

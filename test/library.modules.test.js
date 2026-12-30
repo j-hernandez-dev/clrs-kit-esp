@@ -4,7 +4,6 @@ import { spawnSync } from "node:child_process";
 
 import { includePathProblem, isLibraryPath } from "../src/ast/core/IncludeNode.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
-import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
 import { FrontendInputError } from "../src/errors/FrontendErrors.js";
 import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
 import { CLRSFormatter } from "../src/language/formatting/CLRSFormatter.js";
@@ -20,6 +19,7 @@ import {
 } from "../src/standard-library/LibraryNames.js";
 import { CLRSDebugSources } from "./reference/debug/CLRSDebugSources.js";
 import { createServices, createSession } from "./support/DiagramHostHarness.js";
+import { readProjection } from "./support/ProgramReader.js";
 
 /**
  * Las bibliotecas de CLRS se incluyen por su nombre, en la misma cabecera que
@@ -226,8 +226,7 @@ test("los ayudantes de la cabecera distinguen bibliotecas y archivos", () => {
 
 test("el diagrama muestra el estado de cada biblioteca, también sin guardar", () => {
     const status = (source, isUntitled) => {
-        const { includes } = new DiagramDocumentProjection(createServices({}))
-            .read(createSession("C:/p/main.clrs", source, { isUntitled })).includes;
+        const { includes } = readProjection(createSession("C:/p/main.clrs", source, { isUntitled }), createServices({})).includes;
 
         return includes.map(item => [item.name, item.status, item.message == null]);
     };

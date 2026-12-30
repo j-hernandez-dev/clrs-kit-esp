@@ -1,4 +1,4 @@
-import { isLibraryPath } from "../../ast/core/IncludeNode.js";
+import { includePathProblem, isLibraryPath } from "../../ast/core/IncludeNode.js";
 import { describeParameter } from "../../standard-library/CallArguments.js";
 import { scanIncludeHeader } from "../../language/linking/IncludeHeader.js";
 import { MethodLinking } from "../../language/refactoring/MethodLinking.js";
@@ -67,10 +67,7 @@ function projectLinkable({ ast, semanticModel }, libraries, sourceCode) {
 function projectInclude(snapshot, header, index) {
     const { path } = header[index];
     const node = snapshot.ast?.includes?.[index] ?? null;
-    const record = snapshot.linked?.root?.includes?.[index] ?? null;
-    const message = node == null
-        ? null
-        : includeMessage(snapshot, node);
+    const problems = node == null ? [] : includeProblems(snapshot, node);
 
     return Object.freeze({
         index,
@@ -80,8 +77,8 @@ function projectInclude(snapshot, header, index) {
         library: isLibraryPath(path),
         status: node == null
             ? uncheckedStatus(header, index)
-            : includeStatus(record, message, path),
-        message
+            : includeStatus(problems, path),
+        message: problems.length === 0 ? null : problems.map(problem => problem.message).join("\n")
     });
 }
 
@@ -94,37 +91,26 @@ function uncheckedStatus(header, index) {
         : DiagramIncludeStatus.UNCHECKED;
 }
 
-function includeStatus(record, message, path) {
-    const library = isLibraryPath(path);
-
-    if (library ? !isLibraryModule(path) : record?.status === "not-found") {
+function includeStatus(problems, path) {
+    if (isLibraryPath(path) ? !isLibraryModule(path) : problems.some(({ code }) => code === "CLRS_INCLUDE_NOT_FOUND")) {
         return DiagramIncludeStatus.MISSING;
     }
 
-    return message == null && (library || record?.status === "linked")
-        ? DiagramIncludeStatus.OK
-        : DiagramIncludeStatus.ERROR;
+    // Si otra inclusión falla, de una ruta mal escrita no se avisa.
+    return problems.length === 0 && includePathProblem(path) == null ? DiagramIncludeStatus.OK : DiagramIncludeStatus.ERROR;
 }
 
-/** Los errores de una inclusión se ubican en su ruta (ver el enlazador). */
-function includeMessage(snapshot, node) {
-    const location = node.path.location;
-    const messages = snapshot.diagnostics
-        .filter(diagnostic =>
-            diagnostic.location?.startLine === location.startLine &&
-            diagnostic.location.startColumn === location.startColumn)
-        .map(diagnostic => diagnostic.message);
+/** Los errores de una inclusión se ubican en su ruta. */
+function includeProblems({ diagnostics, linked }, { path: { location, value } }) {
+    const own = diagnostics.filter(diagnostic =>
+        diagnostic.location?.startLine === location.startLine &&
+        diagnostic.location.startColumn === location.startColumn);
 
-    if (messages.length > 0) {
-        return messages.join("\n");
-    }
-
-    // Sin enlazar (por ejemplo, un documento sin guardar) ninguna inclusión
-    // se pudo revisar: vale el motivo que se informó en la primera. Las
+    // Si el documento no está guardado, no se pudo revisar ninguna: vale el motivo que se informó en la primera. Las
     // bibliotecas no dependen de eso.
-    return snapshot.linked == null && !isLibraryPath(node.path.value)
-        ? snapshot.diagnostics.find(diagnostic => diagnostic.phase === "link")?.message ?? null
-        : null;
+    return own.length > 0 || linked != null || isLibraryPath(value)
+        ? own
+        : diagnostics.filter(({ code }) => code === "CLRS_INCLUDE_UNSAVED");
 }
 
 /**

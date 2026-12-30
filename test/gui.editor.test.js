@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { GUI_FUNCTION_DEFINITIONS } from "../src/standard-library/gui/GuiFunctionCatalog.js";
-import { GUI_EDITOR_HELP, GUI_TEXTMATE_PATTERN, createGuiSnippets } from "../src/standard-library/gui/GuiEditorCatalog.js";
+import { GUI_EDITOR_HELP, GUI_TEXTMATE_PATTERN, SDK_GUI_DEFINITIONS, createGuiSnippets } from "../src/standard-library/gui/GuiEditorCatalog.js";
 import { LanguageIntelligenceService } from "../src/language/intelligence/LanguageIntelligenceService.js";
 import { SemanticTokenService } from "../src/language/intelligence/SemanticTokenService.js";
 import { getSemanticNavigationIndex } from "../src/semantic/SemanticNavigationIndex.js";
@@ -76,13 +76,19 @@ test("GUI editor: snippets y gramática publican exactamente las funciones canó
     const read = file => JSON.parse(readFileSync(new URL("../" + file, import.meta.url), "utf8"));
     const snippets = read("extension/snippets/clrs-gui.code-snippets");
     assert.deepEqual(snippets, createGuiSnippets());
-    assert.deepEqual(Object.keys(snippets), Object.keys(GUI_FUNCTION_DEFINITIONS));
+    assert.deepEqual(Object.keys(snippets), Object.keys(SDK_GUI_DEFINITIONS));
+    // Las de la 3.0.0, sin las dos de los modos y con los cuatro componentes nuevos.
+    assert.deepEqual(Object.keys(snippets).filter(name => !Object.hasOwn(GUI_FUNCTION_DEFINITIONS, name)),
+        ["SelectorColor", "BotonMenu", "BarraEstado", "Medidor"]);
+    assert.deepEqual(Object.keys(GUI_FUNCTION_DEFINITIONS).filter(name => !Object.hasOwn(snippets, name)),
+        ["EstablecerModoTema", "ObtenerModoTema"]);
+    assert.match(snippets.EstablecerTema.description, /Recibe nombre: "sistema", "claro", "oscuro"/u);
     const prefixes = Object.values(snippets).map(s => s.prefix);
     assert.equal(new Set(prefixes).size, prefixes.length);
     const grammar = read("extension/syntaxes/clrs.tmLanguage.json");
     assert.ok(grammar.repository.stdlib.patterns.some(rule => rule.match === GUI_TEXTMATE_PATTERN));
     const pattern = new RegExp(GUI_TEXTMATE_PATTERN);
-    for (const name of Object.keys(GUI_FUNCTION_DEFINITIONS)) { assert.ok(pattern.test(name + "(")); assert.ok(!pattern.test("X" + name + "(")); }
+    for (const name of Object.keys(SDK_GUI_DEFINITIONS)) { assert.ok(pattern.test(name + "(")); assert.ok(!pattern.test("X" + name + "(")); }
     assert.equal(pattern.test("VIDEO("), false);
     assert.ok(read("package.json").contributes.snippets.some(s => s.path.endsWith("clrs-gui.code-snippets")));
 });

@@ -37,6 +37,7 @@ Lo mismo que el editor de la 3.0.0:
 | Qué | Cómo se pide |
 | --- | --- |
 | Escribir una llamada con sus argumentos marcados | `snippetSupport`, como en cualquier servidor. Sin ello, se escribe sólo el nombre |
+| Saber cuándo cambia un programa por uno de los archivos que incluye | `"initializationOptions": { "programChanges": true }`. Llega el aviso [`clrs/programChanged`](#lo-que-no-está-en-lsp) |
 | Las explicaciones de lo que no se puede corregir solo | `"initializationOptions": { "explanations": true }`. Llegan como una acción con la orden `CLRS.explainCorrection`, y su argumento tiene `title`, `summary` y `guidance`. El editor las enseña como prefiera |
 | Vigilar las carpetas de los archivos incluidos | `didChangeWatchedFiles`, con `dynamicRegistration` y, si puede ser, `relativePatternSupport` |
 
@@ -47,15 +48,28 @@ Lo mismo que el editor de la 3.0.0:
 
 ## Lo que no está en LSP
 
-Tres peticiones propias, por la misma conexión:
+Peticiones propias, por la misma conexión:
 
 | Petición | Qué da |
 | --- | --- |
-| `clrs/program`, con `textDocument` | Los archivos del programa (`files`), en qué orden se ejecutan (`order`) y si no tiene errores (`isCorrect`). Cada archivo lleva su ruta, su nombre desde el principal y su árbol, o `null` si tiene un error de sintaxis. El primero es el documento |
-| `clrs/tests`, con `text` | Las pruebas de un archivo, en `tests`: su función, cómo se lee, sus etiquetas, si tiene casos y dónde está. Si no se puede leer, `problem`, con el mensaje y la línea. No hace falta que esté abierto |
+| `clrs/program`, con `textDocument` | Un programa entero: si no tiene errores (`isCorrect`), cuáles tiene (`problems`), sus archivos (`files`) y en qué orden se ejecutan (`order`) |
+| `clrs/tree`, con `text` | El árbol de un texto (`tree`), sin mirar lo que incluye, o por qué no se puede leer (`problems`). Con `isFragment`, son unas líneas de un programa, con la sangría que tenían en él |
+| `clrs/functions`, con `text` | En qué función está el código de cada línea, también con errores: `[línea, función]`, que vale hasta el siguiente. Fuera de todas es `null`, y un método lleva delante su estructura |
+| `clrs/words`, con `text` | Las palabras con color: `[línea, columna, longitud, clase]`. La clase es `keyword`, `function`, `number` o `string` |
+| `clrs/tests`, con `text` | Las pruebas de un archivo, en `tests`: su función, cómo se lee, sus etiquetas, si tiene casos y dónde está. Si no se puede leer, `problem`, con el mensaje y la línea |
 | `clrs/catalog`, sin parámetros | Las bibliotecas, con sus funciones, y los tipos de la memoria: parámetros, lo que devuelven, qué hacen y cuánto cuestan |
 
-El árbol tiene la forma del de la 3.0.0, que es la que usan los diagramas, los requisitos y la complejidad.
+- **Las que llevan `text`** no necesitan que el archivo esté abierto. `clrs/program` también lo admite: entonces contesta sobre ese
+  texto, aunque el servidor todavía no sepa que cambió.
+- **El primer archivo de `clrs/program` es el documento.** Con un error de sintaxis no hay ninguno. Cada uno lleva su ruta, que es
+  `null` si no está guardado, su nombre desde el principal, qué archivos y bibliotecas ve, y su árbol, o `null` si no se puede leer.
+- **El árbol de un archivo incluido no se envía dos veces.** Cada uno lleva una marca (`mark`), que cambia con su texto. Las que se
+  envían en `known` vuelven sin árbol.
+- **El árbol** tiene la forma del de la 3.0.0, que es la que usan los diagramas y la complejidad. Las líneas y las columnas empiezan
+  en 1.
+
+Si se pide, llega un aviso, `clrs/programChanged`, con el `uri` de un documento cuando cambia uno de los archivos que incluye, en el
+editor o en el disco: lo que se preguntó de él ya no vale. Sólo se envía si se había preguntado algo.
 
 ## Rapidez
 
@@ -68,8 +82,17 @@ En un archivo de 1,000 líneas, desde que se cambia una letra hasta que llega la
 | Sugerencias, colores y esquema | 6 ms |
 | El árbol del programa, ya leído por JavaScript | 10 ms |
 
-La meta era menos de 50. El árbol preocupaba porque ocupa unas 25 veces más que su programa, pero recibirlo tarda menos que
-los 16 ms que necesita la 3.0.0 para leer ese programa. Con 5,000 líneas son 53 ms contra 63.
+La meta era menos de 50. El árbol preocupaba porque ocupa unas 30 veces más que su programa. Recibirlo y saber a qué se refiere
+cada nombre, que es lo que necesitan los diagramas y la complejidad, tarda lo mismo o menos que en la 3.0.0:
+
+| Programa | 3.0.0 | SDK |
+| --- | ---: | ---: |
+| 1,000 líneas | 21 ms | 20 ms |
+| 5,000 líneas | 127 ms | 97 ms |
+| 100 líneas que incluyen cinco archivos de 1,000 | 22 ms | 47 ms |
+
+En el último, la 3.0.0 sólo volvía a leer el archivo que se escribe. De los 47 ms, 22 son en el proceso de `clrs`, así que VS Code no
+espera más que antes.
 
 ## Cómo está hecho
 

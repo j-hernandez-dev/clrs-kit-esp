@@ -28,8 +28,7 @@ analizador ni los metadatos de costos del catálogo.
   caracteres decodificados; un arreglo, una unidad más los volúmenes de sus
   elementos. Los factores constantes no pretenden medir instrucciones de CPU.
 - IDs y nombres de propiedades/eventos tienen tamaño acotado en este modelo,
-  y también la cantidad de menús de una barra.
-  Los nombres de tema no son un enum cerrado y sí tienen longitud variable.
+  y también la cantidad de menús de una barra y los temas.
 - Se excluyen aprovisionamiento/inicialización del entorno, dibujado y
   composición nativa, latencia de E/S y espera humana. Seleccionar una ruta
   mediante un diálogo no equivale a leer/escribir el contenido del archivo.
@@ -50,8 +49,8 @@ de cota ajustada cuando el tamaño del estado no está probado desde la entrada.
 
 | Operaciones | Modelo directo |
 | --- | --- |
-| Ventana, VentanaAplicacion, Etiqueta, Boton, Casilla, BotonRadio, BotonAlternable, Enlace, ListaDesplegable, Tabla, DialogoAlerta, Grupo, Expandible, Encabezado, AyudaEmergente, Insignia, CuadroCombinado, Dialogo, Menu, MenuContextual, MigasPan | `c + volumen` de los textos/colecciones iniciales. |
-| CampoEntrada, CampoContrasena, AreaTexto, CampoNumerico, Deslizador, BarraProgreso, IndicadorCarga, Interruptor, SelectorFecha, SelectorHora, Caja, Cuadricula, ContenedorDesplazable, CuadroLista, DialogoArchivo, Separador, Pestanas, Acordeon, BarraMenu, BarraHerramientas, BarraDesplazamiento, ListaJerarquica | Cantidad acotada de campos y operaciones. |
+| Ventana, VentanaAplicacion, Etiqueta, Boton, Casilla, BotonRadio, BotonAlternable, Enlace, ListaDesplegable, Tabla, DialogoAlerta, Grupo, Expandible, Encabezado, AyudaEmergente, Insignia, CuadroCombinado, Dialogo, Menu, MenuContextual, MigasPan, BotonMenu | `c + volumen` de los textos/colecciones iniciales. |
+| CampoEntrada, CampoContrasena, AreaTexto, CampoNumerico, Deslizador, BarraProgreso, IndicadorCarga, Interruptor, SelectorFecha, SelectorHora, Caja, Cuadricula, ContenedorDesplazable, CuadroLista, DialogoArchivo, Separador, Pestanas, Acordeon, BarraMenu, BarraHerramientas, BarraDesplazamiento, ListaJerarquica, SelectorColor, BarraEstado, Medidor | Cantidad acotada de campos y operaciones. |
 | Imagen | Carga/decodificación externa; la longitud de la ruta no determina los bytes ni píxeles procesados. |
 | Mostrar, Ocultar, Enfocar, Quitar, Maximizar, Minimizar, PantallaCompleta, Restaurar, PulsarProgreso, Iniciar, Parar, MarcarDia, DesmarcarDia, LimpiarMarcas, LimpiarImagen | Trabajo acotado bajo el modelo; no incluye renderizado ni despacho. El calendario tiene a lo sumo 31 marcas. |
 | Contener, Anexar, Preponer, Colocar | `c + h`, por comprobar los ancestros y evitar ciclos. |
@@ -61,8 +60,7 @@ de cota ajustada cuando el tamaño del estado no está probado desde la entrada.
 | QuitarFila, LimpiarFilas | Actualización/liberación del modelo de filas existente; su tamaño no es el ID recibido. |
 | MostrarAlerta, ElegirAlerta | Reconstrucción de la configuración existente, sin contar espera humana. |
 | AbrirArchivo, AbrirArchivos, GuardarArchivo, ElegirCarpeta, ElegirCarpetas | Reconstrucción del selector y conversión de las rutas obtenidas; los plurales recorren todos los resultados. |
-| EstablecerTema, ObtenerTema | Transferencia del nombre recibido o almacenado, sin recálculo de estilos/repintado. |
-| EstablecerModoTema, ObtenerModoTema | Modo de dominio acotado. |
+| EstablecerTema, ObtenerTema | Uno de unos pocos temas: trabajo acotado, sin volver a dibujar. |
 | Conectar | Registro de un número acotado de señales/controladores. `cambio` y `seleccion_cambiada` pueden leer y serializar una instantánea inicial de tamaño variable. Un evento dinámico no se presume constante. No ejecuta el callback al registrarlo. |
 | Establecer, Obtener | Depende de la propiedad y del tipo demostrado; véase abajo. |
 
@@ -82,7 +80,7 @@ de cota ajustada cuando el tamaño del estado no está probado desde la entrada.
   texto de la opción guardada; leerla es acotado.
 - `Pestanas` y `Acordeon`: leer `cantidad` o `seleccion` es acotado. Escribir la
   `seleccion` de un `Acordeon` busca la sección entre las que tiene.
-- `Menu` y `MenuContextual`: asignar `opciones` recorre las anteriores y las nuevas.
+- `Menu`, `MenuContextual` y `BotonMenu`: asignar `opciones` recorre las anteriores y las nuevas.
   Cambiar `titulo` o `habilitado` busca el menú entre los de su barra, igual que
   `Quitar`.
 - `MigasPan`: asignar `ruta` retira los elementos anteriores y crea los nuevos.

@@ -11,11 +11,18 @@ import { RequirementSourceCache } from "./RequirementSource.js";
  */
 export class RequirementProjectService {
     #resolver;
+    #readFunctions;
     #sources = new RequirementSourceCache();
 
-    /** @param {{ sourceResolver: import("../language/linking/SourceResolver.js").SourceResolver }} options */
-    constructor({ sourceResolver }) {
+    /**
+     * @param {{
+     *   sourceResolver: import("../language/linking/SourceResolver.js").SourceResolver,
+     *   readFunctions: (source: string) => Promise<import("./LinkTargets.js").FunctionLines>
+     * }} options `readFunctions` dice en qué función está el código de cada línea.
+     */
+    constructor({ sourceResolver, readFunctions }) {
         this.#resolver = sourceResolver;
+        this.#readFunctions = readFunctions;
     }
 
     /**
@@ -44,6 +51,8 @@ export class RequirementProjectService {
      * @param {RequirementDocument} document
      */
     load(document) {
-        return loadRequirementProject({ ...document, resolver: this.#resolver, sources: this.#sources });
+        return loadRequirementProject({
+            ...document, resolver: this.#resolver, readFunctions: this.#readFunctions, sources: this.#sources
+        });
     }
 }

@@ -6,7 +6,6 @@ import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { describeMemory } from "../src/complex/memory/MemoryProgram.js";
 import { findDebugStatements } from "../src/compiler/runtime/DebugStatements.js";
 import { DiagramExpressionVisitor } from "../src/diagram/model/DiagramExpressionVisitor.js";
-import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { CLRSCorrectionPlanner } from "../src/language/corrections/index.js";
 import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
 import { CLRSFormatter } from "../src/language/formatting/CLRSFormatter.js";
@@ -26,6 +25,7 @@ import { createMemory } from "./support/MemoryHarness.js";
 import { EMPTY, SAMPLES } from "./support/MemoryModel.js";
 import { compile, diagnose, MAIN, main, MEM, run } from "./support/MemoryPrograms.js";
 import { createRandom, pick } from "./support/RandomPrograms.js";
+import { planEdit } from "./support/ProgramReader.js";
 
 /** Las estructuras de `clrs.lib.mem`: declararlas, usar sus campos y lo que ocupan. */
 
@@ -821,8 +821,7 @@ test("el diagrama muestra los campos y la estructura, y ninguna otra edición la
 
     assert.equal(new DiagramExpressionVisitor().visit(left), "A[1].b.c[2][3].d");
 
-    const service = new DiagramSourceEditService();
-    const create = identifier => service.plan({
+    const create = identifier => planEdit({
         sourceCode, wholeDocument: true, documentVersion: 1, expectedDocumentVersion: 1,
         intent: {
             schemaVersion: 1, operation: "create-function", identityId: "document:functions", figure: "function-declaration",

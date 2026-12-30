@@ -20,15 +20,17 @@ export function createExtensionApplication(options = {}) {
 
     try {
         lifecycle.add(performanceMonitor);
-        // El análisis y la generación leen los archivos incluidos igual: del
-        // buffer abierto si lo hay, si no del disco.
+        // Los archivos incluidos, tal como se ven: del editor si están abiertos, si no
+        // del disco.
         const sourceResolver = options.sourceResolver ?? new VSCodeSourceResolver({ vscodeApi: host.vscode });
         const compilation = createCompilationServices({ sourceResolver });
         const sdk = createSdk(host);
-        const language = createLanguageCapability(host, { ...compilation, sourceResolver, sdk });
+        const language = createLanguageCapability(host, { ...compilation, sdk });
         const requirements = createRequirementsCapability(host, {
             sourceResolver,
-            clrsDocumentResolver: language.clrsDocumentResolver
+            clrsDocumentResolver: language.clrsDocumentResolver,
+            languageServer: language.server,
+            programReader: language.programReader
         });
         const execution = createExecutionCapability(host, {
             sdk,
@@ -45,7 +47,9 @@ export function createExtensionApplication(options = {}) {
             executionTraceService: execution.executionTraceService
         });
         const visualization = createVisualizationCapability(host, {
+            sdk,
             documentAnalysisService: language.documentAnalysisService,
+            programReader: language.programReader,
             clrsDocumentResolver: language.clrsDocumentResolver,
             coverageStore: testing.coverageStore,
             resultStore: testing.resultStore,

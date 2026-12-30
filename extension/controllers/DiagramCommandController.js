@@ -2,6 +2,7 @@ import { ApplicationError, applicationFailure, applicationSuccess, requirePort }
 import { MAX_DIAGRAM_SOURCE_UNITS } from "../../src/api/shared/webview.js";
 import { isDocumentAnalysisCancelled } from "../../src/api/host/language.js";
 import { DiagramDocumentProjection, DiagramSourceEditService } from "../../src/api/host/visualization.js";
+import { isSdkProblem } from "../sdk/SdkLocator.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 import { DiagramBinding, ignoreRequest } from "./DiagramBinding.js";
 import { DiagramEditRequests } from "./DiagramEditRequests.js";
@@ -37,8 +38,11 @@ export class DiagramCommandController {
         this.developerLogger = options.developerLogger ?? console;
         this.performanceMonitor = options.performanceMonitor == null ? null
             : requirePort(options.performanceMonitor, "performanceMonitor", ["now", "record"]);
+        const readTree = (sourceCode, readOptions) => options.programReader.readTree(sourceCode, readOptions);
+
         this.projection = options.projection ?? new DiagramDocumentProjection({
             documentAnalysisService: options.documentAnalysisService,
+            readTree,
             performanceMonitor: options.performanceMonitor
         });
         this.initialSourceDelay = options.initialSourceDelay;
@@ -48,11 +52,13 @@ export class DiagramCommandController {
         }
 
         const shared = {
-            host: this.host, capabilities: this.capabilities, presenter: this.presenter, projection: this.projection,
+            host: this.host, capabilities: this.capabilities, presenter: this.presenter,
             presentFailure: (error, title) => this.presentFailure(error, title)
         };
 
-        this.edits = new DiagramEditRequests({ ...shared, editingService: options.editingService ?? new DiagramSourceEditService() });
+        this.edits = new DiagramEditRequests({
+            ...shared, projection: this.projection, readTree, editingService: options.editingService ?? new DiagramSourceEditService()
+        });
         this.svgExport = new DiagramSvgExport(shared);
         this.includes = new DiagramIncludeActions({
             ...shared, sourceResolver: options.sourceResolver ?? null, showDocument: document => this.showDocument(document)
@@ -71,6 +77,8 @@ export class DiagramCommandController {
         this.includeRefresh = null;
         this.trailRefresh = null;
         this.revisionRefresh = null;
+        // Termina cuando la vista tiene la última revisión que se empezó a leer.
+        this.revisionPosted = Promise.resolve();
         this.webviewOpenedAt = null;
         this.analysisResource = options.documentAnalysisService?.onDidInvalidate?.(keys => {
             if (keys.includes(this.document?.documentUri)) { this.#scheduleIncludeRefresh(); }
@@ -167,9 +175,9 @@ export class DiagramCommandController {
 
     /** Envía la revisión actual; en un archivo grande, cuando se deja de escribir. */
     #scheduleRevision(binding) {
-        const send = () => {
+        const send = async () => {
             this.revisionRefresh = null;
-            this.postDiagramModel(binding);
+            await this.postDiagramModel(binding);
             this.execution.post();
         };
 
@@ -177,7 +185,7 @@ export class DiagramCommandController {
         this.revisionRefresh = null;
 
         if (binding.document.getSource().length <= LARGE_SOURCE_UNITS) {
-            send();
+            void send();
         } else {
             const pending = this.host.schedule(send, LARGE_SOURCE_DELAY_MS);
 
@@ -186,11 +194,12 @@ export class DiagramCommandController {
     }
 
     /** Antes de pedir a la vista algo de la revisión actual, que la tenga. */
-    #flushRevision() {
+    async #flushRevision() {
         const pending = this.revisionRefresh;
 
         pending?.dispose();
-        pending?.send();
+        await pending?.send();
+        await this.revisionPosted;
     }
 
     /** Cambió un archivo incluido: el documento es el mismo, su análisis no. */
@@ -198,7 +207,7 @@ export class DiagramCommandController {
         this.includeRefresh?.dispose?.();
         this.includeRefresh = this.host.schedule(() => {
             this.includeRefresh = null;
-            this.postDiagramModel();
+            void this.postDiagramModel();
         }, INCLUDE_REFRESH_DELAY_MS);
     }
 
@@ -212,7 +221,7 @@ export class DiagramCommandController {
     }
 
     async exportSvg() {
-        this.#flushRevision();
+        await this.#flushRevision();
 
         return this.svgExport.request(this.binding);
     }
@@ -285,7 +294,7 @@ export class DiagramCommandController {
             case "webview-ready":
                 this.#recordWebviewReady();
                 binding.isConfirmed = true;
-                this.postInitialState(binding);
+                await this.postInitialState(binding);
 
                 return applicationSuccess({ ready: true });
             case "trail-open":
@@ -384,12 +393,12 @@ export class DiagramCommandController {
     }
 
     /** Presenta el documento enlazado, su diagrama y lo que se sabe de su ejecución. */
-    postInitialState(binding = this.binding) {
+    async postInitialState(binding = this.binding) {
         if (!binding?.isShown) { return false; }
 
         this.postDocument();
 
-        const posted = this.postDiagramModel(binding);
+        const posted = await this.postDiagramModel(binding);
 
         this.execution.post();
 
@@ -406,7 +415,16 @@ export class DiagramCommandController {
         }) ?? false;
     }
 
+    /** Lee la revisión actual y la envía. Si mientras tanto cambia, no: ya se está leyendo la siguiente. */
     postDiagramModel(binding = this.binding) {
+        const posted = this.#readDiagramModel(binding);
+
+        this.revisionPosted = posted;
+
+        return posted;
+    }
+
+    async #readDiagramModel(binding) {
         if (!binding?.isCurrent) { return false; }
 
         const { document, version } = binding;
@@ -418,7 +436,7 @@ export class DiagramCommandController {
         }
 
         try {
-            const capture = this.projection.read(document, source);
+            const capture = await this.projection.read(document, source);
 
             if (!binding.isCurrent || binding.version !== version || document.document !== capture.rawDocument) { return false; }
             this.execution.tests.update(capture);
@@ -436,7 +454,8 @@ export class DiagramCommandController {
             if (!binding.isCurrent || binding.version !== version || isDocumentAnalysisCancelled(error)) { return false; }
             this.developerLogger.error?.("No se pudo construir el modelo del diagrama.", error);
 
-            return reject("No se pudo construir el diagrama de la revisión actual.");
+            // Sin CLRS SDK, el motivo es lo que hay que hacer.
+            return reject(isSdkProblem(error) ? error.publicMessage : "No se pudo construir el diagrama de la revisión actual.");
         }
     }
 

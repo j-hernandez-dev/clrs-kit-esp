@@ -483,8 +483,8 @@ test("diagnósticos, costos y navegación comparten el mismo snapshot", async ()
         }
     };
 
-    decorator.update(editor);
-    codeLens.provideCodeLenses(document);
+    await decorator.update(editor);
+    await codeLens.provideCodeLenses(document);
     assert.deepEqual(
         navigation
             .provideDocumentSymbols(

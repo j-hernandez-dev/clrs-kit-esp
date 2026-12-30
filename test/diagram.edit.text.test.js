@@ -10,12 +10,12 @@ import {
 import {
     createDiagramNodeDeleteIntent, createDiagramNodeEditIntent, createDiagramNodeEditorDraft, updateDiagramNodeEditorDraft
 } from "../frontend/src/editor/DiagramNodeEditorModel.js";
-import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { getDiagramEntities } from "../src/diagram/model/DiagramEditableIdentity.js";
 import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
 import { createTargetLocator } from "../src/requirements/LinkTargets.js";
 import { applyIntent, openDiagram } from "./support/DiagramEditContrast.js";
 import { createExampleInsertionIntent } from "./support/DiagramExamples.js";
+import { planFromProjection, programReader } from "./support/ProgramReader.js";
 
 /** Qué escribe en el código cada edición del diagrama. */
 
@@ -108,7 +108,7 @@ test("aceptar sin cambiar nada no escribe, aunque el campo sea más largo de lo 
     const source = `datos = [${Array.from({ length: 1500 }, (_, index) => index).join(", ")}]`;
     const { capture, model } = openDiagram(source);
     const draft = createDiagramNodeEditorDraft(find(model, ({ figure }) => figure === "assignment"));
-    const plan = intent => new DiagramSourceEditService().planFromProjection(capture, { expectedDocumentVersion: 1, intent });
+    const plan = intent => planFromProjection(capture, { expectedDocumentVersion: 1, intent });
 
     assert.deepEqual(plan(createDiagramNodeEditIntent(draft)).edits, []);
     assert.equal(plan(createDiagramNodeEditIntent(updateDiagramNodeEditorDraft(draft, "target", "tabla"))).edits[0].newText, "tabla");
@@ -225,12 +225,12 @@ test("al quitar el único retorno quedan los comentarios y la función sigue si�
 
 // Crear funciones -------------------------------------------------------------------------------------
 
-test("una función nueva no se queda con el comentario de Principal", () => {
+test("una función nueva no se queda con el comentario de Principal", async () => {
     const source = text("F()", "    retornar 1", "", "/* #implementa RF-1 */", "", "Principal()", "    F()", "");
     const result = createFunction(source);
 
     assert.equal(result, source.replace("    retornar 1\n", "    retornar 1\n\nNueva()\n    retornar 0\n"));
-    assert.equal(createTargetLocator(result)(result.indexOf("*/") + 2).functionName, "Principal");
+    assert.equal(createTargetLocator(result, await programReader.readFunctions(result))(result.indexOf("*/") + 2).functionName, "Principal");
 });
 
 test("una función nueva queda separada de lo que la rodea y conserva el final del archivo", () => {
@@ -253,7 +253,7 @@ test("una función nueva queda separada de lo que la rodea y conserva el final d
 test("el Host comprueba en su propio modelo todo lo que dice la vista", () => {
     const source = text("Principal(n)", "    x = 1", "    si x > 0", "        escribir x", "    escribir 2");
     const { capture, model } = openDiagram(source);
-    const plan = intent => new DiagramSourceEditService().planFromProjection(capture, { expectedDocumentVersion: 1, intent });
+    const plan = intent => planFromProjection(capture, { expectedDocumentVersion: 1, intent });
     const rejects = (intent, reason) => assert.throws(() => plan(intent), { code: `CLRS_DIAGRAM_EDIT_${reason}` }, JSON.stringify(intent));
     const change = createDiagramNodeEditIntent(createDiagramNodeEditorDraft(find(model, (_, label) => label === "x = 1")));
     const removal = createDiagramNodeDeleteIntent(find(model, (_, label) => label === "x > 0"));

@@ -9,9 +9,10 @@ descarga. De él salen casi todas las funciones que tratan con el lenguaje:
 | Ejecutar un programa | [`clrs dap`](../sdk/depurador.md), sin depurar |
 | Depurar | `clrs dap`, con quien habla el propio VS Code |
 | El panel **Pruebas**: cuáles hay, ejecutarlas, depurarlas y su cobertura | `clrs lsp` y `clrs dap` |
-| Costo, informe de complejidad, diagramas y requisitos | La extensión, con el compilador en JavaScript hasta los [bloques 19 y 20](../sdk/plan-4.0.md#etapa-4-la-extensión) |
+| Costo, informe de complejidad, diagramas y requisitos | La extensión, con [lo que lee `clrs lsp`](#los-diagramas-los-informes-y-los-requisitos) |
+| **Generar código JavaScript** | El compilador en JavaScript, hasta el [bloque 20](../sdk/plan-4.0.md#etapa-4-la-extensión) |
 
-Sin el SDK quedan los colores básicos, los fragmentos y lo que da la extensión.
+Sin el SDK quedan los colores básicos, los fragmentos y los requisitos, que no dicen de qué función es cada enlace.
 
 ## Dónde lo busca
 
@@ -47,7 +48,8 @@ sólo se sube cuando la extensión necesita algo que las anteriores no tienen.
 | No se puede abrir | `CLRS_SDK_BROKEN` | Lo mismo, con el motivo que da el sistema |
 | Es de una serie posterior | `CLRS_SDK_NEW` | Actualizar la extensión, o indicar otra carpeta |
 
-Si falta al abrir un programa se dice una vez. Después, sólo cuando se pide algo que lo necesita.
+Si falta al abrir un programa se dice una vez. Después, sólo cuando se pide algo que lo necesita. El diagrama y el informe se abren
+igualmente, dicen qué falta y se hacen solos en cuanto lo hay.
 
 **Descargar CLRS SDK** abre `sdkDownloadUrl`, en
 [`ExtensionConfiguration.js`](../../extension/config/ExtensionConfiguration.js). Esa página tiene que existir antes de publicar
@@ -67,8 +69,8 @@ llegan los pasos y el resultado de cada prueba, que son los que usan el diagrama
   rutas ni comillas, y vale igual en PowerShell, `cmd` o Bash. También se puede usar a mano.
 - **Los archivos que use el programa** parten de la carpeta abierta en VS Code o, si no hay ninguna, de la del programa.
 - **Detenerlo** cancela su traza en el momento y cierra la terminal un segundo después.
-- **Los pasos de los eventos de una ventana** todavía no se distinguen de los del programa: es del
-  [bloque 19](../sdk/plan-4.0.md#etapa-4-la-extensión).
+- **Cada respuesta a un evento de una ventana** sigue su propio camino en el diagrama, y se ve cuál espera a la persona. Lo dicen
+  [los pasos](../sdk/depurador.md#lo-que-no-está-en-dap), que `SdkTrace` traduce.
 
 | Archivo | Qué hace |
 | --- | --- |
@@ -91,6 +93,31 @@ mensajes que se usan.
 - **Los avisos de un texto que ya cambió no se publican**: enseguida llegan otros.
 - **Los comentarios de requisitos** siguen siendo de la extensión. VS Code sólo pide los colores a uno, así que se unen a los del SDK.
 
+## Los diagramas, los informes y los requisitos
+
+`clrs` lee el programa, y la extensión dibuja y calcula con lo que recibe:
+
+```text
+documento ── clrs/program ── árboles, errores y qué ve cada archivo ── a qué se refiere cada nombre ── costo, informe y diagrama
+```
+
+- **`SdkProgramReader`** hace las [peticiones propias](../sdk/editores.md#lo-que-no-está-en-lsp). Cada una lleva su texto, así que la
+  respuesta es siempre de lo que se ve, y espera si el servidor se está abriendo. Guarda los árboles de los archivos incluidos para no
+  volver a recibirlos con cada letra.
+- **`ProgramAnalysis`** da a la respuesta la forma que usan los demás. A qué se refiere cada nombre se calcula aquí, y sólo si hace
+  falta: el análisis de costos lo necesita también de los programas que él mismo transforma, y el SDK no los conoce.
+- **`DocumentAnalysisService`** comparte ese análisis entre el diagrama, el costo y el informe. Deja de valer cuando el SDK avisa de que
+  cambió un archivo incluido, o cuando se abre otro servidor.
+- **Una edición del diagrama** se prepara y se comprueba sin esperar: `DiagramSourceEditService` dice qué textos hay que leer, y sólo
+  si `clrs` puede leerlos se cambia el documento. Lo mismo hace `DiagramDocumentProjection` con lo que se dibuja.
+- **Los requisitos** los lee la extensión, porque son comentarios. A `clrs` sólo le preguntan de qué función es el código de cada
+  enlace; si no hay SDK, no se dice.
+- **El PDF de un informe** pide también los colores del código de la función.
+
+Los resultados son los mismos que con el compilador en JavaScript. Lo comprueba
+[`sdk.programs.test.js`](../../test/sdk.programs.test.js) y, con tantos programas como se quiera,
+[`compare-views.mjs`](../sdk/programas-de-referencia.md#los-diagramas-y-los-informes).
+
 ## Depurar
 
 `CLRSDebugConfigurationProvider` completa la configuración y `CLRSDebugAdapterFactory` dice a VS Code qué ejecutar. Lo demás es entre
@@ -108,7 +135,8 @@ VS Code y [`clrs dap`](../sdk/depurador.md), que le pide una terminal para el pr
 | --- | --- |
 | `extension/sdk/InstalledSdk.js` | El SDK que comparten todos, y el aviso de que cambió |
 | `extension/sdk/SdkProcess.js` | Un servidor de `clrs` y sus mensajes. Encima van `DebugConnection.js` (DAP) y `LanguageConnection.js` (LSP) |
-| `extension/language/` | Las ayudas del editor |
+| `extension/language/` | Las ayudas del editor, y `SdkProgramReader.js`, que lee los programas |
+| `src/language/analysis/ProgramAnalysis.js` | Lo que dice el SDK de un programa, para los diagramas y la complejidad |
 | `extension/debug/` | Cómo empieza una sesión de depuración |
 | `extension/testing/SdkTestRun.js`, `TestDebugger.js` | Ejecutar y depurar las pruebas de un archivo |
 

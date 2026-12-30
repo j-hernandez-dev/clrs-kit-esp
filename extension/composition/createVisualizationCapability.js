@@ -10,7 +10,7 @@ import { ComplexityReportController } from "../controllers/ComplexityReportContr
 
 /** El diagrama y el informe de complejidad del programa en uso. */
 export function createVisualizationCapability(host, {
-    documentAnalysisService, clrsDocumentResolver, coverageStore, resultStore, executionTraceService,
+    sdk, documentAnalysisService, programReader, clrsDocumentResolver, coverageStore, resultStore, executionTraceService,
     executeDocument, stopDocument, sourceResolver
 }, options = {}) {
     const { vscode, context, config, capabilities, presenter, performanceMonitor, developerLogger, product } = host;
@@ -22,7 +22,9 @@ export function createVisualizationCapability(host, {
         diagram: new VSCodeDiagramHost(vscode, options.loadWebviewHtml ?? loadHtml, hostOptions),
         complexityReport: new VSCodeComplexityReportHost(vscode, options.loadComplexityReportHtml ?? loadHtml, hostOptions)
     };
-    const shared = { capabilities, presenter, documentAnalysisService, developerLogger, performanceMonitor };
+    const shared = {
+        capabilities, presenter, documentAnalysisService, programReader, sourceResolver, developerLogger, performanceMonitor
+    };
     const controllers = {
         diagram: own(new DiagramCommandController({
             ...shared,
@@ -30,7 +32,6 @@ export function createVisualizationCapability(host, {
             executionTraceService,
             testCoverageStore: coverageStore,
             testResultStore: resultStore,
-            sourceResolver,
             executeDocument,
             stopDocument,
             initialSourceDelay: config.diagramInitialSourceDelay
@@ -48,9 +49,9 @@ export function createVisualizationCapability(host, {
         hosts,
         controllers,
         registrations: {
-            diagram: registerDiagramCommands(context, { vscodeApi: vscode, controller: controllers.diagram, lifecycle }),
+            diagram: registerDiagramCommands(context, { vscodeApi: vscode, controller: controllers.diagram, sdk, lifecycle }),
             complexityReport: registerComplexityReportCommands(context, {
-                vscodeApi: vscode, controller: controllers.complexityReport, lifecycle
+                vscodeApi: vscode, controller: controllers.complexityReport, sdk, lifecycle
             })
         }
     };

@@ -238,6 +238,17 @@ export const MemoryFunctionName = Object.freeze({
     PEAK: "PicoMemoria"
 });
 
+/**
+ * Los componentes que añade CLRS SDK: `docs/sdk/componentes-nuevos.md`. El compilador en JavaScript no los tiene, pero el costo se
+ * analiza en los programas que lee el SDK.
+ */
+export const AddedGuiFunctionName = Object.freeze({
+    COLOR_PICKER: "SelectorColor",
+    MENU_BUTTON: "BotonMenu",
+    STATUS_BAR: "BarraEstado",
+    METER: "Medidor"
+});
+
 /** Bibliotecas que un programa puede incluir: `incluir "clrs.lib.std"`. */
 export const LibraryModule = Object.freeze({
     STANDARD: "clrs.lib.std",
@@ -254,7 +265,7 @@ export function isLibraryModule(name) {
 
 const MODULE_BY_NAME = new Map([
     ...Object.values(StandardFunctionName).map(name => [name, LibraryModule.STANDARD]),
-    ...Object.values(GuiFunctionName).map(name => [name, LibraryModule.GUI]),
+    ...[...Object.values(GuiFunctionName), ...Object.values(AddedGuiFunctionName)].map(name => [name, LibraryModule.GUI]),
     ...Object.values(TestingFunctionName).map(name => [name, LibraryModule.TESTING]),
     ...[...Object.values(MemoryFunctionName), ...Object.values(MemoryTypeName)].map(name => [name, LibraryModule.MEMORY])
 ]);

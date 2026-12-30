@@ -15,6 +15,7 @@ import {
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { FONTS, ICON, parsePdf, readTexts } from "./fixtures/pdf/PdfReader.js";
+import { programReader } from "./support/ProgramReader.js";
 
 const PAGE = { width: 595.28, margin: 48 };
 
@@ -41,13 +42,14 @@ ${LONG}(arregloConNombreLargo, cantidadDeElementos, otroParametroConNombreLargo)
         MEZCLAR(arregloConNombreLargo, 1, 1, cantidadDeElementos)
     escribir "Terminó con un mensaje bastante largo para que la línea de código no quepa → 漢", cantidadDeElementos
 `;
+const WORDS = await programReader.readWords(SOURCE);
 const REPORT = complexityReportBuilder.build(new CompilationService().analyzeSource(SOURCE), { fileName: "orden.clrs", version: 1 });
 
 function exportFunction(name, options = {}) {
     const item = REPORT.functions.find(candidate => candidate.name === name);
 
     return createReportPdf({
-        report: REPORT, item, source: highlightFunctionSource(SOURCE, item.location),
+        report: REPORT, item, source: highlightFunctionSource(SOURCE, item.location, WORDS),
         product: { name: "CLRS Kit Español", version: "9.9.9" }, icon: ICON, fonts: FONTS,
         measureFormula: () => null, created: new Date(2026, 0, 2, 3, 4, 5), ...options
     });
@@ -55,7 +57,7 @@ function exportFunction(name, options = {}) {
 
 test("el código de una función se separa de lo que la rodea y conserva sus clases", () => {
     const { location } = REPORT.functions.find(item => item.name === "MERGE_SORT");
-    const result = highlightFunctionSource(SOURCE, location);
+    const result = highlightFunctionSource(SOURCE, location, WORDS);
     const text = result.lines.map(line => line.map(span => span.text).join(""));
 
     assert.equal(result.startLine, 4);
@@ -66,13 +68,13 @@ test("el código de una función se separa de lo que la rodea y conserva sus cla
     assert.deepEqual(result.lines[5].at(-1), { text: "// costo lineal", kind: "comment" });
     assert.equal(result.lines[2].find(span => span.text === "Piso").kind, "function");
     // Los saltos de línea de Windows no llegan al texto.
-    assert.deepEqual(highlightFunctionSource(SOURCE.replaceAll("\n", "\r\n"), location), result);
+    assert.deepEqual(highlightFunctionSource(SOURCE.replaceAll("\n", "\r\n"), location, WORDS), result);
     // Una última línea con un solo símbolo también es de la función.
     const array = "Datos()\n    retornar [\n        1\n    ]\nG()\n    retornar 1";
     const [datos] = parseSource(array).ast.statements;
-    assert.deepEqual(highlightFunctionSource(array, datos.location).lines.at(-1).map(span => span.text), ["    ]"]);
-    assert.equal(highlightFunctionSource(SOURCE, null), null);
-    assert.equal(highlightFunctionSource(null, location), null);
+    assert.deepEqual(highlightFunctionSource(array, datos.location, []).lines.at(-1).map(span => span.text), ["    ]"]);
+    assert.equal(highlightFunctionSource(SOURCE, null, WORDS), null);
+    assert.equal(highlightFunctionSource(null, location, []), null);
 });
 
 test("el PDF es un documento completo con encabezado, icono, datos y numeración", async () => {
@@ -125,7 +127,7 @@ test("la medida de una recursión lleva el nombre que tiene en el orden", async 
     );
     const [item] = report.functions;
     const { pages, fonts } = parsePdf(await exportFunction("MERGE_SORT", {
-        report, item, source: highlightFunctionSource(code, item.location)
+        report, item, source: highlightFunctionSource(code, item.location, await programReader.readWords(code))
     }));
     const text = pages.flatMap(page => readTexts(page, fonts)).map(item => item.text).join("\n");
 

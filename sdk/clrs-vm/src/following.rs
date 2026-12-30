@@ -75,17 +75,32 @@ pub enum TraceEvent {
 /// Un paso de un programa.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TraceStep {
-    /// Dónde está.
-    pub place: Place,
-    /// Si no es una instrucción, sino el principio o el final de una función.
-    pub flow: Option<Flow>,
+    /// Dónde está. Nada, si espera sin estar en ninguna instrucción.
+    pub place: Option<Place>,
+    /// De qué parte del programa es. La principal es la 0, y cada respuesta a un evento, otra.
+    pub activity: u32,
+    /// Qué ocurre.
+    pub kind: StepKind,
 }
 
-/// El principio o el final de una llamada.
+/// Qué ocurre en un paso.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Flow {
-    /// Si empieza. Si no, termina, también por un error.
-    pub is_start: bool,
+pub enum StepKind {
+    /// Va a ejecutar una instrucción.
+    Statement,
+    /// Empieza una función.
+    Enter(CallStep),
+    /// Termina una función, también por un error.
+    Leave(CallStep),
+    /// No tiene nada que hacer hasta que la persona conteste a un diálogo. Es el nombre de la función que lo abrió.
+    Dialog(&'static str),
+    /// No tiene nada que hacer hasta que la persona use sus ventanas.
+    Idle,
+}
+
+/// Una llamada que empieza o termina.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CallStep {
     /// El nombre de la función, en los textos del programa.
     pub function: TextId,
     /// El número de la llamada, que no se repite.
@@ -146,6 +161,8 @@ pub(crate) struct Activity {
     /// Cuál es. La parte principal es la 0.
     pub id: u32,
     pub frames: Vec<FollowedFrame>,
+    /// La última instrucción a la que llegó.
+    pub place: Option<Place>,
     /// Quién espera su respuesta. Lo tiene una función que decide algo que pidió el programa, como cerrar una ventana.
     pub caller: Option<Caller>,
 }
@@ -181,6 +198,7 @@ impl Activity {
         Self {
             id: self.id,
             frames: Vec::new(),
+            place: None,
             caller: Some(Caller {
                 paused,
                 depth: self.spot().depth,
@@ -196,6 +214,8 @@ pub(crate) struct Follower<'a> {
     limit: usize,
     recorded: usize,
     is_truncated: bool,
+    /// Lo que espera el programa, si es lo último que se anotó.
+    awaited: Option<TraceStep>,
     /// Lo que se está ejecutando.
     pub activity: Activity,
     last_activity: u32,
@@ -218,6 +238,7 @@ impl<'a> Follower<'a> {
             limit: following.limit,
             recorded: 0,
             is_truncated: false,
+            awaited: None,
             activity: Activity::default(),
             last_activity: 0,
             last_frame: 0,
@@ -232,6 +253,7 @@ impl<'a> Follower<'a> {
 
     /// Anota un paso, si todavía cabe.
     fn record(&mut self, step: TraceStep) {
+        self.awaited = None;
         if self.recorded < self.limit {
             self.recorded += 1;
             self.tell(TraceEvent::Step(step));
@@ -259,7 +281,20 @@ impl<'a> Follower<'a> {
                 None => self.main_place = Some(place),
             }
         }
-        self.record(TraceStep { place, flow: None });
+        self.activity.place = Some(place);
+        self.record(TraceStep {
+            place: Some(place),
+            activity: self.activity.id,
+            kind: StepKind::Statement,
+        });
+    }
+
+    /// El programa no tiene nada que hacer. Lo que espera se anota una vez, aunque se siga mirando si ya ocurrió.
+    pub fn rest(&mut self, awaited: TraceStep) {
+        if self.awaited != Some(awaited) {
+            self.record(awaited);
+            self.awaited = Some(awaited);
+        }
     }
 
     /// Empieza la respuesta a un evento.
@@ -285,9 +320,9 @@ impl<'a> Follower<'a> {
 
         self.activity.frames.push(frame);
         self.record(TraceStep {
-            place,
-            flow: Some(Flow {
-                is_start: true,
+            place: Some(place),
+            activity: self.activity.id,
+            kind: StepKind::Enter(CallStep {
                 function: name,
                 frame: frame.id,
                 parent: frame.parent,
@@ -301,13 +336,15 @@ impl<'a> Follower<'a> {
             return;
         };
 
+        let place = self
+            .activity
+            .last_frame()
+            .map_or(frame.place, |caller| caller.place);
+
         self.record(TraceStep {
-            place: self
-                .activity
-                .last_frame()
-                .map_or(frame.place, |caller| caller.place),
-            flow: Some(Flow {
-                is_start: false,
+            place: Some(place),
+            activity: self.activity.id,
+            kind: StepKind::Leave(CallStep {
                 function: name_of(frame.function),
                 frame: frame.id,
                 parent: frame.parent,

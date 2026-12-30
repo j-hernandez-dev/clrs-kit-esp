@@ -6,9 +6,13 @@ export function registerComplexityReportCommands(context, options = {}) {
     const { commands } = requireObject(options.vscodeApi, "vscodeApi");
     const controller = requirePort(options.controller, "complexityReportController", ["openReport"]);
     const lifecycle = requirePort(options.lifecycle, "extensionLifecycle", ["add"]);
+    const sdk = requirePort(options.sdk, "sdk", ["explainIfMissing"]);
 
-    lifecycle.add(commands.registerCommand("CLRS.showComplexityReport", target =>
-        controller.openReport(context, { functionId: target?.functionId ?? null, uri: targetUri(target) })));
+    lifecycle.add(commands.registerCommand("CLRS.showComplexityReport", target => {
+        void sdk.explainIfMissing();
+
+        return controller.openReport(context, { functionId: target?.functionId ?? null, uri: targetUri(target) });
+    }));
 
     return { controller };
 }

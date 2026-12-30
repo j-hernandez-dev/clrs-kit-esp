@@ -158,6 +158,7 @@ test("los botones del editor pasan su documento a cada orden; la paleta, ninguno
         debug: { registerDebugConfigurationProvider: () => ({ dispose() {} }), registerDebugAdapterDescriptorFactory: () => ({ dispose() {} }) }
     };
     const lifecycle = { add() {} };
+    const sdk = { explainIfMissing: async () => {} };
     const note = name => (...values) => { received[name] = values.at(-1); };
     const provider = { refresh() {}, provideCodeLenses() {}, start() {} };
 
@@ -165,9 +166,9 @@ test("los botones del editor pasan su documento a cada orden; la paleta, ninguno
         runProgram: note("CLRS.runCode"), generateJavaScript: note("CLRS.generateCode"), stopProgram() {}, toggleCost() {}
     } });
     registerDebugCommands({ vscodeApi, lifecycle, controller: { startDebugging: note("CLRS.debugCode") } });
-    registerDiagramCommands({}, { vscodeApi, lifecycle, controller: { toggleDiagram: note("CLRS.toggleDiagram") } });
+    registerDiagramCommands({}, { vscodeApi, lifecycle, sdk, controller: { toggleDiagram: note("CLRS.toggleDiagram") } });
     registerRequirementCommands({ vscodeApi, lifecycle, controller: { open: note("CLRS.showRequirements") } });
-    registerComplexityReportCommands({}, { vscodeApi, lifecycle, controller: { openReport: note("CLRS.showComplexityReport") } });
+    registerComplexityReportCommands({}, { vscodeApi, lifecycle, sdk, controller: { openReport: note("CLRS.showComplexityReport") } });
 
     const actions = ["CLRS.runCode", "CLRS.generateCode", "CLRS.debugCode", "CLRS.toggleDiagram", "CLRS.showRequirements"];
     const call = (name, argument) => { handlers.get(name)(argument); return received[name]; };

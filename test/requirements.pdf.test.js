@@ -6,12 +6,13 @@ import { createSpecificationPdf } from "../frontend/src/requirements/pdf/Specifi
 import { loadRequirementProject } from "../src/requirements/RequirementProjectLoader.js";
 import { createRequirementSpecification } from "../src/requirements/RequirementSpecification.js";
 import { FONTS, ICON, parsePdf, readTexts } from "./fixtures/pdf/PdfReader.js";
+import { programReader } from "./support/ProgramReader.js";
 
 const requirement = (id, name, body = "") => `/*\n#id ${id}\n#requisito ${name}\n#descripcion Texto de ${id}.\n${body}*/\n`;
 
 async function exportSource(sourceCode) {
     const { specification } = createRequirementSpecification(
-        await loadRequirementProject({ sourceCode, documentName: "orden.clrs" })
+        await loadRequirementProject({ readFunctions: programReader.readFunctions, sourceCode, documentName: "orden.clrs" })
     );
 
     return createSpecificationPdf({
@@ -134,6 +135,7 @@ test("los identificadores de las dependencias llevan a su requisito", async () =
 
 test("un requisito que los filtros ocultan no se enlaza", async () => {
     const { specification } = createRequirementSpecification(await loadRequirementProject({
+        readFunctions: programReader.readFunctions,
         sourceCode: requirement("RF-001", "Uno", "#dependencias RF-002\n") + requirement("RF-002", "Dos"), documentName: "a.clrs"
     }));
     const create = requirements => createSpecificationPdf({

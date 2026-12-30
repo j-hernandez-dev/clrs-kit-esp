@@ -1,6 +1,8 @@
 import { GUI_FUNCTION_DEFINITIONS } from "./GuiFunctionCatalog.js";
 import { GUI_COMPONENTS } from "./GuiComponentCatalog.js";
-import { freezeGuiContract } from "./GuiContract.js";
+import { freezeGuiContract, GUI_DOMAINS as D, guiParameter } from "./GuiContract.js";
+import { ADDED_GUI_DEFINITIONS } from "./GuiCostCatalog.js";
+import { GuiFunctionName as G } from "../LibraryNames.js";
 
 // Proyección de datos: sin cargar el runtime ni duplicar firmas, propiedades o eventos.
 function describeGuiDomain(domain) {
@@ -31,8 +33,18 @@ export const GUI_EDITOR_HELP = freezeGuiContract(Object.fromEntries(Object.entri
     capability: "gui"
 }])));
 
+/** Las funciones gráficas de CLRS SDK: tiene cuatro componentes más que la 3.0.0, y otros temas. Son las de los fragmentos y los colores. */
+const { [G.SET_THEME_MODE]: _setMode, [G.GET_THEME_MODE]: _getMode, ...SHARED_DEFINITIONS } = GUI_FUNCTION_DEFINITIONS;
+export const SDK_GUI_DEFINITIONS = freezeGuiContract({
+    ...SHARED_DEFINITIONS,
+    [G.SET_THEME]: { documentation: "Elige los colores de las ventanas: los del sistema, los claros o los oscuros.", returns: D.void,
+        parameters: [guiParameter("nombre", D.themeMode, "Vale para todas las ventanas del programa.")] },
+    [G.GET_THEME]: { documentation: "Consulta el tema que se eligió; inicialmente sistema.", returns: D.themeMode, parameters: [] },
+    ...ADDED_GUI_DEFINITIONS
+});
+
 export function createGuiSnippets() {
-    return Object.fromEntries(Object.entries(GUI_FUNCTION_DEFINITIONS).map(([name, definition]) => {
+    return Object.fromEntries(Object.entries(SDK_GUI_DEFINITIONS).map(([name, definition]) => {
         // Los nombres ya están en PascalCase: el prefijo es el nombre completo.
         const prefix = "gui" + name;
         return [name, { prefix, body: [name + "(" + definition.parameters.map((parameter, index) =>
@@ -42,4 +54,4 @@ export function createGuiSnippets() {
     }));
 }
 
-export const GUI_TEXTMATE_PATTERN = "\\b(" + Object.keys(GUI_FUNCTION_DEFINITIONS).join("|") + ")\\b(?=\\s*\\()";
+export const GUI_TEXTMATE_PATTERN = "\\b(" + Object.keys(SDK_GUI_DEFINITIONS).join("|") + ")\\b(?=\\s*\\()";

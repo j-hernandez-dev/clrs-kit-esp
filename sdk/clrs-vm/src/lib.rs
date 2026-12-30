@@ -34,8 +34,9 @@ mod value;
 pub use console::{Console, Line, Waker};
 pub use error::{ErrorKind, Limit, RuntimeError};
 pub use following::{
-    Breakpoint, DebugControl, DebugOrder, Flow, Following, PROGRAM_STEPS, ShownContent, ShownFrame,
-    ShownMemory, ShownState, ShownVariable, Stop, StopReason, TEST_STEPS, TraceEvent, TraceStep,
+    Breakpoint, CallStep, DebugControl, DebugOrder, Following, PROGRAM_STEPS, ShownContent,
+    ShownFrame, ShownMemory, ShownState, ShownVariable, StepKind, Stop, StopReason, TEST_STEPS,
+    TraceEvent, TraceStep,
 };
 pub use machine::{Environment, run};
 pub use testing::{

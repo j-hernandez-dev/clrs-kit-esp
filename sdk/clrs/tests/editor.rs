@@ -362,7 +362,11 @@ fn a_program_is_given_with_the_tree_of_each_file() {
 
     assert_eq!(names, ["a.clrs", "b.clrs"]);
     assert_eq!(result.get("order").unwrap().raw, "[1,0]");
+    assert_eq!(result.get("problems").unwrap().raw, "[]");
     assert!(result.get("isCorrect").unwrap().is_true());
+    // Cada uno ve lo suyo y lo que incluye.
+    assert_eq!(files[0].get("sees").unwrap().raw, "[0,1]");
+    assert_eq!(files[1].get("sees").unwrap().raw, "[1]");
     for file in files {
         let tree = file.get("tree").unwrap();
 
@@ -378,11 +382,127 @@ fn a_program_is_given_with_the_tree_of_each_file() {
         );
     }
 
+    // El de un archivo incluido no se repite si el editor dice que ya lo tiene.
+    let mark = files[1].get("mark").unwrap().as_text().unwrap();
+    let known = editor.ask(
+        "clrs/program",
+        &format!(r#"{{"textDocument":{{"uri":"{uri}"}},"known":["{mark}"]}}"#),
+    );
+
+    assert!(files[0].get("mark").is_none());
+    assert!(
+        known.contains(&format!(r#""libraries":[],"mark":"{mark}"}}"#)),
+        "{known}"
+    );
+
+    let mut program = |source: &str| {
+        editor.open_document(&uri, source);
+        editor.ask(
+            "clrs/program",
+            &format!(r#"{{"textDocument":{{"uri":"{uri}"}}}}"#),
+        )
+    };
     let broken = program("incluir \"./roto.clrs\"\nescribir 1\n");
 
     assert!(broken.contains("\"isCorrect\":false"));
+    assert!(broken.contains("\"code\":\"CLRS_INCLUDE_FAILED\""));
     assert!(broken.contains("\"tree\":null"));
-    assert!(program("x = (\n").contains("\"result\":null"));
+
+    let unread = program("x = (\n");
+
+    assert!(unread.contains("\"files\":[],\"order\":[]"));
+    assert!(unread.contains("\"code\":\"CLRS_PARSER_ERROR\""));
+    assert_eq!(editor.close(), Some(0));
+}
+
+#[test]
+fn a_program_can_be_asked_with_its_own_text() {
+    let uri = "file:///p/a.clrs";
+    let mut editor = Editor::open("{}");
+    let mut program = |uri: &str, text: &str| {
+        editor.ask(
+            "clrs/program",
+            &format!(
+                r#"{{"textDocument":{{"uri":"{uri}"}},"text":{}}}"#,
+                quote(text)
+            ),
+        )
+    };
+
+    // No hace falta que esté abierto, ni guardado.
+    assert!(program(uri, "x = 1\n").contains(r#""path":"/p/a.clrs""#));
+
+    let unsaved = program(
+        "untitled:Sin-1",
+        "incluir \"clrs.lib.std\"\nincluir \"./b.clrs\"\n",
+    );
+
+    assert!(unsaved.contains("CLRS_INCLUDE_UNSAVED"));
+    assert!(
+        unsaved.contains(r#""path":null"#) && unsaved.contains(r#""libraries":["clrs.lib.std"]"#)
+    );
+    assert!(!unsaved.contains("sourceId"));
+    assert_eq!(editor.close(), Some(0));
+}
+
+#[test]
+fn a_text_is_read_without_opening_it() {
+    let mut editor = Editor::open("{}");
+    let mut ask = |request: &str, text: &str, more: &str| {
+        editor.ask(request, &format!(r#"{{"text":{}{more}}}"#, quote(text)))
+    };
+    let lines = "    x = 1\n    escribir x\n";
+
+    // Unas líneas con sangría sólo se pueden leer sabiendo que son una parte de un programa.
+    assert!(
+        ask("clrs/tree", lines, "")
+            .contains(r#""tree":null,"problems":[{"code":"CLRS_PARSER_ERROR""#)
+    );
+    assert!(
+        ask("clrs/tree", lines, r#","isFragment":true"#).contains(r#""tree":{"type":"Program""#)
+    );
+
+    let source = "x = 1\nPersona.Saludar()\n    x = (\n    escribir \"hola\"\nx = Doble(2)\n";
+
+    assert!(
+        ask("clrs/functions", source, "")
+            .contains(r#""result":[[1,null],[2,"Persona.Saludar"],[5,null]]"#)
+    );
+    assert!(ask("clrs/words", "escribir Doble(2.5), \"añil\"\n", "").contains(
+        r#""result":[[1,1,8,"keyword"],[1,10,5,"function"],[1,16,3,"number"],[1,22,6,"string"]]"#
+    ));
+    // Un paréntesis en la línea siguiente es de otra instrucción, salvo que ya haya uno abierto.
+    assert!(
+        ask("clrs/words", "x = z\n(*p).edad = 1\n", "").contains(r#""result":[[2,13,1,"number"]]"#)
+    );
+    assert!(ask("clrs/words", "x = (F\n  (z))\n", "").contains(r#""result":[[1,6,1,"function"]]"#));
+    assert_eq!(editor.close(), Some(0));
+}
+
+#[test]
+fn an_editor_knows_when_an_included_file_changes_a_program() {
+    let folder = Folder::new();
+    let uri = |name: &str| uri_of(&folder.path().join(name));
+    let mut editor = Editor::open(r#"{"initializationOptions":{"programChanges":true}}"#);
+    let source = "incluir \"./b.clrs\"\nescribir Uno()\n";
+
+    folder.write("b.clrs", "Uno()\n    retornar 1\n");
+    editor.open_document(&uri("b.clrs"), "Uno()\n    retornar 1\n");
+    editor.open_document(&uri("a.clrs"), source);
+    assert!(editor.problems(&uri("a.clrs")).is_empty());
+    editor.tell(
+        "textDocument/didChange",
+        &format!(
+            r#"{{"textDocument":{{"uri":"{}","version":2}},"contentChanges":[{{"text":"x = 1"}}]}}"#,
+            uri("b.clrs")
+        ),
+    );
+
+    let told = editor.wait(|message| {
+        message.get("method").and_then(Value::as_text) == Some("clrs/programChanged")
+    });
+
+    assert!(told.contains(&uri("a.clrs")), "{told}");
     assert_eq!(editor.close(), Some(0));
 }
 

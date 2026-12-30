@@ -14,6 +14,11 @@ export const SdkProblem = Object.freeze({
     BROKEN: "CLRS_SDK_BROKEN"
 });
 
+const CODES = new Set(Object.values(SdkProblem));
+
+/** Si algo falla porque no hay un SDK que sirva. Entonces `publicMessage` dice qué hacer. */
+export const isSdkProblem = error => CODES.has(error?.code);
+
 // La primera vez, un antivirus puede revisar el programa antes de abrirlo.
 const ANSWER_LIMIT_MS = 20_000;
 
@@ -72,7 +77,7 @@ export class SdkLocator {
             if (command != null && (await this.#read(command).catch(() => null))?.version != null) { return this.#check(command); }
         }
 
-        throw problem(SdkProblem.NOT_FOUND, "Para ejecutar programas y ver sus errores hace falta CLRS SDK, que se instala aparte.");
+        throw problem(SdkProblem.NOT_FOUND, "Para leer y ejecutar tus programas hace falta CLRS SDK, que se instala aparte.");
     }
 
     /** Donde lo dejan los instaladores. */

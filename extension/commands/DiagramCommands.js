@@ -6,8 +6,13 @@ export function registerDiagramCommands(context, options = {}) {
     const { commands } = requireObject(options.vscodeApi, "vscodeApi");
     const controller = requirePort(options.controller, "diagramCommandController", ["toggleDiagram"]);
     const lifecycle = requirePort(options.lifecycle, "extensionLifecycle", ["add"]);
+    const sdk = requirePort(options.sdk, "sdk", ["explainIfMissing"]);
 
-    lifecycle.add(commands.registerCommand("CLRS.toggleDiagram", target => controller.toggleDiagram(context, targetUri(target))));
+    lifecycle.add(commands.registerCommand("CLRS.toggleDiagram", target => {
+        void sdk.explainIfMissing();
+
+        return controller.toggleDiagram(context, targetUri(target));
+    }));
 
     return { controller };
 }

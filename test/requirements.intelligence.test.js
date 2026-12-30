@@ -9,6 +9,7 @@ import { readRequirementComments } from "../src/requirements/RequirementCommentR
 import { RequirementIntelligenceService } from "../src/requirements/RequirementIntelligenceService.js";
 import { REQUIREMENT_LABELS } from "../src/requirements/RequirementLabels.js";
 import { RequirementProjectService } from "../src/requirements/RequirementProjectService.js";
+import { programReader } from "./support/ProgramReader.js";
 
 const PROJECT = {
     "principal.clrs": "/* #proyecto P */\n",
@@ -28,7 +29,7 @@ function createRequest(marked, files = PROJECT) {
 
     return {
         service: new RequirementIntelligenceService({
-            projectService: new RequirementProjectService({ sourceResolver: resolver })
+            projectService: new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: resolver })
         }),
         document: { sourceCode, documentName: "nuevo.clrs", sourcePath: "/p/nuevo.clrs" },
         offset,

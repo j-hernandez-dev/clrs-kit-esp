@@ -58,7 +58,7 @@ function open({ filePath = FILE, source = SOURCE } = {}) {
             (documentVersion == null || documentVersion === document.version)
     };
     const tests = new DiagramTests(store);
-    const read = text => tests.update({ ast: parseSource(text).ast, sourceCode: text });
+    const read = text => tests.update({ ast: parseSource(text).ast });
     const run = (results, { selection = null, isRunning = false } = {}) => {
         const executed = { sourcePath: filePath, documentVersion: document.version, selection };
         store.begin(executed);
@@ -86,11 +86,11 @@ test("un archivo de pruebas muestra las suyas antes de ejecutar; un programa, ni
         ]
     });
     // Mientras se escribe no se sabe cuáles hay: siguen las que había.
-    tests.update({ ast: null, sourceCode: `${SOURCE}\nProbarOtra(` });
+    tests.update({ ast: null });
     assert.equal(tests.describe().tests.length, 2);
     read(`${SOURCE}\nProbarCero()\n    AfirmarIgual(1, 1)`);
     assert.equal(tests.describe().tests.length, 2, "Un nombre repetido sale una vez");
-    tests.update({ ast: null, sourceCode: " \n" });
+    read(" \n");
     assert.deepEqual([tests.describe().tests, tests.describe().selected], [[], null]);
 
     assert.equal(open({ filePath: "C:/p/orden.clrs" }).tests.isActive, false);

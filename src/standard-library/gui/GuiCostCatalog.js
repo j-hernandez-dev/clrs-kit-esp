@@ -1,10 +1,11 @@
-import { freezeGuiContract } from "./GuiContract.js";
-import { GUI_COMPONENTS } from "./GuiComponentCatalog.js";
+import { freezeGuiContract, GUI_DOMAINS as D, guiParameter as arg } from "./GuiContract.js";
+import { GUI_COMPONENTS, GUI_WIDGET_PROPERTIES } from "./GuiComponentCatalog.js";
+import { ADDED_GUI_COMPONENTS } from "./GuiAddedComponents.js";
 import { GuiFunctionName as G } from "../LibraryNames.js";
 
-/** Modelo estático del trabajo directo de la API; no es una medida de latencia GTK. */
+/** Modelo estático del trabajo directo de la API; no mide lo que tarda en dibujarse. */
 export const GUI_COST_ASSUMPTIONS = freezeGuiContract([
-    "GUI: se cuenta el trabajo directo de cada llamada con argumentos válidos; accesos al registro y operaciones GTK elementales tienen costo unitario en este modelo.",
+    "GUI: se cuenta el trabajo directo de cada llamada con argumentos válidos; accesos al registro y operaciones elementales de las ventanas tienen costo unitario en este modelo.",
     "GUI: volumen GUI(dato) mide caracteres y valores/celdas recorridos, incluidas dimensiones interiores; los identificadores, los nombres de propiedades y eventos y la cantidad de menús de una barra se consideran acotados.",
     "GUI: dato GUI(v, l) sólo anota volumen v y longitud exterior l, cuando se conoce, durante la composición algebraica; no es un número ni una función CLRS. Las medidas de entrada presuponen que otros callbacks no mutan esos datos concurrentemente.",
     "GUI: se excluyen aprovisionamiento/inicialización del entorno, dibujado/composición nativa, latencia de E/S y espera humana. Una ventana abierta no determina por sí misma la complejidad del algoritmo.",
@@ -45,6 +46,13 @@ const ACTION_COSTS = {
     [G.CHOOSE_FOLDERS]: state("c + volumen de la configuración + volumen de las rutas", "Recorre las rutas seleccionadas, no sus contenidos ni la espera humana.")
 };
 
+/** Los componentes por su tipo, con sus propiedades. El tipo de los añadidos es su nombre. */
+export const GUI_COST_COMPONENTS = freezeGuiContract({
+    ...GUI_COMPONENTS,
+    ...Object.fromEntries(Object.entries(ADDED_GUI_COMPONENTS).map(([name, { properties }]) =>
+        [name, { events: {}, properties: { ...GUI_WIDGET_PROPERTIES, ...properties } }]))
+});
+
 function variableDomain(domain) {
     if (domain.oneOf) { return domain.oneOf.some(variableDomain); }
     if (domain.tuple) { return domain.tuple.some(variableDomain); }
@@ -53,7 +61,7 @@ function variableDomain(domain) {
 
 export function guiFunctionCost(name, definition) {
     if (definition.kind === "factory") {
-        if (GUI_COMPONENTS[definition.componentType].factoryCost === "resource") {
+        if (GUI_COST_COMPONENTS[definition.componentType].factoryCost === "resource") {
             return freezeGuiContract({ kind: "external", formula: "c + carga y decodificación de la imagen",
                 detail: "La longitud de la ruta no mide los bytes ni los píxeles decodificados; no se conoce ese costo desde el AST." });
         }
@@ -67,12 +75,18 @@ export function guiFunctionCost(name, definition) {
     }
     if (name === G.CONNECT) { return freezeGuiContract({ kind: "event", formula: "c + instantánea inicial del evento, si corresponde",
         detail: "Registra señales/controladores; los eventos de cambio pueden copiar y serializar el estado inicial para evitar duplicados. No suma el cuerpo del callback." }); }
-    if (name === G.SET_THEME) { return freezeGuiContract(volume([0], "Valida y transfiere el nombre del tema; no incluye recálculo de estilos ni repintado GTK.")); }
-    if (name === G.GET_THEME) { return freezeGuiContract(state("c + longitud del nombre del tema", "Devuelve un nombre de tema de longitud dependiente del estado de GTK.")); }
-    if (definition.kind === "theme") { return freezeGuiContract(constant("Consulta o solicita un modo de tema de dominio acotado; no incluye recálculo de estilos ni repintado GTK.")); }
+    if (definition.kind === "theme") { return freezeGuiContract(constant("Consulta o elige uno de los temas, que son unos pocos; no incluye volver a dibujar las ventanas.")); }
     if (!Object.hasOwn(ACTION_COSTS, name)) { throw new Error(`Falta el contrato de costo GUI de ${name}.`); }
     return freezeGuiContract(ACTION_COSTS[name]);
 }
+
+/** Las funciones que crean los componentes añadidos, como las de `GUI_FUNCTION_DEFINITIONS`. */
+export const ADDED_GUI_DEFINITIONS = freezeGuiContract(Object.fromEntries(Object.entries(ADDED_GUI_COMPONENTS).map(([name, { description, parameters }]) => {
+    const definition = { name, kind: "factory", componentType: name, asynchronous: false, documentation: description, returns: D.void,
+        parameters: [arg("id", D.id, "Identificador del componente."), ...parameters] };
+
+    return [name, { ...definition, cost: guiFunctionCost(name, definition) }];
+})));
 
 // Eventos que copian un valor de tamaño variable al conectarse, para no repetirlo.
 const SNAPSHOT_EVENTS = new Set(Object.values(GUI_COMPONENTS).flatMap(component =>
@@ -98,7 +112,7 @@ const PROPERTY_COSTS = freezeGuiContract({
     columns: state("validación de filas y reconstrucción de columnas/conexiones", "Valida las filas existentes, desmonta columnas anteriores y reconstruye sus factories y conexiones; el costo no depende sólo de los nuevos títulos."),
     branches: state("c + ramas que se abren o se pliegan y sus elementos", "Recorre las ramas afectadas para mostrar u ocultar sus elementos; depende de los datos y de la expansión ya almacenados."),
     sections: state("c + secciones", "Recorre las secciones hasta la que ocupa ese índice."),
-    "stored-model": state("c + volumen del valor almacenado", "Recorre, valida o copia los datos devueltos desde el modelo de GTK."),
+    "stored-model": state("c + volumen del valor almacenado", "Recorre, valida o copia los datos que guarda el componente."),
     model: state("c + volumen del modelo anterior y del nuevo", "El costo depende del modelo, el modo de selección o el grupo ya almacenado; puede recorrer, validar, copiar u ordenar valores."),
     selection: state("c + filas + seleccionados log(seleccionados)", "El costo depende del modelo, el modo de selección o el grupo ya almacenado; puede recorrer, validar, copiar u ordenar valores."),
     resource: { kind: "external", formula: "c + carga del recurso", detail: "La ruta o nombre no determina el costo de cargar la imagen." },
