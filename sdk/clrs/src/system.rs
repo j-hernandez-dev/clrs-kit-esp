@@ -11,13 +11,17 @@ type Handler = Box<dyn Fn() + Send + Sync>;
 
 static HANDLER: OnceLock<Handler> = OnceLock::new();
 
-/// Hace algo cuando la persona pulsa `Ctrl` + `C`, o cuando se cierra la terminal. Sólo vale lo primero que se pida.
+/// Empieza a esperar que la persona pulse `Ctrl` + `C`, o que se cierre la terminal.
 ///
-/// Hay que llamarla antes de abrir otros hilos.
+/// Hay que llamarla antes de abrir ningún hilo: en Linux, uno que ya existiera terminaría el programa por su cuenta.
+pub fn watch_interrupts() {
+    own::watch_interrupts();
+}
+
+/// Lo que se hace entonces. Sólo vale lo primero que se pida; sin nada, el programa termina sin más.
 pub fn on_interrupt(handler: impl Fn() + Send + Sync + 'static) {
-    if HANDLER.set(Box::new(handler)).is_ok() {
-        own::watch_interrupts();
-    }
+    // Si ya hay algo, se queda.
+    let _ = HANDLER.set(Box::new(handler));
 }
 
 /// Prepara la terminal para que entienda los colores. Dice si puede.
@@ -30,10 +34,12 @@ pub fn join_console() -> bool {
     own::join_console()
 }
 
-fn interrupt() {
-    if let Some(handler) = HANDLER.get() {
+/// Hace lo que se pidió. Dice si había algo que hacer.
+fn interrupt() -> bool {
+    HANDLER.get().is_some_and(|handler| {
         handler();
-    }
+        true
+    })
 }
 
 #[cfg(windows)]
@@ -46,8 +52,8 @@ mod own {
     use windows::core::BOOL;
 
     unsafe extern "system" fn handle(_: u32) -> BOOL {
-        super::interrupt();
-        true.into()
+        // Si no había nada que hacer, Windows termina el programa.
+        super::interrupt().into()
     }
 
     pub fn watch_interrupts() {
@@ -118,8 +124,12 @@ mod own {
                     let mut signal = 0;
 
                     // SAFETY: los dos datos existen mientras dura la llamada.
-                    if unsafe { libc::sigwait(&raw const signals, &raw mut signal) } == 0 {
-                        super::interrupt();
+                    let has_arrived =
+                        unsafe { libc::sigwait(&raw const signals, &raw mut signal) } == 0;
+
+                    if has_arrived && !super::interrupt() {
+                        // El código de siempre de un programa que termina por una señal.
+                        std::process::exit(128 + signal);
                     }
                 }
             });

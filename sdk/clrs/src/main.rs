@@ -48,13 +48,17 @@ fn main() -> ExitCode {
             print!("{}", help::NOTICES.concat());
             ExitCode::SUCCESS
         }
-        // Un programa con muchos niveles, uno dentro de otro, no cabe en la pila normal.
-        Request::Do(order) => clrsc::with_deep_stack(|| match order {
-            Order::Run(path) => orders::run::start(&path),
-            Order::Test(path) => orders::test::start(&path),
-            Order::Compile { path, output } => orders::compile::start(&path, output),
-            Order::Export { path, output } => orders::export::start(&path, output),
-            Order::Listing(path) => orders::compile::show_listing(&path),
-        }),
+        Request::Do(order) => {
+            // Antes que nada: lo siguiente ya abre otro hilo.
+            clrs::system::watch_interrupts();
+            // Un programa con muchos niveles, uno dentro de otro, no cabe en la pila normal.
+            clrsc::with_deep_stack(|| match order {
+                Order::Run(path) => orders::run::start(&path),
+                Order::Test(path) => orders::test::start(&path),
+                Order::Compile { path, output } => orders::compile::start(&path, output),
+                Order::Export { path, output } => orders::export::start(&path, output),
+                Order::Listing(path) => orders::compile::show_listing(&path),
+            })
+        }
     }
 }
