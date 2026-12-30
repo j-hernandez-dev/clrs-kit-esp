@@ -55,7 +55,8 @@ Los casos que comparten varias pruebas están en `test/fixtures/`:
 Activan la extensión de verdad: comandos, diagnósticos, panel Pruebas, DAP y
 vistas. `.vscode-test.mjs` usa el VS Code instalado si lo encuentra, o descarga
 la versión estable; `VSCODE_EXECUTABLE_PATH` elige otro. Cada ejecución copia sus
-archivos a un espacio de trabajo temporal, con un perfil desechable.
+archivos a un espacio de trabajo temporal, con un perfil desechable. Las que ejecutan
+programas necesitan [CLRS SDK](../extension/sdk.md#comprobarlo); sin él, se saltan.
 
 Las unitarias usan en su lugar `test/support/EditorDouble.js`, que imita lo que se vio en
 VS Code: por ejemplo, que `document.save()` cierra el editor de un programa nuevo. Si una

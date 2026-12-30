@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import path from "node:path";
 import test from "node:test";
 
 import { VSCodeClrsDocumentResolver } from "../extension/adapters/VSCodeClrsDocumentResolver.js";
@@ -13,6 +12,7 @@ import { registerRequirementCommands } from "../extension/commands/RequirementCo
 import { CodeCommandController } from "../extension/controllers/CodeCommandController.js";
 import { DebugCommandController } from "../extension/controllers/DebugCommandController.js";
 import { EditorDouble } from "./support/EditorDouble.js";
+import { createSdkDouble } from "./support/SdkDouble.js";
 import { trustedTestCapabilities } from "./support/trusted-workspace.js";
 
 /** A qué programa se refiere cada orden, según dónde esté el foco y qué botón se pulse. */
@@ -92,25 +92,25 @@ test("un archivo con otra extensión se puede ejecutar, pero no lo que muestra e
 function createCommands(editor, resolver) {
     const started = [], failures = [];
     const presenter = { info() {}, present: result => failures.push(...result.errors.map(({ message }) => message)) };
-    const host = new VSCodeCodeHost(editor.vscode, { terminalName: "CLRS", outputChannelName: "CLRS" }, {
-        documentResolver: resolver, capabilities: trustedTestCapabilities
+    const host = new VSCodeCodeHost(editor.vscode, { outputChannelName: "CLRS" }, {
+        documentResolver: resolver
     });
     const debugHost = new VSCodeDebugHost(editor.vscode, resolver);
 
-    host.runCli = (_, sourcePath, { documentVersion }) => started.push([sourcePath, documentVersion]);
     host.withExportProgress = run => run();
     debugHost.getWorkspaceFolder = () => undefined;
     debugHost.startDebugging = async (_, { program }) => started.push([program]);
 
     const code = new CodeCommandController({
-        capabilities: trustedTestCapabilities, host, presenter, path,
+        capabilities: trustedTestCapabilities, host, presenter,
+        ...createSdkDouble({ run: (_sdk, { filePath, version }) => started.push([filePath, version]) }),
         generateJavaScriptUseCase: { execute: async () => assert.fail("No hay dónde crear el proyecto.") }
     });
     const debug = new DebugCommandController({
         capabilities: trustedTestCapabilities, host: debugHost, presenter, debugTests: async () => {}, debugType: "clrs", debugName: "Depurar"
     });
 
-    return { started, failures, run: () => code.runProgram("/extension"), debug: () => debug.startDebugging(), generate: () => code.generateJavaScript() };
+    return { started, failures, run: () => code.runProgram(), debug: () => debug.startDebugging(), generate: () => code.generateJavaScript() };
 }
 
 for (const command of ["run", "debug"]) {
@@ -161,7 +161,7 @@ test("los botones del editor pasan su documento a cada orden; la paleta, ninguno
     const note = name => (...values) => { received[name] = values.at(-1); };
     const provider = { refresh() {}, provideCodeLenses() {}, start() {} };
 
-    registerCodeCommands({}, { vscodeApi, lifecycle, viewState: {}, config: {}, codeLensProvider: provider, costDecorator: provider, controller: {
+    registerCodeCommands({ vscodeApi, lifecycle, viewState: {}, config: {}, codeLensProvider: provider, costDecorator: provider, controller: {
         runProgram: note("CLRS.runCode"), generateJavaScript: note("CLRS.generateCode"), stopProgram() {}, toggleCost() {}
     } });
     registerDebugCommands({ vscodeApi, lifecycle, controller: { startDebugging: note("CLRS.debugCode") } });

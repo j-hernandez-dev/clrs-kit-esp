@@ -9,6 +9,7 @@ const isFlag = value => typeof value === "boolean";
 const SETTINGS = Object.freeze({
     languageId: ["clrs-es", isText, "a non-empty string"],
     cliEntryRelativePath: ["extension-dist/clrs-cli.js", isText, "a non-empty string"],
+    sdkDownloadUrl: ["https://clrs-lang.org/descargar", isText, "a non-empty string"],
     terminalName: ["CLRS", isText, "a non-empty string"],
     outputChannelName: ["CLRS", isText, "a non-empty string"],
     diagramViewType: ["clrsDiagram", isText, "a non-empty string"],

@@ -43,6 +43,17 @@
     }
   },
   "contributes": {
+    "configuration": {
+      "title": "CLRS Kit",
+      "properties": {
+        "clrs.sdk.carpeta": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Carpeta en la que está CLRS SDK. Sólo hace falta si lo instalaste en otro sitio: si se deja vacía, CLRS Kit lo busca donde lo pone su instalador y en el `PATH`."
+        }
+      }
+    },
     "chatInstructions": [
       {
         "path": "./copilot/clrs.instructions.md",

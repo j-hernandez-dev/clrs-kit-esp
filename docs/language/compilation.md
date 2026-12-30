@@ -76,9 +76,8 @@ Un error de ejecución en un archivo incluido se presenta como «Archivo lib/uti
 
 ### Presentación de terminal y tiempo de ejecución
 
-La terminal integrada inicia el mismo CLI con una orden fija de Node y pasa
-las rutas como datos; no interpola el nombre del archivo en el comando del
-shell. Así conserva `leer` y deja visible el resultado al terminar. DAP
+**Ejecutar código CLRS** ya no usa este compilador, sino
+[CLRS SDK](../extension/sdk.md), que muestra lo mismo. DAP
 inicia Node directamente como proceso raíz de una terminal, con argumentos
 separados. La capa
 `src/application/presenters/TerminalUI.js` centraliza símbolos, separadores,

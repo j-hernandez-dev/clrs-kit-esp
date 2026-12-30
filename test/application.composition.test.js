@@ -188,7 +188,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     assert.equal(fake.webviewPanels.length, 0);
 
     // Un documento se analiza una sola vez, lo pida quien lo pida.
-    const { providers, controllers, hosts, registrations, documentAnalysisService } = application;
+    const { providers, controllers, registrations, documentAnalysisService } = application;
     const consumers = [
         "codeLens", "costDecorator", "staticDiagnostics", "symbolNavigation", "callHierarchy", "intelligence",
         "semanticTokens", "rename", "formatting", "codeActions"
@@ -205,16 +205,14 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     assert.deepEqual([registrations.gettingStarted.walkthroughId, registrations.contextualStart.commandId, registrations.copilot.commandId],
         ["clrsGettingStarted", "CLRS.openContextualStart", "CLRS.installCopilotCliSupport"]);
     // La configuración que se indica se une a la de siempre.
-    assert.deepEqual([application.viewState.showCost, application.config.diagnosticsDebounceMs, hosts.code.terminalName],
+    assert.deepEqual([application.viewState.showCost, application.config.diagnosticsDebounceMs, application.config.terminalName],
         [false, 300, "CLRS test"]);
 
     // Depurar no mezcla su traza con la de ▶, que es la que sigue el diagrama.
     assert.notEqual(application.executionTraceService, application.debugExecutionTraceService);
     assert.equal(application.debugExecutionTraceService.traceIdPrefix, "debug-execution");
-    assert.deepEqual([hosts.code.sessions.traceService, controllers.diagram.execution.executionTraceService].map(service =>
-        service === application.executionTraceService), [true, true]);
-    assert.deepEqual([hosts.debugCode.sessions.traceService, providers.debugAdapterFactory.executionTraceService].map(service =>
-        service === application.debugExecutionTraceService), [true, true]);
+    assert.equal(controllers.diagram.execution.executionTraceService, application.executionTraceService);
+    assert.equal(providers.debugAdapterFactory.executionTraceService, application.debugExecutionTraceService);
     await application.testing.ready;
     // Sin pruebas en el espacio de trabajo no se ocupa el panel.
     assert.equal(fake.testControllers.length, 0);

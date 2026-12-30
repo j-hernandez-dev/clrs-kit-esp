@@ -112,7 +112,6 @@ class TestDebugSession {
 
     launch(configuration, owner) {
         const record = this.sessions.start(this.uri.fsPath, {
-            debug: true,
             breakpoints: configuration.__clrsBreakpoints,
             stopOnEntry: configuration.stopOnEntry,
             debugOwner: owner

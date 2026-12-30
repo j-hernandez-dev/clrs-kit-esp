@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 15 terminados. El 16 está hecho, y falta publicar la primera beta. Cómo se
+**Estado:** en marcha, con los bloques 1 a 15 y el 17 terminados. El 16 está hecho, y falta publicar la primera beta. Cómo se
 compila y se prueba está en [desarrollo del SDK](desarrollo.md); cómo se compara con la 3.0.0, en
 [programas de referencia](programas-de-referencia.md), y cómo se instala y se publica, en [descarga](descarga.md).
 
@@ -50,6 +50,7 @@ documento: [CLRS en un editor](editores.md) y [depurar desde un editor](depurado
 | 14 | Las ventanas se hacen con egui, que superó el [ensayo](ensayo-ventanas.md) ([sección 6](#6-ventanas-egui)). |
 | 15 | `clrs.lib.gui` gana cuatro componentes: `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor` ([diseño](componentes-nuevos.md)). Se añaden después de igualar los 44 actuales. |
 | 16 | Un solo diseño con dos juegos de colores. `EstablecerTema` admite `"sistema"`, `"claro"` y `"oscuro"`, y `ObtenerTema` da el que se eligió. Desaparecen `EstablecerModoTema` y `ObtenerModoTema`. |
+| 17 | La página de descarga va en el sitio propio, `clrs-lang.org`. Tiene que existir antes de publicar la extensión 4.0.0. |
 
 ## 3. Reglas del trabajo
 
@@ -208,6 +209,8 @@ sdk/
 
 ## 9. La extensión y el SDK instalado
 
+Cómo funciona está en [CLRS SDK desde la extensión](../extension/sdk.md).
+
 1. **Dónde lo busca:** en la carpeta indicada en un ajuste; si no hay, [donde lo deja el
    instalador](descarga.md#dónde-queda) y, por último, en el `PATH`.
 2. **Si no está**, la extensión lo dice y ofrece un botón que abre la página de descarga. No descarga ni
@@ -251,5 +254,4 @@ Se vuelven a medir en los bloques 6, 8 y 14.
 
 | Pregunta | Propuesta | Antes del bloque |
 | --- | --- | ---: |
-| ¿Dónde se aloja la página de descarga, que abrirá la extensión? | GitHub Pages por ahora, y el sitio propio cuando exista | 17 |
 | ¿Qué ve quien tiene macOS cuando se le actualice la extensión? | Un aviso claro de que la 4.0 no lo admite y de cómo quedarse en la 3.0 | 21 |

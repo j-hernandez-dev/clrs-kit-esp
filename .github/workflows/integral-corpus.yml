@@ -61,7 +61,7 @@ jobs:
   corpus:
     name: ${{ matrix.os }} · Node.js ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -98,6 +98,14 @@ jobs:
         id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run build
+
+      # Ejecutar un programa necesita el SDK. Sin él, esas pruebas se saltan: basta hacerlas una vez en cada sistema.
+      - name: Compilar CLRS SDK
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.node == 24 && runner.os != 'macOS' }}
+        working-directory: sdk
+        run: |
+          rustup toolchain install
+          cargo build --locked --package clrs
 
       - name: Pruebas dentro de VS Code
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

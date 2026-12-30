@@ -136,8 +136,8 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.prue
 
 | Comando contribuido | Controlador o registro | Función |
 |---|---|---|
-| `CLRS.runCode` | `CodeCommands` | Compila y ejecuta el documento. |
-| `CLRS.stopCode` | `CodeCommands` | Detiene la ejecución normal activa y limpia sus artefactos temporales. |
+| `CLRS.runCode` | `CodeCommands` | Ejecuta el documento con [CLRS SDK](../extension/sdk.md). |
+| `CLRS.stopCode` | `CodeCommands` | Detiene el programa que se está ejecutando. |
 | `CLRS.generateCode` | `CodeCommands` | Genera el artefacto JavaScript. |
 | `CLRS.toggleCost` | `CodeCommands` | Alterna decoraciones y CodeLens de costo, ocultos al iniciar. |
 | `CLRS.toggleInlayHints` | `LanguageIntelligence` | Alterna los Inlay Hints, visibles al iniciar. |

@@ -54,7 +54,9 @@ export function createHostEnvironment(options) {
         vscode,
         context: Object.freeze({
             extensionPath: context.extensionPath,
-            extensionUri: context.extensionUri
+            extensionUri: context.extensionUri,
+            // Lo que se añade a las terminales de VS Code.
+            terminalEnvironment: context.environmentVariableCollection ?? null
         }),
         product: Object.freeze({
             name: manifest?.displayName ?? "CLRS Kit Español",

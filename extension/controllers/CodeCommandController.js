@@ -18,12 +18,12 @@ export class CodeCommandController {
             "codeHost",
             [
                 "getActiveDocument",
-                "runCli",
-                "stopExecution",
                 "withExportProgress",
                 "showGeneratedPath"
             ]
         );
+        this.sdk = requirePort(options.sdk, "sdk", ["find", "explain"]);
+        this.runner = requirePort(options.runner, "programRunner", ["run", "stop"]);
         this.presenter = requirePort(
             options.presenter,
             "notificationPresenter",
@@ -36,27 +36,14 @@ export class CodeCommandController {
                 "generateJavaScriptUseCase",
                 ["execute"]
             );
-        this.path = requirePort(
-            options.path,
-            "path",
-            ["join"]
-        );
-        this.cliEntryRelativePath =
-            options.cliEntryRelativePath ??
-            this.path.join(
-                "src",
-                "compiler",
-                "CliEntry.js"
-            );
     }
 
     /** @param {any} [uri] el documento del botón que se pulsó */
-    async runProgram(extensionPath, uri = null) {
-        return this.runDocument(extensionPath, this.host.getActiveDocument(uri));
+    async runProgram(uri = null) {
+        return this.runDocument(this.host.getActiveDocument(uri));
     }
 
     async runDocument(
-        extensionPath,
         document,
         { isCurrent = () => true } = {}
     ) {
@@ -70,6 +57,16 @@ export class CodeCommandController {
             );
         }
 
+        // Antes de guardar: no se pide un nombre para un programa que no se va a poder ejecutar.
+        let sdk;
+
+        try {
+            sdk = await this.sdk.find();
+        } catch (error) {
+            this.sdk.explain(error);
+            return applicationFailure(error);
+        }
+
         const saved = await document.save();
 
         if (saved === false || !isCurrent()) {
@@ -78,23 +75,10 @@ export class CodeCommandController {
             });
         }
 
-        const interpreterPath =
-            this.path.join(
-                extensionPath,
-                this.cliEntryRelativePath
-            );
-
         const launchDenied = this.capabilities.check(WorkspaceCapability.RUN_PROGRAM);
         if (launchDenied) { return this.presentFailure(launchDenied); }
         try {
-            this.host.runCli(
-                interpreterPath,
-                document.filePath,
-                {
-                    documentVersion:
-                        document.version
-                }
-            );
+            await this.runner.run(sdk, document);
         } catch (error) {
             return this.presentFailure(error);
         }
@@ -105,7 +89,7 @@ export class CodeCommandController {
         );
 
         return applicationSuccess({
-            interpreterPath,
+            sdkVersion: sdk.version,
             sourcePath:
                 document.filePath
         });
@@ -148,7 +132,7 @@ export class CodeCommandController {
 
     stopProgram(sourcePath = null) {
         const stopped =
-            this.host.stopExecution(sourcePath);
+            this.runner.stop(sourcePath);
 
         this.presenter.info(
             stopped

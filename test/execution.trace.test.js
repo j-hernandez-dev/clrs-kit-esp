@@ -25,9 +25,8 @@ import {
     ExecutionTraceFileSession
 } from "../extension/adapters/ExecutionTraceFileSession.js";
 import { VSCodeExecutionSessions } from "../extension/adapters/VSCodeExecutionSessions.js";
-import {
-    VSCodeCodeHost
-} from "../extension/adapters/VSCodeCodeHost.js";
+import { VSCodeDebugTerminals } from "../extension/adapters/VSCodeDebugTerminals.js";
+import { trustedTestCapabilities } from "./support/trusted-workspace.js";
 import {
     createEmptyExecutionTrace,
     describeTraceLimit,
@@ -573,158 +572,11 @@ test("el estado del webview reconstruye eventos incrementales", () => {
     assert.equal(state.status, "correct");
 });
 
-test("el host conserva la terminal interactiva y añade el canal lateral", () => {
-    const commands = [];
-    const service =
-        new ExecutionTraceService();
-    let traceOptions = null;
-    const terminal = {
-        name: "CLRS",
-        show() {},
-        sendText(command) {
-            commands.push(command);
-        }
-    };
-    const host = new VSCodeCodeHost(
-        {
-            workspace: { isTrusted: true },
-            window: {
-                createTerminal(options) {
-                    terminal.options = options;
-                    return terminal;
-                }
-            }
-        },
-        {
-            terminalName: "CLRS",
-            outputChannelName: "CLRS"
-        },
-        {
-            executionTraceService: service,
-            logger: silentLogger(),
-            createRunFiles: () => fakeTerminalRunFiles(),
-            setTimeout: callback => callback(),
-            traceSessionFactory(options) {
-                traceOptions = options;
-
-                return {
-                    start() {},
-                    dispose() {}
-                };
-            }
-        }
-    );
-
-    const trace = host.runCli(
-        "interpreter.js",
-        "programa con espacios y $precio.clrs",
-        { documentVersion: 8 }
-    );
-
-    assert.equal(trace.status, "running");
-    assert.equal(trace.documentVersion, 8);
-    assert.equal(commands.length, 1);
-    assert.match(commands[0], /^node --input-type=commonjs -e /u);
-    assert.doesNotMatch(commands[0], /programa|interpreter\.js|trace\.jsonl/u);
-    assert.deepEqual(JSON.parse(terminal.options.env.CLRS_TERMINAL_ARGUMENTS), [
-        "interpreter.js", "programa con espacios y $precio.clrs", "--trace-file", traceOptions.tracePath
-    ]);
-    assert.equal(terminal.options.env.NODE_OPTIONS, null);
-    assert.equal(terminal.options.env.CLRS_CONTROL_FILE, null);
-
-    traceOptions.onEvent({
-        type: "location",
-        location: location(4)
-    });
-    traceOptions.onEvent({
-        type: "end",
-        status: "correct"
-    });
-
-    assert.equal(
-        service.getSnapshot().steps.length,
-        1
-    );
-    assert.equal(
-        service.getSnapshot().status,
-        "correct"
-    );
-
-    host.dispose();
-    service.dispose();
-});
-
-test("el host detiene la ejecución interactiva y cancela su traza", () => {
-    const commands = [];
-    const disposals = [];
-    const service =
-        new ExecutionTraceService();
-    const terminal = {
-        name: "CLRS",
-        show() {},
-        sendText(command, addNewLine) {
-            commands.push({
-                command,
-                addNewLine
-            });
-        }
-    };
-    const host = new VSCodeCodeHost(
-        {
-            workspace: { isTrusted: true },
-            window: {
-                createTerminal: () => terminal
-            }
-        },
-        {
-            terminalName: "CLRS",
-            outputChannelName: "CLRS"
-        },
-        {
-            executionTraceService: service,
-            logger: silentLogger(),
-            createRunFiles: () => fakeTerminalRunFiles(),
-            setTimeout: callback => callback(),
-            traceSessionFactory() {
-                return {
-                    start() {},
-                    dispose(options) {
-                        disposals.push(options);
-                    }
-                };
-            }
-        }
-    );
-
-    host.runCli(
-        "interpreter.js",
-        "programa.clrs",
-        { documentVersion: 8 }
-    );
-
-    assert.equal(host.stopExecution(), true);
-    assert.deepEqual(commands.at(-1), {
-        command: "\u0003",
-        addNewLine: false
-    });
-    assert.equal(
-        service.getSnapshot().status,
-        "cancelled"
-    );
-    assert.deepEqual(disposals, [{
-        cleanupDelayMs: 1000
-    }]);
-    assert.equal(host.stopExecution(), false);
-
-    host.dispose();
-    service.dispose();
-});
-
 test("el depurador inicia el intérprete como proceso raíz de la terminal", () => {
     const created = [];
     const service =
         new ExecutionTraceService();
-    const host = new VSCodeCodeHost(
+    const host = new VSCodeDebugTerminals(
         {
             workspace: { isTrusted: true },
             window: {
@@ -747,9 +599,7 @@ test("el depurador inicia el intérprete como proceso raíz de la terminal", () 
         },
         {
             terminalName: "CLRS",
-            outputChannelName: "CLRS"
-        },
-        {
+            capabilities: trustedTestCapabilities,
             executionTraceService: service,
             logger: silentLogger(),
             createRunFiles: () => fakeTerminalRunFiles(),
@@ -772,11 +622,10 @@ test("el depurador inicia el intérprete como proceso raíz de la terminal", () 
         }
     );
 
-    const launched = host.runCli(
+    const launched = host.launch(
         "C:/extension/CliEntry.js",
         "C:/workspace/programa.clrs",
         {
-            debug: true,
             documentVersion: 4,
             stopOnEntry: true,
             breakpoints: [{
@@ -817,13 +666,13 @@ test("el depurador inicia el intérprete como proceso raíz de la terminal", () 
     service.dispose();
 });
 
-test("cerrar una terminal consume su último evento y una terminal reemplazada no cancela la actual", () => {
+test("cerrar una terminal consume su último evento y no cancela otra", () => {
     let closed;
     const records = [];
     const removed = [];
     const terminals = [];
     const service = new ExecutionTraceService();
-    const host = new VSCodeCodeHost({
+    const host = new VSCodeDebugTerminals({
         workspace: { isTrusted: true },
         window: {
             onDidCloseTerminal(listener) {
@@ -839,7 +688,9 @@ test("cerrar una terminal consume su último evento y una terminal reemplazada n
                 return terminal;
             }
         }
-    }, { terminalName: "CLRS" }, {
+    }, {
+        terminalName: "CLRS",
+        capabilities: trustedTestCapabilities,
         executionTraceService: service,
         createRunFiles() { return fakeTerminalRunFiles(directory => removed.push(directory), records.length); },
         setTimeout: callback => callback(),
@@ -855,8 +706,8 @@ test("cerrar una terminal consume su último evento y una terminal reemplazada n
         }
     });
 
-    const first = host.runCli("cli.js", "programa.clrs");
-    const second = host.runCli("cli.js", "programa.clrs");
+    const { trace: first } = host.launch("cli.js", "programa.clrs");
+    const { trace: second } = host.launch("cli.js", "programa.clrs");
     assert.notEqual(first.traceId, second.traceId);
     assert.notEqual(records[0].tracePath, records[1].tracePath);
     closed(terminals[0]);
@@ -877,7 +728,7 @@ test("la terminal DAP y los archivos de cada sesión se liberan sólo por su ide
     const removed = [];
     const service = new ExecutionTraceService({ parallel: true });
     let onClose;
-    const host = new VSCodeCodeHost({
+    const host = new VSCodeDebugTerminals({
         workspace: { isTrusted: true },
         window: {
             onDidCloseTerminal(listener) { onClose = listener; return { dispose() {} }; },
@@ -887,7 +738,9 @@ test("la terminal DAP y los archivos de cada sesión se liberan sólo por su ide
                 return terminal;
             }
         }
-    }, { terminalName: "CLRS" }, {
+    }, {
+        terminalName: "CLRS",
+        capabilities: trustedTestCapabilities,
         executionTraceService: service,
         createRunFiles: () => fakeTerminalRunFiles(directory => removed.push(directory), readers.length),
         setTimeout: run => run(),
@@ -900,7 +753,7 @@ test("la terminal DAP y los archivos de cada sesión se liberan sólo por su ide
             return { start() {}, dispose() {}, terminate() { options.onTerminateTimeout(); } };
         }
     });
-    const start = () => host.runCli("cli.js", "programa.clrs", { debug: true });
+    const start = () => host.launch("cli.js", "programa.clrs");
     const a = start();
     const b = start();
     assert.notEqual(a.trace.traceId, b.trace.traceId);
@@ -938,20 +791,18 @@ test("al cerrar VS Code se borran las carpetas sin esperar, salvo la que el prog
         // VS Code se cierra antes de que ocurra lo aplazado.
         setTimeout: () => null
     });
-    const open = debug => {
-        const record = sessions.start("programa.clrs", { debug });
+    const open = () => {
+        const record = sessions.start("programa.clrs", {});
         sessions.attachTerminal(record, { sendText() {}, dispose() {} });
         return record;
     };
 
-    const finished = open(true);
-    sessions.finish(finished, { delay: 1000 });
-    open(true);
-    open(false);
+    sessions.finish(open(), { delay: 1000 });
+    open();
     assert.deepEqual(removed, []);
 
     sessions.dispose();
-    assert.deepEqual(removed, [0, 2]);
+    assert.deepEqual(removed, [0]);
 });
 
 function fakeTerminalRunFiles(remove = () => {}, id = 0) {

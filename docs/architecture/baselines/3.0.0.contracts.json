@@ -218,6 +218,14 @@
         "path": "./extension/snippets/clrs-memory.code-snippets"
       }
     ],
+    "settings": [
+      {
+        "id": "clrs.sdk.carpeta",
+        "type": "string",
+        "default": "",
+        "scope": "machine"
+      }
+    ],
     "configurationDefaults": {
       "[clrs-es]": {
         "editor.detectIndentation": false,

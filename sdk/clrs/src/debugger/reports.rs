@@ -14,6 +14,7 @@ use clrsc::{Detail, Location};
 use super::launch::Reports;
 use super::sources::Sources;
 use crate::json::{Object, list, quote};
+use crate::style::Status;
 
 /// Los pasos que faltan por enviar. Un ciclo repite los mismos lugares miles de veces: cada uno se envía sólo la primera, y un paso es
 /// su posición.
@@ -24,6 +25,13 @@ pub struct Steps {
     new_places: Vec<String>,
     steps: Vec<String>,
     is_truncated: bool,
+}
+
+impl Reports {
+    /// Si se pide alguno.
+    pub const fn any(self) -> bool {
+        self.results || self.coverage || self.steps
+    }
 }
 
 impl Steps {
@@ -141,6 +149,17 @@ pub fn test_finished(program: &Program, result: &TestResult, reports: Reports) -
         .optional("coverage", coverage)
         .optional("steps", steps)
         .end()
+}
+
+/// Lo último que se cuenta: cómo terminó.
+pub fn finished(status: Status) -> String {
+    let status = match status {
+        Status::Correct => "correct",
+        Status::Cancelled => "cancelled",
+        Status::Error | Status::NotRun => "error",
+    };
+
+    Object::new().text("status", status).end()
 }
 
 /// Por qué no se pudo ejecutar un programa. Sólo se cuenta si tiene pruebas.

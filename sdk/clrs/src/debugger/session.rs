@@ -264,7 +264,7 @@ impl<W: Write> Session<W> {
         };
         let reports = self.launch.reports;
 
-        if reports.results || reports.steps || reports.coverage {
+        if reports.any() {
             let body = reports::started(&self.sources, &program, reports);
 
             self.client.tell("clrs/started", Some(body))?;
@@ -480,6 +480,8 @@ impl<W: Write> Session<W> {
             News::Trace(TraceEvent::Truncated) => {
                 if self.launch.reports.steps {
                     self.steps.truncate();
+                    // Ya no habrá más pasos con los que enviarlo.
+                    self.due.get_or_insert_with(|| Instant::now() + PAUSE);
                 }
                 Ok(())
             }
@@ -621,6 +623,10 @@ impl<W: Write> Session<W> {
         self.is_stopped = false;
         self.ended = Some(status);
         self.client.say(text, is_error)?;
+        if self.launch.reports.any() {
+            self.client
+                .tell("clrs/finished", Some(reports::finished(status)))?;
+        }
         self.client.tell("terminated", None)
     }
 }

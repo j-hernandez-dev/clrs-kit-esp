@@ -166,7 +166,8 @@ suite("CLRS Kit Extension Host", () => {
             );
     });
 
-    test("un programa nuevo se guarda, sigue abierto y es el que se ejecuta", async () => {
+    test("un programa nuevo se guarda, sigue abierto y es el que se ejecuta", async function () {
+        if (!process.env.CLRS_SDK) { this.skip(); }
         await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(sourceUri), { preview: false });
         await vscode.commands.executeCommand("CLRS.createFirstProgram");
 
@@ -193,6 +194,95 @@ suite("CLRS Kit Extension Host", () => {
             await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
             await vscode.workspace.fs.delete(document.uri);
         }
+    });
+
+    test("un programa se ejecuta con CLRS SDK, y el diagrama recibe sus pasos y sus pruebas", async function () {
+        if (!process.env.CLRS_SDK) { this.skip(); }
+
+        const program = await createMultiFileProgram();
+        const folder = path.basename(path.dirname(program.mainUri.fsPath));
+        // Con acentos y un signo que las terminales tratan de forma especial.
+        const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "año $nuevo.prueba.clrs");
+        const run = async target => {
+            await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(target), { preview: false });
+
+            const result = await vscode.commands.executeCommand("CLRS.runCode");
+
+            assert.equal(result.ok, true, result.errors[0]?.message);
+            assert.match(result.value.sdkVersion, /^4\./u);
+            await waitUntil(() => application.executionTraceService.getSnapshot().status !== "running", "El programa no terminó.");
+
+            return application.executionTraceService.getSnapshot();
+        };
+
+        try {
+            const trace = await run(program.mainUri);
+
+            assert.equal(trace.status, "correct");
+            assert.ok(trace.steps.some(step => step.sourceName === "lib/util.clrs" && step.flow?.kind === "enter"), "Faltan los pasos del archivo incluido.");
+
+            await vscode.workspace.fs.writeFile(uri, Buffer.from(
+                `incluir "clrs.lib.tst"\nincluir "./${folder}/lib/util.clrs"\n` +
+                "ProbarBien()\n    AfirmarIgual(4, Duplicar(2))\nProbarMal()\n    AfirmarIgual(5, Duplicar(2))\n"));
+            assert.equal((await run(uri)).status, "error");
+
+            const { results } = application.testing.resultStore.getSnapshot(uri.fsPath);
+
+            assert.deepEqual(results.map(({ name, status }) => [name, status]), [["ProbarBien", "passed"], ["ProbarMal", "failed"]]);
+            assert.ok(results.every(({ steps }) => steps.steps.length > 0));
+        } finally {
+            await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+            await vscode.workspace.fs.delete(uri);
+            await program.dispose();
+        }
+        await waitUntil(() => application.testing.tree.getFile(uri) == null, "El archivo borrado sigue en el panel.");
+    });
+
+    test("un programa que no termina se puede detener", async function () {
+        if (!process.env.CLRS_SDK) { this.skip(); }
+
+        const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, `sin-fin-${Date.now()}.clrs`);
+
+        await vscode.workspace.fs.writeFile(uri, Buffer.from("mientras VERDAD\n    x = 1\n"));
+        try {
+            await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri), { preview: false });
+            assert.equal((await vscode.commands.executeCommand("CLRS.runCode")).ok, true);
+            await waitUntil(() => application.executionTraceService.getSnapshot().steps.length > 0, "El programa no empezó.");
+
+            const terminal = vscode.window.activeTerminal;
+
+            assert.equal((await vscode.commands.executeCommand("CLRS.stopCode")).value.stopped, true);
+            assert.equal(application.executionTraceService.getSnapshot().status, "cancelled");
+            await waitUntil(() => !vscode.window.terminals.includes(terminal), "La terminal sigue abierta.");
+        } finally {
+            await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+            await vscode.workspace.fs.delete(uri);
+        }
+    });
+
+    test("sin CLRS SDK no se ejecuta ni se guarda nada, y el ajuste vale sin reiniciar", async () => {
+        const settings = vscode.workspace.getConfiguration();
+        const own = settings.inspect("clrs.sdk.carpeta").globalValue;
+        const document = await vscode.workspace.openTextDocument({ language: "clrs-es", content: "escribir 1\n" });
+        const terminals = vscode.window.terminals.length;
+
+        await settings.update("clrs.sdk.carpeta", path.join(os.tmpdir(), "no-hay-sdk"), vscode.ConfigurationTarget.Global);
+        try {
+            await vscode.window.showTextDocument(document);
+
+            const result = await vscode.commands.executeCommand("CLRS.runCode");
+
+            assert.equal(result.ok, false);
+            assert.equal(result.errors[0].code, "CLRS_SDK_WRONG_FOLDER");
+            assert.deepEqual([document.isUntitled, vscode.window.terminals.length], [true, terminals]);
+        } finally {
+            await settings.update("clrs.sdk.carpeta", own, vscode.ConfigurationTarget.Global);
+            await vscode.commands.executeCommand("notifications.clearAll");
+            await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+        }
+
+        // Es del equipo: un proyecto no puede decir qué programa se ejecuta.
+        await assert.rejects(async () => settings.update("clrs.sdk.carpeta", "/ajeno", vscode.ConfigurationTarget.Workspace));
     });
 
     test("con el foco en el panel Salida o en el inicio guiado, el programa en uso es el mismo", async () => {

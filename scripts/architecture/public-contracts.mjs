@@ -27,7 +27,7 @@ import { TEST_SESSION_LIMITS } from "../../src/testing/TestSessionProcess.js";
 export async function collectPublicContracts(root) {
     const manifest = await readJson(root, "package.json");
     const {
-        languages, commands, menus, grammars, snippets, configurationDefaults,
+        languages, commands, menus, grammars, snippets, configuration, configurationDefaults,
         debuggers, breakpoints, walkthroughs, chatInstructions
     } = manifest.contributes;
     const cli = createCliJavaScriptProjectDescriptor(path.join(root, "Programa de ejemplo.clrs"));
@@ -46,6 +46,8 @@ export async function collectPublicContracts(root) {
             menus,
             grammars,
             snippets,
+            settings: Object.entries(configuration.properties).map(([id, { type, default: initial, scope }]) =>
+                ({ id, type, default: initial, scope })),
             configurationDefaults,
             walkthroughs: walkthroughs.map(({ id, steps }) => ({
                 id,

@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { VSCodeCodeHost } from "../extension/adapters/VSCodeCodeHost.js";
 import { createGenerationContext } from "../src/compiler/GenerationContext.js";
 import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
 import { NodeProgramRunner } from "../src/compiler/adapters/NodeProgramRunner.js";
@@ -281,39 +280,6 @@ test("la cancelación de descendientes exige que el proceso esté identificado y
     child.exitCode = 0;
     terminateProcess(child, { platform: "linux", grouped: true, killGroup() { assert.fail("El proceso ya cerró."); } });
     assert.equal(calls.length, 3);
-});
-
-test("la orden interactiva lanza el CLI real con la ruta exacta transportada por datos", async t => {
-    const root = await workspace(t);
-    const sourcePath = path.join(root, "cuenta $precio & envío.clrs");
-    await writeFile(sourcePath, 'escribir "Ruta recibida"');
-    let terminalOptions, command;
-    const host = new VSCodeCodeHost({
-        workspace: { isTrusted: true },
-        window: {
-            createTerminal(options) {
-                terminalOptions = options;
-                return { show() {}, sendText(text) { command = text; } };
-            }
-        }
-    }, { terminalName: "CLRS" }, {
-        createRunFiles() { return { dispose() {} }; },
-        setTimeout: callback => callback()
-    });
-    host.runCli(path.resolve("src/compiler/CliEntry.js"), sourcePath);
-    const code = /^node --input-type=commonjs -e "([^"]+)"$/u.exec(command)?.[1];
-    assert.ok(code);
-    assert.ok(!code.includes(sourcePath));
-    const cli = spawnSync(process.execPath, ["--input-type=commonjs", "-e", code], {
-        cwd: root,
-        env: createProgramEnvironment(process.env, terminalOptions.env),
-        // Solo corta un proceso colgado: con la suite en paralelo Node tarda en arrancar.
-        encoding: "utf8", timeout: 60_000, windowsHide: true
-    });
-    host.dispose();
-    assert.equal(cli.status, 0, cli.stderr);
-    assert.match(cli.stdout, /Ruta recibida/u);
-    assert.match(cli.stdout, /Estado: Correcto/u);
 });
 
 async function workspace(t) {

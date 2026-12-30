@@ -1,3 +1,4 @@
+import { INSTALLED_SDK, createSdkDouble } from "./support/SdkDouble.js";
 import { trustedTestCapabilities } from "./support/trusted-workspace.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 
@@ -206,17 +207,6 @@ test("CodeCommandController coordina la terminal y la generación", async () => 
         getActiveDocument: () =>
             document,
         withExportProgress: run => run(new AbortController().signal),
-        runCli(interpreter, source, options) {
-            actions.push([
-                "run",
-                interpreter,
-                source,
-                options
-            ]);
-        },
-        stopExecution() {
-            return true;
-        },
         showGeneratedPath(outputPath, artifact) {
             actions.push([
                 "output",
@@ -237,6 +227,7 @@ test("CodeCommandController coordina la terminal y la generación", async () => 
     const controller =
         new CodeCommandController({
             capabilities: trustedTestCapabilities,
+            ...createSdkDouble({ run: (...request) => actions.push(["run", ...request]), stop: () => true }),
             host,
             presenter,
             generateJavaScriptUseCase: {
@@ -252,14 +243,11 @@ test("CodeCommandController coordina la terminal y la generación", async () => 
                         request
                     });
                 }
-            },
-            path
+            }
         });
 
     const runResult =
-        await controller.runProgram(
-            "extension"
-        );
+        await controller.runProgram();
     const generateResult =
         await controller
             .generateJavaScript();
@@ -274,11 +262,7 @@ test("CodeCommandController coordina la terminal y la generación", async () => 
         true
     );
     assert.equal(actions[0], "save");
-    assert.equal(actions[1][0], "run");
-    assert.deepEqual(
-        actions[1][3],
-        { documentVersion: 7 }
-    );
+    assert.deepEqual(actions[1], ["run", INSTALLED_SDK, document]);
     assert.equal(actions[2][0], "output");
     assert.equal(
         actions[2][1],
@@ -318,23 +302,10 @@ test("CodeCommandController ejecuta un documento enlazado sin depender del edito
     const controller =
         new CodeCommandController({
             capabilities: trustedTestCapabilities,
+            ...createSdkDouble({ run: (_sdk, document) => actions.push(document) }),
             host: {
                 getActiveDocument: () => null,
                 withExportProgress: run => run(),
-                runCli(
-                    interpreter,
-                    source,
-                    options
-                ) {
-                    actions.push({
-                        interpreter,
-                        source,
-                        options
-                    });
-                },
-                stopExecution() {
-                    return false;
-                },
                 showGeneratedPath() {}
             },
             presenter: {
@@ -349,25 +320,14 @@ test("CodeCommandController ejecuta un documento enlazado sin depender del edito
                 async execute() {
                     return applicationSuccess({});
                 }
-            },
-            path
+            }
         });
 
-    const result = await controller.runDocument(
-        "extension",
-        linkedDocument
-    );
+    const result = await controller.runDocument(linkedDocument);
 
     assert.equal(result.ok, true);
     assert.equal(actions[0], "save-linked");
-    assert.equal(
-        actions[1].source,
-        linkedDocument.filePath
-    );
-    assert.deepEqual(
-        actions[1].options,
-        { documentVersion: 12 }
-    );
+    assert.equal(actions[1], linkedDocument);
     assert.equal(
         actions[2],
         "Ejecutando código."

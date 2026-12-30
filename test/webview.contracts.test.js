@@ -15,6 +15,7 @@ import { ComplexityReportBridge } from "../frontend/src/report/ComplexityReportB
 import { isWebviewHostEvent } from "../frontend/src/extension/WebviewHostEvents.js";
 import { createReportFormulaRenderer, renderClrsFormula } from "../frontend/src/math/RenderFormula.js";
 import { trustedTestCapabilities } from "./support/trusted-workspace.js";
+import { createSdkDouble } from "./support/SdkDouble.js";
 
 const { DIAGRAM, REPORT } = WebviewMode;
 const { REQUEST, RESPONSE } = WebviewDirection;
@@ -162,10 +163,10 @@ test("Guardar como usa la URI confirmada por VS Code y no el archivo que quedó 
 test("una ejecución solicitada por un panel que se cierra mientras guarda nunca se lanza", async () => {
     const saving = Promise.withResolvers();
     let active = true, launches = 0;
-    const controller = new CodeCommandController({ capabilities: trustedTestCapabilities, path: { join: (...parts) => parts.join("/") },
-        host: { getActiveDocument() {}, runCli() { launches += 1; }, stopExecution() {}, withExportProgress() {}, showGeneratedPath() {} },
+    const controller = new CodeCommandController({ capabilities: trustedTestCapabilities, ...createSdkDouble({ run: () => { launches += 1; } }),
+        host: { getActiveDocument() {}, withExportProgress() {}, showGeneratedPath() {} },
         presenter: { present() {}, info() {} }, generateJavaScriptUseCase: { execute() {} } });
-    const pending = controller.runDocument("extension", { filePath: "programa.clrs", save: () => saving.promise }, { isCurrent: () => active });
+    const pending = controller.runDocument({ filePath: "programa.clrs", save: () => saving.promise }, { isCurrent: () => active });
     active = false;
     saving.resolve(true);
     assert.deepEqual((await pending).value, { cancelled: true });

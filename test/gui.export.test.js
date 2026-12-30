@@ -18,6 +18,7 @@ import { JavaScriptExportError } from "../src/compiler/export/JavaScriptExportEr
 import { formatLanguageError } from "../src/errors/ErrorFormatter.js";
 import { GuiDependencyError } from "../src/infrastructure/gui/GuiDependencyError.js";
 import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
+import { createSdkDouble } from "./support/SdkDouble.js";
 import { VSCodeCodeHost } from "../extension/adapters/VSCodeCodeHost.js";
 import { CodeCommandController } from "../extension/controllers/CodeCommandController.js";
 import { GenerateJavaScriptUseCase } from "../src/application/usecases/GenerateJavaScriptUseCase.js";
@@ -342,9 +343,9 @@ test("GUI exportación: Generar código JavaScript decide proyecto o archivo y p
     const notices = [];
     const abort = new AbortController();
     const host = { getActiveDocument: () => ({ filePath: path.join(root, "programa.clrs"), getText: () => text }),
-        runCli() { assert.fail("Exportar no ejecuta el programa"); }, stopExecution() {},
         showGeneratedPath(...args) { shown = args; }, async withExportProgress(operation) { progressCalls++; return operation(abort.signal); } };
-    const controller = new CodeCommandController({ capabilities: trustedTestCapabilities, host, path,
+    const controller = new CodeCommandController({ capabilities: trustedTestCapabilities, host,
+        ...createSdkDouble({ run: () => assert.fail("Exportar no ejecuta el programa") }),
         presenter: { info: message => notices.push(message), present() { assert.fail("Cancelar no es un error."); } },
         generateJavaScriptUseCase: new GenerateJavaScriptUseCase({ compilationService: service }) });
     assert.equal((await controller.generateJavaScript()).ok, true);

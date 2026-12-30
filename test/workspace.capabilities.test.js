@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import path from "node:path";
 import test from "node:test";
 
 import { VSCodeDiagramHost } from "../extension/adapters/VSCodeDiagramHost.js";
@@ -11,6 +10,7 @@ import {
     WorkspaceCapability,
     WORKSPACE_TRUST_REQUIRED
 } from "../extension/security/WorkspaceCapabilities.js";
+import { createSdkDouble } from "./support/SdkDouble.js";
 
 const trustError = { code: WORKSPACE_TRUST_REQUIRED };
 
@@ -43,14 +43,12 @@ test("ejecutar no guarda en modo restringido y revalida antes de lanzar después
     let launches = 0;
     const controller = new CodeCommandController({
         capabilities: createWorkspaceCapabilities(workspace),
-        path,
+        ...createSdkDouble({ run: () => { launches += 1; } }),
         presenter: { present() {}, info() {} },
         host: {
             getActiveDocument: () => document,
-            stopExecution() {},
             withExportProgress() {},
-            showGeneratedPath() {},
-            runCli() { launches += 1; }
+            showGeneratedPath() {}
         },
         generateJavaScriptUseCase: { execute() { assert.fail("No se solicitó una exportación."); } }
     });
@@ -63,10 +61,10 @@ test("ejecutar no guarda en modo restringido y revalida antes de lanzar después
         }
     };
 
-    assertDenied(await controller.runProgram("extension"));
+    assertDenied(await controller.runProgram());
     assert.equal(saves, 0);
     workspace.isTrusted = true;
-    assertDenied(await controller.runProgram("extension"));
+    assertDenied(await controller.runProgram());
     assert.equal(saves, 1);
     assert.equal(launches, 0);
 });

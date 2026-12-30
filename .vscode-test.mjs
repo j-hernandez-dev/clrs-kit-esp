@@ -38,7 +38,16 @@ const vscodeExecutable =
             existsSync(candidate)
     );
 
-const profile = createVSCodeTestProfile();
+// El CLRS SDK con el que se ejecuta: el que se indique o, si no, el compilado en `sdk/`.
+// Las pruebas que lo necesitan se saltan si no hay ninguno.
+const sdkFolder = [process.env.CLRS_SDK, ...["release", "debug"].map(profileName => path.join(projectRoot, "sdk", "target", profileName))]
+    .find(folder => folder && existsSync(path.join(folder, process.platform === "win32" ? "clrs.exe" : "clrs"))) ?? "";
+
+if (process.env.CLRS_SDK && sdkFolder !== process.env.CLRS_SDK) {
+    throw new Error(`CLRS_SDK no indica la carpeta de «clrs»: ${process.env.CLRS_SDK}`);
+}
+
+const profile = createVSCodeTestProfile({ "clrs.sdk.carpeta": sdkFolder });
 process.once("exit", () => profile.dispose());
 const workspace = createVSCodeTestWorkspace(profile);
 
@@ -72,6 +81,7 @@ export default defineConfig({
         timeout: 30000
     },
     env: {
-        CLRS_EXTENSION_TEST: "1"
+        CLRS_EXTENSION_TEST: "1",
+        CLRS_SDK: sdkFolder
     }
 });

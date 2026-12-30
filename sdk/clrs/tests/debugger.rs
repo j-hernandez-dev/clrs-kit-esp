@@ -5,6 +5,7 @@
 mod support;
 
 use std::io::{Read, Write};
+use std::net::{Ipv4Addr, TcpListener};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
@@ -1481,7 +1482,63 @@ fn the_steps_of_a_program_are_told_while_it_runs() {
         r#"[0,1,[2,"enter","Doble",1,null],3,4,[2,"return","Doble",1,null],5]"#
     );
     assert_eq!(text_at(&steps, "body.isTruncated"), "false");
+    assert_eq!(
+        text_at(&editor.wait_event("clrs/finished"), "body.status"),
+        "correct"
+    );
     editor.finish();
+}
+
+#[test]
+fn how_a_program_ends_is_told_to_who_asks() {
+    let options = r#""noDebug":true,"reports":["steps"]"#;
+    let ends = [
+        "escribir 1\n",
+        "Falla(n)\n    retornar n[1]\n\nescribir Falla(NULO)\n",
+        "escribir noExiste\n",
+    ]
+    .map(|source| {
+        let (mut editor, _) = Editor::launch(&[("a.clrs", source)], options, &[], true);
+        let end = text_at(&editor.wait_event("clrs/finished"), "body.status");
+
+        editor.close_terminal();
+        editor.finish();
+        end
+    });
+
+    assert_eq!(ends, ["correct", "error", "error"]);
+
+    // Uno que se detiene mientras calcula se corta: en la terminal ya no queda quien lo cuente.
+    let endless = "mientras VERDAD\n    x = 1\n";
+    let (mut editor, _) = Editor::launch(&[("a.clrs", endless)], options, &[], true);
+
+    // Que ya no se anotan más pasos se sabe sin esperar a que termine.
+    editor.server.wait(|message| {
+        is_event(message, "clrs/steps") && at(message, "body.isTruncated").is_true()
+    });
+    editor.terminate();
+    assert_eq!(
+        editor
+            .server
+            .wait_for(Duration::ZERO, |message| is_event(message, "clrs/finished")),
+        None
+    );
+}
+
+#[test]
+fn the_order_of_the_editor_works_only_once() {
+    // Un puerto en el que ya no hay nadie.
+    let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .and_then(|listener| listener.local_addr())
+        .unwrap()
+        .port();
+    let output = support::run(
+        &mut support::clrs(&["dap", "--conectar", &format!("{port}:clave")]),
+        "",
+    );
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(support::text(&output.stderr).contains("sólo sirve una vez"));
 }
 
 #[test]

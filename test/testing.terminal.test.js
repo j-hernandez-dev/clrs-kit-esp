@@ -10,6 +10,7 @@ import { TerminalUI } from "../src/application/presenters/TerminalUI.js";
 import { TestResultsPresenter } from "../src/application/presenters/TestResultsPresenter.js";
 import { CodeCommandController } from "../extension/controllers/CodeCommandController.js";
 import { readTestSteps } from "../src/testing/index.js";
+import { createSdkDouble } from "./support/SdkDouble.js";
 
 /**
  * ▶ y la terminal ejecutan las pruebas de un archivo `.prueba.clrs` y muestran
@@ -206,11 +207,12 @@ test("▶ dice que ejecuta pruebas", async () => {
         capabilities: { check: () => null },
         host: {
             getActiveDocument: () => ({ filePath, version: 1, save: async () => true }),
-            runCli() {}, stopExecution() {}, withExportProgress() {}, showGeneratedPath() {}
+            withExportProgress() {}, showGeneratedPath() {}
         },
         presenter: { present() {}, info: text => messages.push(text) },
-        generateJavaScriptUseCase: { execute() {} }, path
-    }).runProgram("/extension");
+        generateJavaScriptUseCase: { execute() {} },
+        ...createSdkDouble()
+    }).runProgram();
 
     await run("/p/orden.prueba.clrs");
     await run("/p/orden.clrs");

@@ -33,7 +33,7 @@ El tipo de depuración contribuido es `clrs`. La configuración inicial equivale
 | `BreakpointExpressionCompiler` | Condiciones, hit counts, triggers y logpoints. |
 | `ExecutionControlFileSession` | Canal de control con el proceso instrumentado: los puntos y las órdenes. |
 | `RuntimeDebugSource.js`, `RuntimeDebugExpressionSource.js` | La parte que va dentro del programa: atiende las órdenes, decide dónde detenerse y evalúa condiciones y mensajes. |
-| `VSCodeCodeHost` y `VSCodeExecutionSessions` | El primero inicia la terminal; el segundo posee sus archivos, control, lector y limpieza por sesión. |
+| `VSCodeDebugTerminals` y `VSCodeExecutionSessions` | El primero inicia la terminal; el segundo posee sus archivos, control, lector y limpieza por sesión. |
 | `ExecutionTraceProtocol` y `ExecutionTraceService` | El protocolo lee y valida los eventos JSONL. El servicio conserva y publica el estado por identificador de traza. |
 
 Se admiten pausa inicial, continue, Step Into, Step Over, Step Out, cancelación, breakpoints básicos, condicionales, por impacto, disparados y logpoints. Las ubicaciones visibles siempre deben volver a líneas CLRS. **Ejecutar sin depurar** (`noDebug`) inicia el mismo programa sin detenerse en ningún sitio; en un archivo de pruebas, las ejecuta.
@@ -61,8 +61,8 @@ Pueden coexistir varias sesiones DAP, incluso del mismo archivo CLRS.
 La ruta identifica el programa para los breakpoints, no el lanzamiento.
 Cada sesión tiene su propia terminal, identificador de traza y canal de
 control. Al cerrar una terminal se consume su traza pendiente y se retiran
-sus archivos sin afectar a las otras sesiones. La ejecución interactiva
-normal mantiene una sola terminal activa y se reemplaza al volver a ejecutar.
+sus archivos sin afectar a las otras sesiones. Un programa que no se depura
+lo ejecuta [CLRS SDK](../extension/sdk.md).
 
 El archivo lateral no lleva la identidad de VS Code: el Host la asocia al
 registrar la traza. Al depurar un archivo `.prueba.clrs` no hay terminal: la

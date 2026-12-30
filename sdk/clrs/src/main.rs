@@ -7,6 +7,7 @@ mod arguments;
 mod help;
 mod orders;
 
+use std::io::ErrorKind;
 use std::process::ExitCode;
 
 use arguments::{Order, Request, read_arguments};
@@ -72,12 +73,16 @@ fn main() -> ExitCode {
                 Ok(Some(Status::Correct | Status::Cancelled)) => ExitCode::SUCCESS,
                 Ok(_) => ExitCode::from(FAILURE),
                 Err(error) => {
-                    eprintln!(
-                        "{}",
-                        Style::errors().error(&format!(
+                    // Nadie la espera ya: se repitió la orden que escribió el editor.
+                    let problem = if error.kind() == ErrorKind::ConnectionRefused {
+                        "Esta orden la escribe el editor y sólo sirve una vez. Ejecuta otra vez el programa desde él, o escribe clrs y el nombre del archivo.".to_owned()
+                    } else {
+                        format!(
                             "Se perdió la conexión con el editor que abrió el programa: {error}"
-                        ))
-                    );
+                        )
+                    };
+
+                    eprintln!("{}", Style::errors().error(&problem));
                     ExitCode::from(FAILURE)
                 }
             }
