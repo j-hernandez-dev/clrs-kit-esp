@@ -5,6 +5,7 @@ mod choosers;
 mod containers;
 mod lists;
 mod menus;
+mod meter;
 mod ranges;
 mod sections;
 mod texts;
@@ -14,12 +15,14 @@ mod windows;
 use catalogo::gui::Kind;
 
 pub use buttons::{Button, Check, Link, Switch};
-pub use choosers::{Calendar, ComboBox, DropDown, TimePicker};
+pub use choosers::{Calendar, ColorPicker, ComboBox, DropDown, TimePicker};
 pub use containers::{
-    Grid, Image, ImageSource, MISSING_ICON, ScrollArea, Separator, Spinner, Stack, Titled,
+    Grid, Image, ImageSource, MISSING_ICON, ScrollArea, Separator, Spinner, Stack, StatusBar,
+    Titled,
 };
 pub use lists::{List, Selection, Table};
-pub use menus::{Breadcrumbs, Options, Tooltip};
+pub use menus::{Breadcrumbs, MenuButton, Options, Tooltip};
+pub use meter::Meter;
 pub use ranges::{NumberField, Progress, Scale, Scrollbar, Slider};
 pub use sections::Sections;
 pub use texts::{Badge, Entry, Heading, Label, TextArea};
@@ -130,6 +133,14 @@ contents! {
     Alert(Alert),
     /// `DialogoArchivo`.
     FileDialog(FileDialog),
+    /// `SelectorColor`.
+    ColorPicker(ColorPicker),
+    /// `BotonMenu`.
+    MenuButton(MenuButton),
+    /// `BarraEstado`.
+    StatusBar(StatusBar),
+    /// `Medidor`.
+    Meter(Meter),
 }
 
 /// Una `BarraMenu`, que no tiene nada propio.
@@ -241,6 +252,13 @@ impl Content {
                 is_modal: true,
                 ..FileDialog::default()
             }),
+            Kind::ColorPicker => Self::ColorPicker(ColorPicker::default()),
+            Kind::MenuButton => Self::MenuButton(MenuButton {
+                face: Button::new(text(0), None),
+                options: arguments[1].texts(),
+            }),
+            Kind::StatusBar => Self::StatusBar(StatusBar::default()),
+            Kind::Meter => Self::Meter(Meter::new(number(0), number(1))),
         })
     }
 }

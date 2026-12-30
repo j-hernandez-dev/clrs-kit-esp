@@ -563,7 +563,15 @@ impl Model {
             Child::Menu => candidate.kind() == Kind::Menu,
             Child::Tool => matches!(
                 candidate.kind(),
-                Kind::Button | Kind::ToggleButton | Kind::LinkButton | Kind::Separator
+                Kind::Button
+                    | Kind::ToggleButton
+                    | Kind::LinkButton
+                    | Kind::MenuButton
+                    | Kind::Separator
+            ),
+            Child::Status => matches!(
+                candidate.kind(),
+                Kind::Label | Kind::ProgressBar | Kind::Spinner | Kind::Meter | Kind::Separator
             ),
         };
 
@@ -746,6 +754,7 @@ impl Model {
                 is_focusable && component.children.iter().any(|&menu| self.is_usable(menu))
             }
             Content::Breadcrumbs(own) => is_focusable && own.route.len() > 1,
+            Content::MenuButton(_) => is_focusable && self.is_usable(index),
             _ => is_focusable,
         };
         let above = std::iter::successors(Some(index), |&at| self.at(at).parent);
@@ -782,12 +791,18 @@ impl Model {
         })
     }
 
+    /// Las opciones de un menú o de un `BotonMenu`.
+    pub fn options(&self, menu: usize) -> &[String] {
+        match &self.at(menu).content {
+            Content::Options(own) => &own.options,
+            Content::MenuButton(own) => &own.options,
+            _ => &[],
+        }
+    }
+
     /// Si un menú se puede abrir.
     pub fn is_usable(&self, menu: usize) -> bool {
-        let component = self.at(menu);
-
-        component.look.is_enabled
-            && matches!(&component.content, Content::Options(own) if !own.options.is_empty())
+        self.at(menu).look.is_enabled && !self.options(menu).is_empty()
     }
 
     fn focus(&mut self, index: usize) -> bool {
@@ -837,6 +852,7 @@ impl Model {
             ("alternado", Content::Titled(_)) => vec![read("expandido")],
             ("alternado", _) => vec![read("activo")],
             ("fecha_cambiada", _) => vec![read("fecha")],
+            ("color_cambiado", _) => vec![read("color")],
             ("expansion_cambiada", _) => vec![read("expandidos")],
             ("seleccion_cambiada", Content::DropDown(_)) => vec![read("seleccion"), read("valor")],
             ("seleccion_cambiada", Content::ComboBox(own)) => {
@@ -950,18 +966,22 @@ pub fn check_arguments(name: &str, arguments: &[Datum]) -> Written {
         }
     }
 
+    // Dónde está su rango, y si puede tener un solo número.
     let range = match name {
-        "CampoNumerico" => Some(1),
-        "Deslizador" => Some(2),
+        "CampoNumerico" => Some((1, true)),
+        "Deslizador" => Some((2, true)),
+        catalogue::METER => Some((1, false)),
         _ => None,
     };
 
-    match range {
-        Some(at) if arguments[at].number() > arguments[at + 1].number() => {
-            Err(Problem::InvalidArgument)
+    if let Some((at, can_be_one)) = range {
+        let [minimum, maximum] = [at, at + 1].map(|at| arguments[at].number());
+
+        if minimum > maximum || (minimum == maximum && !can_be_one) {
+            return Err(Problem::InvalidArgument);
         }
-        _ => Ok(()),
     }
+    Ok(())
 }
 
 /// Lo que se dice de un argumento que una función no admite.

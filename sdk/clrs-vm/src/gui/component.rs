@@ -181,6 +181,8 @@ impl Look {
                 | Kind::Breadcrumbs
                 | Kind::Scrollbar
                 | Kind::Tree
+                | Kind::ColorPicker
+                | Kind::MenuButton
         );
 
         Self {

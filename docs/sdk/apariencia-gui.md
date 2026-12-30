@@ -1,7 +1,7 @@
 # Apariencia de `clrs.lib.gui` en la 4.0.0
 
-**Estado:** estilo aprobado con una maqueta y programado para los 44 componentes de la 3.0. Los cuatro nuevos van en el
-bloque 12 del [plan](plan-4.0.md#8-bloques). Cómo se dibuja está en [las ventanas del SDK](ventanas.md).
+**Estado:** estilo aprobado con una maqueta y programado para los 48 componentes. Cómo se dibuja está en
+[las ventanas del SDK](ventanas.md).
 
 El diseño es uno solo para los 48 componentes, igual en Windows y en Linux: los 44 de la
 [biblioteca 3.0](../gui/library-3.0.md), que se escriben igual, y los
@@ -93,6 +93,9 @@ deshabilitado se ve al 45 % y queda fuera de esa regla.
 
 Son los valores cuando el programa no indica otros. `separacion`, `ancho_minimo` y las demás propiedades
 mandan sobre ellos. Todo crece con la escala de pantalla del sistema.
+
+Lo que se abre encima, como una lista o el panel de un `SelectorColor`, no puede salir de su ventana. Por eso una ventana
+muy pequeña se abre con el sitio que necesita, si el programa no le da otro tamaño.
 
 La letra es [Inter](https://rsms.me/inter/), con licencia OFL, y va dentro del programa: se ve igual en los dos sistemas. Los
 caracteres que no tiene, como los japoneses o los emojis, se toman del sistema.

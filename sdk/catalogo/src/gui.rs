@@ -16,6 +16,8 @@ pub const CONNECT: &str = "Conectar";
 pub const SET_THEME: &str = "EstablecerTema";
 /// Dice qué colores se eligieron.
 pub const GET_THEME: &str = "ObtenerTema";
+/// Crea un medidor. Su rango no puede estar vacío.
+pub const METER: &str = "Medidor";
 /// Consulta una propiedad.
 pub const GET: &str = "Obtener";
 /// Cambia una propiedad.
@@ -289,6 +291,34 @@ pub(crate) const FUNCTIONS: &[Function] = &[
     function(
         "ListaJerarquica",
         &[parameter("id", Identifier)],
+        Returns::Nothing,
+    ),
+    function(
+        "SelectorColor",
+        &[parameter("id", Identifier)],
+        Returns::Nothing,
+    ),
+    function(
+        "BotonMenu",
+        &[
+            parameter("id", Identifier),
+            parameter("texto", Text),
+            parameter("opciones", NonEmptyTexts),
+        ],
+        Returns::Nothing,
+    ),
+    function(
+        "BarraEstado",
+        &[parameter("id", Identifier)],
+        Returns::Nothing,
+    ),
+    function(
+        METER,
+        &[
+            parameter("id", Identifier),
+            parameter("minimo", Number),
+            parameter("maximo", Number),
+        ],
         Returns::Nothing,
     ),
     function(

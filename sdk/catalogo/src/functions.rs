@@ -74,10 +74,14 @@ pub enum Accepts {
     Choice(&'static [&'static str]),
     /// Uno de estos textos, o NULO.
     OptionalChoice(&'static [&'static str]),
+    /// Un color: `#RRGGBB`, con mayúsculas o minúsculas.
+    Color,
     /// VERDAD o FALSO.
     Boolean,
     /// Un número.
     Number,
+    /// Un número, o NULO.
+    OptionalNumber,
     /// Un número mayor que cero.
     PositiveNumber,
     /// Un número entre 0 y 1.
@@ -189,6 +193,12 @@ impl Accepts {
             Self::Boolean => matches!(value, Constant::Boolean(_)),
             Self::Unit => is_number(value, |number| (0.0..=1.0).contains(&number)),
             Self::Number => is_number(value, |_| true),
+            Self::OptionalNumber => *value == Constant::Null || Self::Number.admits(value),
+            Self::Color => is_text(value, |text| {
+                text.strip_prefix('#').is_some_and(|code| {
+                    code.len() == 6 && code.bytes().all(|digit| digit.is_ascii_hexdigit())
+                })
+            }),
             Self::PositiveNumber => is_number(value, |number| number > 0.0),
             Self::Integer { minimum, maximum } => is_number(value, |number| {
                 number.fract() == 0.0
@@ -344,6 +354,13 @@ mod tests {
             assert!(!natural.admits(&Constant::Number(number)), "{number}");
         }
         assert!(!Accepts::PositiveNumber.admits(&Constant::Number(0.0)));
+        assert!(Accepts::OptionalNumber.admits(&Constant::Null));
+        assert!(Accepts::Color.admits(&text("#1f6CC9")));
+        for color in [
+            "", "#", "1F6CC9", "#1F6CC", "#1F6CC90", "#1F6CCG", "#ñññ", "rojo",
+        ] {
+            assert!(!Accepts::Color.admits(&text(color)), "{color}");
+        }
         assert!(Accepts::Row.admits(&Constant::Array(vec![Constant::Null, text("a")])));
         assert!(!Accepts::Row.admits(&Constant::Array(vec![Constant::Array(Vec::new())])));
         assert!(Accepts::Value.admits(&Constant::Array(vec![Constant::Array(Vec::new())])));

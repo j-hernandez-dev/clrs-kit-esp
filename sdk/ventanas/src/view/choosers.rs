@@ -3,7 +3,8 @@
 use clrs_vm::gui::{ComboBox, DropDown};
 use egui::accesskit::{Action, HasPopup, Role};
 use egui::{
-    Align2, Id, Key, Order, Popup, Rect, Sense, SetOpenCommand, Ui, WidgetInfo, pos2, vec2,
+    Align2, Id, Key, Order, Popup, PopupCloseBehavior, Rect, Sense, SetOpenCommand, Ui, WidgetInfo,
+    pos2, vec2,
 };
 
 use super::Drawing;
@@ -125,7 +126,13 @@ impl Drawing<'_> {
         let open = open.or_else(|| response.clicked().then_some(SetOpenCommand::Toggle));
         let is_dismissed = is_dismissed(ui, Popup::default_response_id(response));
 
-        Popup::menu(response).open_memory(open).gap(4.0).show(|ui| {
+        let popup = Popup::menu(response)
+            .open_memory(open)
+            // Pulsar en el campo no la cierra.
+            .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+            .gap(4.0);
+
+        popup.show(|ui| {
             let mut filter: String = ui.data(|data| data.get_temp(key)).unwrap_or_default();
             let width = (response.rect.width() - 10.0).max(120.0);
             let (_, area) = ui.allocate_space(vec2(width, 32.0));
@@ -147,6 +154,8 @@ impl Drawing<'_> {
                 &mut filter,
             );
 
+            ui.ctx()
+                .accesskit_node_builder(field, |node| node.set_label("Buscar"));
             // Al abrirla, ya se puede escribir.
             if ui
                 .memory(egui::Memory::focused)

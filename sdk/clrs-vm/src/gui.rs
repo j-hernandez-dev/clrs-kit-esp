@@ -21,8 +21,8 @@ mod problem;
 mod session;
 
 pub use choices::{
-    Align, BadgePlace, Cursor, Ellipsis, Justification, Orientation, ScrollPolicy, SelectionMode,
-    Side, Theme, Wrap,
+    Align, BadgePlace, Cursor, Ellipsis, Justification, Level, Orientation, ScrollPolicy,
+    SelectionMode, Side, Theme, Wrap,
 };
 pub use component::{Callback, Cell, Component, Look, Margin};
 pub use content::*;

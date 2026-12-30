@@ -1,9 +1,9 @@
 //! Los componentes de `clrs.lib.gui`: qué propiedades tiene cada uno, de qué avisa y qué se le puede pedir.
 
 use crate::functions::Accepts::{
-    self, Boolean, Choice, Date, Filters, Integer, Nodes, NonEmptyText, NonEmptyTexts, Number,
-    OptionalChoice, OptionalComponent, OptionalNonEmptyText, OptionalText, PositiveNumber, Rows,
-    Selection, Text, Texts, Time, Unit,
+    self, Boolean, Choice, Color, Date, Filters, Integer, Nodes, NonEmptyText, NonEmptyTexts,
+    Number, OptionalChoice, OptionalComponent, OptionalNonEmptyText, OptionalNumber, OptionalText,
+    PositiveNumber, Rows, Selection, Text, Texts, Time, Unit,
 };
 use Moment::{Action, Response, State};
 
@@ -74,6 +74,10 @@ pub enum Kind {
     Toolbar,
     Scrollbar,
     Tree,
+    ColorPicker,
+    MenuButton,
+    StatusBar,
+    Meter,
 }
 
 /// Qué clase de cosa es un componente.
@@ -105,6 +109,8 @@ pub enum Child {
     Menu,
     /// Un botón, un enlace o un separador.
     Tool,
+    /// Algo que sólo informa: un texto, un avance, un nivel o un separador.
+    Status,
 }
 
 /// Un dato de un componente.
@@ -264,6 +270,8 @@ pub const SELECTION_MODE: &[&str] = &["ninguno", "unica", "explorar", "multiple"
 pub const SCROLL_POLICY: &[&str] = &["automatico", "siempre", "nunca"];
 /// En qué esquina va una insignia.
 pub const BADGE_PLACE: &[&str] = &["inicio", "fin"];
+/// Cómo está el valor de un medidor.
+pub const LEVEL: &[&str] = &["normal", "atencion", "critico"];
 /// La forma del puntero.
 pub const CURSOR: &[&str] = &[
     "normal",
@@ -1033,6 +1041,61 @@ pub const COMPONENTS: &[Component] = &[
             event("seleccion_cambiada", &["clave"], State),
             event("elemento_activado", &["clave", "texto"], Action),
         ],
+        actions: &[],
+        children: None,
+    },
+    Component {
+        kind: Kind::ColorPicker,
+        name: "SelectorColor",
+        profile: Profile::Visual,
+        properties: &[property("color", Color)],
+        events: &[event("color_cambiado", &["color"], State)],
+        actions: &[],
+        children: None,
+    },
+    Component {
+        kind: Kind::MenuButton,
+        name: "BotonMenu",
+        profile: Profile::Visual,
+        properties: &[
+            property("texto", Text),
+            property("icono", OptionalText),
+            property("marco", Boolean),
+            property("opciones", NonEmptyTexts),
+        ],
+        events: &[event("opcion_activada", &["indice", "texto"], Action)],
+        actions: &[],
+        children: None,
+    },
+    Component {
+        kind: Kind::StatusBar,
+        name: "BarraEstado",
+        profile: Profile::Visual,
+        properties: &[property("texto", Text)],
+        events: &[],
+        actions: &["Anexar", "Preponer", "Quitar"],
+        children: Some(Children {
+            is_single: false,
+            accepts: Child::Status,
+        }),
+    },
+    Component {
+        kind: Kind::Meter,
+        name: "Medidor",
+        profile: Profile::Visual,
+        properties: &[
+            property("valor", Number),
+            property("minimo", Number),
+            property("maximo", Number),
+            property("bajo", OptionalNumber),
+            property("alto", OptionalNumber),
+            property("optimo", OptionalNumber),
+            read_only("nivel", Choice(LEVEL)),
+            property("texto", OptionalText),
+            property("mostrar_texto", Boolean),
+            property("orientacion", Choice(ORIENTATION)),
+        ],
+        events: &[],
         actions: &[],
         children: None,
     },

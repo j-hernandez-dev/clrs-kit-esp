@@ -1,9 +1,10 @@
 # Componentes nuevos de `clrs.lib.gui` en la 4.0.0
 
-**Estado:** decididos, sin programar. Son el bloque 12 del [plan](plan-4.0.md#8-bloques), después de igualar
-los 44 componentes de la 3.0.0. Con ellos la biblioteca llega a **48**.
+**Estado:** programados en el SDK. Son el bloque 12 del [plan](plan-4.0.md#8-bloques). Con ellos, los 44 componentes de la
+3.0.0 pasan a ser **48**. Falta [lo que harán otros bloques](#5-qué-más-hay-que-hacer).
 
-Son la única excepción al [lenguaje congelado](plan-4.0.md#3-reglas-del-trabajo). Siguen las
+Con los [temas](apariencia-gui.md#3-temas), son las únicas excepciones al
+[lenguaje congelado](plan-4.0.md#3-reglas-del-trabajo). Siguen las
 [reglas de la API](../gui/library-3.0.md#1-reglas-de-la-api) actual: un estado es una propiedad, un aviso es un
 evento y el constructor tiene un número fijo de argumentos.
 
@@ -29,9 +30,14 @@ y un campo para escribir el código.
 
 | Evento | Recibe | Cuándo |
 | --- | --- | --- |
-| `color_cambiado` | `id`, `color` | Al elegir otro color |
+| `color_cambiado` | `id`, `color` | Al elegir otro color, también si lo cambia el programa |
 
 No hay transparencia. Un texto que no es un color es un error y no cambia el valor.
+
+- Se abre con un clic, `Enter`, `Espacio` o flecha abajo. Se cierra con `Escape`, al pulsar fuera o al pasar a otro control.
+- En la gama y en el tono se avanza con las flechas, y diez veces más con `Mayús`.
+- Un código vale en cuanto está completo, con o sin `#`. Con `Enter`, además se cierra.
+- Un blanco, un gris o un negro no tienen tono: el panel recuerda el último que se eligió.
 
 ```clrs-es
 SelectorColor("fondo")
@@ -56,6 +62,7 @@ muestra una flecha, para que se vea que abre algo.
 - Se abre con un clic, `Enter`, `Espacio` o flecha abajo, y se cierra con `Escape`.
 - No recuerda la última opción: para elegir un valor está `ListaDesplegable`.
 - `BarraHerramientas` también lo admite.
+- Sin opciones se ve atenuado y no se abre, como un `Menu`.
 
 ## 3. `BarraEstado`
 
@@ -66,7 +73,9 @@ muestra una flecha, para que se vea que abre algo.
 Con `Anexar`, `Preponer` y `Quitar` se colocan a la derecha componentes que sólo informan: `Etiqueta`,
 `BarraProgreso`, `IndicadorCarga`, `Medidor` y `Separador`.
 
-- Se añade al final de la `Caja` principal, como `BarraMenu` se añade al principio.
+- Se añade al final de la `Caja` principal, como `BarraMenu` se añade al principio. Queda en el borde de abajo aunque sobre
+  sitio, sin tener que expandir nada.
+- Si no cabe todo, primero se estrechan las barras y después se recorta el texto. El lector de pantalla lo lee entero.
 - Un cambio de `texto` lo anuncia el lector de pantalla sin mover el foco.
 - No es para errores que piden una respuesta: para eso está `DialogoAlerta`.
 
@@ -93,14 +102,16 @@ pantalla.
 
 | Propiedad | Valor | Al crearlo |
 | --- | --- | --- |
-| `valor` | Número dentro del rango; fuera es un error | `minimo` |
+| `valor` | Número dentro del rango; fuera es un error. Si al cambiar el rango queda fuera, pasa al extremo más cercano | `minimo` |
 | `minimo`, `maximo` | Números; `minimo` es menor que `maximo` | Los del constructor |
 | `bajo`, `alto` | Límites de las tres zonas, o `NULO` | `NULO` |
 | `optimo` | Un valor de la zona buena, o `NULO` | `NULO` |
 | `nivel` | `"normal"`, `"atencion"` o `"critico"`; sólo se lee | `"normal"` |
-| `texto`, `mostrar_texto`, `orientacion` | Como en `BarraProgreso` | |
+| `texto`, `mostrar_texto`, `orientacion` | Como en `BarraProgreso`. Sin `texto`, dice en qué porcentaje del rango está | |
 
-No tiene eventos propios: muestra un dato, no lo pide.
+- No tiene eventos propios: muestra un dato, no lo pide.
+- Uno vertical se llena de abajo arriba, como un termómetro.
+- El lector de pantalla dice el texto y, si no es normal, el nivel: «90 %, crítico».
 
 ### Cómo se calcula el nivel
 
@@ -116,7 +127,9 @@ No tiene eventos propios: muestra un dato, no lo pide.
 - Sin `optimo`, la zona buena es la de en medio.
 - Un valor igual a `bajo` o a `alto` está en la zona de en medio.
 - `bajo` y `alto` se ven como dos marcas finas sobre la barra.
-- Se debe cumplir `minimo` ≤ `bajo` ≤ `alto` ≤ `maximo`. Si no, es un error.
+- Basta con uno de los dos límites: entonces hay dos zonas, y nunca se llega a `critico`.
+- Se debe cumplir `minimo` ≤ `bajo` ≤ `alto` ≤ `maximo`, y `optimo` tiene que estar en el rango. Si no, es un error y no cambia
+  nada.
 
 El uso del procesador es bueno cuando es poco:
 
@@ -132,8 +145,12 @@ Con 40 el nivel es `normal`; con 70, `atencion`; con 90, `critico`.
 
 ## 5. Qué más hay que hacer
 
-- **Editor:** ayuda, autocompletado y comprobación de propiedades, como los demás componentes.
-- **Complejidad:** el costo de crearlos, cambiarlos y atender sus eventos.
-- **Pruebas:** una ventana con los 48 componentes en la aceptación.
-- **Guía de la 3.0 a la 4.0:** un programa que incluye `clrs.lib.gui` y tiene una función con uno de estos
-  cuatro nombres debe cambiarla.
+| Qué | Bloque |
+| --- | ---: |
+| Ayuda y autocompletado en el editor, como los demás componentes | 14 |
+| Colores y fragmentos del editor | 18 |
+| Complejidad: el costo de crearlos, cambiarlos y atender sus eventos | 19 |
+| README e instrucciones de Copilot | 22 |
+
+Un programa de la 3.0 no tiene que cambiar nada. Si incluye `clrs.lib.gui` y tiene una función con uno de estos cuatro
+nombres, la suya sigue teniendo preferencia, como con cualquier otra función de una biblioteca.

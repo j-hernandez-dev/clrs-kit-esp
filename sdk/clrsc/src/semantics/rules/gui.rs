@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use catalogo::gui::{CONNECT, Event, Moment, SET_THEME, events_named};
+use catalogo::gui::{CONNECT, Event, METER, Moment, SET_THEME, events_named};
 use catalogo::{Accepts, Constant, Library, find_function};
 
 use super::is_function;
@@ -98,7 +98,7 @@ fn check_arguments(
         }
     }
 
-    // El rango de un campo numérico o de un deslizador.
+    // El rango de un campo numérico, de un deslizador o de un medidor.
     let number = |name: &str| {
         let position = function
             .parameters
@@ -111,14 +111,19 @@ fn check_arguments(
         }
     };
 
-    if let (Some(minimum), Some(maximum)) = (number("minimo"), number("maximo"))
-        && minimum > maximum
-    {
-        errors.push(Error::new(
-            Code::GuiArgument,
-            "El mínimo no puede superar al máximo del rango GUI.",
-            place,
-        ));
+    if let (Some(minimum), Some(maximum)) = (number("minimo"), number("maximo")) {
+        // Un medidor sin rango no puede mostrar ningún nivel.
+        let problem = if function.name == METER && minimum >= maximum {
+            Some("El mínimo de un Medidor debe ser menor que su máximo.")
+        } else if minimum > maximum {
+            Some("El mínimo no puede superar al máximo del rango GUI.")
+        } else {
+            None
+        };
+
+        if let Some(problem) = problem {
+            errors.push(Error::new(Code::GuiArgument, problem, place));
+        }
     }
 }
 

@@ -19,6 +19,8 @@ pub struct Look<'a> {
     pub name: &'a str,
     pub role: Role,
     pub has_frame: bool,
+    /// Si abre un menú: entonces lleva una flecha.
+    pub has_arrow: bool,
     /// Si es el que se pulsa con `Entrar`.
     pub is_primary: bool,
     /// Si está activado, en un botón alternable.
@@ -33,6 +35,7 @@ impl<'a> Look<'a> {
             name: text,
             role: Role::Button,
             has_frame: true,
+            has_arrow: false,
             is_primary: false,
             is_active: None,
         }
@@ -47,6 +50,9 @@ impl<'a> Look<'a> {
         }
     }
 }
+
+/// Lo que ocupa la flecha de un botón que abre un menú, con lo que la separa del texto.
+pub const ARROW: f32 = icons::SIZE + 6.0;
 
 /// Lo que cambia un campo de un número.
 pub enum Change {
@@ -251,7 +257,7 @@ impl Drawing<'_> {
 
         self.frame(ui, area, fill, border, CONTROL_CORNER);
 
-        // Un icono y un texto van juntos y centrados.
+        // Un icono, un texto y una flecha van juntos y centrados.
         let gap = if look.icon.is_some() && !look.text.is_empty() {
             7.0
         } else {
@@ -262,8 +268,18 @@ impl Drawing<'_> {
         } else {
             0.0
         };
-        let width = icon + gap + text_width(ui, look.text, normal(TEXT));
+        let arrow = if look.has_arrow { ARROW } else { 0.0 };
+        let width = icon + gap + text_width(ui, look.text, normal(TEXT)) + arrow;
         let start = area.center().x - width / 2.0;
+
+        if look.has_arrow {
+            self.icon(
+                ui,
+                "pan-down",
+                pos2(start + width - icons::SIZE / 2.0, area.center().y),
+                color,
+            );
+        }
 
         if let Some(name) = look.icon {
             self.icon(

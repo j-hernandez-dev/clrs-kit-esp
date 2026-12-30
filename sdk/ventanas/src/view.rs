@@ -5,14 +5,17 @@
 mod alert;
 mod buttons;
 mod choosers;
+mod colors;
 mod containers;
 mod dates;
 mod lists;
 mod measure;
 mod menus;
+mod meter;
 mod pictures;
 mod pieces;
 mod ranges;
+mod status;
 mod texts;
 pub mod title_bar;
 mod tree;
@@ -45,6 +48,8 @@ pub struct Memory {
     pub targets: HashMap<usize, Id>,
     /// Lo que se escribe en un número antes de darlo por bueno.
     drafts: HashMap<Id, String>,
+    /// El tono, la saturación y el brillo que se eligieron para un color: de un gris no se pueden saber.
+    shades: HashMap<usize, colors::Shade>,
     /// Los cuadros combinados con la lista abierta.
     combos: HashMap<usize, choosers::OpenList>,
     /// Desde qué fila se extiende una selección con `Mayús`.
@@ -140,9 +145,10 @@ pub fn window_size(ui: &Ui, model: &Model, window: usize) -> [[f32; 2]; 2] {
         .children
         .iter()
         .all(|&child| !model.at(child).look.is_visible);
-    let least = if is_empty { EMPTY } else { 1.0 };
+    let floating = menus::floating_room(model, window);
+    let least = floating.map(|size| size.max(if is_empty { EMPTY } else { 1.0 }));
     let natural = requested[0]
-        .unwrap_or_else(|| width.natural.max(title.min(480.0)).max(least).ceil())
+        .unwrap_or_else(|| width.natural.max(title.min(480.0)).max(least[0]).ceil())
         .max(width.minimum);
     let height = layout.height(window, natural);
 
@@ -150,7 +156,7 @@ pub fn window_size(ui: &Ui, model: &Model, window: usize) -> [[f32; 2]; 2] {
         [
             natural,
             requested[1]
-                .unwrap_or_else(|| height.natural.max(least))
+                .unwrap_or_else(|| height.natural.max(least[1]))
                 .max(height.minimum),
         ],
         [
@@ -248,6 +254,7 @@ impl Drawing<'_> {
         for &index in self.placed.areas.keys() {
             let name = match &self.model.at(index).content {
                 Content::Button(own) => own.icon.as_ref(),
+                Content::MenuButton(own) => own.face.icon.as_ref(),
                 Content::Image(own) => match &own.source {
                     ImageSource::Icon(name) => Some(name),
                     _ => None,
@@ -405,6 +412,10 @@ impl Drawing<'_> {
             Content::Tree(tree) => self.tree(ui, index, area, tree),
             Content::MenuBar(_) => self.menu_bar(ui, index, area),
             Content::Breadcrumbs(own) => self.breadcrumbs(ui, index, area, own),
+            Content::ColorPicker(own) => self.color_picker(ui, index, area, *own),
+            Content::MenuButton(own) => self.menu_button(ui, index, area, own),
+            Content::StatusBar(own) => self.status_bar(ui, index, area, own),
+            Content::Meter(own) => self.meter(ui, index, area, own),
             // No ocupan un lugar.
             Content::Options(_)
             | Content::Tooltip(_)

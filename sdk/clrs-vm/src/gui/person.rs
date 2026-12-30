@@ -293,14 +293,24 @@ impl Model {
         });
     }
 
-    /// Elige una opción de un menú.
+    /// Elige un color.
+    pub fn pick_color(&mut self, index: usize, color: [u8; 3]) {
+        self.change_by_hand(index, |content| {
+            if let Content::ColorPicker(picker) = content {
+                picker.color = color;
+            }
+        });
+    }
+
+    /// Elige una opción de un menú o de un `BotonMenu`.
     pub fn choose_option(&mut self, menu: usize, option: usize) {
-        if !self.is_usable(menu) {
+        // Un `Menu` lo muestra su barra, que ya no deja abrirlo si está deshabilitada.
+        let is_blocked = self.at(menu).kind() == Kind::MenuButton && !self.is_responsive(menu);
+
+        if is_blocked || !self.is_usable(menu) {
             return;
         }
-        if let Content::Options(own) = &self.at(menu).content
-            && let Some(text) = own.options.get(option)
-        {
+        if let Some(text) = self.options(menu).get(option) {
             let values = [option.datum(), text.datum()];
 
             self.emit(menu, "opcion_activada", &values);

@@ -136,6 +136,16 @@ fn a_range_is_only_compared_if_both_ends_are_numbers() {
 }
 
 #[test]
+fn a_meter_needs_a_range() {
+    let source = "incluir \"clrs.lib.gui\"\nMedidor(\"a\", 5, 5)\nMedidor(\"b\", 5, 1)\nMedidor(\"c\", -1, 1)\nCampoNumerico(\"d\", 5, 5, 1)";
+
+    assert_eq!(
+        messages(&analyze_alone(source)),
+        ["El mínimo de un Medidor debe ser menor que su máximo."; 2]
+    );
+}
+
+#[test]
 fn a_correction_knows_the_similar_name() {
     let source = "incluir \"clrs.lib.mem\"\nPersona\n    edad: Entero8\np = Reservar(Persona)\nescribir p.edat";
     let analysis = analyze_alone(source);

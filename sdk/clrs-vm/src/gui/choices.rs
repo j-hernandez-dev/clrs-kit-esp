@@ -104,6 +104,13 @@ choices! {
         End = "fin",
     }
 
+    /// Cómo está el valor de un medidor.
+    Level {
+        Normal = "normal",
+        Attention = "atencion",
+        Critical = "critico",
+    }
+
     /// La forma del puntero.
     Cursor {
         Normal = "normal",
@@ -149,6 +156,7 @@ mod tests {
             SelectionMode: gui::SELECTION_MODE;
             ScrollPolicy: gui::SCROLL_POLICY;
             BadgePlace: gui::BADGE_PLACE;
+            Level: gui::LEVEL;
             Cursor: gui::CURSOR;
             Theme: gui::THEMES;
         }

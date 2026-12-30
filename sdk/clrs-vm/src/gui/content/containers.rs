@@ -192,6 +192,24 @@ impl Properties for Separator {
     }
 }
 
+/// Una `BarraEstado`. Lo que informa a la derecha son sus hijos.
+#[derive(Debug, Clone, Default)]
+pub struct StatusBar {
+    /// Lo que cuenta.
+    pub text: String,
+}
+
+impl Properties for StatusBar {
+    fn read(&self, _: &str) -> Datum {
+        self.text.datum()
+    }
+
+    fn write(&mut self, _: &str, value: &Datum) -> Written {
+        self.text = value.text();
+        Ok(())
+    }
+}
+
 /// Un `IndicadorCarga`.
 #[derive(Debug, Clone, Default)]
 pub struct Spinner {

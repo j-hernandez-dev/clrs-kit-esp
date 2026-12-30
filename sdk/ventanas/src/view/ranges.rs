@@ -34,7 +34,7 @@ pub fn written(value: f64, decimals: i32) -> String {
     }
 }
 
-const fn axis_of(orientation: Orientation) -> usize {
+pub const fn axis_of(orientation: Orientation) -> usize {
     match orientation {
         Orientation::Horizontal => 0,
         Orientation::Vertical => 1,
@@ -184,7 +184,7 @@ fn describe(ui: &Ui, id: Id, role: Role, name: &str, value: f64, range: [f64; 2]
 }
 
 /// Lo que pide un lector de pantalla, en pasos.
-fn asked_steps(ui: &Ui, id: Id) -> f64 {
+pub fn asked_steps(ui: &Ui, id: Id) -> f64 {
     ui.input(|input| {
         let count = |action| {
             #[allow(clippy::cast_precision_loss, reason = "son muy pocas")]

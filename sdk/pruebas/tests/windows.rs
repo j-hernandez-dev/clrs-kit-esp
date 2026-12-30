@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use catalogo::gui::COMPONENTS;
 use pruebas::{Person, play};
 use ventanas::Subject;
 use ventanas::egui::accesskit::Role;
@@ -122,7 +123,17 @@ fn all_the_library_is_used() {
         // Se maneja solo: basta con mirarlo hasta que termina.
         person.expect_written("cerrar ventana con");
     });
+    let source = include_str!("../ventanas/inventario.clrs");
 
+    // Están todos.
+    for component in COMPONENTS {
+        assert!(
+            source.contains(&format!(" {}(", component.name)),
+            "falta {}",
+            component.name
+        );
+    }
+    assert_eq!(COMPONENTS.len(), 48);
     assert_eq!(played.error, None);
     assert!(!played.output.contains(" mal "), "{}", played.output);
 }
@@ -393,6 +404,8 @@ fn an_option_is_chosen() {
         person.expect("lista 2 Tres\nlista 1 Dos\ncombo p\ncombo Perú\ncombo 2 Perú\n");
 
         person.click(window, Role::ComboBox, "busca");
+        // Pulsar el campo no cierra la lista.
+        person.click(window, Role::TextInput, "Buscar");
         person.viewer.write(window, "az");
         press(person, window, &[Key::Enter]);
         assert_eq!(value(person, window, Role::ComboBox, "busca"), "Azul");
@@ -802,4 +815,321 @@ fn content_is_scrolled() {
         person.viewer.scroll(window, zone, 100.0);
         person.expect_written("zona arriba\n");
     });
+}
+
+#[test]
+fn a_color_is_chosen() {
+    let source = program(
+        r##"
+    SelectorColor("fondo")
+    Establecer("fondo", "color", "#1f6cc9")
+    Boton("otro", "Otro")
+    Anexar("c", "fondo")
+    Anexar("c", "otro")"##,
+        &[("fondo", "color_cambiado")],
+    );
+
+    use_window(&source, |person, window| {
+        assert_eq!(value(person, window, Role::ColorWell, "fondo"), "#1F6CC9");
+
+        // Con el puntero: una muestra, la gama y el tono. Mientras tanto sigue abierto.
+        person.click(window, Role::ColorWell, "fondo");
+        person.click(window, Role::Button, "Verde");
+        person.expect("fondo #2E7D32\n");
+
+        let range = area(person, window, Role::Slider, "Saturación y brillo");
+        let tone = area(person, window, Role::Slider, "Tono");
+
+        person
+            .viewer
+            .drag(window, range.center(), range.right_top());
+        person.expect_written("fondo #00FF0D\n");
+        person
+            .viewer
+            .click_at(window, tone.left_center(), PointerButton::Primary);
+        person.expect_written("fondo #FF0000\n");
+
+        // Un gris no pierde el tono que se eligió: al volver a darle color, es el de antes.
+        person.viewer.drag(window, range.center(), range.left_top());
+        person.expect_written("fondo #FFFFFF\n");
+        person.viewer.drag(window, tone.center(), tone.center());
+        person
+            .viewer
+            .drag(window, range.center(), range.right_top());
+        person.expect_written("fondo #00FFFF\n");
+
+        // Al escribir un código, vale en cuanto está completo.
+        person.click(window, Role::TextInput, "Código del color");
+        person.viewer.press(window, Key::A, COMMAND);
+        person.viewer.write(window, "e0a23");
+        assert_eq!(value(person, window, Role::ColorWell, "fondo"), "#00FFFF");
+        person.viewer.write(window, "a");
+        person.expect_written("fondo #E0A23A\n");
+        press(person, window, &[Key::Enter]);
+        assert!(
+            person
+                .viewer
+                .find(window, Role::TextInput, "Código del color")
+                .is_none(),
+            "`Entrar` lo cierra"
+        );
+    });
+}
+
+#[test]
+fn a_color_is_chosen_with_the_keyboard() {
+    let source = program(
+        r##"
+    SelectorColor("fondo")
+    Establecer("fondo", "color", "#800000")
+    CampoEntrada("otro")
+    Establecer("otro", "marcador", "Otro")
+    Anexar("c", "fondo")
+    Anexar("c", "otro")"##,
+        &[("fondo", "color_cambiado")],
+    );
+
+    use_window(&source, |person, window| {
+        let is_open = |person: &Person<'_>| {
+            person
+                .viewer
+                .find(window, Role::ColorWell, "fondo")
+                .and_then(|seen| seen.is_open)
+        };
+        let has_focus = |person: &Person<'_>, role: Role, name: &str| {
+            person
+                .viewer
+                .find(window, role, name)
+                .is_some_and(|seen| seen.has_focus)
+        };
+
+        press(person, window, &[Key::ArrowDown]);
+        assert_eq!(is_open(person), Some(true));
+        assert!(has_focus(person, Role::Slider, "Saturación y brillo"));
+        // Más brillo, y diez veces más.
+        press(person, window, &[Key::ArrowUp]);
+        person.expect("fondo #830000\n");
+        person
+            .viewer
+            .press(window, Key::ArrowDown, Modifiers::SHIFT);
+        person.expect("fondo #830000\nfondo #690000\n");
+        press(person, window, &[Key::Tab, Key::ArrowLeft]);
+        assert_eq!(value(person, window, Role::Slider, "Tono"), "359°");
+
+        // `Escape` lo cierra y deja el teclado en el botón.
+        press(person, window, &[Key::Escape]);
+        assert_eq!(is_open(person), Some(false));
+        assert!(has_focus(person, Role::ColorWell, "fondo"));
+
+        // Con el tabulador se pasa por todo. Al salir, se cierra.
+        press(person, window, &[Key::Enter]);
+        assert_eq!(is_open(person), Some(true));
+        press(person, window, &[Key::Tab; 9]);
+        assert!(has_focus(person, Role::TextInput, "Código del color"));
+        press(person, window, &[Key::Tab]);
+        assert_eq!(is_open(person), Some(false));
+        assert!(has_focus(person, Role::TextInput, "Otro"));
+    });
+}
+
+#[test]
+fn escape_closes_only_what_is_on_top() {
+    let source = r#"incluir "clrs.lib.gui"
+
+Principal()
+    Ventana("v", "Prueba")
+    Dialogo("d", "Colores", "v")
+    Caja("c", "vertical", 8)
+    SelectorColor("fondo")
+    BotonMenu("mas", "Más", ["Uno"])
+    Anexar("c", "fondo")
+    Anexar("c", "mas")
+    Contener("d", "c")
+    Mostrar("v")
+    Mostrar("d")
+"#;
+
+    use_window(source, |person, _| {
+        let dialog = person.window("Colores");
+
+        for (role, name) in [(Role::ColorWell, "fondo"), (Role::Button, "Más")] {
+            person.click(dialog, role, name);
+            press(person, dialog, &[Key::Escape]);
+            assert!(person.viewer.window("Colores").is_some(), "{name}");
+        }
+        press(person, dialog, &[Key::Escape]);
+        assert!(person.viewer.window("Colores").is_none());
+    });
+}
+
+#[test]
+fn a_menu_button_is_used() {
+    let source = program(
+        r#"
+    BarraHerramientas("barra")
+    BotonMenu("exportar", "Exportar", ["Como PDF", "Como imagen", "Imprimir"])
+    BotonMenu("vacio", "Vacío", [])
+    Anexar("barra", "exportar")
+    Anexar("barra", "vacio")
+    Anexar("c", "barra")"#,
+        &[
+            ("exportar", "opcion_activada"),
+            ("vacio", "opcion_activada"),
+        ],
+    );
+
+    use_window(&source, |person, window| {
+        person.click(window, Role::Button, "Exportar");
+        person.click(window, Role::MenuItem, "Como imagen");
+        person.expect("exportar 1 Como imagen\n");
+        assert!(
+            person
+                .viewer
+                .find(window, Role::MenuItem, "Como imagen")
+                .is_none()
+        );
+
+        // Se abre con `Enter`, `Espacio` y flecha abajo. No recuerda la última opción: siempre empieza por la primera.
+        let mut expected = "exportar 1 Como imagen\n".to_owned();
+
+        for key in [Key::Enter, Key::Space, Key::ArrowDown] {
+            press(person, window, &[key, Key::Enter]);
+            expected += "exportar 0 Como PDF\n";
+            person.expect(&expected);
+        }
+        press(person, window, &[Key::Enter, Key::End, Key::Enter]);
+        expected += "exportar 2 Imprimir\n";
+        person.expect(&expected);
+
+        // `Escape` lo cierra sin elegir, y el teclado vuelve al botón.
+        press(person, window, &[Key::Enter, Key::Escape]);
+        person.expect(&expected);
+
+        let button = person
+            .viewer
+            .find(window, Role::Button, "Exportar")
+            .expect("está el botón");
+
+        assert!(button.has_focus && button.is_open == Some(false));
+
+        // Sin opciones no hace nada, ni recibe el teclado.
+        let empty = person
+            .viewer
+            .find(window, Role::Button, "Vacío")
+            .expect("está el botón");
+
+        assert!(!empty.is_enabled);
+        person.click(window, Role::Button, "Vacío");
+        assert!(
+            person
+                .viewer
+                .seen(window)
+                .iter()
+                .all(|seen| seen.role != Role::MenuItem)
+        );
+    });
+}
+
+#[test]
+fn a_window_tells_its_state() {
+    let source = r#"incluir "clrs.lib.gui"
+
+Subir(id)
+    Establecer("cpu", "valor", Obtener("cpu", "valor") + 25)
+    Establecer("estado", "texto", "Procesador: " + Obtener("cpu", "nivel"))
+
+Principal()
+    Ventana("v", "Prueba")
+    Caja("c", "vertical", 8)
+    Contener("v", "c")
+    Boton("subir", "Subir")
+    BarraEstado("estado")
+    Establecer("estado", "texto", "Listo")
+    Medidor("cpu", 0, 100)
+    Establecer("cpu", "valor", 40)
+    Establecer("cpu", "bajo", 60)
+    Establecer("cpu", "alto", 85)
+    Establecer("cpu", "optimo", 0)
+    Etiqueta("rotulo", "Uso")
+    Anexar("estado", "cpu")
+    Preponer("estado", "rotulo")
+    Anexar("c", "subir")
+    Anexar("c", "estado")
+    Conectar("subir", "clic", Subir)
+    Mostrar("v")
+"#;
+
+    use_window(source, |person, window| {
+        assert_eq!(value(person, window, Role::Meter, "cpu"), "40 %");
+
+        // Se lee en su orden: el texto y, después, lo que lleva a la derecha.
+        let order: Vec<_> = person
+            .viewer
+            .seen(window)
+            .iter()
+            .map(|seen| seen.name.clone())
+            .collect();
+
+        assert_eq!(order, ["Subir", "Listo", "Uso", "cpu"]);
+        for (level, spoken) in [("atencion", "65 %, atención"), ("critico", "90 %, crítico")] {
+            person.click(window, Role::Button, "Subir");
+            person.expect_seen(window, Role::Status, &format!("Procesador: {level}"));
+            assert_eq!(value(person, window, Role::Meter, "cpu"), spoken);
+            // El teclado no se mueve.
+            assert!(
+                person
+                    .viewer
+                    .find(window, Role::Button, "Subir")
+                    .is_some_and(|seen| seen.has_focus)
+            );
+        }
+
+        // Aunque la ventana crezca, sigue abajo y de borde a borde.
+        person.viewer.resize(window, [500.0, 400.0]);
+
+        let bar = area(person, window, Role::Status, "Procesador: critico");
+
+        assert_eq!([bar.min.x, bar.max.y], [0.0, 400.0]);
+    });
+}
+
+#[test]
+fn a_small_window_has_room_for_what_opens() {
+    for (creation, role, height) in [
+        ("SelectorColor(\"x\")", Role::ColorWell, 230.0),
+        (
+            "BotonMenu(\"x\", \"x\", [\"1\", \"2\", \"3\", \"4\"])",
+            Role::Button,
+            120.0,
+        ),
+        (
+            "ListaDesplegable(\"x\", [\"1\", \"2\", \"3\", \"4\"])",
+            Role::ComboBox,
+            120.0,
+        ),
+    ] {
+        let source = program(&format!("{creation}\nAnexar(\"c\", \"x\")"), &[]);
+
+        use_window(&source, |person, window| {
+            person.click(window, role, "x");
+            person.viewer.wait(1.0);
+
+            #[allow(clippy::cast_precision_loss, reason = "es una ventana pequeña")]
+            let tall = person
+                .viewer
+                .picture(window)
+                .expect("se ve la ventana")
+                .height as f32;
+            // Todo lo que se abre cabe en ella.
+            let bottom = person
+                .viewer
+                .seen(window)
+                .iter()
+                .map(|seen| seen.area.max.y)
+                .fold(0.0, f32::max);
+
+            assert!(tall >= height, "{creation}: {tall}");
+            assert!(bottom <= tall, "{creation}: {bottom} de {tall}");
+        });
+    }
 }

@@ -1,9 +1,9 @@
-//! Los menús, `MigasPan` y `AyudaEmergente`.
+//! Los menús, `BotonMenu`, `MigasPan` y `AyudaEmergente`.
 
 use crate::gui::Written;
 use crate::gui::datum::{Admitted, AsDatum, Datum};
 
-use super::Properties;
+use super::{Button, Properties};
 
 /// Un `Menu` o un `MenuContextual`.
 #[derive(Debug, Clone)]
@@ -28,6 +28,32 @@ impl Properties for Options {
             _ => self.options = value.texts(),
         }
         Ok(())
+    }
+}
+
+/// Un `BotonMenu`.
+#[derive(Debug, Clone)]
+pub struct MenuButton {
+    /// Cómo es el botón.
+    pub face: Button,
+    /// Los textos que ofrece.
+    pub options: Vec<String>,
+}
+
+impl Properties for MenuButton {
+    fn read(&self, property: &str) -> Datum {
+        match property {
+            "opciones" => self.options.datum(),
+            _ => self.face.read(property),
+        }
+    }
+
+    fn write(&mut self, property: &str, value: &Datum) -> Written {
+        if property == "opciones" {
+            self.options = value.texts();
+            return Ok(());
+        }
+        self.face.write(property, value)
     }
 }
 

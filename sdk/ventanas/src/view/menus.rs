@@ -1,19 +1,23 @@
-//! `BarraMenu`, `MenuContextual` y `MigasPan`.
+//! `BarraMenu`, `BotonMenu`, `MenuContextual` y `MigasPan`.
 
-use clrs_vm::gui::{Breadcrumbs, Content, Kind, Model, Orientation};
+use clrs_vm::gui::{Breadcrumbs, Content, Kind, MenuButton, Model, Orientation};
 use egui::accesskit::{HasPopup, Role};
 use egui::{
     Align2, Color32, Context, CursorIcon, Id, Key, Order, Popup, Pos2, Rect, Sense, SetOpenCommand,
     Stroke, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
-use super::Drawing;
 use super::pieces::{Look, is_dismissed, move_between, select_all, text_width, zone};
+use super::{Drawing, colors};
 use crate::layout::Size;
-use crate::theme::{ROW, TEXT, WINDOW_MARGIN, normal};
+use crate::theme::{CONTROL, ROW, TEXT, WINDOW_MARGIN, normal};
 
 /// El alto de una barra de menú.
 pub const BAR: f32 = 33.0;
+/// Lo que deja libre alrededor una lista que flota, con su borde.
+const POPUP_MARGIN: f32 = 10.0;
+/// Lo que separa el campo de búsqueda de una lista de sus opciones.
+const SEARCH_GAP: f32 = 8.0;
 /// Lo que separa dos elementos de unas migas.
 const STEP: f32 = 24.0;
 
@@ -87,7 +91,127 @@ pub fn starts_with_bar(model: &Model, index: usize) -> bool {
     }
 }
 
+/// Si lo último que se ve de algo es una barra de estado: también va pegada al borde.
+pub fn ends_with_bar(model: &Model, index: usize) -> bool {
+    let component = model.at(index);
+
+    match &component.content {
+        Content::StatusBar(_) => component.look.is_visible,
+        Content::Stack(own) if own.orientation == Orientation::Vertical => component
+            .children
+            .iter()
+            .rfind(|&&child| model.at(child).look.is_visible)
+            .is_some_and(|&child| model.at(child).kind() == Kind::StatusBar),
+        _ => false,
+    }
+}
+
+/// Lo que mide lo que abre un componente encima de la ventana. Nada, si no abre nada.
+fn floating_size(model: &Model, index: usize) -> Option<[f32; 2]> {
+    const SHOWN: usize = 8;
+
+    #[allow(clippy::cast_precision_loss, reason = "se ven muy pocas")]
+    let list = |count: usize| {
+        // El ancho de una lista ya es, como poco, el de quien la abre.
+        (count > 0).then(|| [0.0, ROW.mul_add(count.min(SHOWN) as f32, POPUP_MARGIN)])
+    };
+
+    match &model.at(index).content {
+        Content::ColorPicker(_) => Some(colors::PANEL_SIZE),
+        Content::DropDown(own) => list(own.options.len()).map(|[width, height]| {
+            let search = if own.has_search {
+                CONTROL + SEARCH_GAP
+            } else {
+                0.0
+            };
+
+            [width, height + search]
+        }),
+        Content::ComboBox(own) => list(own.options().len()),
+        Content::MenuButton(own) => list(own.options.len()),
+        Content::MenuBar(_) => list(
+            model
+                .at(index)
+                .children
+                .iter()
+                .map(|&menu| model.options(menu).len())
+                .max()?,
+        ),
+        _ => None,
+    }
+}
+
+/// Lo que necesita medir una ventana para que se vea entero lo que se abre en ella: lo que flota no puede salir de su ventana.
+pub fn floating_room(model: &Model, window: usize) -> [f32; 2] {
+    // Lo que lo separa de los bordes.
+    const GAP: f32 = 16.0;
+
+    let mut pending = vec![window];
+    let mut room = [0.0_f32; 2];
+
+    while let Some(index) = pending.pop() {
+        if !model.at(index).look.is_visible && index != window {
+            continue;
+        }
+        pending.extend(&model.at(index).children);
+        if let Some(size) = floating_size(model, index) {
+            for axis in 0..2 {
+                room[axis] = room[axis].max(size[axis] + GAP);
+            }
+        }
+    }
+    room
+}
+
 impl Drawing<'_> {
+    /// Un botón que abre sus opciones debajo.
+    pub fn menu_button(&mut self, ui: &mut Ui, index: usize, area: Rect, own: &MenuButton) {
+        let id = Self::id(index).with("menú");
+        // Sin opciones no hay nada que abrir.
+        let is_usable = self.model.is_usable(index);
+        let mut inside = ui.new_child(UiBuilder::new().max_rect(area));
+        let ui = &mut inside;
+
+        if !is_usable && ui.is_enabled() {
+            ui.disable();
+        }
+
+        let look = Look {
+            icon: own.face.icon.as_deref(),
+            // Un icono solo se lee con el nombre que le dio el programa.
+            name: if own.face.text.is_empty() {
+                &self.model.at(index).id
+            } else {
+                &own.face.text
+            },
+            has_frame: own.face.has_frame,
+            has_arrow: true,
+            ..Look::new(&own.face.text)
+        };
+        let response = self.push_button(ui, id, area, self.sense(index, Sense::click()), &look);
+        let is_open = Popup::is_id_open(ui.ctx(), Popup::default_response_id(&response));
+
+        ui.ctx().accesskit_node_builder(id, |node| {
+            node.set_has_popup(HasPopup::Menu);
+            node.set_expanded(is_open);
+        });
+        if !is_usable {
+            return;
+        }
+        self.own(index, id);
+
+        // La flecha abajo también lo abre.
+        let opens_down =
+            !is_open && response.has_focus() && ui.input(|input| input.key_pressed(Key::ArrowDown));
+        let open = opens_down.then_some(SetOpenCommand::Bool(true));
+
+        if let Some(option) =
+            self.floating_list(ui, &response, &own.options, None, Role::MenuItem, open)
+        {
+            self.act(move |model| model.choose_option(index, option));
+        }
+    }
+
     pub fn menu_bar(&mut self, ui: &mut Ui, index: usize, area: Rect) {
         let id = Self::id(index).with("barra");
         let colors = self.colors;

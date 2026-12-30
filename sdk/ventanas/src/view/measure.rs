@@ -3,7 +3,10 @@
 use clrs_vm::gui::{Align, Component, Content, Ellipsis, Kind, Model, Orientation, Wrap};
 use egui::{Context, FontId};
 
-use super::{containers, dates, lists, menus, pictures, ranges, texts, tree};
+use super::pieces::ARROW;
+use super::{
+    colors, containers, dates, lists, menus, meter, pictures, ranges, status, texts, tree,
+};
 use crate::layout::{Insets, Item, Node, Order, Place, Size, Source};
 use crate::theme::{CHECK, CONTROL, ROW, TABLE_ROW, TEXT, WINDOW_MARGIN, bold, heading, normal};
 
@@ -20,6 +23,10 @@ pub struct Measure<'m> {
 impl<'m> Measure<'m> {
     pub const fn new(model: &'m Model, context: &'m Context) -> Self {
         Self { model, context }
+    }
+
+    pub const fn model(&self) -> &'m Model {
+        self.model
     }
 
     fn text(&self, text: &str, font: FontId) -> [f32; 2] {
@@ -100,11 +107,14 @@ impl<'m> Measure<'m> {
             Content::Window(_) => {
                 let mut insets = Insets::all(WINDOW_MARGIN);
 
-                // Una barra de menú va pegada al borde.
-                if let Some(&own) = component.children.first()
-                    && menus::starts_with_bar(self.model, own)
-                {
-                    insets.start[1] = 0.0;
+                // Una barra de menú o de estado va pegada al borde.
+                if let Some(&own) = component.children.first() {
+                    if menus::starts_with_bar(self.model, own) {
+                        insets.start[1] = 0.0;
+                    }
+                    if menus::ends_with_bar(self.model, own) {
+                        insets.end[1] = 0.0;
+                    }
                 }
                 Order::Pile(
                     component
@@ -248,6 +258,7 @@ impl Source for Measure<'_> {
                 }
             },
             cell: [cell.start, cell.size].map(|own| own.map(|at| at as usize)),
+            is_footer: matches!(component.content, Content::StatusBar(_)),
         }
     }
 
@@ -302,6 +313,17 @@ impl Source for Measure<'_> {
                 (None, true) if !button.has_frame => self.label(&button.text),
                 (None, _) => (self.label(&button.text) + 28.0).max(CONTROL),
             }),
+            Content::MenuButton(own) => Size::fixed(
+                ARROW
+                    + if own.face.icon.is_some() {
+                        CONTROL
+                    } else {
+                        self.label(&own.face.text) + 28.0
+                    },
+            ),
+            Content::ColorPicker(_) => Size::fixed(colors::button_width(|text| self.label(text))),
+            Content::StatusBar(own) => status::width(self, index, own),
+            Content::Meter(own) => meter::size(own, 0, |text| self.label(text)),
             Content::Check(check) => Size::fixed(if check.text.is_empty() {
                 CHECK
             } else {
@@ -439,12 +461,24 @@ impl Source for Measure<'_> {
                 Size::new(ROW * 3.0, ROW.mul_add(rows.max(3.0), 10.0))
             }
             Content::MenuBar(_) => Size::fixed(menus::BAR),
+            Content::StatusBar(_) => Size::fixed(status::BAR),
+            Content::Meter(own) => meter::size(own, 1, |text| self.label(text)),
             _ => Size::fixed(CONTROL),
         }
     }
 }
 
 impl Measure<'_> {
+    /// Lo que se ve dentro de un componente que coloca él mismo.
+    pub fn placed_children(&self, index: usize) -> Vec<usize> {
+        self.shown_children(index)
+    }
+
+    /// Lo que mide un texto normal.
+    pub fn text_width(&self, text: &str) -> f32 {
+        self.label(text)
+    }
+
     /// Lo que se desplaza dentro de un componente.
     pub fn scrolled_child(&self, index: usize) -> Option<usize> {
         self.shown_children(index).first().copied()

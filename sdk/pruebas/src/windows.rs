@@ -130,7 +130,7 @@ fn role(name: &str) -> Result<Role, String> {
         .ok_or_else(|| format!("no hay ningún papel «{name}»"))
 }
 
-const ROLES: [Role; 27] = [
+const ROLES: [Role; 30] = [
     Role::Button,
     Role::CheckBox,
     Role::RadioButton,
@@ -158,6 +158,9 @@ const ROLES: [Role; 27] = [
     Role::Tooltip,
     Role::ScrollView,
     Role::Group,
+    Role::ColorWell,
+    Role::Meter,
+    Role::Status,
 ];
 
 const KEYS: [(&str, Key); 18] = [

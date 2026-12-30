@@ -304,7 +304,9 @@ pub fn use_of(model: &Model, index: usize, key: &Told) -> Use {
         }
         (Content::Button(_) | Content::Check(_) | Content::Switch(_), _) => own(is_push),
         (Content::Titled(_), Kind::Expander) => own(is_push),
-        (Content::DropDown(_), _) => own(is_push || name == "Down"),
+        (Content::DropDown(_) | Content::MenuButton(_) | Content::ColorPicker(_), _) => {
+            own(is_push || name == "Down")
+        }
         (Content::Slider(_) | Content::Scrollbar(_) | Content::Calendar(_), _) => own(is_arrow),
         (Content::List(_) | Content::Table(_) | Content::Tree(_), _) => own(is_push || is_arrow),
         (Content::Sections(_) | Content::MenuBar(_) | Content::Breadcrumbs(_), _) => {

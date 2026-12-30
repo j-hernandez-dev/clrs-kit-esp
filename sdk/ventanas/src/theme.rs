@@ -39,6 +39,10 @@ pub struct Colors {
     pub accent_text: Color32,
     /// Lo que va sobre el azul.
     pub on_accent: Color32,
+    /// El nivel de atención de un medidor.
+    pub attention: Color32,
+    /// Su nivel crítico.
+    pub critical: Color32,
     /// Lo que cubre una ventana mientras espera a un diálogo.
     pub veil: Color32,
 }
@@ -63,6 +67,8 @@ pub const LIGHT: Colors = Colors {
     accent_hovered: color(0x0A_55AA),
     accent_text: color(0x0B_5CB8),
     on_accent: color(0xFF_FFFF),
+    attention: color(0xB0_6A00),
+    critical: color(0xB3_261E),
     veil: Color32::from_black_alpha(71),
 };
 
@@ -80,6 +86,8 @@ pub const DARK: Colors = Colors {
     accent_hovered: color(0x26_72D0),
     accent_text: color(0x6C_B0F7),
     on_accent: color(0xFF_FFFF),
+    attention: color(0xE0_A23A),
+    critical: color(0xF2_928B),
     veil: Color32::from_black_alpha(128),
 };
 
@@ -300,6 +308,17 @@ mod tests {
                 let contrast = contrast(colors.border, background);
 
                 assert!(contrast >= 3.0, "el borde sobre {background:?}: {contrast}");
+            }
+            // El aviso de un medidor, y su barra sobre el hueco que queda.
+            for level in [colors.attention, colors.critical] {
+                for background in [colors.background, colors.surface, colors.pressed] {
+                    let contrast = contrast(level, background);
+
+                    assert!(
+                        contrast >= 3.0,
+                        "{level:?} sobre {background:?}: {contrast}"
+                    );
+                }
             }
         }
     }

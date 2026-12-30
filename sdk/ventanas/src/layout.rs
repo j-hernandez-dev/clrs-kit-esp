@@ -99,6 +99,8 @@ pub struct Node {
     pub margin: Insets,
     /// Dónde empieza en su cuadrícula, y cuántas columnas y filas ocupa.
     pub cell: [[usize; 2]; 2],
+    /// Si va al fondo de su caja cuando es lo último y sobra sitio.
+    pub is_footer: bool,
 }
 
 /// Lo que hay que colocar.
@@ -136,6 +138,7 @@ impl Default for Node {
             place: [Place::Fill; 2],
             margin: Insets::default(),
             cell: [[0, 0], [1, 1]],
+            is_footer: false,
         }
     }
 }
@@ -429,10 +432,20 @@ impl<'a, S: Source> Layout<'a, S> {
 
                     share(&parts, area.size[1], *spacing, *is_homogeneous)
                 };
+                let used = spacing.mul_add(
+                    float(sizes.len().saturating_sub(1)),
+                    sizes.iter().sum::<f32>(),
+                );
+                let spare = (area.size[1] - used).max(0.0);
+                let last = node.children.last().copied();
                 let mut at = area.start[*axis];
 
                 for (&child, size) in node.children.iter().zip(sizes) {
                     let mut own = area;
+
+                    if *axis == 1 && Some(child) == last && self.node(child).is_footer {
+                        at += spare;
+                    }
 
                     own.start[*axis] = at;
                     own.size[*axis] = size;
@@ -865,6 +878,26 @@ mod tests {
             [[0.0, 0.0, 30.0, 20.0], [40.0, 0.0, 30.0, 20.0]]
         );
         assert_eq!(place(nodes, [5.0, 20.0])[1][2], 10.0);
+    }
+
+    #[test]
+    fn a_footer_goes_to_the_bottom_if_it_is_the_last() {
+        let bottom_of = |children: &[usize], grows: bool, height: f32| {
+            let mut nodes = with_leaves(stack(1, children), 2);
+
+            nodes[2].is_footer = true;
+            nodes[1].expands[1] = Some(grows);
+            place(nodes, [100.0, height])
+        };
+
+        assert_eq!(bottom_of(&[1, 2], false, 200.0)[2][1], 180.0);
+        // Lo demás no se mueve.
+        assert_eq!(bottom_of(&[1, 2], false, 200.0)[1], [0.0, 0.0, 100.0, 20.0]);
+        // Si algo crece hasta él, no sobra nada.
+        assert_eq!(bottom_of(&[1, 2], true, 200.0)[1][3], 170.0);
+        assert_eq!(bottom_of(&[1, 2], true, 200.0)[2][1], 180.0);
+        assert_eq!(bottom_of(&[1, 2], false, 50.0)[2][1], 30.0);
+        assert_eq!(bottom_of(&[2, 1], false, 200.0)[2][1], 0.0);
     }
 
     #[test]

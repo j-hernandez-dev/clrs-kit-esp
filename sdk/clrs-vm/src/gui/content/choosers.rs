@@ -1,6 +1,8 @@
-//! Lo que ofrece opciones: `ListaDesplegable`, `CuadroCombinado`, `SelectorFecha` y `SelectorHora`.
+//! Lo que ofrece opciones: `ListaDesplegable`, `CuadroCombinado`, `SelectorFecha`, `SelectorHora` y `SelectorColor`.
 
 use std::collections::{BTreeSet, HashMap};
+
+use catalogo::Accepts;
 
 use crate::gui::datum::{Admitted, AsDatum, Datum, chosen_index, index_datum};
 use crate::gui::{Problem, Written};
@@ -247,5 +249,61 @@ impl Properties for TimePicker {
         }
         self.has_seconds = parts.len() == 3;
         Ok(())
+    }
+}
+
+/// Un `SelectorColor`.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ColorPicker {
+    /// Rojo, verde y azul.
+    pub color: [u8; 3],
+}
+
+impl ColorPicker {
+    /// El código de un color, en mayúsculas.
+    pub fn code([red, green, blue]: [u8; 3]) -> String {
+        format!("#{red:02X}{green:02X}{blue:02X}")
+    }
+
+    /// El color que tiene ese código. Nada, si no es uno.
+    pub fn read_code(code: &str) -> Option<[u8; 3]> {
+        if !Accepts::Color.admits(&code.datum()) {
+            return None;
+        }
+
+        let part = |at: usize| u8::from_str_radix(code.get(at..at + 2)?, 16).ok();
+
+        Some([part(1)?, part(3)?, part(5)?])
+    }
+}
+
+impl Properties for ColorPicker {
+    fn read(&self, _: &str) -> Datum {
+        Self::code(self.color).datum()
+    }
+
+    fn write(&mut self, _: &str, value: &Datum) -> Written {
+        self.color = Self::read_code(&value.text()).ok_or(Problem::InvalidValue)?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_color_is_read_in_capitals() {
+        let mut picker = ColorPicker::default();
+
+        assert_eq!(picker.read("color"), "#000000".datum());
+        assert_eq!(picker.write("color", &"#1f6cc9".datum()), Ok(()));
+        assert_eq!(picker.color, [0x1F, 0x6C, 0xC9]);
+        assert_eq!(picker.read("color"), "#1F6CC9".datum());
+        assert_eq!(
+            picker.write("color", &"azul".datum()),
+            Err(Problem::InvalidValue)
+        );
+        assert_eq!(picker.color, [0x1F, 0x6C, 0xC9]);
     }
 }
