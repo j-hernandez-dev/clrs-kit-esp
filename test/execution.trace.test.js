@@ -694,6 +694,7 @@ test("cerrar una terminal consume su último evento y no cancela otra", () => {
         executionTraceService: service,
         createRunFiles() { return fakeTerminalRunFiles(directory => removed.push(directory), records.length); },
         setTimeout: callback => callback(),
+        controlSessionFactory: () => ({ start() {}, dispose() {}, terminate() {} }),
         traceSessionFactory(options) {
             records.push(options);
             return {

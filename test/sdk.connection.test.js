@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -50,6 +50,7 @@ test("sirven la versión mínima y las siguientes de su serie", () => {
 function createComputer(t) {
     const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "clrs-sdk-")));
     const answers = new Map(), asked = [];
+    let installations = 0;
     const settings = { folder: "" };
     const environment = { LOCALAPPDATA: path.join(root, "local"), PATH: "" };
 
@@ -63,9 +64,10 @@ function createComputer(t) {
             const command = path.join(folder, COMMAND);
 
             mkdirSync(folder, { recursive: true });
-            // Su contenido cambia con la versión, como en un programa de verdad.
             writeFileSync(command, String(answer));
             chmodSync(command, 0o755);
+            // Cada instalación es posterior a la anterior, aunque aquí se hagan en el mismo instante.
+            utimesSync(command, 0, installations += 1);
             answers.set(command, answer);
 
             return command;
