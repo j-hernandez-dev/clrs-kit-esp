@@ -16,6 +16,8 @@ fallar() {
 }
 
 principal() {
+    # Puede estar escrita con una barra al final.
+    HOME=${HOME%/}
     origen=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
     destino=${CLRS_SDK:-${XDG_DATA_HOME:-$HOME/.local/share}/clrs-sdk}
     ordenes=$HOME/.local/bin

@@ -8,13 +8,14 @@ archivos="bin/clrs-consola bin/clrs-ventanas bin/clrs LICENCIAS.txt LEEME.txt de
 # Todo va en una función: así ya se leyó entero cuando se borra.
 principal() {
     carpeta=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-    enlace=$HOME/.local/bin/clrs
+    enlace=${HOME%/}/.local/bin/clrs
 
     if [ ! -x "$carpeta/bin/clrs" ] || [ -e "$carpeta/instalar.sh" ]; then
         printf '%s\n' "En $carpeta no hay ninguna instalación de CLRS SDK." >&2
         exit 1
     fi
-    if [ "$(readlink -- "$enlace" 2>/dev/null)" = "$carpeta/bin/clrs" ]; then
+    # Se mira a qué archivo lleva, y no cómo está escrito: puede llegar por otro camino.
+    if [ -L "$enlace" ] && [ "$enlace" -ef "$carpeta/bin/clrs" ]; then
         rm -f -- "$enlace"
     fi
     cd /
