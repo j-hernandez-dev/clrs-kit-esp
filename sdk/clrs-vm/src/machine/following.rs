@@ -1,13 +1,15 @@
 //! Lo que hace la máquina cuando alguien sigue el programa: anotar cada paso, detenerse y enseñar sus variables.
 
+use std::borrow::Cow;
+
 use bytecode::{Outline, Place, Scope, StepId, TextId, Variable};
 
 use super::memory::owner_value;
-use super::{Loaded, Machine, Position};
+use super::{Loaded, Machine, Position, WINDOW, main_base};
 use crate::error::{ErrorKind, RuntimeError};
 use crate::following::{
-    Breakpoint, Debugger, FollowedFrame, Follower, ShownFrame, ShownState, ShownVariable, Stop,
-    StopReason, TraceEvent, unnamed,
+    Breakpoint, Debugger, FollowedFrame, News, ShownFrame, ShownState, ShownVariable, Spot, Stop,
+    StopReason, TraceEvent, WAITING, unnamed,
 };
 use crate::memory::MemoryView;
 use crate::show::{function_name, value_text};
@@ -40,12 +42,38 @@ impl Bindings {
     }
 }
 
-/// Un programa detenido entre dos instrucciones.
+/// Un programa detenido.
 #[derive(Clone, Copy)]
-struct Paused<'s> {
+struct Halted<'s> {
     functions: &'s [Loaded<'s>],
     stack: &'s [Packed],
-    at: Position,
+    doing: Doing,
+}
+
+/// Lo que hacía un programa al detenerse.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Doing {
+    /// Iba a ejecutar la instrucción siguiente a una posición.
+    Running(Position),
+    /// Esperaba a que ocurriera algo en sus ventanas. Su parte principal puede estar a medias.
+    Waiting,
+    /// Acababa de terminar lo que hacía.
+    Finishing,
+}
+
+/// Las llamadas a medias de algo que hace el programa, y dónde están sus registros.
+struct Calls<'s> {
+    stack: Cow<'s, [Packed]>,
+    /// Por dónde va cada una, también las que no se siguen.
+    positions: Vec<Position>,
+    followed: Vec<FollowedFrame>,
+}
+
+impl Calls<'_> {
+    /// Por dónde va una de las que se siguen.
+    fn position_of(&self, frame: &FollowedFrame) -> Option<Position> {
+        self.positions.get(frame.depth).copied()
+    }
 }
 
 impl<'a> Machine<'a> {
@@ -66,13 +94,13 @@ impl<'a> Machine<'a> {
 
         follower.arrive(step.place);
         if step.can_stop && follower.debugger.is_some() {
-            let paused = Paused {
+            let halted = Halted {
                 functions,
                 stack,
-                at,
+                doing: Doing::Running(at),
             };
 
-            self.debug(paused, step.place)
+            self.debug(halted, step.place)
         } else {
             Ok(())
         }
@@ -103,6 +131,7 @@ impl<'a> Machine<'a> {
     pub(super) fn follow_unwinding(&mut self, depth: Option<usize>) {
         while let Some(follower) = &self.follower
             && follower
+                .activity
                 .frames
                 .last()
                 .is_some_and(|frame| depth.is_none_or(|depth| frame.depth > depth))
@@ -114,19 +143,20 @@ impl<'a> Machine<'a> {
     // ---- Detenerse
 
     /// Decide si el programa se detiene en un paso y, si lo hace, espera a que se pida seguir.
-    fn debug(&mut self, paused: Paused<'_>, place: Place) -> Result<(), String> {
-        let Some(news) = self.debugger().map(Debugger::read_news) else {
-            return Ok(());
-        };
+    fn debug(&mut self, halted: Halted<'_>, place: Place) -> Result<(), String> {
+        let news = self.read_news();
 
         if news.is_terminated {
             return Err(self.cancel());
         }
 
-        let (depth, frame) = self.follower.as_ref().map_or((0, None), last_frame);
         // Se cuentan siempre: un mensaje de registro no depende de por qué se detenga el programa.
-        let (breakpoints, message) = self.reach_breakpoints(paused, place);
-        let Some(debugger) = self.debugger() else {
+        let (breakpoints, message) = self.reach_breakpoints(halted, place);
+        let Some(follower) = &mut self.follower else {
+            return Ok(());
+        };
+        let spot = follower.activity.spot();
+        let Some(debugger) = &mut follower.debugger else {
             return Ok(());
         };
         let reason = if debugger.take_entry() {
@@ -135,28 +165,93 @@ impl<'a> Machine<'a> {
             StopReason::Pause
         } else if !breakpoints.is_empty() {
             StopReason::Breakpoint
-        } else if debugger.is_step_done(depth, frame) {
+        } else if debugger.is_step_done(spot) {
             StopReason::Step
         } else {
             return Ok(());
         };
-        let state = self.show_state(paused);
+        let state = self.show_state(halted);
 
-        self.tell(TraceEvent::Stopped(Box::new(Stop {
-            reason,
-            place,
-            state,
-            breakpoints,
-            message,
-        })));
-        if self
-            .debugger()
-            .is_some_and(|debugger| !debugger.wait(depth, frame))
-        {
+        self.stop(
+            Stop {
+                reason,
+                place,
+                state,
+                breakpoints,
+                message,
+            },
+            Some(spot),
+        )
+    }
+
+    /// Avisa de que el programa está detenido, y espera a que se pida seguir.
+    fn stop(&mut self, stop: Stop, spot: Option<Spot>) -> Result<(), String> {
+        self.tell(TraceEvent::Stopped(Box::new(stop)));
+        if self.debugger().is_some_and(|debugger| !debugger.wait(spot)) {
             return Err(self.cancel());
         }
         self.tell(TraceEvent::Continued);
         Ok(())
+    }
+
+    /// Lo que se pidió desde la última vez.
+    pub(super) fn read_news(&mut self) -> News {
+        self.debugger().map(Debugger::read_news).unwrap_or_default()
+    }
+
+    /// Detiene un programa que no está en ninguna instrucción: espera a que ocurra algo en sus ventanas.
+    pub(super) fn stop_idle(
+        &mut self,
+        functions: &[Loaded<'_>],
+        stack: &[Packed],
+        reason: StopReason,
+        doing: Doing,
+    ) -> Result<(), RuntimeError> {
+        let state = self.show_state(Halted {
+            functions,
+            stack,
+            doing,
+        });
+        let spot = match doing {
+            Doing::Waiting => self.schedule.main().map(|(_, activity)| activity.spot()),
+            _ => None,
+        };
+        let stop = Stop {
+            reason,
+            place: state
+                .frames
+                .last()
+                .map(|frame| frame.place)
+                .or(state.place)
+                .unwrap_or_default(),
+            state,
+            breakpoints: Vec::new(),
+            message: Some(WAITING.to_owned()),
+        };
+
+        self.stop(stop, spot).map_err(|_| self.explain_cancelled())
+    }
+
+    /// Terminó la parte principal o la respuesta a un evento, y el programa espera. Si se estaba avanzando en ella, se detiene.
+    pub(super) fn finish_activity(
+        &mut self,
+        functions: &[Loaded<'_>],
+        stack: &[Packed],
+    ) -> Result<(), RuntimeError> {
+        let Some(follower) = &mut self.follower else {
+            return Ok(());
+        };
+        let activity = std::mem::take(&mut follower.activity);
+
+        if follower
+            .debugger
+            .as_mut()
+            .is_some_and(|debugger| debugger.finish(activity.id))
+        {
+            self.stop_idle(functions, stack, StopReason::Step, Doing::Finishing)
+        } else {
+            Ok(())
+        }
     }
 
     fn debugger(&mut self) -> Option<&mut Debugger<'a>> {
@@ -187,7 +282,7 @@ impl<'a> Machine<'a> {
     /// calcular la condición de alguno.
     fn reach_breakpoints(
         &mut self,
-        paused: Paused<'_>,
+        halted: Halted<'_>,
         place: Place,
     ) -> (Vec<u32>, Option<String>) {
         let reached: Vec<Breakpoint> = self.debugger().map_or_else(Vec::new, |debugger| {
@@ -205,7 +300,7 @@ impl<'a> Machine<'a> {
             return (stopping, message);
         }
 
-        let bindings = self.bindings(paused);
+        let bindings = self.bindings(halted);
 
         for breakpoint in reached {
             let condition = breakpoint
@@ -261,32 +356,68 @@ impl<'a> Machine<'a> {
 
     // ---- Variables
 
-    /// Por dónde va una llamada.
-    fn position_of(&self, paused: Paused<'_>, frame: &FollowedFrame) -> Position {
-        self.frames
-            .get(frame.depth)
-            .map_or(paused.at, |known| known.position)
+    /// Las llamadas a medias, de las primeras a las que están en marcha. Las de quien espera una respuesta van antes que las de quien
+    /// se la da.
+    fn calls<'s>(&self, halted: Halted<'s>) -> Vec<Calls<'s>> {
+        let mut calls = Vec::new();
+        let mut waiting = match halted.doing {
+            Doing::Running(at) => {
+                let activity = self.follower.as_ref().map(|follower| &follower.activity);
+
+                calls.push(Calls {
+                    stack: Cow::Borrowed(halted.stack),
+                    positions: self
+                        .frames
+                        .iter()
+                        .map(|frame| frame.position)
+                        .chain([at])
+                        .collect(),
+                    followed: activity.map_or_else(Vec::new, |activity| activity.frames.clone()),
+                });
+                activity
+                    .and_then(|activity| activity.caller)
+                    .map(|caller| caller.paused)
+            }
+            Doing::Waiting => self.schedule.main().map(|(paused, _)| paused),
+            Doing::Finishing => None,
+        };
+
+        while let Some(id) = waiting
+            && let Some((registers, positions, activity)) = self.schedule.halfway(id)
+        {
+            let floor = main_base(self.program) + WINDOW;
+
+            calls.push(Calls {
+                stack: [&halted.stack[..floor], registers].concat().into(),
+                positions,
+                followed: activity.frames.clone(),
+            });
+            waiting = activity.caller.map(|caller| caller.paused);
+        }
+        calls.reverse();
+        calls
     }
 
     /// Por dónde va el programa principal.
-    fn main_position(&self, paused: Paused<'_>) -> Position {
+    fn main_position(&self, calls: &[Calls<'_>]) -> Option<Position> {
         self.main_end
-            .or_else(|| self.frames.first().map(|frame| frame.position))
-            .unwrap_or(paused.at)
+            .or_else(|| self.schedule.main_position())
+            .or_else(|| calls.first()?.positions.first().copied())
     }
 
     /// Añade las variables con valor de unos ámbitos.
     fn bind<'s>(
         &self,
-        paused: Paused<'_>,
+        halted: Halted<'_>,
+        stack: &[Packed],
         position: Position,
         variables: impl IntoIterator<Item = &'s Variable>,
         bindings: &mut Bindings,
     ) {
-        let far = paused.functions[position.function].source.far_slots as usize;
+        let far = halted.functions[position.function].source.far_slots as usize;
 
         for variable in variables {
-            let value = owner_value(paused.stack, position.base, far, variable.place);
+            let value = owner_value(stack, position.base, far, variable.place);
 
             match self.unboxed(value) {
                 Value::Unset => {}
@@ -296,62 +427,86 @@ impl<'a> Machine<'a> {
     }
 
     /// Las del programa principal. Las de sus bloques de código sólo se ven fuera de toda función.
-    fn main_bindings(&self, paused: Paused<'_>) -> Bindings {
-        let position = self.main_position(paused);
-        let source = paused.functions[position.function].source;
-        let is_outside = self
-            .follower
-            .as_ref()
-            .is_none_or(|follower| follower.frames.is_empty());
+    fn main_bindings(&self, halted: Halted<'_>, calls: &[Calls<'_>]) -> Bindings {
         let mut bindings = Bindings::default();
+        let Some(position) = self.main_position(calls) else {
+            return bindings;
+        };
+        let source = halted.functions[position.function].source;
+        let is_outside = calls.iter().all(|calls| calls.followed.is_empty());
 
         for scope in open_scopes(source.scopes(), position) {
             // El primero dura hasta el final del programa.
             if is_outside || scope.end as usize == source.code.len() {
-                self.bind(paused, position, &scope.variables, &mut bindings);
+                // Sus registros están siempre en su sitio.
+                self.bind(
+                    halted,
+                    halted.stack,
+                    position,
+                    &scope.variables,
+                    &mut bindings,
+                );
             }
         }
         bindings
+    }
+
+    /// Las variables de una llamada: lo que recibió y lo que declaró.
+    fn frame_bindings(
+        &self,
+        halted: Halted<'_>,
+        calls: &Calls<'_>,
+        frame: &FollowedFrame,
+    ) -> [Bindings; 2] {
+        let (mut parameters, mut locals) = (Bindings::default(), Bindings::default());
+
+        if let Some(position) = calls.position_of(frame) {
+            let outline = self.outline_of(frame);
+            let bind = |variables: &[Variable], bindings: &mut Bindings| {
+                self.bind(halted, &calls.stack, position, variables, bindings);
+            };
+
+            bind(&outline.parameters, &mut parameters);
+            for scope in open_scopes(&outline.scopes, position) {
+                bind(&scope.variables, &mut locals);
+            }
+        }
+        [parameters, locals]
     }
 
     /// Todo lo que se puede nombrar donde está el programa.
-    fn bindings(&self, paused: Paused<'_>) -> Bindings {
-        let mut bindings = self.main_bindings(paused);
+    fn bindings(&self, halted: Halted<'_>) -> Bindings {
+        let calls = self.calls(halted);
+        let mut bindings = self.main_bindings(halted, &calls);
 
-        if let Some(frame) = self
-            .follower
-            .as_ref()
-            .and_then(|follower| follower.frames.last())
+        if let Some(last) = calls.last()
+            && let Some(frame) = last.followed.last()
         {
-            let position = self.position_of(paused, frame);
-
-            self.bind(paused, position, self.parameters_of(frame), &mut bindings);
-            for scope in open_scopes(self.outline_of(frame).scopes.as_slice(), position) {
-                self.bind(paused, position, &scope.variables, &mut bindings);
+            for (name, value) in self
+                .frame_bindings(halted, last, frame)
+                .into_iter()
+                .flat_map(|own| own.0)
+            {
+                bindings.set(name, value);
             }
         }
         bindings
     }
 
-    fn show_state(&mut self, paused: Paused<'_>) -> ShownState {
+    fn show_state(&mut self, halted: Halted<'_>) -> ShownState {
         let program = self.program;
         let mut view = program.uses_memory.then(MemoryView::default);
-        let globals = self.main_bindings(paused);
+        let calls = self.calls(halted);
+        let globals = self.main_bindings(halted, &calls);
         let variables = self.show_bindings(globals, &mut view);
-        let followed = self
-            .follower
-            .as_ref()
-            .map_or_else(Vec::new, |follower| follower.frames.clone());
-        let mut frames = Vec::with_capacity(followed.len());
+        let mut frames = Vec::new();
 
-        for frame in &followed {
-            let position = self.position_of(paused, frame);
-            let (mut parameters, mut locals) = (Bindings::default(), Bindings::default());
+        for (calls, frame) in calls
+            .iter()
+            .flat_map(|calls| calls.followed.iter().map(move |frame| (calls, frame)))
+        {
+            let [parameters, locals] = self.frame_bindings(halted, calls, frame);
 
-            self.bind(paused, position, self.parameters_of(frame), &mut parameters);
-            for scope in open_scopes(&self.outline_of(frame).scopes, position) {
-                self.bind(paused, position, &scope.variables, &mut locals);
-            }
             frames.push(ShownFrame {
                 id: frame.id,
                 name: function_name(program, u32::try_from(frame.function).unwrap_or_default())
@@ -468,18 +623,6 @@ impl<'a> Machine<'a> {
             .as_ref()
             .expect("sólo se sigue una función que se puede seguir")
     }
-
-    fn parameters_of(&self, frame: &FollowedFrame) -> &[Variable] {
-        &self.outline_of(frame).parameters
-    }
-}
-
-/// Cuántas llamadas hay y cuál es la última.
-fn last_frame(follower: &Follower<'_>) -> (usize, Option<u32>) {
-    (
-        follower.frames.len(),
-        follower.frames.last().map(|frame| frame.id),
-    )
 }
 
 /// Los ámbitos en los que está una llamada, de fuera hacia dentro.

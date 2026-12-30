@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use bytecode::Program as Compiled;
-use clrs::disk::{Disk, to_text};
 use clrsc::{CompileOptions, Error, Program, Sources, normalize_path};
 
+use crate::disk::{Disk, to_text};
 use crate::faults::{Purpose, show_errors, show_problem};
 
 /// Por qué no se puede usar un programa.
@@ -44,6 +44,14 @@ impl Source {
         }
     }
 
+    /// Uno que está escrito en un editor, con lo que se ve en él.
+    pub fn written(path: PathBuf, text: String) -> Self {
+        Self {
+            path,
+            content: text.into_bytes(),
+        }
+    }
+
     /// Cómo se llama su archivo.
     pub fn name(&self) -> String {
         self.path.file_name().map_or_else(
@@ -59,25 +67,42 @@ impl Source {
 
     /// El programa, listo para ejecutarse. Uno ya compilado se lee tal cual.
     pub fn compile(&self, options: CompileOptions) -> Result<Compiled, Failure> {
+        self.compile_with(&Disk, options)
+    }
+
+    /// Lo mismo, si los archivos que incluye pueden salir de otro sitio.
+    pub fn compile_with(
+        &self,
+        sources: &dyn Sources,
+        options: CompileOptions,
+    ) -> Result<Compiled, Failure> {
         match Compiled::from_bytes(&self.content) {
             Ok(program) => return Ok(program),
             Err(bytecode::ReadError::NotBytecode) => {}
             Err(error) => return Err(Failure::File(error.to_string())),
         }
 
-        let source = to_text(&self.content);
-        let written = self.path.to_string_lossy();
-        let path = Disk
-            .find(&written)
-            .or_else(|| normalize_path(&written))
-            .unwrap_or_else(|| written.into_owned());
-
-        clrsc::compile(&path, &source, &Disk, options).map_err(|errors| {
+        clrsc::compile(&self.find(sources), &self.text(), sources, options).map_err(|errors| {
             // Los nombres de sus archivos, si alguno está en otro.
-            let names = clrsc::analyze(&path, &source, &Disk).program;
-
-            Failure::Errors(errors, names)
+            Failure::Errors(errors, self.link(sources))
         })
+    }
+
+    /// El programa con sus archivos, aunque tenga errores. Nada, si no se puede leer el principal.
+    pub fn link(&self, sources: &dyn Sources) -> Option<Program> {
+        clrsc::analyze(&self.find(sources), &self.text(), sources).program
+    }
+
+    fn text(&self) -> String {
+        to_text(&self.content)
+    }
+
+    /// Su ruta, como la conocen sus archivos.
+    fn find(&self, sources: &dyn Sources) -> String {
+        let written = self.path.to_string_lossy();
+        let path = normalize_path(&written).unwrap_or_else(|| written.into_owned());
+
+        sources.find(&path).unwrap_or(path)
     }
 }
 

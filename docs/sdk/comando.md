@@ -16,8 +16,9 @@ clrs programa.clrs
 | `exportar` | Crea un ejecutable, que funciona en un equipo sin CLRS SDK |
 | `bytecode` | Muestra las [instrucciones](bytecode.md) en las que se compila un programa |
 | `lsp` | Atiende a un [editor](editores.md). La ejecuta él |
+| `dap` | [Depura](depurador.md) los programas que pide un editor. También la ejecuta él |
 
-- Todas reciben un archivo, menos `lsp`. `compilar` y `exportar` lo dejan junto al programa, o donde diga `--salida`.
+- Todas reciben un archivo, menos `lsp` y `dap`. `compilar` y `exportar` lo dejan junto al programa, o donde diga `--salida`.
 - Un `.clrsb` se puede ejecutar, exportar y mostrar como texto.
 - `--ayuda` explica las órdenes, `--version` dice la versión y `--licencias` muestra las de todo lo que lleva dentro.
 - `compilar` y `exportar` no admiten un archivo de pruebas, ni sustituyen un `.clrs`: un descuido con el nombre no se lleva
@@ -78,9 +79,11 @@ quiera.
 | --- | --- |
 | `arguments.rs`, `help.rs` | La orden que se pide, y la ayuda |
 | `orders/` | Cada orden |
-| `files.rs` | Los archivos del disco, con su nombre de verdad |
+| `files.rs`, `disk.rs` | El programa que se pide, y los archivos del disco con su nombre de verdad |
 | `style.rs`, `faults.rs`, `results.rs` | Los símbolos y colores, los errores y los resultados de las pruebas |
+| `stage.rs` | Ejecutar un programa en la terminal, con su encabezado y cómo terminó. Lo comparten `ejecutar` y `dap` |
 | `terminal.rs` | La consola de un programa. La comparten `clrs` y los ejecutables |
+| `editor/`, `debugger/` | Los servidores para editores: [`lsp`](editores.md#cómo-está-hecho) y [`dap`](depurador.md#cómo-está-hecho) |
 | `package.rs`, `exported.rs` | Poner un programa dentro de un ejecutable, y lo que hace éste al abrirlo |
 | `system.rs` | Lo que se pide a cada sistema: los colores, la interrupción y la consola |
 | `bin/` | Las dos bases |

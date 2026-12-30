@@ -1,4 +1,4 @@
-//! Los mensajes de LSP: una cabecera que dice cuánto ocupa cada uno, y su JSON.
+//! Los mensajes de LSP y de DAP: una cabecera que dice cuánto ocupa cada uno, y su JSON.
 
 use std::io::{self, BufRead, Write};
 

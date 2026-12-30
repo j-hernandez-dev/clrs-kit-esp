@@ -10,13 +10,13 @@ use std::process::ExitCode;
 
 use bytecode::{Instruction, Program};
 use catalogo::Library;
+use clrs::faults::{Purpose, show_problem};
 use clrs::package::{attach, show_console};
+use clrs::style::Style;
 
 use super::compile::prepare_to_deliver;
 use super::{create, short, size_text};
 use crate::FAILURE;
-use crate::faults::{Purpose, show_problem};
-use crate::style::Style;
 
 /// Crea un ejecutable.
 pub fn start(path: &Path, output: Option<PathBuf>) -> ExitCode {

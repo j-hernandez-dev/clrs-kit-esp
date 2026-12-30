@@ -11,8 +11,8 @@ mod state;
 
 use bytecode::{Place, TextId};
 
-pub(crate) use control::Debugger;
 pub use control::{Breakpoint, DebugControl, DebugOrder};
+pub(crate) use control::{Debugger, News, Spot};
 pub(crate) use state::unnamed;
 pub use state::{ShownContent, ShownFrame, ShownMemory, ShownState, ShownVariable};
 
@@ -122,6 +122,10 @@ pub enum StopReason {
     Step,
 }
 
+/// Lo que se dice de un programa que se detuvo mientras esperaba, y no en una de sus instrucciones.
+pub(crate) const WAITING: &str =
+    "Esperando eventos GUI; no hay una nueva instrucción CLRS en ejecución.";
+
 /// Una llamada en marcha, para quien sigue el programa.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct FollowedFrame {
@@ -135,13 +139,66 @@ pub(crate) struct FollowedFrame {
     pub place: Place,
 }
 
+/// Una de las cosas que hace un programa: su parte principal, o la respuesta a un evento. Sólo hay más de una si tiene ventanas,
+/// y cada una lleva sus llamadas.
+#[derive(Debug, Default)]
+pub(crate) struct Activity {
+    /// Cuál es. La parte principal es la 0.
+    pub id: u32,
+    pub frames: Vec<FollowedFrame>,
+    /// Quién espera su respuesta. Lo tiene una función que decide algo que pidió el programa, como cerrar una ventana.
+    pub caller: Option<Caller>,
+}
+
+/// Una función a medias que espera la respuesta de otra.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Caller {
+    /// Cuál es, de las que están a medias.
+    pub paused: u32,
+    /// Cuántas llamadas hay hasta ella, con las suyas.
+    pub depth: usize,
+    /// La última.
+    pub frame: Option<FollowedFrame>,
+}
+
+impl Activity {
+    /// La última llamada, aunque sea de quien espera su respuesta.
+    fn last_frame(&self) -> Option<FollowedFrame> {
+        self.frames.last().copied().or_else(|| self.caller?.frame)
+    }
+
+    /// Por dónde va.
+    pub fn spot(&self) -> Spot {
+        Spot {
+            activity: self.id,
+            depth: self.caller.map_or(0, |caller| caller.depth) + self.frames.len(),
+            frame: self.last_frame().map(|frame| frame.id),
+        }
+    }
+
+    /// La de una función que contesta a ésta, que está a medias con ese número.
+    pub fn asked_by(&self, paused: u32) -> Self {
+        Self {
+            id: self.id,
+            frames: Vec::new(),
+            caller: Some(Caller {
+                paused,
+                depth: self.spot().depth,
+                frame: self.last_frame(),
+            }),
+        }
+    }
+}
+
 /// Lo que sabe la máquina de quien sigue el programa.
 pub(crate) struct Follower<'a> {
     listen: &'a mut dyn FnMut(TraceEvent),
     limit: usize,
     recorded: usize,
     is_truncated: bool,
-    pub frames: Vec<FollowedFrame>,
+    /// Lo que se está ejecutando.
+    pub activity: Activity,
+    last_activity: u32,
     last_frame: u32,
     /// Por dónde va el programa principal.
     pub main_place: Option<Place>,
@@ -161,7 +218,8 @@ impl<'a> Follower<'a> {
             limit: following.limit,
             recorded: 0,
             is_truncated: false,
-            frames: Vec::new(),
+            activity: Activity::default(),
+            last_activity: 0,
             last_frame: 0,
             main_place: None,
             debugger,
@@ -196,12 +254,21 @@ impl<'a> Follower<'a> {
     pub fn arrive(&mut self, place: Place) {
         // Sólo importa por dónde va cada llamada si alguien la puede mirar.
         if self.debugger.is_some() {
-            match self.frames.last_mut() {
+            match self.activity.frames.last_mut() {
                 Some(frame) => frame.place = place,
                 None => self.main_place = Some(place),
             }
         }
         self.record(TraceStep { place, flow: None });
+    }
+
+    /// Empieza la respuesta a un evento.
+    pub fn start_activity(&mut self) {
+        self.last_activity += 1;
+        self.activity = Activity {
+            id: self.last_activity,
+            ..Activity::default()
+        };
     }
 
     /// Empieza una función.
@@ -210,13 +277,13 @@ impl<'a> Follower<'a> {
 
         let frame = FollowedFrame {
             id: self.last_frame,
-            parent: self.frames.last().map(|frame| frame.id),
+            parent: self.activity.last_frame().map(|frame| frame.id),
             function,
             depth,
             place,
         };
 
-        self.frames.push(frame);
+        self.activity.frames.push(frame);
         self.record(TraceStep {
             place,
             flow: Some(Flow {
@@ -230,14 +297,14 @@ impl<'a> Follower<'a> {
 
     /// Termina la última que empezó.
     pub fn leave(&mut self, name_of: impl Fn(usize) -> TextId) {
-        let Some(frame) = self.frames.pop() else {
+        let Some(frame) = self.activity.frames.pop() else {
             return;
         };
 
         self.record(TraceStep {
             place: self
-                .frames
-                .last()
+                .activity
+                .last_frame()
                 .map_or(frame.place, |caller| caller.place),
             flow: Some(Flow {
                 is_start: false,

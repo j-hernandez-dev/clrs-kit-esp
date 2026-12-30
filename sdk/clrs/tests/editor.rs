@@ -3,64 +3,21 @@
 
 mod support;
 
-use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
-use std::process::{Child, ChildStdin, Stdio};
-use std::sync::mpsc::{Receiver, channel};
-use std::thread;
-use std::time::Duration;
 
 use clrs::json::{Object, Value, parse, quote};
-use support::{Folder, clrs};
-
-/// Lo más que se espera un mensaje. Un equipo cargado tarda más.
-const PATIENCE: Duration = Duration::from_secs(30);
+use support::{Folder, Server};
 
 struct Editor {
-    process: Child,
-    input: ChildStdin,
-    messages: Receiver<String>,
+    server: Server,
     last_id: usize,
-    /// Lo que envió el servidor mientras se esperaba otra cosa.
-    kept: Vec<String>,
 }
 
 impl Editor {
     fn open(options: &str) -> Self {
-        let mut process = clrs(&["lsp"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .expect("se puede ejecutar");
-        let mut output = BufReader::new(process.stdout.take().unwrap());
-        let (sender, messages) = channel();
-
-        thread::spawn(move || {
-            loop {
-                let mut header = String::new();
-
-                if output.read_line(&mut header).unwrap_or(0) == 0 {
-                    return;
-                }
-
-                let length = header.trim().strip_prefix("Content-Length: ").unwrap();
-                let mut content = vec![0; length.parse().unwrap()];
-                let mut blank = [0; 2];
-
-                output.read_exact(&mut blank).unwrap();
-                output.read_exact(&mut content).unwrap();
-                if sender.send(String::from_utf8(content).unwrap()).is_err() {
-                    return;
-                }
-            }
-        });
-
         let mut editor = Self {
-            input: process.stdin.take().unwrap(),
-            process,
-            messages,
+            server: Server::open(&["lsp"]),
             last_id: 0,
-            kept: Vec::new(),
         };
 
         editor.ask("initialize", options);
@@ -68,12 +25,11 @@ impl Editor {
     }
 
     fn send(&mut self, content: &str) {
-        write!(
-            self.input,
-            "Content-Length: {}\r\n\r\n{content}",
-            content.len()
-        )
-        .expect("el servidor escucha");
+        self.server.send(content);
+    }
+
+    fn wait(&mut self, accepts: impl Fn(&Value<'_>) -> bool) -> String {
+        self.server.wait(accepts)
     }
 
     fn tell(&mut self, method: &str, parameters: &str) {
@@ -91,26 +47,6 @@ impl Editor {
             r#"{{"jsonrpc":"2.0","id":{id},"method":"{method}","params":{parameters}}}"#
         ));
         self.wait(|message| message.get("id").map(|id| id.raw) == Some(&id.to_string()))
-    }
-
-    /// El siguiente mensaje que cumple algo.
-    fn wait(&mut self, accepts: impl Fn(&Value<'_>) -> bool) -> String {
-        let is_it = |message: &String| accepts(&parse(message).expect("envía JSON"));
-
-        if let Some(index) = self.kept.iter().position(&is_it) {
-            return self.kept.remove(index);
-        }
-        loop {
-            let message = self
-                .messages
-                .recv_timeout(PATIENCE)
-                .expect("el servidor contesta");
-
-            if is_it(&message) {
-                return message;
-            }
-            self.kept.push(message);
-        }
     }
 
     fn open_document(&mut self, uri: &str, text: &str) {
@@ -146,7 +82,7 @@ impl Editor {
     fn close(mut self) -> Option<i32> {
         self.ask("shutdown", "null");
         self.tell("exit", "null");
-        self.process.wait().unwrap().code()
+        self.server.exit_code()
     }
 }
 
@@ -215,13 +151,13 @@ fn leaving_without_a_word_is_a_failure() {
     let mut editor = Editor::open("{}");
 
     editor.tell("exit", "null");
-    assert_eq!(editor.process.wait().unwrap().code(), Some(1));
+    assert_eq!(editor.server.exit_code(), Some(1));
 
     let mut editor = Editor::open("{}");
 
     // El editor se cerró de golpe.
-    drop(editor.input);
-    assert_eq!(editor.process.wait().unwrap().code(), Some(1));
+    drop(editor.server.input.take());
+    assert_eq!(editor.server.exit_code(), Some(1));
 }
 
 #[test]

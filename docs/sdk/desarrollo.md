@@ -12,7 +12,7 @@ extensión. Su alcance y sus bloques están en el [plan](plan-4.0.md).
 | `clrs-vm` | Máquina virtual | `bytecode`, `catalogo` |
 | `ventanas` | Dibuja los componentes de `clrs.lib.gui` y [abre las ventanas](ventanas.md) | `clrs-vm` |
 | `servicio-lenguaje` | [Ayudas del editor](editores.md#cómo-está-hecho), sin protocolos | `clrsc`, `catalogo` |
-| `clrs` | [Comando](comando.md) para la terminal, [servidor](editores.md) para los editores y bases de los ejecutables que exporta | Todas menos `pruebas` |
+| `clrs` | [Comando](comando.md) para la terminal, servidores de [ayuda](editores.md) y de [depuración](depurador.md) para los editores, y bases de los ejecutables que exporta | Todas menos `pruebas` |
 | `pruebas` | Compara el SDK con la 3.0.0 en miles de [programas de referencia](programas-de-referencia.md) | Todas |
 | `catalogo` | Funciones y tipos de las bibliotecas, sus ayudas, y cómo se nombran y se escriben los valores | Nada |
 
@@ -209,6 +209,12 @@ de la máquina, [`machine/following.rs`](../../sdk/clrs-vm/src/machine/following
   100 elementos y cuatro niveles. El contenido de cada bloque va aparte y los punteros dicen cuál es el suyo: así una lista
   enlazada se abre nodo a nodo.
 - **Pruebas.** `TestSettings` admite lo mismo: guardar los pasos de cada una, o depurarlas. Entonces no hay límite de tiempo.
+- **Ventanas.** La parte principal y la respuesta a cada evento son *actividades* distintas, cada una con sus llamadas, aunque
+  queden a medias. Avanzar en una no se detiene en otra, salvo al entrar en una función. La que contesta a algo que pidió el
+  programa, como cerrar una ventana, es la excepción: sus llamadas continúan las de quien lo pidió. Mientras el programa espera
+  a la persona también se puede pausar.
+
+Cómo le llega todo eso a un editor está en [depurar desde un editor](depurador.md).
 
 ## Convenciones
 

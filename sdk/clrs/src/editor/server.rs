@@ -16,8 +16,9 @@ use servicio_lenguaje::{Document, Text};
 use super::answers::{Abilities, answer, problems};
 use super::files::{Files, key};
 use super::shapes::{Shaper, color_legend, read_range};
-use super::{own, transport, uris};
+use super::{own, uris};
 use crate::json::{Object, Value, list, parse, quote};
+use crate::transport;
 
 /// Cuánto se espera desde el último cambio para publicar los problemas.
 const PAUSE: Duration = Duration::from_millis(300);

@@ -6,28 +6,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use catalogo::testing::is_test_file;
+use clrs::faults::{Purpose, show_problem};
+use clrs::files::{self, Source};
+use clrs::results::Results;
+use clrs::stage::Unseen;
 use clrs::system::on_interrupt;
-use clrs_vm::gui::{Screen, Shared};
 use clrs_vm::{TestEvent, TestSettings, run_tests};
 use clrsc::CompileOptions;
 
-use crate::faults::{Purpose, show_problem};
-use crate::files::Source;
-use crate::results::Results;
-use crate::{FAILURE, files};
-
-/// Donde nadie mira: el programa cree que sus ventanas se ven. Así no aparecen y desaparecen al probarlo.
-struct Unseen;
-
-impl Screen for Unseen {
-    fn open(&self, _: &Arc<Shared>) -> Result<(), String> {
-        Ok(())
-    }
-
-    fn refresh(&self) {}
-
-    fn close(&self) {}
-}
+use crate::FAILURE;
 
 /// Ejecuta las pruebas de un archivo.
 pub fn start(path: &Path) -> ExitCode {
@@ -74,10 +61,10 @@ pub fn run_file(source: &Source) -> ExitCode {
         today: ventanas::today(),
         ..TestSettings::default()
     };
-    let mut results = Results::start(&source.name(), &program);
+    let mut results = Results::in_terminal(&source.name(), &program);
     let run = run_tests(&program, &settings, &mut |event| match event {
         TestEvent::Started { name, case } => results.begin(name, case),
-        TestEvent::Finished(result) => results.add(result),
+        TestEvent::Finished(result) => results.add(&result),
         TestEvent::Debug(_) => {}
     });
 

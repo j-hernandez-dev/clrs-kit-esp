@@ -2,20 +2,15 @@
 
 use std::path::Path;
 use std::process::ExitCode;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread;
-use std::time::Instant;
 
+use clrs::faults::Purpose;
+use clrs::files;
+use clrs::stage::Stage;
+use clrs::style::Status;
 use clrs::system::on_interrupt;
-use clrs::terminal::Terminal;
-use clrs_vm::Environment;
 use clrsc::CompileOptions;
-use ventanas::SystemScreen;
 
-use crate::faults::Purpose;
-use crate::style::{Status, Style};
-use crate::{FAILURE, files};
+use crate::FAILURE;
 
 /// Ejecuta un programa, o las pruebas de un archivo de pruebas.
 pub fn start(path: &Path) -> ExitCode {
@@ -30,68 +25,14 @@ pub fn start(path: &Path) -> ExitCode {
     let Some(program) = files::compile(&source, Purpose::Run, CompileOptions::default()) else {
         return ExitCode::from(FAILURE);
     };
-    let style = Style::output();
-    let mut terminal = Terminal::default();
-    let output = terminal.output.clone();
-    let start = Instant::now();
-    // Sólo uno enseña cómo terminó: el programa, o quien lo interrumpe.
-    let has_ended = Arc::new(AtomicBool::new(false));
+    let stage = Stage::open(&source.name());
 
     on_interrupt({
-        let (output, has_ended) = (output.clone(), Arc::clone(&has_ended));
+        let stage = stage.clone();
 
-        move || {
-            if !has_ended.swap(true, Ordering::SeqCst) {
-                // Si ya no se puede escribir, termina igual.
-                let _ = output.write(&style.ending(Status::Cancelled, start.elapsed()));
-                let _ = output.flush();
-                std::process::exit(FAILURE.into());
-            }
-        }
+        move || stage.cancel()
     });
-
-    let _ = output.write(&format!(
-        "\n{}\n\n",
-        style.header("CLRS Runtime", &source.name())
-    ));
-    let screen = SystemScreen::default();
-    let result = clrs_vm::run(
-        &program,
-        Environment {
-            screen: Some(&screen),
-            today: ventanas::today(),
-            ..Environment::new(&mut terminal)
-        },
-    );
-    let time = start.elapsed();
-
-    if has_ended.swap(true, Ordering::SeqCst) {
-        // Se interrumpió justo ahora: quien lo hizo termina.
-        loop {
-            thread::park();
-        }
-    }
-
-    let _ = output.flush();
-    let (status, message) = match result {
-        Ok(notice) => (Status::Correct, notice),
-        Err(error) => {
-            let status = if error.exit_code() == 0 {
-                Status::Correct
-            } else {
-                Status::Error
-            };
-
-            (status, Some(error.report(&program)))
-        }
-    };
-
-    if let Some(message) = message {
-        eprintln!("{}", Style::errors().alert(&message));
-    }
-    let _ = output.write(&style.ending(status, time));
-    let _ = output.flush();
-    if status == Status::Correct {
+    if stage.run(&program, None, None) == Status::Correct {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(FAILURE)

@@ -185,6 +185,27 @@ compararon además más de un millón de respuestas. Sólo quedan estas diferenc
 
 Las guarda `scripts/sdk/update-editor.mjs`, y `test/sdk.editor.test.js` comprueba que la 3.0.0 sigue respondiendo lo mismo.
 
+## El depurador
+
+De [`clrs dap`](depurador.md) se compara toda la conversación con el editor: dónde queda cada punto de interrupción, cada parada
+con sus llamadas y sus variables, los mensajes y cómo termina. La 3.0.0 contesta con el adaptador de la propia extensión. En
+unas 3,600 sesiones al azar, con más de 10,000 paradas, no hay más diferencias que las de arriba.
+
+Un programa con ventanas no se puede comparar así. Sus ensayos se repiten aparte, y hay dos diferencias, a propósito:
+
+| Caso | 3.0.0 | SDK |
+| --- | --- | --- |
+| Pasar por encima de una instrucción de fuera de las funciones, en un programa con ventanas | Seguía hasta la primera función que se ejecutara | Se detiene en la siguiente instrucción |
+| Avanzar en la última instrucción, si el programa no dejó ninguna ventana | Se detenía «esperando eventos» que no podían llegar | Termina |
+
+Hay además tres en lo que se lee en la consola de depuración:
+
+| Caso | 3.0.0 | SDK |
+| --- | --- | --- |
+| Lo que escribe una prueba | Llevaba un enlace a la primera línea del archivo | No lo lleva |
+| El resultado de cada prueba | Sólo se veía en el panel | Se ve también ahí |
+| Un editor que no abre terminales | No se podía | El programa escribe y lee en la consola |
+
 ## Volver a calcular los resultados
 
 La 3.0.0 está congelada, así que no deberían cambiar. Sólo hace falta al guardar un resultado nuevo:

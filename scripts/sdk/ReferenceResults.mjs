@@ -193,13 +193,13 @@ function sortCoverage(counts, positions) {
  * null si superó los límites o agotó la pila, y no sirve de referencia. `steps` son sus pasos, en orden.
  */
 export async function runReference(code, { directory, name, input = "", program = null }) {
-    const result = await follow(prepareFollowing(code), { directory, name, input, program, session: null });
+    const result = await followReference(code, { directory, name, input, session: null });
 
     if (result == null) { return null; }
 
-    const { events, ...run } = result;
+    const { trace, ...run } = result;
 
-    return { run, steps: events };
+    return { run, steps: describeEvents(trace, program?.sources?.names) };
 }
 
 /**
@@ -212,19 +212,27 @@ export async function runReference(code, { directory, name, input = "", program 
  */
 export async function debugReference(code, { directory, name, input = "", program, debug }) {
     const { problems, session } = compileSession(debug, program);
-    const result = await follow(prepareFollowing(code), { directory, name: `${name}-paradas`, input, program, session });
+    const result = await followReference(code, { directory, name: `${name}-paradas`, input, session });
 
     return result == null ? null
-        : { problems, events: result.events.filter(([kind]) => ["stopped", "output", "end"].includes(kind)) };
+        : { problems, events: describeEvents(result.trace, program.sources?.names).filter(([kind]) => ["stopped", "output", "end"].includes(kind)) };
 }
 
-async function follow(code, { directory, name, input, program, session }) {
+/**
+ * Ejecuta un programa mientras se le sigue, con las órdenes de una sesión ya preparadas.
+ *
+ * @param {string} code
+ * @param {{ directory: string, name: string, input: string, session: { breakpoints: any[], orders: string[], stopOnEntry: boolean }|null }} options
+ * @returns {Promise<{ status: number, output: string, error: string, trace: string }|null>} null si no sirve de referencia. `trace` es lo
+ * que recibe el editor: un suceso por línea.
+ */
+export async function followReference(code, { directory, name, input, session }) {
     const folder = path.join(directory, name);
     const file = path.join(folder, "programa.mjs");
     const trace = path.join(directory, `${name}.traza`);
 
     await mkdir(folder);
-    await writeFile(file, code);
+    await writeFile(file, prepareFollowing(code));
 
     const child = spawn(process.execPath, [file], {
         cwd: folder, windowsHide: true, timeout: RUN_LIMITS.milliseconds,
@@ -246,6 +254,6 @@ async function follow(code, { directory, name, input, program, session }) {
     const isReference = !child.killed && status != null && !STACK_OVERFLOW.test(text.stderr);
 
     return isReference
-        ? { status, output: text.stdout, error: text.stderr, events: describeEvents(await readFile(trace, "utf8"), program?.sources?.names) }
+        ? { status, output: text.stdout, error: text.stderr, trace: await readFile(trace, "utf8") }
         : null;
 }

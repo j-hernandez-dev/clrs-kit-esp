@@ -3,6 +3,8 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use clrs::debugger::Link;
+
 /// Lo que se pide.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Request {
@@ -11,6 +13,8 @@ pub enum Request {
     Notices,
     /// Atender a un editor.
     Serve,
+    /// Depurar lo que pida un editor. Con a quién conectarse, si se ejecuta en una terminal que pidió otro `clrs dap`.
+    Debug(Option<Link>),
     Do(Order),
 }
 
@@ -34,6 +38,7 @@ pub enum Order {
 pub fn read_arguments(arguments: impl IntoIterator<Item = OsString>) -> Result<Request, String> {
     let mut words = Vec::new();
     let mut output = None;
+    let mut link = None;
     let mut only_files = false;
     let mut arguments = arguments.into_iter();
 
@@ -59,6 +64,14 @@ pub fn read_arguments(arguments: impl IntoIterator<Item = OsString>) -> Result<R
                     return Err("La opción «--salida» está repetida.".to_owned());
                 }
             }
+            "--conectar" => {
+                link = arguments
+                    .next()
+                    .and_then(|link| link.to_str()?.parse().ok());
+                if link.is_none() {
+                    return Err("La opción «--conectar» sólo la usa un editor.".to_owned());
+                }
+            }
             _ => return Err(format!("No existe la opción «{text}».")),
         }
     }
@@ -66,10 +79,16 @@ pub fn read_arguments(arguments: impl IntoIterator<Item = OsString>) -> Result<R
     let mut words = words.into_iter();
     let first = words.next().ok_or("Falta indicar un archivo.")?;
     let name = first.to_str().unwrap_or_default();
+
+    if link.is_some() && name != "dap" {
+        return Err("La opción «--conectar» sólo la usa un editor.".to_owned());
+    }
+
     let order = match name {
         "ejecutar" | "probar" | "compilar" | "exportar" | "bytecode" => name.to_owned(),
         "ayuda" => return Ok(Request::Help),
         "lsp" => return alone(Request::Serve, &[], words),
+        "dap" => return alone(Request::Debug(link), &[], words),
         _ => String::new(),
     };
     let path = if order.is_empty() {
@@ -212,6 +231,18 @@ mod tests {
     #[test]
     fn an_editor_needs_no_file() {
         assert_eq!(read("lsp"), Ok(Request::Serve));
+        assert_eq!(read("dap"), Ok(Request::Debug(None)));
+        assert_eq!(
+            read("dap --conectar 40000:abc"),
+            Ok(Request::Debug("40000:abc".parse().ok()))
+        );
+        for line in ["dap --conectar", "dap --conectar abc", "a --conectar 1:a"] {
+            assert_eq!(
+                read(line),
+                Err("La opción «--conectar» sólo la usa un editor.".to_owned()),
+                "{line}"
+            );
+        }
         assert_eq!(read("lsp a.clrs"), Err("Sobra «a.clrs».".to_owned()));
     }
 

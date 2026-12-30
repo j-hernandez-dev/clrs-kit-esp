@@ -94,24 +94,40 @@ impl DebugControl {
     }
 }
 
+/// Por dónde va un programa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Spot {
+    /// Qué está haciendo: su parte principal, o la respuesta a un evento.
+    pub activity: u32,
+    /// Cuántas llamadas tiene a medias.
+    pub depth: usize,
+    /// Cuál es la última.
+    pub frame: Option<u32>,
+}
+
 /// Hasta dónde avanza un programa que se detuvo.
 #[derive(Debug, Clone, Copy)]
 struct StepPlan {
     order: DebugOrder,
-    /// Cuántas llamadas había y cuál era la última.
-    depth: usize,
-    frame: Option<u32>,
+    /// Desde dónde. Nada, si lo que hacía ya terminó: entonces, hasta lo siguiente que haga.
+    from: Option<Spot>,
 }
 
 impl StepPlan {
     /// Si ya avanzó lo que se pidió.
-    fn is_done(self, depth: usize, frame: Option<u32>) -> bool {
+    fn is_done(self, now: Spot) -> bool {
+        let Some(from) = self.from else {
+            return true;
+        };
+
         match self.order {
             DebugOrder::StepIn => true,
+            // Lo que responde a otro evento no es lo que se estaba siguiendo.
+            DebugOrder::StepOver | DebugOrder::StepOut if now.activity != from.activity => false,
             DebugOrder::StepOver => {
-                depth < self.depth || (depth == self.depth && frame == self.frame)
+                now.depth < from.depth || (now.depth == from.depth && now.frame == from.frame)
             }
-            DebugOrder::StepOut => depth < self.depth,
+            DebugOrder::StepOut => now.depth < from.depth,
             DebugOrder::Pause | DebugOrder::Continue | DebugOrder::Terminate => false,
         }
     }
@@ -203,13 +219,32 @@ impl<'a> Debugger<'a> {
         std::mem::take(&mut self.is_entering)
     }
 
-    /// Si avanzó lo que se pidió. `frame` es la última de las llamadas en marcha.
-    pub fn is_step_done(&self, depth: usize, frame: Option<u32>) -> bool {
-        self.plan.is_some_and(|plan| plan.is_done(depth, frame))
+    /// Si avanzó lo que se pidió.
+    pub fn is_step_done(&self, now: Spot) -> bool {
+        self.plan.is_some_and(|plan| plan.is_done(now))
+    }
+
+    /// Terminó algo de lo que hace el programa, y ahora espera. Dice si con eso avanzó lo que se pidió: si se estaba dentro de una
+    /// función, ya salió de ella.
+    pub fn finish(&mut self, activity: u32) -> bool {
+        let Some(plan) = &mut self.plan else {
+            return false;
+        };
+
+        match plan.from {
+            Some(from) if from.activity == activity && from.depth > 0 => true,
+            Some(from) if from.activity == activity => {
+                plan.from = None;
+                false
+            }
+            _ => false,
+        }
     }
 
     /// Espera a que se pida seguir. Da si hay que hacerlo: si no, el programa termina.
-    pub fn wait(&mut self, depth: usize, frame: Option<u32>) -> bool {
+    ///
+    /// `now` es por dónde va. Nada, si no está haciendo nada: entonces, avanzar es llegar a lo siguiente que haga.
+    pub fn wait(&mut self, now: Option<Spot>) -> bool {
         let control = self.control;
         let mut requests = control.lock();
 
@@ -222,11 +257,7 @@ impl<'a> Debugger<'a> {
                 Some(DebugOrder::Pause) => {}
                 Some(order) => {
                     if order != DebugOrder::Continue {
-                        self.plan = Some(StepPlan {
-                            order,
-                            depth,
-                            frame,
-                        });
+                        self.plan = Some(StepPlan { order, from: now });
                     }
                     return true;
                 }

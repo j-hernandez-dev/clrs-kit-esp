@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 14 terminados. Cómo se compila y se prueba está en
+**Estado:** en marcha, con los bloques 1 a 15 terminados. Cómo se compila y se prueba está en
 [desarrollo del SDK](desarrollo.md), y cómo se compara con la 3.0.0, en
 [programas de referencia](programas-de-referencia.md).
 
@@ -22,13 +22,13 @@ cualquier otro editor.
 clrsc ──┐
         ├── clrs ──┬── terminal
 CLRS VM ┘          ├── LSP: errores, autocompletado, ayudas, navegación, cambios de nombre
-                   ├── DAP: depuración
-                   └── datos propios: árbol del programa, catálogo, pasos y pruebas
+                   ├── DAP: depuración, pasos y pruebas
+                   └── datos propios: árbol del programa y catálogo
 ```
 
 LSP y DAP son los protocolos comunes con los que un editor habla con un lenguaje y con un depurador.
-Los datos propios viajan por la misma conexión que LSP. Son para lo que LSP no cubre, como los diagramas. Está en
-[CLRS en un editor](editores.md).
+Los datos propios viajan por la misma conexión que LSP. Son para lo que LSP no cubre, como los diagramas. Cada uno tiene su
+documento: [CLRS en un editor](editores.md) y [depurar desde un editor](depurador.md).
 
 ## 2. Decisiones
 

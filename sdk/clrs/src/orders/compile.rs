@@ -4,14 +4,14 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use bytecode::Program;
+use clrs::faults::{Purpose, show_problem};
+use clrs::files::{Source, compile, open};
+use clrs::style::Style;
 use clrs::terminal::Output;
 use clrsc::CompileOptions;
 
 use super::{create, short, size_text};
 use crate::FAILURE;
-use crate::faults::{Purpose, show_problem};
-use crate::files::{Source, compile, open};
-use crate::style::Style;
 
 /// Crea un archivo compilado.
 pub fn start(path: &Path, output: Option<PathBuf>) -> ExitCode {

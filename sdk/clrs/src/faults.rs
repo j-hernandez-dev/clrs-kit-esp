@@ -31,26 +31,46 @@ pub enum Purpose {
     Build,
 }
 
-/// Enseña un problema que no es del código: del archivo o de la orden.
+/// Enseña en la terminal un problema que no es del código: del archivo o de la orden.
 pub fn show_problem(purpose: Purpose, file: &str, problem: &str) {
-    let style = Style::errors();
+    eprintln!(
+        "{}",
+        describe_problem(Style::errors(), purpose, file, problem)
+    );
+}
 
+/// Un problema que no es del código, para leerlo.
+pub fn describe_problem(style: Style, purpose: Purpose, file: &str, problem: &str) -> String {
     match purpose {
-        Purpose::Run => show(
+        Purpose::Run => arrange(
             style,
             purpose,
             file,
             "Error de aplicación",
             &[format!("  {}", problem.replace('\n', "\n  "))],
         ),
-        Purpose::Build => eprintln!("{}", style.error(problem)),
+        Purpose::Build => style.error(problem),
     }
 }
 
-/// Enseña los errores de un programa. Si hay varios, los reúne en uno que dice cuántos son.
-pub fn show_errors(purpose: Purpose, file: &str, mut errors: Vec<Error>, names: Option<&Program>) {
+/// Enseña en la terminal los errores de un programa.
+pub fn show_errors(purpose: Purpose, file: &str, errors: Vec<Error>, names: Option<&Program>) {
+    eprintln!(
+        "{}",
+        describe_errors(Style::errors(), purpose, file, errors, names)
+    );
+}
+
+/// Los errores de un programa, para leerlos. Si hay varios, los reúne en uno que dice cuántos son.
+pub fn describe_errors(
+    style: Style,
+    purpose: Purpose,
+    file: &str,
+    mut errors: Vec<Error>,
+    names: Option<&Program>,
+) -> String {
     let Some(first) = errors.first() else {
-        return;
+        return String::new();
     };
 
     if errors.len() > 1 {
@@ -70,12 +90,17 @@ pub fn show_errors(purpose: Purpose, file: &str, mut errors: Vec<Error>, names: 
             details,
         });
     }
-    show_error(purpose, file, &errors[0], names);
+    describe_error(style, purpose, file, &errors[0], names)
 }
 
-/// Enseña un error, con sus lugares.
-fn show_error(purpose: Purpose, file: &str, error: &Error, names: Option<&Program>) {
-    let style = Style::errors();
+/// Un error, con sus lugares.
+fn describe_error(
+    style: Style,
+    purpose: Purpose,
+    file: &str,
+    error: &Error,
+    names: Option<&Program>,
+) -> String {
     let place = |location: Location| describe_place(location, names);
     let related = |list: &[Related], indent: &str| -> Vec<String> {
         list.iter()
@@ -112,21 +137,21 @@ fn show_error(purpose: Purpose, file: &str, error: &Error, names: Option<&Progra
         lines.push(style.soft(&format!("    {}", place(detail.location))));
         lines.extend(related(&detail.related, "      "));
     }
-    show(style, purpose, file, title_of(error.code), &lines);
+    arrange(style, purpose, file, title_of(error.code), &lines)
 }
 
-fn show(style: Style, purpose: Purpose, file: &str, title: &str, lines: &[String]) {
+fn arrange(style: Style, purpose: Purpose, file: &str, title: &str, lines: &[String]) -> String {
     let body = lines.join("\n");
 
     match purpose {
-        Purpose::Run => eprintln!(
+        Purpose::Run => format!(
             "{}\n\n{}\n\n{body}\n\n{}\n{}",
             style.header("CLRS Runtime", file),
             style.error(title),
             style.separator(),
             style.status(Status::NotRun)
         ),
-        Purpose::Build => eprintln!("{}\n\n{body}", style.error(&format!("{title} en {file}"))),
+        Purpose::Build => format!("{}\n\n{body}", style.error(&format!("{title} en {file}"))),
     }
 }
 

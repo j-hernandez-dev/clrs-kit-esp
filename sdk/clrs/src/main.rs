@@ -2,20 +2,15 @@
 //!
 //! - `arguments` lee la orden y `help` explica cuáles hay.
 //! - `orders` hace cada una.
-//! - `files` son los archivos del disco.
-//! - `style`, `faults` y `results` son lo que se ve en la terminal.
 
 mod arguments;
-mod faults;
-mod files;
 mod help;
 mod orders;
-mod results;
-mod style;
 
 use std::process::ExitCode;
 
 use arguments::{Order, Request, read_arguments};
+use clrs::style::{Status, Style};
 
 /// El código de salida cuando el programa tiene errores o alguna prueba no pasa.
 const FAILURE: u8 = 1;
@@ -57,6 +52,34 @@ fn main() -> ExitCode {
             match has_left_well {
                 Ok(true) => ExitCode::SUCCESS,
                 _ => ExitCode::from(FAILURE),
+            }
+        }
+        Request::Debug(None) => {
+            let input = std::io::BufReader::new(std::io::stdin());
+            let result =
+                clrsc::with_deep_stack(move || clrs::debugger::serve(input, std::io::stdout()));
+
+            // Lo que quede en marcha termina con el comando.
+            if result.is_ok() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(FAILURE)
+            }
+        }
+        Request::Debug(Some(link)) => {
+            clrs::system::watch_interrupts();
+            match clrsc::with_deep_stack(|| clrs::debugger::attach(&link)) {
+                Ok(Some(Status::Correct | Status::Cancelled)) => ExitCode::SUCCESS,
+                Ok(_) => ExitCode::from(FAILURE),
+                Err(error) => {
+                    eprintln!(
+                        "{}",
+                        Style::errors().error(&format!(
+                            "Se perdió la conexión con el editor que abrió el programa: {error}"
+                        ))
+                    );
+                    ExitCode::from(FAILURE)
+                }
             }
         }
         Request::Do(order) => {

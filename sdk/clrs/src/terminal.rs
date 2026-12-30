@@ -167,6 +167,14 @@ fn read_line() -> io::Result<Option<String>> {
 }
 
 impl Terminal {
+    /// La que escribe por ahí.
+    pub const fn new(output: Output) -> Self {
+        Self {
+            output,
+            reader: None,
+        }
+    }
+
     fn prompt(&self) -> io::Result<()> {
         self.output.write(PROMPT)?;
         self.output.flush()

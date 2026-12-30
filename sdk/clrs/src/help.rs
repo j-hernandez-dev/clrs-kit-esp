@@ -23,6 +23,7 @@ const ORDERS: &str = "Uso: clrs <archivo>
   exportar   Crea un ejecutable, que funciona en un equipo sin CLRS SDK.
   bytecode   Muestra las instrucciones en las que se compila un programa.
   lsp        Atiende a un editor. La ejecuta él, y no lleva archivo.
+  dap        Depura los programas que pide un editor. También la ejecuta él.
 
 Opciones:
   -o, --salida <ruta>   Dónde se crea el archivo, al compilar o exportar.

@@ -66,7 +66,7 @@ jobs:
       - name: Ventanas de verdad
         if: ${{ !cancelled() && steps.rust.outcome == 'success' && runner.os == 'Windows' }}
         timeout-minutes: 10
-        run: cargo test --locked --package pruebas --package clrs --test system --test exported -- --ignored --nocapture
+        run: cargo test --locked --package pruebas --package clrs --test system --test exported --test debugger -- --ignored --nocapture
 
       - name: Escritorios virtuales
         id: desktop
@@ -81,7 +81,7 @@ jobs:
         run: |
           xvfb-run --auto-servernum --server-args="-screen 0 1280x900x24" dbus-run-session -- bash -c '
             openbox & sleep 1
-            cargo test --locked --package pruebas --package clrs --test system --test exported -- --ignored --nocapture
+            cargo test --locked --package pruebas --package clrs --test system --test exported --test debugger -- --ignored --nocapture
           '
 
       # GNOME no dibuja la barra de título: así se prueba también la de CLRS.
@@ -95,7 +95,7 @@ jobs:
           export XDG_RUNTIME_DIR="$(mktemp -d)"
           weston --backend=headless-backend.so --width=1280 --height=900 --socket=prueba > weston.txt 2>&1 &
           sleep 3
-          dbus-run-session -- cargo test --locked --package pruebas --package clrs --test system --test exported -- --ignored --nocapture \
+          dbus-run-session -- cargo test --locked --package pruebas --package clrs --test system --test exported --test debugger -- --ignored --nocapture \
             || { cat weston.txt; exit 1; }
 
       - name: Compilar clrs como se publica

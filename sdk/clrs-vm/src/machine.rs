@@ -38,6 +38,9 @@ use guards::{Callee, Failure, Guard};
 use memory::{Call, note};
 use windows::{Next, Schedule, Turn};
 
+/// Qué función es el programa principal.
+const MAIN: usize = 0;
+
 /// Cuántos registros ve una llamada.
 const WINDOW: usize = 256;
 
@@ -366,7 +369,7 @@ impl<'a> Machine<'a> {
     /// Ejecuta el programa principal. Da lo que devuelve, que sólo es algo si se compiló para probarlo.
     pub fn run_main(&mut self) -> Result<Value, RuntimeError> {
         self.run_from(Position {
-            function: 0,
+            function: MAIN,
             next: 0,
             base: main_base(self.program),
             closure: None,
@@ -457,12 +460,16 @@ impl<'a> Machine<'a> {
                     Turn::Main if self.gui.is_none() => return Ok(value.value()),
                     Turn::Main => {
                         self.main_value = Some(value.value());
+                        if self.waits_for_events() {
+                            self.finish_activity(functions, stack)?;
+                        }
                         None
                     }
                     Turn::Event { reserves } => {
                         if reserves {
                             self.release_turn();
                         }
+                        self.finish_activity(functions, stack)?;
                         None
                     }
                     Turn::Question(question) => {
@@ -1305,7 +1312,10 @@ impl<'a> Machine<'a> {
                 Instruction::Return { value } => {
                     let value = get!(value);
                     let Some(frame) = self.frames.pop() else {
-                        self.main_end.get_or_insert(here!());
+                        // Con ventanas, la respuesta a un evento puede terminar antes.
+                        if current == MAIN {
+                            self.main_end = Some(here!());
+                        }
                         return Ok(value);
                     };
 

@@ -239,17 +239,22 @@ mod in_windows {
             "user32.dll",
             "uxtheme.dll",
         ];
+        // La red, por la que se conectan los dos procesos del depurador. Un programa exportado no la usa.
+        const NETWORK: &str = "ws2_32.dll";
 
-        for path in [
-            env!("CARGO_BIN_EXE_clrs"),
-            env!("CARGO_BIN_EXE_clrs-consola"),
-            env!("CARGO_BIN_EXE_clrs-ventanas"),
+        for (path, is_networked) in [
+            (env!("CARGO_BIN_EXE_clrs"), true),
+            (env!("CARGO_BIN_EXE_clrs-consola"), false),
+            (env!("CARGO_BIN_EXE_clrs-ventanas"), false),
         ] {
             let libraries = Executable(std::fs::read(path).unwrap()).libraries();
 
             assert!(libraries.contains(&"kernel32.dll".to_owned()));
             for library in libraries {
-                assert!(OWN.contains(&library.as_str()), "{path} necesita {library}");
+                assert!(
+                    OWN.contains(&library.as_str()) || (is_networked && library == NETWORK),
+                    "{path} necesita {library}"
+                );
             }
         }
     }

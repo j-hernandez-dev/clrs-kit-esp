@@ -14,11 +14,12 @@ use std::time::Duration;
 
 use bytecode::{Instruction, Register};
 
+use super::following::Doing;
 use super::guards::Guard;
 use super::{END_OF_INPUT, Frame, Loaded, Machine, Position, WINDOW, explain_console, main_base};
 use crate::console::{Line, Waker};
 use crate::error::{ErrorKind, RuntimeError};
-use crate::following::{Debugger, FollowedFrame};
+use crate::following::{Activity, StopReason};
 use crate::gui::{Callback, Datum, Model, Notice, Problem, Request, Shared};
 use crate::library::gui::{Gui, Pause, explain, no_screen, to_value, with_code};
 use crate::text::Units;
@@ -49,6 +50,8 @@ pub(super) struct Question {
     request: Request,
     /// La que responde ahora.
     asked: usize,
+    /// La función a medias que lo pidió. Nada, si fue la persona.
+    asker: Option<u32>,
 }
 
 /// Algo que ocurrió y tiene quien lo atienda.
@@ -99,7 +102,7 @@ struct Paused {
     registers: Vec<Packed>,
     frames: Vec<Frame>,
     guards: Vec<Guard>,
-    followed: Vec<FollowedFrame>,
+    activity: Activity,
     waiting: Waiting,
     /// Lo que esperaba, cuando ya se sabe.
     result: Option<Value>,
@@ -150,6 +153,30 @@ impl Schedule {
 
             (paused.registers.as_slice(), positions.chain([paused.at]))
         })
+    }
+
+    /// Una función a medias: sus registros, por dónde va cada una de sus llamadas y cómo se siguen.
+    pub fn halfway(&self, id: u32) -> Option<(&[Packed], Vec<Position>, &Activity)> {
+        let paused = &self.paused[self.find(|paused| paused.id == id)?];
+        let positions = paused.frames.iter().map(|frame| frame.position);
+
+        Some((
+            &paused.registers,
+            positions.chain([paused.at]).collect(),
+            &paused.activity,
+        ))
+    }
+
+    /// La parte principal del programa, si está a medias, y cómo se sigue.
+    pub fn main(&self) -> Option<(u32, &Activity)> {
+        let paused = &self.paused[self.find(|paused| matches!(paused.turn, Turn::Main))?];
+
+        Some((paused.id, &paused.activity))
+    }
+
+    /// Por dónde va la parte principal, si está a medias.
+    pub fn main_position(&self) -> Option<Position> {
+        self.halfway(self.main()?.0)?.1.first().copied()
     }
 
     fn find(&self, is_it: impl Fn(&Paused) -> bool) -> Option<usize> {
@@ -240,12 +267,20 @@ impl Machine<'_> {
         pause: Pause,
     ) -> Result<Option<Question>, String> {
         let settles = self.gui.as_ref().is_some_and(|gui| gui.settles);
+        let id = self.schedule.last + 1;
         let (waiting, question) = match pause {
             Pause::Dialog(operation) => (Waiting::Dialog(operation), None),
             Pause::Line => (Waiting::Line, None),
             Pause::Turn if settles && matches!(turn, Turn::Main) => (Waiting::Quiet, None),
             Pause::Turn => (Waiting::Turn, None),
-            Pause::Request(request) => (Waiting::Answer, Some(Question { request, asked: 0 })),
+            Pause::Request(request) => (
+                Waiting::Answer,
+                Some(Question {
+                    request,
+                    asked: 0,
+                    asker: Some(id),
+                }),
+            ),
         };
         let waits_for_someone = matches!(waiting, Waiting::Dialog(_) | Waiting::Line);
 
@@ -253,9 +288,8 @@ impl Machine<'_> {
             return Err(explain(Problem::CallbackWaits));
         }
         self.schedule_provoked();
-        self.schedule.last += 1;
+        self.schedule.last = id;
 
-        let id = self.schedule.last;
         let releases = waits_for_someone && matches!(turn, Turn::Event { reserves: true });
         let floor = main_base(self.program) + WINDOW;
         let end = (at.base + WINDOW).max(floor);
@@ -270,10 +304,10 @@ impl Machine<'_> {
             registers: stack[floor..end].to_vec(),
             frames: std::mem::take(&mut self.frames),
             guards: std::mem::take(&mut self.guards),
-            followed: self
+            activity: self
                 .follower
                 .as_mut()
-                .map(|follower| std::mem::take(&mut follower.frames))
+                .map(|follower| std::mem::take(&mut follower.activity))
                 .unwrap_or_default(),
             waiting,
             result: None,
@@ -304,7 +338,7 @@ impl Machine<'_> {
         self.frames = paused.frames;
         self.guards = paused.guards;
         if let Some(follower) = &mut self.follower {
-            follower.frames = paused.followed;
+            follower.activity = paused.activity;
         }
         self.run(paused.turn, paused.at)
     }
@@ -326,7 +360,17 @@ impl Machine<'_> {
         };
         let source = &self.program.functions[function];
         let base = main_base(self.program) + WINDOW + source.far_slots as usize;
+        let asker = match &turn {
+            Turn::Question(question) => question.asker,
+            Turn::Main | Turn::Event { .. } => None,
+        };
 
+        if let Some(follower) = &mut self.follower {
+            match asker.and_then(|asker| Some((asker, self.schedule.halfway(asker)?.2))) {
+                Some((asker, activity)) => follower.activity = activity.asked_by(asker),
+                None => follower.start_activity(),
+            }
+        }
         if stack.len() < base + WINDOW {
             stack.resize(base + WINDOW, Packed::UNSET);
         }
@@ -365,7 +409,14 @@ impl Machine<'_> {
             let shared = Arc::clone(&gui.shared);
 
             if let Some(request) = take(&shared, |model| model.take_request()) {
-                return Ok(self.ask(stack, Question { request, asked: 0 }));
+                return Ok(self.ask(
+                    stack,
+                    Question {
+                        request,
+                        asked: 0,
+                        asker: None,
+                    },
+                ));
             }
             match self.schedule.jobs.pop_front() {
                 Some(Job::Begin(event)) => {
@@ -435,7 +486,7 @@ impl Machine<'_> {
             if is_main_done && self.schedule.paused.is_empty() && (settles || !is_running) {
                 return Ok(Next::Nothing);
             }
-            self.wait_for_news(&shared)?;
+            self.wait_for_news(functions, stack, &shared)?;
         }
     }
 
@@ -518,37 +569,42 @@ impl Machine<'_> {
             drop(model);
             gui.refresh();
         }
-        if !question.request.is_from_program {
-            return Ok(None);
-        }
 
-        // La última que preguntó algo es la primera que sigue. La función que pidió cerrar una ventana no devuelve nada.
+        // Si lo pidió la persona, no hay ninguna función esperando.
+        let Some(asker) = question.asker else {
+            self.finish_activity(functions, stack)?;
+            return Ok(None);
+        };
+        // La función que pidió cerrar una ventana no devuelve nada.
         let caller = self
             .schedule
-            .paused
-            .iter()
-            .rposition(|paused| matches!(paused.waiting, Waiting::Answer))
-            .expect("alguien lo preguntó");
+            .find(|paused| paused.id == asker)
+            .expect("espera la respuesta");
 
         self.schedule.paused[caller].result = Some(Value::Null);
         Ok(Some(self.resume(functions, stack, caller)))
     }
 
     /// Espera a que ocurra algo.
-    fn wait_for_news(&mut self, shared: &Shared) -> Result<(), RuntimeError> {
+    fn wait_for_news(
+        &mut self,
+        functions: &[Loaded<'_>],
+        stack: &[Packed],
+        shared: &Shared,
+    ) -> Result<(), RuntimeError> {
         let has_screen = self.gui.as_ref().is_some_and(Gui::has_screen);
 
         if self.stop.is_set() {
             return Err(self.explain_stop());
         }
-        if self
-            .follower
-            .as_mut()
-            .and_then(|follower| follower.debugger.as_mut())
-            .map(Debugger::read_news)
-            .is_some_and(|news| news.is_terminated)
-        {
+
+        let news = self.read_news();
+
+        if news.is_terminated {
             return Err(self.explain_cancelled());
+        }
+        if news.is_paused {
+            return self.stop_idle(functions, stack, StopReason::Pause, Doing::Waiting);
         }
         // Sin nadie que las muestre, nadie va a hacer nada en ellas.
         if !has_screen && !self.testing.is_test && !self.is_waiting_for_line() {
@@ -578,6 +634,13 @@ impl Machine<'_> {
             });
         }
         Ok(())
+    }
+
+    /// Si el programa sigue después de su parte principal: tiene ventanas que atender. Una prueba termina con su función.
+    pub(super) fn waits_for_events(&self) -> bool {
+        self.gui
+            .as_ref()
+            .is_some_and(|gui| !gui.settles && gui.shared.lock().is_running())
     }
 
     fn is_waiting_for_line(&self) -> bool {

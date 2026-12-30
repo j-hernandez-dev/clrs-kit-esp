@@ -9,7 +9,7 @@ const SEPARATOR: usize = 60;
 
 /// Un color o un tono.
 #[derive(Debug, Clone, Copy)]
-pub enum Color {
+enum Color {
     Dim,
     Red,
     Green,
@@ -26,8 +26,11 @@ pub struct Style {
 /// Cómo terminó un programa.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
+    /// Bien.
     Correct,
+    /// Con un error.
     Error,
+    /// Lo detuvo alguien.
     Cancelled,
     /// Tiene errores, y no llegó a empezar.
     NotRun,
@@ -44,6 +47,11 @@ impl Style {
         Self::of(io::stderr().is_terminal())
     }
 
+    /// Uno sin colores.
+    pub const fn plain() -> Self {
+        Self { has_colors: false }
+    }
+
     fn of(is_terminal: bool) -> Self {
         static IS_READY: OnceLock<bool> = OnceLock::new();
 
@@ -51,7 +59,7 @@ impl Style {
         Self {
             has_colors: is_terminal
                 && std::env::var_os("NO_COLOR").is_none()
-                && *IS_READY.get_or_init(clrs::system::enable_colors),
+                && *IS_READY.get_or_init(crate::system::enable_colors),
         }
     }
 
@@ -71,26 +79,32 @@ impl Style {
         format!("\x1b[{code}m{text}\x1b[0m")
     }
 
+    /// Lo que importa menos.
     pub fn soft(self, text: &str) -> String {
         self.paint(text, Color::Dim)
     }
 
+    /// Algo que salió bien.
     pub fn success(self, text: &str) -> String {
         self.paint(&format!("✓ {text}"), Color::Green)
     }
 
+    /// Algo que salió mal.
     pub fn error(self, text: &str) -> String {
         self.paint(&format!("✕ {text}"), Color::Red)
     }
 
+    /// Algo que conviene mirar.
     pub fn warning(self, text: &str) -> String {
         self.paint(&format!("! {text}"), Color::Yellow)
     }
 
+    /// Algo que se detuvo.
     pub fn cancellation(self, text: &str) -> String {
         self.paint(&format!("■ {text}"), Color::Yellow)
     }
 
+    /// Algo que no se hizo.
     pub fn skipped(self, text: &str) -> String {
         self.paint(&format!("○ {text}"), Color::Dim)
     }
@@ -103,6 +117,7 @@ impl Style {
         }
     }
 
+    /// Una línea.
     pub fn separator(self) -> String {
         self.soft(&"─".repeat(SEPARATOR))
     }
@@ -117,6 +132,7 @@ impl Style {
         )
     }
 
+    /// Cómo terminó.
     pub fn status(self, status: Status) -> String {
         match status {
             Status::Correct => self.success("Estado: Correcto"),
@@ -126,6 +142,7 @@ impl Style {
         }
     }
 
+    /// Lo que tardó.
     pub fn time(self, time: Duration) -> String {
         self.soft(&format!("⌛︎Tiempo: {:.0} ms", time.as_secs_f64() * 1000.0))
     }

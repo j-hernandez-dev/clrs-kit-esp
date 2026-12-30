@@ -100,7 +100,4 @@ guardarlas.
 
 ## Lo que falta
 
-| Qué | Bloque |
-| --- | ---: |
-| Lo que muestra el depurador mientras el programa espera eventos | 15 |
-| Los pasos de los eventos en el diagrama | 19 |
+Los pasos de los eventos en el diagrama, que son del bloque 19.

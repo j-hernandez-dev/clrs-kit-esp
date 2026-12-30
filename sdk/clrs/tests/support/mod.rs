@@ -1,12 +1,18 @@
 //! Lo que comparten las pruebas del comando.
 #![allow(dead_code, reason = "cada archivo de pruebas usa una parte")]
 
-use std::io::{ErrorKind, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Output, Stdio};
+use std::process::{Child, ChildStdin, Command, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 use std::{fs, thread};
+
+use clrs::json::{Value, parse};
+
+/// Lo más que se espera un mensaje. Un equipo cargado tarda más.
+pub const PATIENCE: Duration = Duration::from_secs(30);
 
 /// El comando, con esos argumentos.
 pub fn clrs(arguments: &[&str]) -> Command {
@@ -45,6 +51,100 @@ fn start(command: &mut Command) -> Child {
         }
     }
     panic!("el ejecutable sigue ocupado");
+}
+
+/// Un servidor de `clrs`, y lo que se habla con él.
+pub struct Server {
+    pub process: Child,
+    /// Por dónde se le habla. Al soltarla, el servidor ve que el editor se cerró.
+    pub input: Option<ChildStdin>,
+    messages: Receiver<String>,
+    /// Lo que envió mientras se esperaba otra cosa.
+    kept: Vec<String>,
+}
+
+impl Server {
+    pub fn open(arguments: &[&str]) -> Self {
+        let mut process = clrs(arguments)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("se puede ejecutar");
+        let mut output = BufReader::new(process.stdout.take().unwrap());
+        let (sender, messages) = channel();
+
+        thread::spawn(move || {
+            loop {
+                let mut header = String::new();
+
+                if output.read_line(&mut header).unwrap_or(0) == 0 {
+                    return;
+                }
+
+                let length = header.trim().strip_prefix("Content-Length: ").unwrap();
+                let mut content = vec![0; length.parse().unwrap()];
+                let mut blank = [0; 2];
+
+                output.read_exact(&mut blank).unwrap();
+                output.read_exact(&mut content).unwrap();
+                if sender.send(String::from_utf8(content).unwrap()).is_err() {
+                    return;
+                }
+            }
+        });
+        Self {
+            input: process.stdin.take(),
+            process,
+            messages,
+            kept: Vec::new(),
+        }
+    }
+
+    pub fn send(&mut self, content: &str) {
+        let input = self.input.as_mut().expect("el editor sigue abierto");
+
+        write!(input, "Content-Length: {}\r\n\r\n{content}", content.len())
+            .expect("el servidor escucha");
+    }
+
+    /// El siguiente mensaje que cumple algo.
+    pub fn wait(&mut self, accepts: impl Fn(&Value<'_>) -> bool) -> String {
+        self.wait_for(PATIENCE, accepts)
+            .expect("el servidor contesta")
+    }
+
+    /// Lo mismo, si llega antes de un tiempo.
+    pub fn wait_for(
+        &mut self,
+        patience: Duration,
+        accepts: impl Fn(&Value<'_>) -> bool,
+    ) -> Option<String> {
+        let is_it = |message: &String| accepts(&parse(message).expect("envía JSON"));
+
+        if let Some(index) = self.kept.iter().position(&is_it) {
+            return Some(self.kept.remove(index));
+        }
+        loop {
+            let message = self.messages.recv_timeout(patience).ok()?;
+
+            if is_it(&message) {
+                return Some(message);
+            }
+            self.kept.push(message);
+        }
+    }
+
+    /// Espera a que termine, y da su código de salida.
+    pub fn exit_code(&mut self) -> Option<i32> {
+        self.process.wait().unwrap().code()
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        // Si una prueba falla, que no se quede abierto.
+        let _ = self.process.kill();
+    }
 }
 
 /// Lo que escribió algo, como texto.

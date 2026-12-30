@@ -1,4 +1,4 @@
-//! Los resultados de las pruebas en la terminal, según terminan, y al final un resumen. De las que pasan sólo se ve el nombre.
+//! Los resultados de unas pruebas, según terminan, y al final un resumen. De las que pasan sólo se ve el nombre.
 
 use std::io::{self, IsTerminal, Write};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -31,22 +31,35 @@ const COUNTS: [(TestStatus, &str, &str); 5] = [
 pub struct Results<'p> {
     program: &'p Program,
     style: Style,
-    activity: Activity,
+    /// Quien enseña cada línea.
+    show: Box<dyn FnMut(&str) + 'p>,
+    /// Lo que se ve de la prueba en marcha. Nada, si no es en una terminal.
+    activity: Option<Activity>,
     statuses: Vec<TestStatus>,
     /// El mensaje y el lugar de la última.
     previous: (Option<String>, Option<Place>),
 }
 
 impl<'p> Results<'p> {
-    /// Enseña de qué archivo son.
-    pub fn start(file: &str, program: &'p Program) -> Self {
+    /// En la terminal. Empieza por decir de qué archivo son.
+    pub fn in_terminal(file: &str, program: &'p Program) -> Self {
         let style = Style::output();
 
         println!("\n{}\n", style.header("Pruebas CLRS", file));
         Self {
-            program,
             style,
-            activity: Activity::default(),
+            activity: Some(Activity::default()),
+            ..Self::elsewhere(program, |line| println!("{line}"))
+        }
+    }
+
+    /// En otro sitio, sin colores.
+    pub fn elsewhere(program: &'p Program, show: impl FnMut(&str) + 'p) -> Self {
+        Self {
+            program,
+            style: Style::plain(),
+            show: Box::new(show),
+            activity: None,
             statuses: Vec::new(),
             previous: (None, None),
         }
@@ -54,11 +67,13 @@ impl<'p> Results<'p> {
 
     /// Empieza una prueba.
     pub fn begin(&mut self, name: &str, case: Option<&TestCase>) {
-        self.activity.begin(name_of(&title_of(name), case));
+        if let Some(activity) = &mut self.activity {
+            activity.begin(name_of(&title_of(name), case));
+        }
     }
 
     /// Terminó una prueba.
-    pub fn add(&mut self, result: TestResult) {
+    pub fn add(&mut self, result: &TestResult) {
         let name = name_of(&result.title, result.case.as_ref());
         let message = result.message.as_deref().unwrap_or_default();
         let text = match result.status {
@@ -76,7 +91,7 @@ impl<'p> Results<'p> {
                 };
                 let lines: Vec<_> = std::iter::once(self.style.error(&format!("{name}{suffix}")))
                     .chain(
-                        self.describe_failure(&result)
+                        self.describe_failure(result)
                             .iter()
                             .map(|line| format!("    {line}").trim_end().to_owned()),
                     )
@@ -86,15 +101,15 @@ impl<'p> Results<'p> {
             }
         };
 
-        self.activity.end();
-        println!("{text}");
+        self.end_activity();
+        (self.show)(&text);
         self.statuses.push(result.status);
-        self.previous = (result.message, result.place);
+        self.previous = (result.message.clone(), result.place);
     }
 
     /// Enseña el resumen. Dice si todo salió bien; un archivo sin pruebas no cuenta como tal.
     pub fn end(&mut self, run: TestRun) -> bool {
-        self.activity.end();
+        self.end_activity();
 
         let summary = summarize(&self.statuses);
         let is_correct = !run.is_cancelled
@@ -115,12 +130,20 @@ impl<'p> Results<'p> {
             self.style.error(&summary)
         };
 
-        println!(
+        let text = format!(
             "\n{}\n{conclusion}\n{}\n",
             self.style.separator(),
             self.style.time(run.duration)
         );
+
+        (self.show)(&text);
         is_correct
+    }
+
+    fn end_activity(&self) {
+        if let Some(activity) = &self.activity {
+            activity.end();
+        }
     }
 
     fn describe_failure(&self, result: &TestResult) -> Vec<String> {
