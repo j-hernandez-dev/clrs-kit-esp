@@ -17,12 +17,14 @@ mod expressions;
 mod owners;
 mod places;
 mod statements;
+mod testing;
 
 use std::collections::{HashMap, HashSet};
 
-use bytecode::{FunctionId, LibraryId, Line, MemberId, Note, NoteId, TextId, TypeId};
+use bytecode::{FunctionId, LibraryId, Line, MemberId, Note, NoteId, PointKind, TextId, TypeId};
 use catalogo::Library;
 use catalogo::memory::Type;
+use catalogo::testing::ASSERT_ERROR;
 
 use crate::ast::Function;
 use crate::errors::{Code, Error};
@@ -31,7 +33,9 @@ use crate::semantics::Meaning;
 use crate::semantics::symbols::{Names, SymbolId};
 use builder::Builder;
 use captures::Captures;
-use owners::{Owners, uses_memory};
+use owners::{Owners, uses_function, uses_memory};
+pub(crate) use testing::Mode;
+use testing::{Coverage, assert_error};
 
 /// Cuántos parámetros admite una función y cuántos índices seguidos, una posición.
 const MAXIMUM_PARTS: usize = 100;
@@ -51,8 +55,15 @@ pub enum Failure {
 type Generated<T> = Result<T, Box<Failure>>;
 
 /// El bytecode de un programa que ya se analizó y no tiene errores.
-pub(crate) fn generate(meaning: &Meaning<'_>) -> Result<bytecode::Program, Failure> {
+pub(crate) fn generate(meaning: &Meaning<'_>, mode: Mode) -> Result<bytecode::Program, Failure> {
     let names = &meaning.names;
+    let measures_coverage = mode
+        == Mode::Test {
+            measures_coverage: true,
+        };
+    // Va después de todas las demás.
+    let assert_error_id = uses_function(names, &meaning.usages, ASSERT_ERROR)
+        .then(|| FunctionId(size(meaning.usages.functions.len() + 1)));
     let mut generator = Generator {
         names,
         captures: Captures::find(meaning),
@@ -63,12 +74,16 @@ pub(crate) fn generate(meaning: &Meaning<'_>) -> Result<bytecode::Program, Failu
         program: bytecode::Program {
             files: names.program.runtime_names(),
             uses_memory: uses_memory(meaning),
+            uses_testing: assert_error_id.is_some(),
+            is_test: mode != Mode::Run,
             ..bytecode::Program::default()
         },
         texts: HashMap::new(),
         members: HashMap::new(),
         notes: HashMap::new(),
         library: HashMap::new(),
+        assert_error: assert_error_id,
+        coverage: measures_coverage.then(|| Coverage::new(names.program)),
         builders: Vec::new(),
     };
 
@@ -86,6 +101,11 @@ pub(crate) fn generate(meaning: &Meaning<'_>) -> Result<bytecode::Program, Failu
         }
     }
 
+    if assert_error_id.is_some() {
+        let name = generator.text(ASSERT_ERROR);
+
+        generator.program.functions.push(assert_error(name));
+    }
     generator
         .declare_structures()
         .and_then(|()| generator.main())
@@ -114,6 +134,10 @@ struct Generator<'a> {
     notes: HashMap<Note, NoteId>,
     /// Las funciones de biblioteca que ya usa.
     library: HashMap<SymbolId, LibraryId>,
+    /// `AfirmarError`, si la usa: el programa puede seguir después de un error.
+    assert_error: Option<FunctionId>,
+    /// Nada, si no se mide.
+    coverage: Option<Coverage>,
     /// La función que se genera, precedida por las que la contienen.
     builders: Vec<Builder>,
 }
@@ -175,12 +199,20 @@ impl<'a> Generator<'a> {
         let statements: Vec<_> = self.names.program.statements().collect();
 
         self.program_block(&statements)?;
+        if self.is_test() {
+            self.return_tests()?;
+        }
         self.finish(FunctionId(0));
         Ok(())
     }
 
-    /// Genera una función declarada en la que está en curso.
-    fn function(&mut self, id: FunctionId, function: &'a Function) -> Generated<()> {
+    /// Genera una función declarada en la que está en curso. `place`: lo que abarca su declaración.
+    fn function(
+        &mut self,
+        id: FunctionId,
+        function: &'a Function,
+        place: Location,
+    ) -> Generated<()> {
         if function.parameters.len() > MAXIMUM_PARTS {
             return Err(too_large(
                 function.name.location,
@@ -209,6 +241,8 @@ impl<'a> Generator<'a> {
 
         builder.set_parameters(parameters.len());
         self.builders.push(builder);
+        self.check_stop();
+        self.count(PointKind::Function, place, Some(&function.full_name()));
         for (index, &symbol) in parameters.iter().enumerate() {
             self.declare_parameter(symbol, index);
         }
@@ -307,7 +341,7 @@ impl<'a> Generator<'a> {
         match symbol.library {
             None => return Ok(None),
             Some(Library::Standard | Library::Memory) => {}
-            Some(Library::Testing) => return Err(Box::new(Failure::NotYet("las pruebas"))),
+            Some(Library::Testing) => self.program.uses_testing = true,
             Some(Library::Gui) => return Err(Box::new(Failure::NotYet("las ventanas"))),
         }
         if let Some(&known) = self.library.get(&id) {

@@ -74,6 +74,13 @@ impl Generator<'_> {
         let names = self.names;
         let name = names.symbol(id).name.as_str();
 
+        if self.is_assert_error(id) {
+            let row = self.row(&Purpose::Use.of(arguments), scratch)?;
+
+            self.call_assert_error(place, target, row);
+            return Ok(());
+        }
+
         // Las que no reciben un valor, sino un sitio.
         if library == Library::Memory {
             match name {
@@ -110,6 +117,19 @@ impl Generator<'_> {
             })
             .collect();
         let Row { first, count } = self.row(&values, scratch)?;
+
+        if library == Library::Testing {
+            self.emit_at(
+                place,
+                Instruction::CallLibrary {
+                    target,
+                    function,
+                    first,
+                    count,
+                },
+            );
+            return Ok(());
+        }
 
         // Las de memoria necesitan saber desde dónde se las llama, para sus mensajes.
         if library == Library::Memory {

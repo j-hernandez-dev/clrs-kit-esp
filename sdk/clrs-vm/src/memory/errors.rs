@@ -412,13 +412,15 @@ impl Memory {
             Some(Cause::Moved) => "transferido".to_owned(),
             Some(_) => "ya no es dueño".to_owned(),
             None if is_ended => "préstamo terminado".to_owned(),
-            None => {
-                let address = self.address_of(pointer);
-                let sign = if address < 0 { "-" } else { "" };
-
-                format!("0x{sign}{:x}", address.unsigned_abs())
-            }
+            None => self.address_text(pointer),
         }
+    }
+
+    pub(super) fn address_text(&self, pointer: &Pointer) -> String {
+        let address = self.address_of(pointer);
+        let sign = if address < 0 { "-" } else { "" };
+
+        format!("0x{sign}{:x}", address.unsigned_abs())
     }
 
     /// `FinalizarPrestamo` no se aplica a lo que recibió.

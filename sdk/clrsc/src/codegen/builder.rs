@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use bytecode::{
     Capture, CaptureId, Constant, ConstantId, Function, Instruction, Label, Mark, Operand,
-    OwnerPlace, OwnerVariable, OwnersId, Place, Register, Slot, TextId,
+    OwnerPlace, OwnerVariable, OwnersId, Place, Register, Slot, Span, TextId,
 };
 
 use super::Generator;
@@ -67,8 +67,10 @@ pub(super) struct Builder {
     pub open: Vec<OwnersId>,
     /// Las casillas que quedan para lo que dan las llamadas de la instrucción en curso, si nadie lo guarda.
     pub loose: Range<u32>,
+    /// Los tramos de instrucciones que no han terminado, de fuera hacia dentro.
+    spans: Vec<usize>,
     /// De dónde sale lo que se genera.
-    place: Option<Place>,
+    pub place: Option<Place>,
     function: Function,
 }
 
@@ -99,6 +101,7 @@ impl Builder {
             held: HashSet::new(),
             open: Vec::new(),
             loose: 0..0,
+            spans: Vec::new(),
             place: None,
             function: Function {
                 name,
@@ -126,8 +129,31 @@ impl Builder {
         OwnersId(size(self.function.owners.len() - 1))
     }
 
+    /// Empieza un tramo de instrucciones que tienen algo que terminar.
+    fn start_span(&mut self, held: bytecode::Held) {
+        let start = size(self.function.code.len());
+
+        self.spans.push(self.function.spans.len());
+        self.function.spans.push(Span {
+            start,
+            end: start,
+            held,
+        });
+    }
+
+    /// Termina el último que empezó.
+    fn end_span(&mut self) {
+        let span = self.spans.pop().expect("empezó alguno");
+
+        self.function.spans[span].end = size(self.function.code.len());
+    }
+
     /// La función terminada, con cada etiqueta en su instrucción.
     pub fn finish(mut self) -> Function {
+        // Los del programa principal duran hasta el final.
+        while !self.spans.is_empty() {
+            self.end_span();
+        }
         for instruction in &mut self.function.code {
             if let Some(label) = instruction.label_mut() {
                 label.0 = self.labels[label.0 as usize].expect("toda etiqueta se coloca");
@@ -137,18 +163,38 @@ impl Builder {
     }
 }
 
+/// Un lugar del programa, como se guarda en el bytecode.
+pub(super) fn place_of(place: Location) -> Place {
+    Place {
+        file: size(place.file.index()),
+        start_line: place.start_line,
+        start_column: place.start_column,
+        end_line: place.end_line,
+        end_column: place.end_column,
+    }
+}
+
 impl Generator<'_> {
     // ---- Instrucciones
 
     /// Lo que se genere desde ahora es de un lugar del programa.
     pub(super) fn at(&mut self, place: Location) {
-        self.builder().place = Some(Place {
-            file: size(place.file.index()),
-            start_line: place.start_line,
-            start_column: place.start_column,
-            end_line: place.end_line,
-            end_column: place.end_column,
-        });
+        self.builder().place = Some(place_of(place));
+    }
+
+    /// Lo que se genere desde ahora tiene algo que terminar si un error lo interrumpe. Sólo importa si el programa puede
+    /// seguir después.
+    pub(super) fn start_span(&mut self, held: bytecode::Held) {
+        if self.assert_error.is_some() {
+            self.builder().start_span(held);
+        }
+    }
+
+    /// Termina el último tramo.
+    pub(super) fn end_span(&mut self) {
+        if self.assert_error.is_some() {
+            self.builder().end_span();
+        }
     }
 
     pub(super) fn emit(&mut self, instruction: Instruction) {

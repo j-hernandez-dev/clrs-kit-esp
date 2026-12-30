@@ -4,7 +4,7 @@
 //! mayúsculas: `arbol`, `árbol`, `Árbol`, `arboleda`. La `ñ` va después de la `n`. Los signos van antes que los números,
 //! y éstos antes que las letras.
 //!
-//! El peso de cada carácter está en `collation.bin`, que crea `scripts/sdk/update-collation.mjs` con los datos de Unicode
+//! El peso de cada carácter está en `collation.bin`, que crea `scripts/sdk/update-unicode.mjs` con los datos de Unicode
 //! que trae Node.js. Así el orden es el de la 3.0.0, y el mismo en todos los equipos.
 
 use std::sync::LazyLock;

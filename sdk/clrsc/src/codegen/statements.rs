@@ -1,6 +1,6 @@
 //! Las instrucciones y sus bloques.
 
-use bytecode::{Constant, Instruction, Label, Operand, OwnersId, Register};
+use bytecode::{Constant, Instruction, Label, Operand, OwnersId, PointId, PointKind, Register};
 use catalogo::ENTRY_FUNCTION;
 
 use super::builder::Home;
@@ -10,6 +10,7 @@ use super::{Generated, Generator};
 use crate::ast::{
     BinaryOperator, Block, Expression, ExpressionKind, For, Function, Statement, StatementKind,
 };
+use crate::location::Location;
 use crate::semantics::binder::declarations::literal_step;
 use crate::semantics::symbols::SymbolId;
 
@@ -22,7 +23,10 @@ impl<'a> Generator<'a> {
         let owners = self.start_block(statements, &[])?;
 
         self.statements(statements, &[])?;
-        if let Some(owners) = owners {
+        // Sus pruebas todavía usan sus variables.
+        if let Some(owners) = owners
+            && !self.is_test()
+        {
             self.emit(Instruction::AbandonOwners { owners });
         }
         Ok(())
@@ -41,7 +45,7 @@ impl<'a> Generator<'a> {
 
         if let Some(owners) = owners {
             self.statements(statements, &[&[owners], closing].concat())?;
-            self.builder().open.pop();
+            self.leave_owners();
         } else {
             self.statements(statements, closing)?;
         }
@@ -60,7 +64,7 @@ impl<'a> Generator<'a> {
 
         for statement in statements {
             if let StatementKind::Function(function) = &statement.kind {
-                self.declare_function(function)?;
+                self.declare_function(function, statement.location)?;
             }
         }
         Ok(owners)
@@ -125,11 +129,11 @@ impl<'a> Generator<'a> {
             .is_some()
     }
 
-    fn declare_function(&mut self, function: &'a Function) -> Generated<()> {
+    fn declare_function(&mut self, function: &'a Function, place: Location) -> Generated<()> {
         let symbol = self.symbol_at(function.name.location);
         let id = self.functions[&symbol];
 
-        self.function(id, function)?;
+        self.function(id, function, place)?;
         if self.is_direct(function) {
             return Ok(());
         }
@@ -160,6 +164,15 @@ impl<'a> Generator<'a> {
         }
 
         self.at(statement.location);
+        if !matches!(
+            statement.kind,
+            StatementKind::If { .. }
+                | StatementKind::While { .. }
+                | StatementKind::For(_)
+                | StatementKind::Function(_)
+        ) {
+            self.count(PointKind::Statement, statement.location, None);
+        }
         match &statement.kind {
             StatementKind::Assignment { target, value } => {
                 let count = self.owners.count_used(target) + self.owners.count_stored(value);
@@ -209,6 +222,8 @@ impl<'a> Generator<'a> {
                     Ok(())
                 })?;
             }
+            // Al probar un archivo, sólo se ejecuta si una prueba la llama.
+            StatementKind::Function(_) if self.is_test() => {}
             StatementKind::Function(function) => self.call_entry(function)?,
         }
         self.close(closing);
@@ -305,17 +320,26 @@ impl<'a> Generator<'a> {
     // ---- Selecciones y ciclos
 
     /// Salta a una etiqueta si una condición se cumple, o si no se cumple. Lo que den sus llamadas y nadie guarde termina
-    /// antes.
-    fn branch(&mut self, condition: &Expression, when: bool, to: Label) -> Generated<()> {
+    /// antes. `point`: el que cuenta lo que da, si se mide.
+    fn branch(
+        &mut self,
+        condition: &Expression,
+        when: bool,
+        to: Label,
+        point: Option<PointId>,
+    ) -> Generated<()> {
         let count = self.owners.count_used(condition);
 
-        if count == 0 {
+        if count == 0 && point.is_none() {
             return self.jump_if(condition, when, to);
         }
 
         let level = self.level();
         let condition = self.settled(count, |generator| generator.operand(condition, None))?;
 
+        if let Some(point) = point {
+            self.emit(Instruction::CountCondition { condition, point });
+        }
         self.emit(if when {
             Instruction::JumpIfTrue { condition, to }
         } else {
@@ -340,7 +364,9 @@ impl<'a> Generator<'a> {
             let next = if is_end { end } else { self.label() };
 
             self.at(condition.location);
-            self.branch(condition, false, next)?;
+            let point = self.point(PointKind::Branch, condition.location, None);
+
+            self.branch(condition, false, next, point)?;
             self.inner_block(body, closing)?;
             if !is_end {
                 self.emit(Instruction::Jump { to: end });
@@ -367,10 +393,14 @@ impl<'a> Generator<'a> {
         self.at(condition.location);
         self.emit(Instruction::Jump { to: check });
         self.place_label(start);
+        self.check_stop();
         self.inner_block(body, &[])?;
         self.place_label(check);
         self.at(condition.location);
-        self.branch(condition, true, start)
+
+        let point = self.point(PointKind::Loop, condition.location, None);
+
+        self.branch(condition, true, start, point)
     }
 
     fn for_loop(&mut self, cycle: &'a For) -> Generated<()> {
@@ -392,6 +422,7 @@ impl<'a> Generator<'a> {
         };
 
         self.at(cycle.start.location);
+        self.count(PointKind::Statement, cycle.start.location, None);
 
         let count = self.owners.count_used(&cycle.start);
 
@@ -399,15 +430,17 @@ impl<'a> Generator<'a> {
             generator.start_loop(symbol, &cycle.start)
         })?;
 
+        let point = self.point(PointKind::Loop, cycle.limit.location, None);
+
         match (
             step,
             self.register_of(symbol),
             self.simple_operand(&cycle.limit),
         ) {
-            (Some(step), Some(variable), Some(limit)) => {
+            (Some(step), Some(variable), Some(limit)) if point.is_none() => {
                 self.short_loop(cycle, variable, step, limit)
             }
-            _ => self.long_loop(cycle, symbol, step, is_own),
+            _ => self.long_loop(cycle, symbol, step, is_own, point),
         }
     }
 
@@ -464,6 +497,7 @@ impl<'a> Generator<'a> {
             end,
         ));
         self.place_label(body);
+        self.check_stop();
         self.inner_block(&cycle.body, &[])?;
         self.at(cycle.limit.location);
         self.emit(if cycle.is_descending {
@@ -492,6 +526,7 @@ impl<'a> Generator<'a> {
         symbol: SymbolId,
         step: Option<f64>,
         is_own: bool,
+        point: Option<PointId>,
     ) -> Generated<()> {
         let body = self.label();
         let check = self.label();
@@ -499,6 +534,7 @@ impl<'a> Generator<'a> {
         self.at(cycle.limit.location);
         self.emit(Instruction::Jump { to: check });
         self.place_label(body);
+        self.check_stop();
         self.inner_block(&cycle.body, &[])?;
         self.advance(cycle, symbol, step, is_own)?;
 
@@ -508,7 +544,7 @@ impl<'a> Generator<'a> {
         let level = self.level();
         let count = self.owners.count_used(&cycle.limit);
 
-        if count == 0 {
+        if count == 0 && point.is_none() {
             let variable = self.read_variable(symbol, None);
             let limit = self.operand(&cycle.limit, None)?;
 
@@ -532,8 +568,14 @@ impl<'a> Generator<'a> {
                 });
                 Ok(())
             })?;
+
+            let condition = Operand::register(target);
+
+            if let Some(point) = point {
+                self.emit(Instruction::CountCondition { condition, point });
+            }
             self.emit(Instruction::JumpIfTrue {
-                condition: Operand::register(target),
+                condition,
                 to: body,
             });
         }

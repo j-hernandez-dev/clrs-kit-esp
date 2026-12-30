@@ -3,16 +3,18 @@
 
 use pruebas::{Aspect, Case, Count, Finished, Outcome, Report, Results, check_all, fingerprint};
 
-const CASE: &str = r#"{"id":"x/1","files":{"/p/a.clrs":"escribir 1"},"input":"5\n","tree":"85944171f73967e8","errors":[],"run":{"status":0,"output":"1\n","error":""}}"#;
+const CASE: &str = r#"{"id":"x/1","files":{"/p/a.clrs":"escribir 1"},"input":"5\n","tree":"85944171f73967e8","errors":[],"run":{"status":0,"output":"1\n","error":""},"tests":{"points":[],"results":[]}}"#;
 const RUN: &str = r#"{"status":0,"output":"1\n","error":""}"#;
+const TESTS: &str = r#"{"points":[],"results":[]}"#;
 
-/// Con los tres resultados iguales a los de `CASE`; «foobar» es el árbol.
+/// Con todos los resultados iguales a los de `CASE`; «foobar» es el árbol.
 fn same_results() -> Results {
     let mut results = Results::default();
 
     results.set(Aspect::Tree, "foobar".to_owned());
     results.set(Aspect::Errors, "[]".to_owned());
     results.set(Aspect::Run, RUN.to_owned());
+    results.set(Aspect::Tests, TESTS.to_owned());
     results
 }
 

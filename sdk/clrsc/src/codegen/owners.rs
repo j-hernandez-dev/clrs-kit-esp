@@ -487,7 +487,7 @@ impl<'a> Analysis<'a> {
 }
 
 /// Si un programa nombra una función de una biblioteca, la llame o no.
-fn uses_function(names: &Names<'_>, usages: &Usages<'_>, wanted: &str) -> bool {
+pub(super) fn uses_function(names: &Names<'_>, usages: &Usages<'_>, wanted: &str) -> bool {
     let is_it = |place: Location| {
         names
             .symbol_at(place)

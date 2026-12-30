@@ -76,23 +76,30 @@ pub(super) fn part(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
 }
 
 pub(super) fn to_uppercase(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
-    change_case(context, arguments, |text| text.to_uppercase())
+    let text = change_case(context.heap.units(text(arguments)), |text| {
+        text.to_uppercase()
+    });
+
+    context.new_text(text)
 }
 
 pub(super) fn to_lowercase(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
-    change_case(context, arguments, |text| text.to_lowercase())
+    let text = lowercase(context.heap.units(text(arguments)));
+
+    context.new_text(text)
 }
 
-fn change_case(
-    context: &mut Context<'_>,
-    arguments: &[Packed],
-    change: fn(&str) -> String,
-) -> Answer {
+/// Un texto en minúsculas.
+pub(crate) fn lowercase(text: &Units) -> Units {
+    change_case(text, |text| text.to_lowercase())
+}
+
+fn change_case(text: &Units, change: fn(&str) -> String) -> Units {
     let mut result = TextBuilder::default();
     let mut run = String::new();
 
     // La mitad de un emoji no es una letra: se queda como está.
-    for character in char::decode_utf16(context.heap.units(text(arguments)).iter()) {
+    for character in char::decode_utf16(text.iter()) {
         match character {
             Ok(character) => run.push(character),
             Err(half) => {
@@ -103,20 +110,25 @@ fn change_case(
         }
     }
     result.push_str(&change(&run));
-    context.new_text(result.finish())
+    result.finish()
 }
 
 pub(super) fn trim(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
-    let units = context.heap.units(text(arguments));
+    let text = trimmed(context.heap.units(text(arguments)));
+
+    context.new_text(text)
+}
+
+/// Un texto sin los espacios de sus extremos.
+pub(crate) fn trimmed(units: &Units) -> Units {
     let is_blank = |unit: u16| char::from_u32(u32::from(unit)).is_some_and(is_space);
     let start = units.iter().take_while(|&unit| is_blank(unit)).count();
     let end = (start..units.len())
         .rev()
         .find(|&index| units.at(index).is_some_and(|unit| !is_blank(unit)))
         .map_or(start, |last| last + 1);
-    let part = units.slice(start..end);
 
-    context.new_text(part)
+    units.slice(start..end)
 }
 
 pub(super) fn replace(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {

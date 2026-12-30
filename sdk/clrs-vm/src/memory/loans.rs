@@ -183,6 +183,11 @@ impl Loans {
             .map(|loan| (loan, self.get(loan)))
     }
 
+    /// Los préstamos activos y los métodos en marcha.
+    pub fn running(&self) -> impl Iterator<Item = LoanRef> {
+        self.active().chain(self.methods()).map(|(loan, _)| loan)
+    }
+
     fn active(&self) -> impl Iterator<Item = (LoanRef, &Loan)> {
         self.iter(&self.active)
     }

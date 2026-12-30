@@ -1,5 +1,14 @@
 //! Cómo se describe una función de biblioteca.
 
+/// Los nombres de unas funciones, como constantes.
+macro_rules! names {
+    ($($(#[$note:meta])* $constant:ident = $name:literal,)*) => {
+        $($(#[$note])* pub const $constant: &str = $name;)*
+    };
+}
+
+pub(crate) use names;
+
 /// Una función: qué recibe y qué devuelve.
 #[derive(Debug)]
 pub struct Function {

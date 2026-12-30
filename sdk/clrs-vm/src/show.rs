@@ -1,5 +1,6 @@
 //! Los valores como texto: lo que hace `escribir`.
 
+use bytecode::Program;
 use catalogo::number_text;
 
 use crate::heap::Heap;
@@ -12,34 +13,33 @@ const LINE_WIDTH: usize = 72;
 /// Cuántos arreglos se escriben, uno dentro de otro.
 const MAXIMUM_DEPTH: usize = 500;
 
-/// Los nombres de las funciones del programa, por su número.
-pub(crate) type FunctionNames<'a> = &'a dyn Fn(u32) -> &'a str;
+/// El nombre de una función del programa.
+pub(crate) fn function_name(program: &Program, id: u32) -> &str {
+    let name = program.functions[id as usize].name;
+
+    &program.texts[name.0 as usize]
+}
 
 /// Un valor como texto. Una cadena es ella misma, sin comillas.
-pub(crate) fn push_text(
-    heap: &mut Heap,
-    names: FunctionNames<'_>,
-    value: Value,
-    text: &mut String,
-) {
+pub(crate) fn push_text(heap: &mut Heap, program: &Program, value: Value, text: &mut String) {
     if let Value::Text(content) = value {
         heap.units(content).push_to(text);
     } else {
-        push_value(heap, names, value, text, &mut Vec::new());
+        push_value(heap, program, value, text, &mut Vec::new());
     }
 }
 
 /// Un valor como se escribe en CLRS.
-pub(crate) fn value_text(heap: &mut Heap, names: FunctionNames<'_>, value: Value) -> String {
+pub(crate) fn value_text(heap: &mut Heap, program: &Program, value: Value) -> String {
     let mut text = String::new();
 
-    push_value(heap, names, value, &mut text, &mut Vec::new());
+    push_value(heap, program, value, &mut text, &mut Vec::new());
     text
 }
 
 fn push_value(
     heap: &mut Heap,
-    names: FunctionNames<'_>,
+    program: &Program,
     value: Value,
     text: &mut String,
     open: &mut Vec<ArrayRef>,
@@ -60,10 +60,12 @@ fn push_value(
             heap.units(content).push_to(&mut inside);
             push_quoted(&inside, text);
         }
-        Value::Function(function) => push_function(names(function), text),
+        Value::Function(function) => push_function(function_name(program, function), text),
         Value::Library(function) => push_function(native_at(function).name, text),
-        Value::Closure(closure) => push_function(names(heap.closure(closure).function), text),
-        Value::Array(array) => push_array(heap, names, array, text, open),
+        Value::Closure(closure) => {
+            push_function(function_name(program, heap.closure(closure).function), text)
+        }
+        Value::Array(array) => push_array(heap, program, array, text, open),
     }
 }
 
@@ -73,7 +75,7 @@ fn push_function(name: &str, text: &mut String) {
     text.push(']');
 }
 
-fn push_quoted(content: &str, text: &mut String) {
+pub(crate) fn push_quoted(content: &str, text: &mut String) {
     text.push('"');
     for character in content.chars() {
         match character {
@@ -91,7 +93,7 @@ fn push_quoted(content: &str, text: &mut String) {
 /// Una matriz que no cabe en una línea lleva una fila en cada una.
 fn push_array(
     heap: &mut Heap,
-    names: FunctionNames<'_>,
+    program: &Program,
     array: ArrayRef,
     text: &mut String,
     open: &mut Vec<ArrayRef>,
@@ -117,7 +119,7 @@ fn push_array(
             text.push_str(", ");
         }
         is_matrix |= matches!(item, Value::Array(_));
-        push_value(heap, names, item, text, open);
+        push_value(heap, program, item, text, open);
     }
     text.push(']');
 
@@ -150,16 +152,27 @@ fn width(text: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{push_text, value_text};
+    use bytecode::{Function, Program, TextId};
+
+    use super::value_text;
     use crate::heap::Heap;
     use crate::value::{Packed, Value};
 
     fn show(heap: &mut Heap, value: Value) -> String {
-        value_text(heap, &|_| "Sumar", value)
+        let program = Program {
+            texts: vec!["Sumar".to_owned()],
+            functions: vec![Function {
+                name: TextId(0),
+                ..Function::default()
+            }],
+            ..Program::default()
+        };
+
+        value_text(heap, &program, value)
     }
 
     #[test]
-    fn a_text_only_has_quotes_inside_an_array() {
+    fn a_text_has_quotes_inside_an_array() {
         let mut heap = Heap::new();
         let text = heap.text_value("di \"ñ\"\n");
         let array = Value::Array(heap.add_array(vec![
@@ -167,12 +180,9 @@ mod tests {
             Value::Unset.into(),
             Value::Boolean(false).into(),
             Value::Number(-0.0).into(),
-            Value::Function(1).into(),
+            Value::Function(0).into(),
         ]));
-        let mut alone = String::new();
 
-        push_text(&mut heap, &|_| "", text, &mut alone);
-        assert_eq!(alone, "di \"ñ\"\n");
         assert_eq!(
             show(&mut heap, array),
             r#"["di \"ñ\"\n", NULO, FALSO, 0, [función Sumar]]"#

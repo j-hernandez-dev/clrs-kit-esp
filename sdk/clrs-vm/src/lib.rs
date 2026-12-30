@@ -7,6 +7,7 @@
 //! - `value` y `heap` son los valores y dónde se guardan los que ocupan más que un número.
 //! - `library` son las funciones de las bibliotecas. Las de `clrs.lib.std` tienen sus cálculos en `math` y su orden
 //!   alfabético en `collation`.
+//! - `testing` es la de `clrs.lib.tst`. [`run_tests`] ejecuta las pruebas de un programa y da el resultado de cada una.
 //! - `memory` es la de `clrs.lib.mem`: los bloques, sus punteros y quién es su dueño.
 //! - `convert`, `power` y `show` dicen qué hacen las operaciones y cómo se escribe cada valor.
 
@@ -23,9 +24,14 @@ mod memory;
 mod pool;
 mod power;
 mod show;
+mod testing;
 mod text;
 mod value;
 
 pub use console::Console;
-pub use error::RuntimeError;
+pub use error::{ErrorKind, Limit, RuntimeError};
 pub use machine::{Environment, run};
+pub use testing::{
+    PointCount, SelectedTest, TestCase, TestEvent, TestResult, TestRun, TestSettings, TestStatus,
+    run_tests,
+};

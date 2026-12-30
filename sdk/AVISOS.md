@@ -14,8 +14,10 @@ Las funciones de [`clrs-vm/src/math`](clrs-vm/src/math/) siguen los cálculos de
 
 ## Unicode
 
-La tabla [`clrs-vm/src/collation.bin`](clrs-vm/src/collation.bin) sale del orden alfabético que publica Unicode, por medio
-del que trae Node.js.
+Dos tablas salen de los datos que publica Unicode, por medio de los que trae Node.js:
+
+- [`clrs-vm/src/collation.bin`](clrs-vm/src/collation.bin), el orden alfabético.
+- [`clrs-vm/src/testing/accents.bin`](clrs-vm/src/testing/accents.bin), las letras con acento.
 
 > UNICODE LICENSE V3
 >

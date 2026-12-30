@@ -98,13 +98,17 @@ Va por pasos y se detiene en el primero que falla.
 | `codegen/expressions.rs`, `codegen/statements.rs` | Las instrucciones de cada expresión y de cada instrucción de CLRS |
 | `codegen/places.rs`, `codegen/calls.rs` | Los sitios de los arreglos y de la memoria, y las llamadas |
 | `codegen/endings.rs` | Lo que termina solo, con cada instrucción o con cada bloque de código |
+| `codegen/testing.rs` | `AfirmarError`, y lo que necesita un archivo para ejecutar sus pruebas y medir la cobertura |
 
 - **Propiedad.** `owners.rs` reúne todo lo que llega a cada sitio, sin seguir el orden en que ocurre. Lo que nunca puede ser
   dueño no necesita ninguna instrucción más: un programa sin propiedad se compila igual que si no existiera.
 - **Para qué se calcula un valor.** Un bloque con propiedad no se copia sin más. Por eso cada expresión que puede dar uno se
   genera sabiendo si se guarda en una variable, en un campo, en un parámetro… Es el tipo `Purpose`.
 
-Lo que todavía no sabe ejecutar, como las pruebas o las ventanas, da `CompileFailure::NotYet`. Desaparece en el bloque 11.
+- **Pruebas.** `compile_tests` prepara un archivo para ejecutar sus pruebas: no llama a `Principal`, y al terminar da las
+  funciones `Probar…` y `Casos…`. Un programa normal no lleva nada de esto.
+
+Lo que todavía no sabe ejecutar, las ventanas, da `CompileFailure::NotYet`. Desaparece en el bloque 11.
 
 ## Cómo ejecuta CLRS VM las bibliotecas
 
@@ -116,7 +120,7 @@ camino corto, que da el resultado sin preparar nada cuando los datos son los nor
 - **Matemáticas.** Cada sistema puede dar otra última cifra en `Seno` o `LogaritmoN`. [`math.rs`](../../sdk/clrs-vm/src/math.rs)
   tiene los mismos cálculos que usaba Node.js, así que el resultado es igual en todos los equipos, hasta la última cifra.
 - **Orden alfabético.** `Ordenar` usa siempre el del español, aunque el equipo esté en otro idioma. Los datos están en
-  `collation.bin`, que se crea con `node scripts/sdk/update-collation.mjs`. Sólo hay que repetirlo para cambiar a
+  `collation.bin`, que se crea con `node scripts/sdk/update-unicode.mjs`. Sólo hay que repetirlo para cambiar a
   otra versión de Unicode.
 - **Archivos.** Una ruta sin carpeta parte de la que indica `Environment`; si no indica ninguna, de aquella en la que se
   abrió el programa.
@@ -141,6 +145,7 @@ Cómo se comporta está en el [diseño de la biblioteca](../memory/library-3.0.m
 | `lifetime.rs`, `zones.rs` | Reservar, cambiar de tamaño y liberar; copiar, rellenar, comparar y buscar |
 | `ownership.rs`, `variables.rs`, `loans.rs` | La propiedad, lo que termina con cada variable y los préstamos |
 | `errors.rs`, `names.rs`, `report.rs` | Los mensajes y el aviso de lo que quedó sin liberar |
+| `recovery.rs`, `inspection.rs` | Lo que queda a medias cuando `AfirmarError` atrapa un error, y cómo se describe un puntero |
 
 - **Un puntero dice de qué bloque es, no en qué dirección está.** Por eso se reconoce el que caducó aunque otro bloque ocupe ya
   el mismo sitio. La ficha de un bloque que terminó se conserva mientras algo lleve a él.
@@ -148,6 +153,29 @@ Cómo se comporta está en el [diseño de la biblioteca](../memory/library-3.0.m
   préstamo, están en el almacén.
 - **Un camino corto comprueba lo mismo que la operación entera.** Si algo no es lo corriente no hace nada, y la operación
   entera decide y lo explica.
+
+### Las pruebas
+
+Cómo se escriben está en el [diseño de la biblioteca](../testing/library-3.0.md). En la máquina virtual están en
+[`testing/`](../../sdk/clrs-vm/src/testing/):
+
+| Archivo | Qué hace |
+| --- | --- |
+| `functions.rs` | Las afirmaciones y las demás funciones de `clrs.lib.tst` |
+| `values.rs`, `accents.rs` | Busca la primera diferencia entre dos valores, los muestra y explica en qué se distinguen |
+| `session.rs`, `watch.rs` | Ejecuta las pruebas de un archivo, y el tiempo de cada paso |
+
+- **Cada caso empieza de cero.** `run_tests` ejecuta otra vez el código de fuera de las funciones, pide los datos y llama a la
+  prueba. Todo ocurre en el mismo proceso: la 3.0.0 abría Node.js, y otra vez después de cada prueba que no terminaba.
+- **El tiempo lo mira otro hilo.** Al agotarse cambia un aviso, que el programa consulta en cada función y en cada vuelta de un
+  ciclo. Cancelar las pruebas es cambiar otro.
+- **Un error sabe qué es.** `ErrorKind` distingue un error del programa, una afirmación que no se cumple, una prueba omitida y
+  algo que se agotó. `AfirmarError` sólo atrapa los primeros.
+- **Atrapar un error termina lo que quedó a medias**, igual que si cada función hubiera acabado. Las funciones de un programa
+  que usa `AfirmarError` llevan apuntado en qué instrucciones tiene dueños cada bloque de código; no cuesta nada mientras no
+  haya un error. Está en [`guards.rs`](../../sdk/clrs-vm/src/machine/guards.rs).
+
+Los acentos que se ignoran al explicar una diferencia están en `accents.bin`, que crea también `update-unicode.mjs`.
 
 ## Convenciones
 

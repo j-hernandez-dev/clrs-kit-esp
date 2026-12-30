@@ -1,15 +1,17 @@
 //! El ciclo que ejecuta las instrucciones.
 
+mod guards;
 mod memory;
 mod operations;
 
 use std::cmp::Ordering;
 use std::io;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering as Order};
 
 use bytecode::{
-    Capture, Constant, Count, Function, Instruction, Line, Operand, Place, Program, Register, Slot,
-    TextId,
+    Capture, Constant, Count, Function, Instruction, Line, Operand, Place, PointId, Program,
+    Register, Slot, TextId,
 };
 use catalogo::values::explain_argument_count;
 use catalogo::{find_function, is_space, number_text, read_number};
@@ -17,13 +19,16 @@ use catalogo::{find_function, is_space, number_text, read_number};
 use crate::array::Array;
 use crate::console::Console;
 use crate::convert::{add, compare, is_equal, is_true, to_number};
-use crate::error::RuntimeError;
+use crate::error::{ErrorKind, Limit, RuntimeError};
 use crate::heap::Heap;
 use crate::library::{Context, Native, Outside, find_used, native_at, needs_line};
 use crate::memory::Name;
 use crate::power::power;
-use crate::show::{push_text, value_text};
+use crate::show::{function_name, push_text, value_text};
+use crate::testing::{PointCount, Testing, Values};
+use crate::text::{TextBuilder, Units};
 use crate::value::{CellRef, ClosureRef, Packed, Value};
+use guards::{Callee, Failure, Guard};
 use memory::{Call, note};
 
 /// Cuántos registros ve una llamada.
@@ -31,6 +36,9 @@ const WINDOW: usize = 256;
 
 /// Cuántas llamadas puede haber a medias.
 const MAXIMUM_CALLS: usize = 100_000;
+
+/// Cuántas de ellas pueden esperar un error. En cada una hay que mirar qué tienen todas las que hay a medias.
+const MAXIMUM_GUARDS: usize = 10_000;
 
 /// Cuánta memoria puede usar un programa.
 const MAXIMUM_MEMORY: usize = 4 << 30;
@@ -43,15 +51,21 @@ struct Loaded<'a> {
     constants: Box<[Packed]>,
 }
 
-/// Una llamada que espera a que termine otra.
-struct Frame {
+/// Por dónde va una llamada.
+#[derive(Debug, Clone, Copy)]
+struct Position {
     function: usize,
     /// La siguiente instrucción.
     next: usize,
     /// Su primer registro en la pila.
     base: usize,
     closure: Option<ClosureRef>,
-    /// Dónde deja su resultado la llamada que espera.
+}
+
+/// Una llamada que espera a que termine otra.
+struct Frame {
+    position: Position,
+    /// Dónde deja su resultado la que termina.
     target: Register,
 }
 
@@ -76,62 +90,67 @@ impl<'a> Environment<'a> {
     }
 }
 
+/// Lo que detiene a un programa desde fuera.
+#[derive(Default, Clone, Copy)]
+pub(crate) struct Stop<'a> {
+    /// Se agotó su tiempo.
+    pub expired: Option<&'a AtomicBool>,
+    /// Alguien lo canceló.
+    pub cancelled: Option<&'a AtomicBool>,
+}
+
+impl Stop<'_> {
+    fn is_set(self) -> bool {
+        [self.expired, self.cancelled]
+            .into_iter()
+            .flatten()
+            .any(|signal| signal.load(Order::Relaxed))
+    }
+}
+
 /// Ejecuta un programa hasta que termina. Si queda memoria sin liberar, da el aviso.
 pub fn run(
     program: &Program,
     environment: Environment<'_>,
 ) -> Result<Option<String>, RuntimeError> {
-    let library = check(program).map_err(|message| RuntimeError {
-        message,
-        place: None,
-    })?;
+    let program = Linked::new(program)?;
+    // La consola puede durar más que este programa.
+    let environment = Environment {
+        console: environment.console,
+        ..environment
+    };
+    let mut machine = Machine::new(&program, environment, Stop::default());
 
-    let mut heap = Heap::new();
+    machine.run_main()?;
+    Ok(machine.heap.memory.describe_unreleased())
+}
 
-    if program.uses_memory {
-        heap.memory.load(program);
+/// Un programa completo, con las funciones de biblioteca que usa.
+pub(crate) struct Linked<'a> {
+    program: &'a Program,
+    /// El número de cada una.
+    library: Vec<u32>,
+}
+
+impl<'a> Linked<'a> {
+    pub fn new(program: &'a Program) -> Result<Self, RuntimeError> {
+        match check(program) {
+            Ok(library) => Ok(Self { program, library }),
+            Err(message) => Err(RuntimeError {
+                message,
+                place: None,
+                kind: ErrorKind::Error,
+            }),
+        }
     }
 
-    let texts: Vec<_> = program
-        .texts
-        .iter()
-        .map(|text| heap.text_value(text))
-        .collect();
-    let functions: Vec<_> = program
-        .functions
-        .iter()
-        .map(|function| Loaded {
-            source: function,
-            constants: function
-                .constants
-                .iter()
-                .map(|constant| {
-                    Packed::from(match constant {
-                        Constant::Null => Value::Null,
-                        Constant::Boolean(value) => Value::Boolean(*value),
-                        Constant::Number(number) => Value::Number(*number),
-                        Constant::Text(id) => texts[id.0 as usize],
-                        Constant::Function(id) => Value::Function(id.0),
-                        Constant::Library(id) => Value::Library(library[usize::from(id.0)]),
-                        Constant::Type(id) => Value::Type(id.0),
-                    })
-                })
-                .collect(),
-        })
-        .collect();
+    pub const fn program(&self) -> &'a Program {
+        self.program
+    }
 
-    let mut machine = Machine {
-        program,
-        texts,
-        heap,
-        frames: Vec::new(),
-        library,
-        console: environment.console,
-        outside: Outside::new(environment.folder, environment.seed),
-    };
-
-    machine.execute(&functions)?;
-    Ok(machine.heap.memory.describe_unreleased())
+    pub fn text(&self, id: TextId) -> &'a str {
+        &self.program.texts[id.0 as usize]
+    }
 }
 
 /// Comprueba que un programa esté completo y busca las funciones de biblioteca que usa.
@@ -162,34 +181,56 @@ fn check(program: &Program) -> Result<Vec<u32>, String> {
     }
 }
 
-/// Por qué no se puede llamar a una función de biblioteca con esa cantidad de argumentos.
-fn library_problem(function: u32, count: Count) -> Option<String> {
+/// Cómo se llama una función de biblioteca, y cuántos argumentos admite como mínimo y como máximo.
+fn library_arity(function: u32) -> (&'static str, usize, usize) {
     let name = native_at(function).name;
     let function = find_function(name).expect("está en el catálogo");
-    let (minimum, maximum) = (function.minimum(), function.parameters.len());
+
+    (name, function.minimum(), function.parameters.len())
+}
+
+/// Por qué no se puede llamar a una función de biblioteca con esa cantidad de argumentos.
+fn library_problem(function: u32, count: Count) -> Option<String> {
+    let (name, minimum, maximum) = library_arity(function);
     let received = usize::from(count.0);
 
     (!(minimum..=maximum).contains(&received))
-        .then(|| explain_argument_count(name, minimum, maximum, received))
+        .then(|| explain_argument_count(name, minimum, maximum, received, HERE))
 }
 
-struct Machine<'a> {
+/// Un programa en marcha.
+pub(crate) struct Machine<'a> {
     program: &'a Program,
-    /// Los textos del programa: siempre están en uso.
-    texts: Vec<Value>,
-    heap: Heap,
+    functions: Vec<Loaded<'a>>,
+    /// Los registros y las casillas de las llamadas, una detrás de otra.
+    stack: Vec<Packed>,
+    /// Lo que siempre está en uso: los textos del programa, y lo que guarda quien lo ejecuta.
+    kept: Vec<Value>,
+    pub heap: Heap,
     frames: Vec<Frame>,
+    /// Las llamadas que pueden fallar.
+    guards: Vec<Guard>,
+    /// Dónde terminó el programa principal. Sus variables se siguen usando mientras se ejecutan sus pruebas.
+    main_end: Option<Position>,
     /// Las funciones de biblioteca que usa el programa.
-    library: Vec<u32>,
+    library: &'a [u32],
     console: &'a mut dyn Console,
     outside: Outside,
+    pub testing: Testing,
+    /// Cuántas veces se pasó por cada punto. De una condición, cuántas se cumplió y cuántas no.
+    counts: Vec<[u64; 2]>,
+    stop: Stop<'a>,
 }
+
+/// Dónde están los argumentos de una llamada, al explicar que faltan o sobran.
+const HERE: &str = "aquí";
 
 const DAMAGED: &str = "El programa compilado está dañado. Vuelve a compilarlo.";
 const TOO_MANY_CALLS: &str = "Una función se llamó a sí misma demasiadas veces. \
     Revisa si la recursión tiene un caso que la termine.";
 pub(crate) const TOO_MUCH_MEMORY: &str = "El programa necesita más de 4 GB de memoria. \
     Revisa si algún ciclo guarda datos sin terminar nunca.";
+const TOO_MUCH_TIME: &str = "El programa superó su tiempo y se detuvo.";
 const END_OF_INPUT: &str = "El programa pide un valor con «leer», pero la entrada ya terminó.";
 
 /// Los registros de una llamada.
@@ -207,22 +248,184 @@ fn row(registers: &Registers, first: Register, count: Count) -> &[Packed] {
 }
 
 impl<'a> Machine<'a> {
+    pub fn new(program: &'a Linked<'a>, environment: Environment<'a>, stop: Stop<'a>) -> Self {
+        let Linked { program, library } = program;
+        let mut heap = Heap::new();
+
+        if program.uses_memory {
+            heap.memory.load(program);
+        }
+
+        let texts: Vec<_> = program
+            .texts
+            .iter()
+            .map(|text| heap.text_value(text))
+            .collect();
+        let functions = program
+            .functions
+            .iter()
+            .map(|function| Loaded {
+                source: function,
+                constants: function
+                    .constants
+                    .iter()
+                    .map(|constant| {
+                        Packed::from(match constant {
+                            Constant::Null => Value::Null,
+                            Constant::Boolean(value) => Value::Boolean(*value),
+                            Constant::Number(number) => Value::Number(*number),
+                            Constant::Text(id) => texts[id.0 as usize],
+                            Constant::Function(id) => Value::Function(id.0),
+                            Constant::Library(id) => Value::Library(library[usize::from(id.0)]),
+                            Constant::Type(id) => Value::Type(id.0),
+                        })
+                    })
+                    .collect(),
+            })
+            .collect();
+
+        Self {
+            program,
+            functions,
+            stack: vec![Packed::UNSET; main_base(program) + WINDOW * 4],
+            kept: texts,
+            heap,
+            frames: Vec::new(),
+            guards: Vec::new(),
+            main_end: None,
+            library,
+            console: environment.console,
+            outside: Outside::new(environment.folder, environment.seed),
+            testing: Testing::new(program.is_test, &program.library),
+            counts: vec![[0; 2]; program.points.len()],
+            stop,
+        }
+    }
+
+    // ---- Ejecutar
+
+    /// Ejecuta el programa principal. Da lo que devuelve, que sólo es algo si se compiló para probarlo.
+    pub fn run_main(&mut self) -> Result<Value, RuntimeError> {
+        self.run_from(Position {
+            function: 0,
+            next: 0,
+            base: main_base(self.program),
+            closure: None,
+        })
+    }
+
+    /// Llama a una función del programa, que ya terminó. `name` es cómo se llama. El parámetro que no recibe nada vale NULO.
+    pub fn call(
+        &mut self,
+        name: TextId,
+        callee: Value,
+        arguments: &[Value],
+    ) -> Result<Value, RuntimeError> {
+        let stopped = |message, kind| RuntimeError {
+            message,
+            place: None,
+            kind,
+        };
+        let mut arguments: Vec<_> = arguments.iter().copied().map(Packed::from).collect();
+        let (function, closure) = match callee {
+            Value::Function(function) => (function as usize, None),
+            Value::Closure(own) => (self.heap.closure(own).function as usize, Some(own)),
+            // Una variable con el nombre de la función puede tener una de biblioteca.
+            Value::Library(function) => {
+                arguments.resize(library_arity(function).2, Packed::NULL);
+                return self
+                    .call_library(native_at(function), &arguments, None)
+                    .map_err(|message| stopped(message, std::mem::take(&mut self.testing.kind)));
+            }
+            _ => {
+                let message = explain_not_callable(self.name(name));
+
+                return Err(stopped(message, ErrorKind::Error));
+            }
+        };
+        let source = self.functions[function].source;
+        let base = main_base(self.program) + WINDOW + source.far_slots as usize;
+
+        if self.stack.len() < base + WINDOW {
+            self.stack.resize(base + WINDOW, Packed::UNSET);
+        }
+        arguments.resize(usize::from(source.parameters), Packed::NULL);
+        self.stack[base..base + arguments.len()].copy_from_slice(&arguments);
+        self.run_from(Position {
+            function,
+            next: 0,
+            base,
+            closure,
+        })
+    }
+
+    /// Ejecuta desde una instrucción hasta que termina la llamada que la contiene.
+    fn run_from(&mut self, mut start: Position) -> Result<Value, RuntimeError> {
+        let functions = std::mem::take(&mut self.functions);
+        let mut stack = std::mem::take(&mut self.stack);
+        let result = loop {
+            match self.execute(&functions, &mut stack, start) {
+                Ok(value) => break Ok(value.value()),
+                Err(failure) => match self.recover(&functions, &mut stack, *failure) {
+                    Ok(position) => start = position,
+                    Err(error) => break Err(error),
+                },
+            }
+        };
+
+        self.functions = functions;
+        self.stack = stack;
+        self.frames.clear();
+        self.guards.clear();
+        result
+    }
+
+    /// Conserva un valor hasta el final.
+    pub fn keep(&mut self, value: Value) {
+        self.kept.push(value);
+    }
+
+    /// Los puntos por los que se pasó.
+    pub fn coverage(&self) -> Vec<PointCount> {
+        (0..)
+            .zip(&self.counts)
+            .filter(|(_, counts)| **counts != [0; 2])
+            .map(|(point, &[count, unmet])| PointCount {
+                point: PointId(point),
+                count,
+                unmet,
+            })
+            .collect()
+    }
+
+    /// Los valores del programa, para mostrarlos.
+    pub fn values(&mut self) -> Values<'_> {
+        Values {
+            heap: &mut self.heap,
+            program: self.program,
+        }
+    }
+
     #[allow(
         clippy::too_many_lines,
         reason = "es un caso por instrucción; separarlos haría más lenta la ejecución"
     )]
-    fn execute(&mut self, functions: &[Loaded<'_>]) -> Result<(), RuntimeError> {
-        // Las casillas lejanas de una llamada van justo antes de sus registros.
-        let main_base = functions[0].source.far_slots as usize;
-        let mut stack = vec![Packed::UNSET; main_base + WINDOW * 4];
-
-        let mut current = 0;
-        let mut code = functions[0].source.code.as_slice();
-        let mut constants = &*functions[0].constants;
-        let mut base = main_base;
-        let mut closure: Option<ClosureRef> = None;
-        let mut next = 0;
-        let mut registers = window(&mut stack, base);
+    fn execute(
+        &mut self,
+        functions: &[Loaded<'_>],
+        stack: &mut Vec<Packed>,
+        start: Position,
+    ) -> Result<Packed, Box<Failure>> {
+        let main_base = main_base(self.program);
+        let Position {
+            function: mut current,
+            mut next,
+            mut base,
+            mut closure,
+        } = start;
+        let mut code = functions[current].source.code.as_slice();
+        let mut constants = &*functions[current].constants;
+        let mut registers = window(stack, base);
 
         // El valor de un operando.
         macro_rules! get {
@@ -243,12 +446,20 @@ impl<'a> Machine<'a> {
                 registers[usize::from($register.0)] = value;
             }};
         }
+        // Dónde seguir.
+        macro_rules! here {
+            () => {
+                Position {
+                    function: current,
+                    next,
+                    base,
+                    closure,
+                }
+            };
+        }
         macro_rules! fail {
             ($message:expr) => {
-                return Err(RuntimeError {
-                    message: $message.into(),
-                    place: self.place_of(functions, current, next),
-                })
+                return Err(self.failure(functions, here!(), $message.into()))
             };
         }
         macro_rules! attempt {
@@ -264,9 +475,10 @@ impl<'a> Machine<'a> {
             () => {
                 if self.heap.is_full() {
                     if !self.collect(&stack[..base + WINDOW], closure) {
+                        self.testing.kind = ErrorKind::Exhausted(Limit::Memory);
                         fail!(TOO_MUCH_MEMORY);
                     }
-                    registers = window(&mut stack, base);
+                    registers = window(stack, base);
                 }
             };
         }
@@ -406,20 +618,18 @@ impl<'a> Machine<'a> {
         // Empieza una llamada a una función con los argumentos en unos registros seguidos.
         macro_rules! call {
             ($target:expr, $function:expr, $closure:expr, $first:expr) => {{
+                let first: usize = $first;
                 let function = &functions[$function];
 
                 if self.frames.len() >= MAXIMUM_CALLS {
                     fail!(TOO_MANY_CALLS);
                 }
                 self.frames.push(Frame {
-                    function: current,
-                    next,
-                    base,
-                    closure,
+                    position: here!(),
                     target: $target,
                 });
 
-                let arguments = base + usize::from($first.0);
+                let arguments = base + first;
                 let far = function.source.far_slots as usize;
 
                 current = $function;
@@ -436,7 +646,7 @@ impl<'a> Machine<'a> {
 
                     stack.copy_within(arguments..arguments + count, base);
                 }
-                registers = window(&mut stack, base);
+                registers = window(stack, base);
             }};
         }
 
@@ -487,7 +697,7 @@ impl<'a> Machine<'a> {
                     let value =
                         stack[far_index(base, functions[current].source.far_slots as usize, slot)];
 
-                    registers = window(&mut stack, base);
+                    registers = window(stack, base);
                     set!(target, value);
                 }
                 Instruction::StoreFar { slot, source } => {
@@ -495,7 +705,7 @@ impl<'a> Machine<'a> {
 
                     stack[far_index(base, functions[current].source.far_slots as usize, slot)] =
                         value;
-                    registers = window(&mut stack, base);
+                    registers = window(stack, base);
                 }
                 Instruction::LoadOuter { target, slot, name } => {
                     let value = stack[outer_index(main_base, slot)];
@@ -503,7 +713,7 @@ impl<'a> Machine<'a> {
                     if value == Packed::UNSET {
                         fail!(self.explain_unset(name));
                     }
-                    registers = window(&mut stack, base);
+                    registers = window(stack, base);
                     set!(target, value);
                 }
 
@@ -515,7 +725,7 @@ impl<'a> Machine<'a> {
                         fail!(self.explain_unset(name));
                     }
                     stack[index] = value;
-                    registers = window(&mut stack, base);
+                    registers = window(stack, base);
                 }
 
                 Instruction::NewCell { cell } => {
@@ -593,7 +803,7 @@ impl<'a> Machine<'a> {
                                     *slot,
                                 )];
 
-                                registers = window(&mut stack, base);
+                                registers = window(stack, base);
                                 as_cell(value)
                             }
                             Capture::Captured(id) => closure
@@ -872,7 +1082,7 @@ impl<'a> Machine<'a> {
                     target,
                     function,
                     first,
-                } => call!(target, function.0 as usize, None, first),
+                } => call!(target, function.0 as usize, None, usize::from(first.0)),
                 Instruction::CheckCallable {
                     callee,
                     count,
@@ -884,11 +1094,13 @@ impl<'a> Machine<'a> {
                     first,
                     count,
                 } => match get!(callee).value() {
-                    Value::Function(function) => call!(target, function as usize, None, first),
+                    Value::Function(function) => {
+                        call!(target, function as usize, None, usize::from(first.0));
+                    }
                     Value::Closure(own) => {
                         let function = self.heap.closure(own).function as usize;
 
-                        call!(target, function, Some(own), first);
+                        call!(target, function, Some(own), usize::from(first.0));
                     }
                     Value::Library(function) => {
                         if library_problem(function, count).is_some() {
@@ -954,21 +1166,24 @@ impl<'a> Machine<'a> {
                             count
                         ));
                     }
-                    call!(target, function, None, first);
+                    call!(target, function, None, usize::from(first.0));
                 }
                 Instruction::Return { value } => {
                     let value = get!(value);
                     let Some(frame) = self.frames.pop() else {
-                        return Ok(());
+                        self.main_end.get_or_insert(here!());
+                        return Ok(value);
                     };
 
-                    current = frame.function;
-                    next = frame.next;
-                    base = frame.base;
-                    closure = frame.closure;
+                    Position {
+                        function: current,
+                        next,
+                        base,
+                        closure,
+                    } = frame.position;
                     code = functions[current].source.code.as_slice();
                     constants = &*functions[current].constants;
-                    registers = window(&mut stack, base);
+                    registers = window(stack, base);
                     set!(frame.target, value);
                 }
 
@@ -1088,34 +1303,34 @@ impl<'a> Machine<'a> {
                     let function = functions[current].source;
 
                     Self::open_owners(
-                        &mut stack,
+                        stack,
                         base,
                         function.far_slots as usize,
                         &function.owners[owners.0 as usize],
                     );
-                    registers = window(&mut stack, base);
+                    registers = window(stack, base);
                 }
                 Instruction::CloseOwners { owners } => {
                     let function = functions[current].source;
 
                     attempt!(self.close_owners(
-                        &stack,
+                        stack,
                         base,
                         function.far_slots as usize,
                         &function.owners[owners.0 as usize],
                     ));
-                    registers = window(&mut stack, base);
+                    registers = window(stack, base);
                 }
                 Instruction::AbandonOwners { owners } => {
                     let function = functions[current].source;
 
                     self.abandon_owners(
-                        &stack,
+                        stack,
                         base,
                         function.far_slots as usize,
                         &function.owners[owners.0 as usize],
                     );
-                    registers = window(&mut stack, base);
+                    registers = window(stack, base);
                 }
                 Instruction::ClearSlots { first, last } => {
                     let start =
@@ -1123,7 +1338,7 @@ impl<'a> Machine<'a> {
                     let end = start + (last.0 - first.0) as usize;
 
                     stack[start..end].fill(Packed::UNSET);
-                    registers = window(&mut stack, base);
+                    registers = window(stack, base);
                 }
                 Instruction::SettleSlots { first, last } => {
                     let start =
@@ -1131,13 +1346,16 @@ impl<'a> Machine<'a> {
                     let end = start + (last.0 - first.0) as usize;
 
                     attempt!(self.settle(&mut stack[start..end]));
-                    registers = window(&mut stack, base);
+                    registers = window(stack, base);
                 }
 
                 Instruction::Write { first, count } => {
+                    // Puede guardar lo que escribe.
+                    make_room!();
                     attempt!(self.write(row(registers, first, count)));
                 }
                 Instruction::WriteItems { array } => {
+                    make_room!();
                     let Some(array) = registers[usize::from(array.0)].as_array() else {
                         fail!(DAMAGED)
                     };
@@ -1149,6 +1367,81 @@ impl<'a> Machine<'a> {
                     make_room!();
                     set!(target, attempt!(self.read()));
                 }
+                Instruction::CallGuarded {
+                    target,
+                    callee,
+                    arguments,
+                    to,
+                } => {
+                    make_room!();
+                    if self.guards.len() >= MAXIMUM_GUARDS {
+                        fail!(TOO_MANY_CALLS);
+                    }
+
+                    let (callee, arguments) =
+                        attempt!(self.check_guarded(get!(callee).value(), get!(arguments).value()));
+                    let resume = Position {
+                        next: to.0 as usize,
+                        ..here!()
+                    };
+                    let items: Vec<_> = self
+                        .heap
+                        .array(arguments)
+                        .iter()
+                        .map(Packed::or_null)
+                        .collect();
+
+                    self.guard(functions, stack, resume, target);
+                    match callee {
+                        Callee::Own(function, own) => {
+                            // Los argumentos van después del resultado.
+                            let first = usize::from(target.0) + 1;
+                            let start = base + first;
+
+                            if stack.len() < start + WINDOW {
+                                stack.resize((start + WINDOW) * 2, Packed::UNSET);
+                            }
+                            stack[start..start + items.len()].copy_from_slice(&items);
+                            call!(target, function, own, first);
+                        }
+                        Callee::Library(index) => {
+                            registers = window(stack, base);
+
+                            let line = needs_line(index)
+                                .then(|| self.place_of(functions, here!()))
+                                .flatten()
+                                .map(|place| Line {
+                                    file: place.file,
+                                    line: place.start_line,
+                                });
+
+                            set!(
+                                target,
+                                attempt!(self.call_library(native_at(index), &items, line))
+                            );
+                        }
+                    }
+                }
+                Instruction::RejectSuccess { callee, result } => {
+                    let (callee, result) = (get!(callee).value(), get!(result).value());
+
+                    let message = self.explain_success(callee, result);
+
+                    fail!(message);
+                }
+                Instruction::CheckStop {} => {
+                    if self.stop.is_set() {
+                        self.testing.kind = ErrorKind::Exhausted(Limit::Time);
+                        fail!(TOO_MUCH_TIME);
+                    }
+                }
+                Instruction::CountPoint { point } => self.counts[point.0 as usize][0] += 1,
+                Instruction::CountCondition { condition, point } => {
+                    let is_met = is_true(&self.heap, get!(condition).value());
+
+                    self.counts[point.0 as usize][usize::from(!is_met)] += 1;
+                }
+
                 // Lo demás es de la memoria.
                 other => {
                     make_room!();
@@ -1164,18 +1457,29 @@ impl<'a> Machine<'a> {
         }
     }
 
-    /// El lugar de la instrucción anterior a `next`. Lo que ocurre al empezar una función es de quien la llamó.
+    /// Un error en la instrucción anterior a una posición.
     #[cold]
-    fn place_of(&self, functions: &[Loaded<'_>], current: usize, next: usize) -> Option<Place> {
-        let callers = self
-            .frames
-            .iter()
-            .rev()
-            .map(|frame| (frame.function, frame.next));
+    fn failure(&mut self, functions: &[Loaded<'_>], at: Position, message: String) -> Box<Failure> {
+        Box::new(Failure {
+            error: RuntimeError {
+                message,
+                place: self.place_of(functions, at),
+                kind: std::mem::take(&mut self.testing.kind),
+            },
+            at,
+        })
+    }
 
-        std::iter::once((current, next))
-            .chain(callers)
-            .find_map(|(function, next)| functions[function].source.place_of(next - 1))
+    /// El lugar de la instrucción anterior a una posición. Lo que ocurre al empezar una función es de quien la llamó.
+    #[cold]
+    fn place_of(&self, functions: &[Loaded<'_>], at: Position) -> Option<Place> {
+        let callers = self.frames.iter().rev().map(|frame| frame.position);
+
+        std::iter::once(at).chain(callers).find_map(|position| {
+            functions[position.function]
+                .source
+                .place_of(position.next - 1)
+        })
     }
 
     /// Quita del almacén lo que no alcanza ningún registro ni ninguna llamada. Dice si el programa puede seguir.
@@ -1184,15 +1488,16 @@ impl<'a> Machine<'a> {
         let closures = self
             .frames
             .iter()
-            .map(|frame| frame.closure)
+            .map(|frame| frame.position.closure)
             .chain([closure])
             .flatten()
             .map(Value::Closure);
 
         let used = self
-            .texts
+            .kept
             .iter()
             .copied()
+            .chain(self.testing.output.iter().copied().map(Value::Text))
             .chain(stack.iter().map(|value| value.value()));
 
         for value in closures.chain(used) {
@@ -1210,7 +1515,7 @@ impl<'a> Machine<'a> {
     fn show(&mut self, value: Value) -> String {
         let program = self.program;
 
-        value_text(&mut self.heap, &|id| function_name(program, id), value)
+        value_text(&mut self.heap, program, value)
     }
 
     #[cold]
@@ -1234,7 +1539,7 @@ impl<'a> Machine<'a> {
             (expected != received).then(|| {
                 (
                     name,
-                    explain_argument_count(name, expected, expected, received),
+                    explain_argument_count(name, expected, expected, received, HERE),
                 )
             })
         };
@@ -1245,9 +1550,7 @@ impl<'a> Machine<'a> {
                 library_problem(id, count).map(|problem| (native_at(id).name, problem))
             }
             _ => {
-                return Err(format!(
-                    "«{label}» no es una función, así que no se puede llamar."
-                ));
+                return Err(explain_not_callable(label));
             }
         };
         let Some((name, problem)) = problem else {
@@ -1275,6 +1578,7 @@ impl<'a> Machine<'a> {
             expected - 1,
             expected - 1,
             received - 1,
+            HERE,
         ))
     }
 
@@ -1290,8 +1594,9 @@ impl<'a> Machine<'a> {
         function.call(
             &mut Context {
                 heap: &mut self.heap,
-                names: &|id| function_name(program, id),
+                program,
                 outside: &mut self.outside,
+                testing: &mut self.testing,
                 line,
             },
             arguments,
@@ -1301,50 +1606,77 @@ impl<'a> Machine<'a> {
     // ---- Consola
 
     fn write(&mut self, values: &[Packed]) -> Result<(), String> {
-        let program = self.program;
+        if self.testing.records() {
+            self.record(values)?;
+            if self.testing.is_test {
+                return Ok(());
+            }
+        }
+
         let mut line = String::new();
 
         for (index, &value) in values.iter().enumerate() {
             if index > 0 {
                 line.push(' ');
             }
-            push_text(
-                &mut self.heap,
-                &|id| function_name(program, id),
-                value.value(),
-                &mut line,
-            );
+            push_text(&mut self.heap, self.program, value.value(), &mut line);
         }
         self.console
             .write_line(&line)
             .map_err(|error| explain_console(&error))
     }
 
+    /// Guarda lo que se escribe, para `ObtenerSalida`.
+    fn record(&mut self, values: &[Packed]) -> Result<(), String> {
+        let mut line = TextBuilder::default();
+
+        for (index, &value) in values.iter().enumerate() {
+            if index > 0 {
+                line.push_str(" ");
+            }
+            if let Value::Text(text) = value.value() {
+                let units = self.heap.units(text);
+
+                line.push_units(units, 0..units.len());
+            } else {
+                line.push_str(&self.show(value.value()));
+            }
+        }
+        self.testing.record(&line.finish(), &mut self.heap)
+    }
+
     /// Lo que se escribió, con su clase: un número, un valor lógico o una cadena.
     fn read(&mut self) -> Result<Value, String> {
-        let line = self
-            .console
-            .read_line()
-            .map_err(|error| explain_console(&error))?
-            .ok_or(END_OF_INPUT)?;
-        let word = line.trim_matches(is_space);
+        let line = match self.testing.next_line()? {
+            Some(line) => line,
+            None => self
+                .console
+                .read_line()
+                .map_err(|error| explain_console(&error))?
+                .map(|line| Units::from(line.as_str()))
+                .ok_or(END_OF_INPUT)?,
+        };
+        let mut text = String::new();
+
+        line.push_to(&mut text);
+
+        let word = text.trim_matches(is_space);
 
         Ok(match word {
             "VERDAD" => Value::Boolean(true),
             "FALSO" => Value::Boolean(false),
-            "" => self.heap.text_value(&line),
+            "" => Value::Text(self.heap.add_text(line)),
             _ => match read_number(word) {
                 Some(number) => Value::Number(number),
-                None => self.heap.text_value(&line),
+                None => Value::Text(self.heap.add_text(line)),
             },
         })
     }
 }
 
-fn function_name(program: &Program, id: u32) -> &str {
-    let name = program.functions[id as usize].name;
-
-    &program.texts[name.0 as usize]
+/// Dónde empiezan los registros del programa principal. Las casillas lejanas de una llamada van justo antes.
+fn main_base(program: &Program) -> usize {
+    program.functions[0].far_slots as usize
 }
 
 /// Dónde está en la pila una casilla lejana de una llamada.
@@ -1409,6 +1741,10 @@ fn modulo(left: f64, right: f64) -> f64 {
     } else {
         f64::from(dividend % divisor)
     }
+}
+
+fn explain_not_callable(name: &str) -> String {
+    format!("«{name}» no es una función, así que no se puede llamar.")
 }
 
 fn explain_step(step: Value) -> String {

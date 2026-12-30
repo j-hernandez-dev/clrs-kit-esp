@@ -1,4 +1,4 @@
-// Lo que hace la 3.0.0 con un programa: su árbol, sus errores y el resultado de ejecutarlo.
+// Lo que hace la 3.0.0 con un programa: su árbol, sus errores, el resultado de ejecutarlo y el de sus pruebas.
 //
 // El SDK debe dar exactamente lo mismo. El formato de cada resultado se explica en
 // docs/sdk/programas-de-referencia.md.
@@ -15,11 +15,14 @@ import { analyzeLinkedSemantics } from "../../src/language/linking/LinkedSemanti
 import { linkProgram } from "../../src/language/linking/ProgramLinker.js";
 import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";
 import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
+import { isTestFile } from "../../src/standard-library/testing/TestConventions.js";
+import { TestExecutor, TestSessionProcess } from "../../src/testing/index.js";
 
 /**
  * @typedef {{ files: Record<string, string>, fragment?: boolean, input?: string }} ReferenceProgram
  * `files`: ruta y texto de cada archivo; el primero es el que se analiza y se ejecuta. Con un solo
- * archivo sin `incluir`, su ruta no aparece en ningún resultado.
+ * archivo sin `incluir`, su ruta no aparece en ningún resultado. Si es la de un archivo de pruebas,
+ * también se ejecutan.
  * `fragment`: unas líneas de un programa, con la sangría que tenían en él.
  * `input`: lo que el programa recibe por su entrada, que después se cierra.
  */
@@ -30,14 +33,18 @@ const RANDOM_SEED = 1;
 /** Un programa que tarda más o escribe más no sirve de referencia: no tiene resultado de ejecución. */
 const RUN_LIMITS = Object.freeze({ milliseconds: 5_000, characters: 65_536 });
 
+/** Lo que puede tardar cada paso de una prueba: menos de lo normal, para no esperar a las que no terminan. */
+const TEST_STEP_MILLISECONDS = 2_500;
+
 /** Lo que se lee al agotarse la pila. Cuántas llamadas caben, y dónde se detiene, depende de Node y no del lenguaje. */
 const STACK_OVERFLOW = /PromiseRejectCallback|Maximum call stack|a sí misma demasiadas veces/u;
 
 /**
  * @param {ReferenceProgram} program
- * @returns {{ tree: string|null, errors: string, code: string|null }}
+ * @returns {{ tree: string|null, errors: string, code: string|null, tested?: any }}
  * `tree` y `errors` son JSON. Sin árbol hay un error de sintaxis o de enlace. `code` es el
- * JavaScript que se ejecuta, o null si hay errores o el programa abre ventanas.
+ * JavaScript que se ejecuta, o null si hay errores o el programa abre ventanas. `tested` es lo que
+ * necesita `testReference`, si además es un archivo de pruebas.
  */
 export function analyzeReference({ files, fragment = false }) {
     const [[main, source]] = Object.entries(files);
@@ -56,13 +63,23 @@ export function analyzeReference({ files, fragment = false }) {
     if (!includesFiles(ast)) {
         const { model, errors } = new SemanticAnalyzer().collect(ast);
 
-        return describe(ast, model, errors, null);
+        return withTests(describe(ast, model, errors, null), {
+            ast, rootAST: ast, semanticModel: model, sources: null, sourceCode: source, sourcePath: main
+        });
     }
 
     const linked = linkProgram({ sourceId: main, sourceCode: source, resolver: new MemorySourceResolver(files) });
     const { semanticModel, errors } = analyzeLinkedSemantics(linked);
 
-    return describe(linked.ast, semanticModel, errors, errors.length === 0 ? createRuntimeSources(linked) : null);
+    const sources = errors.length === 0 ? createRuntimeSources(linked) : null;
+
+    return withTests(describe(linked.ast, semanticModel, errors, sources), {
+        ast: linked.ast, rootAST: linked.root?.frontend.ast ?? ast, semanticModel, sources, sourceCode: source, sourcePath: main
+    });
+}
+
+function withTests(result, program) {
+    return result.code != null && isTestFile(program.sourcePath) ? { ...result, tested: program } : result;
 }
 
 function describe(ast, semanticModel, errors, sources) {
@@ -84,6 +101,59 @@ function describeErrors(errors) {
             data: diagnostic.data, related: diagnostic.related
         }))
     })));
+}
+
+/**
+ * Ejecuta las pruebas de un archivo y mide su cobertura.
+ *
+ * @param {any} program lo que da `analyzeReference`
+ * @param {{ directory: string, name: string }} options
+ * @returns {Promise<any|null>} null si alguna agotó la pila, y no sirve de referencia. Los puntos van por
+ * archivo, en el orden de su texto, y la cobertura de cada prueba los nombra por su posición.
+ */
+export async function testReference(program, { directory, name }) {
+    const folder = path.join(directory, `${name}-pruebas`);
+
+    await mkdir(folder);
+
+    const { results, coveragePoints } = await new TestExecutor({
+        generator: new JavaScriptGenerator(),
+        sessionProcess: new TestSessionProcess({ command: process.execPath, limits: { stepMs: TEST_STEP_MILLISECONDS } })
+    }).execute({ program, workingDirectory: folder, measuresCoverage: true });
+
+    if (results.some(({ message }) => STACK_OVERFLOW.test(message ?? ""))) { return null; }
+
+    const fileOf = sourcePath => sourcePath === program.sourcePath ? null
+        : program.sources?.names[program.sources.ids.indexOf(sourcePath)] ?? null;
+    const placeOf = (file, { startLine, startColumn, endLine, endColumn }) => [file, startLine, startColumn, endLine, endColumn];
+    const points = coveragePoints
+        .map((point, index) => ({ ...point, index, file: fileOf(point.sourcePath) }))
+        .sort((left, right) => compareLists(
+            [left.file ?? "", ...placeOf(0, left.location), left.kind], [right.file ?? "", ...placeOf(0, right.location), right.kind]));
+    const positions = new Map(points.map(({ index }, position) => [index, position]));
+
+    return {
+        points: points.map(({ kind, name: own = null, location, file }) => [kind, own, placeOf(file, location)]),
+        results: results.map(({ name: test, title, caseIndex, caseName, status, message, location, output, coverage }) => ({
+            name: test, title, caseIndex, caseName, status, message,
+            location: location == null ? null : placeOf(location.sourceName, location), output,
+            coverage: coverage == null ? null : sortCoverage(coverage, positions)
+        }))
+    };
+}
+
+/** El orden de dos listas, por el primer valor en que se distinguen. */
+function compareLists(left, right) {
+    const index = left.findIndex((value, position) => value !== right[position]);
+
+    return index < 0 ? 0 : left[index] < right[index] ? -1 : 1;
+}
+
+function sortCoverage(counts, positions) {
+    const triples = Array.from({ length: counts.length / 3 }, (_, index) =>
+        [positions.get(counts[index * 3]), counts[index * 3 + 1], counts[index * 3 + 2]]);
+
+    return triples.sort(([left], [right]) => left - right).flat();
 }
 
 /**

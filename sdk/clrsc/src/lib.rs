@@ -32,6 +32,7 @@ pub use paths::{PathProblem, normalize as normalize_path};
 pub use program::{Program, Sources};
 pub use stack::with_deep_stack;
 
+use codegen::Mode;
 use parser::Failure;
 
 /// Un programa analizado y sus errores, en el orden del archivo principal.
@@ -74,6 +75,27 @@ pub fn compile(
     source: &str,
     sources: &dyn Sources,
 ) -> Result<bytecode::Program, CompileFailure> {
+    generate(path, source, sources, Mode::Run)
+}
+
+/// Compila un archivo para ejecutar sus pruebas, que son sus funciones `Probar…`. Con `measures_coverage`, cada una dice
+/// además por dónde pasó: se mide el código de los archivos que incluye o, si no incluye ninguno, el del mismo archivo
+/// que no es de las pruebas.
+pub fn compile_tests(
+    path: &str,
+    source: &str,
+    sources: &dyn Sources,
+    measures_coverage: bool,
+) -> Result<bytecode::Program, CompileFailure> {
+    generate(path, source, sources, Mode::Test { measures_coverage })
+}
+
+fn generate(
+    path: &str,
+    source: &str,
+    sources: &dyn Sources,
+    mode: Mode,
+) -> Result<bytecode::Program, CompileFailure> {
     let (program, errors) = program::link(path, source, sources)
         .map_err(|error| CompileFailure::Errors(vec![error]))?;
 
@@ -84,7 +106,7 @@ pub fn compile(
     let mut meaning = semantics::analyze(&program);
 
     if meaning.errors.is_empty() {
-        codegen::generate(&meaning)
+        codegen::generate(&meaning, mode)
     } else {
         Err(CompileFailure::Errors(
             program.surface(std::mem::take(&mut meaning.errors)),

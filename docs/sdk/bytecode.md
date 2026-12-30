@@ -97,10 +97,31 @@ clrsc sabe qué variables pueden ser dueñas de un bloque, y sólo con ellas usa
 - **`terminar_casillas`** cierra una instrucción. Lo que dio una llamada y nadie guardó, como en `Crear(1).clave`, espera
   hasta entonces en una casilla lejana.
 
+## Las pruebas
+
+`AfirmarError` llama a una función que debe fallar y sigue después del error. No es una función de biblioteca, porque ésas no
+llaman a las del programa: la escribe clrsc, si el programa la usa.
+
+```text
+AfirmarError  (2 parámetros)
+    0  llamar_vigilada            r2, r0, r1, → 2
+    1  fallar_sin_error           r0, r2
+    2  retornar                   r2
+```
+
+`llamar_vigilada` llama a la función con los argumentos de un arreglo. Si falla, deja el mensaje en `r2` y salta a la última
+instrucción; si termina bien, sigue la que hace fallar la prueba.
+
+Un archivo compilado para ejecutar sus pruebas lleva además éstas:
+
+- **`revisar_parada`**, en cada función y en cada vuelta de un ciclo, lo detiene si se agotó su tiempo.
+- **`contar` y `contar_condicion`** miden la cobertura: cuántas veces se pasa por una instrucción o una función, y cuántas se
+  cumplió una condición y cuántas no.
+
 ## El archivo `.clrsb`
 
 Empieza por `CLRSB` y la versión del formato. Le siguen los textos, los nombres de los archivos, los de las funciones de
-biblioteca que usa, las estructuras, las notas y las funciones. Al leerlo se comprueba que exista todo lo que nombra: un archivo
+biblioteca que usa, las estructuras, las notas, las pruebas y las funciones. Al leerlo se comprueba que exista todo lo que nombra: un archivo
 dañado da un error, no un comportamiento extraño.
 
 La versión cambia cada vez que cambia una instrucción. CLRS VM sólo ejecuta la suya y, si no coincide, pide volver a
@@ -117,6 +138,7 @@ compilar el programa.
 | `convert.rs`, `power.rs` | Qué hace una operación con cada clase de valor |
 | `show.rs` | Cómo se escribe un valor |
 | `library.rs` | Las funciones de las bibliotecas. [Cómo se ejecutan](desarrollo.md#cómo-ejecuta-clrs-vm-las-bibliotecas) |
+| `testing.rs`, `machine/guards.rs` | [Las pruebas](desarrollo.md#las-pruebas) de `clrs.lib.tst`, y cómo se atrapa un error |
 | `memory.rs` | [La memoria](desarrollo.md#la-memoria) de `clrs.lib.mem` |
 | `math.rs`, `collation.rs` | Los cálculos matemáticos y el orden alfabético |
 | `console.rs` | Por dónde lee y escribe un programa. Quien usa la máquina decide si es la terminal u otra cosa |
@@ -134,6 +156,7 @@ compilar el programa.
 | Qué | Límite | En la 3.0.0 |
 | --- | --- | --- |
 | Llamadas a medias | 100,000 | Unas 5,000, según la pila de Node.js |
+| `AfirmarError` dentro de otro | 10,000 | Unos 1,600 |
 | Memoria | 4 GB | La que admitiera Node.js, que se cerraba sin explicarlo |
 | Memoria de `clrs.lib.mem` | 1 GB | El mismo |
 | Longitud de una cadena | 536,870,888 | La misma |

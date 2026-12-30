@@ -52,17 +52,30 @@ test("la huella es FNV-1a de 64 bits", () => {
 });
 
 test("un programa sin resultado de ejecución lo dice", async () => {
-    const [failed, windowed, endless, correct] = await computeReferences([
+    const [failed, windowed, endless, correct, tested] = await computeReferences([
         { files: { "/p/a.clrs": "x = " } },
         { files: { "/p/a.clrs": "incluir \"clrs.lib.gui\"\nVentana(\"v\", \"Hola\")\n" } },
         { files: { "/p/a.clrs": "mientras VERDAD\n    escribir \"una línea que se repite sin parar\"\n" } },
-        { files: { "/p/a.clrs": "x = 0\nleer x\nescribir x + 1\n" }, input: "4\n" }
+        { files: { "/p/a.clrs": "x = 0\nleer x\nescribir x + 1\n" }, input: "4\n" },
+        { files: {
+            "/p/a.prueba.clrs": "incluir \"clrs.lib.tst\"\nincluir \"./b.clrs\"\nProbarUno()\n    escribir \"hola\"\n    AfirmarIgual(3, Uno())\n",
+            "/p/b.clrs": "Uno()\n    retornar 1\n"
+        } }
     ]);
 
     assert.equal(failed.tree, "null");
     assert.ok(!("run" in failed) && !("run" in windowed) && !("run" in endless));
     assert.equal(windowed.errors, "[]");
     assert.deepEqual(JSON.parse(correct.run), { status: 0, output: "5\n", error: "" });
+    assert.ok(!("tests" in correct) && !("tests" in failed));
+    // Los puntos van en el orden del texto, y la cobertura los nombra por su posición.
+    assert.deepEqual(JSON.parse(tested.tests), {
+        points: [["function", "Uno", ["b.clrs", 1, 1, 2, 14]], ["statement", null, ["b.clrs", 2, 5, 2, 14]]],
+        results: [{
+            name: "ProbarUno", title: "Uno", caseIndex: null, caseName: null, status: "failed",
+            message: "Se esperaba  3\nSe obtuvo    1", location: [null, 5, 5, 5, 26], output: "hola", coverage: [0, 1, 0, 1, 1, 0]
+        }]
+    });
 });
 
 test("la primera diferencia dice dónde está", () => {

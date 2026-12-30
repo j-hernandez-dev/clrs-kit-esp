@@ -466,7 +466,7 @@ impl<'a> Machine<'a> {
     // ---- Variables dueñas
 
     /// Lo que tiene una variable. Si otra función la usa, está en una caja.
-    fn unboxed(&self, value: Value) -> Value {
+    pub(super) fn unboxed(&self, value: Value) -> Value {
         match value {
             Value::Cell(cell) => self.heap.cell(cell),
             value => value,
@@ -548,7 +548,7 @@ impl<'a> Machine<'a> {
 }
 
 /// Lo que hay en el sitio de una variable: su valor o su caja.
-fn owner_value(stack: &[Packed], base: usize, far: usize, place: OwnerPlace) -> Value {
+pub(super) fn owner_value(stack: &[Packed], base: usize, far: usize, place: OwnerPlace) -> Value {
     let index = match place {
         OwnerPlace::Register(register) | OwnerPlace::Cell(register) => {
             base + usize::from(register.0)

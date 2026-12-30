@@ -8,7 +8,8 @@
 //! - `ownership` pasa, presta, comparte y copia los bloques con propiedad.
 //! - `variables` sabe qué termina con cada variable y qué usos copiarían un bloque sin querer.
 //! - `zones` copia, rellena, compara y busca varios elementos.
-//! - `report` avisa de lo que quedó sin liberar.
+//! - `report` avisa de lo que quedó sin liberar, `recovery` termina lo que un error dejó a medias e `inspection` describe un
+//!   puntero.
 //!
 //! Un bloque con propiedad tiene un solo dueño, que es quien guarda su puntero: una variable u otro bloque con propiedad.
 //! Los bloques manuales nunca se liberan solos, y por eso no pueden ser dueños de otro. Un bloque compartido tiene varios
@@ -18,12 +19,14 @@ mod access;
 mod blocks;
 mod bytes;
 mod errors;
+mod inspection;
 mod lifetime;
 mod loans;
 mod names;
 mod ownership;
 mod pointers;
 mod quick;
+mod recovery;
 mod report;
 mod space;
 mod types;
@@ -41,6 +44,7 @@ use loans::Loans;
 pub(crate) use names::Name;
 pub(crate) use pointers::Pointer;
 use pointers::{Cause, Detail, Ending, Field, Link};
+pub(crate) use recovery::Loose;
 use space::Space;
 use types::{ElementType, Types};
 pub(crate) use variables::{Destination, Holding};

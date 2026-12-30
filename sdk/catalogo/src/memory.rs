@@ -1,16 +1,10 @@
 //! `clrs.lib.mem`: memoria dinámica, propiedad y estructuras.
 
 use crate::functions::Accepts::{Type as NamedType, TypeOrValue};
-use crate::functions::{Function, Returns, any, function, parameter};
+use crate::functions::{Function, Returns, any, function, names, parameter};
 use crate::numbers::{grouped_text, number_text};
 use crate::standard::FLOOR;
 use crate::values::Kind;
-
-macro_rules! names {
-    ($($(#[$note:meta])* $constant:ident = $name:literal,)*) => {
-        $($(#[$note])* pub const $constant: &str = $name;)*
-    };
-}
 
 names! {
     /// Reserva un bloque.

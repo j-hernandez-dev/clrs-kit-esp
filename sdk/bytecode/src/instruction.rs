@@ -56,6 +56,10 @@ pub struct NoteId(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OwnersId(pub u32);
 
+/// Un punto del código cuya cobertura se mide.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PointId(pub u32);
+
 /// Una instrucción de la misma función, contando desde cero.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Label(pub u32);
@@ -378,6 +382,19 @@ instructions! {
     /// `Transferir(nodo.campo)`.
     TransferField = "transferir_campo" { target: Register, object: Operand, field: MemberId, note: NoteId }
 
+    // ---- Pruebas
+    /// Llama a la función que recibe `AfirmarError`, con los argumentos de un arreglo. Si falla, deja el mensaje del error y
+    /// sigue en otra instrucción.
+    CallGuarded = "llamar_vigilada" { target: Register, callee: Operand, arguments: Operand, to: Label }
+    /// Falla porque esa función terminó sin ningún error, con un resultado.
+    RejectSuccess = "fallar_sin_error" { callee: Operand, result: Operand }
+    /// Si se agotó el tiempo de una prueba, la detiene. Va en cada función y en cada vuelta de un ciclo.
+    CheckStop = "revisar_parada" { }
+    /// Cuenta que se pasó por un punto.
+    CountPoint = "contar" { point: PointId }
+    /// Cuenta si una condición se cumplió.
+    CountCondition = "contar_condicion" { condition: Operand, point: PointId }
+
     // ---- Consola
     /// Escribe una línea con lo que hay en unos registros seguidos.
     Write = "escribir" { first: Register, count: Count }
@@ -401,7 +418,8 @@ impl Instruction {
             | Self::JumpIfLessOrEqual { to, .. }
             | Self::JumpIfNotLessOrEqual { to, .. }
             | Self::LoopUp { to, .. }
-            | Self::LoopDown { to, .. } => Some(to),
+            | Self::LoopDown { to, .. }
+            | Self::CallGuarded { to, .. } => Some(to),
             _ => None,
         }
     }
@@ -542,6 +560,7 @@ numbered! {
     TypeId(u16): |id, _, program| program.has_type(id), |id, program| program.type_name(id).to_owned();
     NoteId(u32): |id, _, program| id < program.notes.len(), |id, program| program.notes[id].show(program);
     OwnersId(u32): |id, function, _| id < function.owners.len(), |id, _| format!("dueños {id}");
+    PointId(u32): |id, _, program| id < program.points.len(), |id, program| program.points[id].show(program);
 }
 
 const _: () = assert!(

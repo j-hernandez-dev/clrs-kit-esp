@@ -10,16 +10,22 @@ El SDK debe hacer lo mismo que la 3.0.0. Para comprobarlo hay miles de programas
 | Árbol | `tree` | El árbol del programa, o `null` si tiene un error de sintaxis |
 | Errores | `errors` | Los que se encuentran antes de ejecutarlo, en orden, con su código, su texto y su posición |
 | Ejecución | `run` | Lo que escribe, el error con el que se detiene y su código de salida |
+| Pruebas | `tests` | Cómo termina cada una de sus pruebas, qué escribe y por dónde pasa |
 
-Los tres son JSON, y se comparan como texto: un número escrito de otra forma o dos claves en otro orden son
-una diferencia. `run` falta en los programas que no se ejecutan, porque tienen errores o abren ventanas.
+Son JSON, y se comparan como texto: un número escrito de otra forma o dos claves en otro orden son
+una diferencia. `run` falta en los programas que no se ejecutan, porque tienen errores o abren ventanas, y `tests` sólo está
+en los archivos `.prueba.clrs`.
 
 - El árbol y los errores son los que da `JSON.stringify` con los objetos de la 3.0.0. De los errores se
   guarda lo que recibe quien usa el lenguaje: código, texto, lugar, datos para corregirlo y los de un archivo incluido.
 - El programa se ejecuta con `CLRS_TEST_MODE=1` y la semilla 1, así que `Aleatorio` da siempre los mismos
   números. No lleva el encabezado ni el tiempo que muestra la terminal.
-- Las ventanas se comparan aparte, con los programas de [aceptación](../gui/acceptance.md). Las pruebas de
-  `clrs.lib.tst` y los pasos del depurador se añadirán en los bloques 9 y 10.
+- Las pruebas se ejecutan todas y midiendo la cobertura. `points` son los puntos que se miden, por archivo y en el orden de su
+  texto: qué son, su nombre si son una función, y su archivo, sus líneas y sus columnas. La `coverage` de una prueba son
+  ternas: la posición de un punto, las veces que se pasó por él y, si es una condición, las que no se cumplió. Cada paso
+  tiene 2.5 segundos en lugar de 5, para no esperar a los que no terminan.
+- Las ventanas se comparan aparte, con los programas de [aceptación](../gui/acceptance.md). Los pasos del depurador se
+  añadirán en el bloque 10.
 
 ## Los casos guardados
 
@@ -29,7 +35,7 @@ Están en [`sdk/pruebas/casos/`](../../sdk/pruebas/casos/), con un archivo por g
 | --- | ---: | --- |
 | `sintaxis` | 1,400 | Programas con un error de sintaxis |
 | `lenguaje` | 1,802 | Sin bibliotecas |
-| `std`, `mem`, `tst`, `gui` | 971, 1,176, 200 y 450 | Los que usan cada biblioteca |
+| `std`, `mem`, `tst`, `gui` | 971, 1,176, 344 y 450 | Los que usan cada biblioteca |
 | `incluir` | 400 | De varios archivos |
 
 ```json
@@ -58,8 +64,8 @@ cargo run --package pruebas
 Compara todos los casos y dice cuántos son iguales, distintos o están pendientes. `cargo test` hace lo mismo, y
 falla si algo es distinto o si falta algo que ya se dio por terminado.
 
-Con el bloque 8 coinciden el árbol y los errores de todos los grupos, y la ejecución de los programas sin biblioteca y de
-los que usan `clrs.lib.std` y `clrs.lib.mem`. Los demás se ejecutarán según se añadan las otras, en los bloques 9 a 11.
+Con el bloque 9 coinciden el árbol y los errores de todos los grupos, la ejecución de todos los programas que no abren
+ventanas y los resultados de sus pruebas. Los de `clrs.lib.gui` se ejecutarán en el bloque 11.
 
 Cada bloque del plan añade su parte a `evaluate`, en [`lib.rs`](../../sdk/pruebas/src/lib.rs), y anota en
 `FINISHED` los resultados y grupos que termina.
@@ -77,8 +83,8 @@ node scripts/sdk/compare.mjs --random todas --count 200 --seed 1
 ```
 
 El primero compara un programa y los archivos que incluye; `--input` indica un archivo con lo que lee. El
-segundo usa programas al azar, de ocho familias: `formato`, `bloques`, `biblioteca`, `memoria`, `propiedad`,
-`metodos`, `punteros` y `errores`. La última rompe programas de las demás para comparar los mensajes.
+segundo usa programas al azar, de nueve familias: `formato`, `bloques`, `biblioteca`, `memoria`, `propiedad`,
+`metodos`, `punteros`, `pruebas` y `errores`. La última rompe programas de las demás para comparar los mensajes.
 
 Si algo cambia, muestra el resultado, el lugar exacto dentro de él y la línea del programa.
 
@@ -125,6 +131,14 @@ ninguno de 250,000 programas con el bytecode dañado al azar la rompe. Las difer
 | `A[p]`, si `p` es un puntero y sólo se sabe al ejecutar | El índice «es un objeto de JavaScript» | «es un puntero» |
 | Escribir sin llamarlas ocho funciones, como `ContarReferencias` | `[función countOwners]`, o `[función]` | `[función ContarReferencias]`, como las demás |
 | `para … bajahasta` que empieza en una cadena, si sólo se sabe al ejecutar | En un programa con memoria las unía: `"5"` y `-1` daban `5-1` | Las resta, como en cualquier otro programa |
+
+Con `clrs.lib.tst` se compararon unas 10,000 pruebas de la familia `pruebas` y de variaciones de las guardadas, la cobertura
+de 1,577 programas y 1,410 programas de memoria que siguen después de cada error. Las diferencias son éstas:
+
+| Caso | 3.0.0 | SDK |
+| --- | --- | --- |
+| Una función `Casos…` que devuelve un puntero, o lo pone en el lugar de una fila | Es «un objeto de JavaScript» | Es «un puntero» |
+| Una afirmación que falla al llamarla con `AfirmarError(AfirmarIgual, [1, 2])`, dentro de otra instrucción | Señala toda la instrucción | Señala la llamada a `AfirmarError` |
 
 ## Volver a calcular los resultados
 

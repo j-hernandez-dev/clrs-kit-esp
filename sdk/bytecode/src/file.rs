@@ -9,10 +9,11 @@ use std::fmt::{self, Display};
 
 use crate::FORMAT_VERSION;
 use crate::instruction::{
-    Capture, FunctionId, Instruction, LibraryId, MemberId, Register, Slot, TextId, TypeId,
+    Capture, FunctionId, Instruction, LibraryId, MemberId, OwnersId, Register, Slot, TextId, TypeId,
 };
 use crate::program::{
-    Constant, Function, Line, Mark, Note, OwnerPlace, OwnerVariable, Place, Program, Structure,
+    Constant, Function, Held, Line, Mark, Note, OwnerPlace, OwnerVariable, Place, Point, PointKind,
+    Program, Span, Structure, Test,
 };
 
 const SIGNATURE: &[u8] = b"CLRSB";
@@ -149,6 +150,9 @@ impl Program {
                 writer.number(u64::from(number));
             }
         });
+        writer.byte(u8::from(self.uses_testing) | u8::from(self.is_test) << 1);
+        writer.list(&self.tests, Test::write);
+        writer.list(&self.points, Point::write);
         writer.list(&self.functions, Function::write);
         writer.0
     }
@@ -166,7 +170,7 @@ impl Program {
             return Err(ReadError::Version(version));
         }
 
-        let program = Self {
+        let mut program = Self {
             texts: reader.list(Reader::text)?,
             files: reader.list(Reader::text)?,
             library: reader.list(Reader::text)?,
@@ -183,8 +187,15 @@ impl Program {
                     },
                 })
             })?,
-            functions: reader.list(Function::read)?,
+            ..Self::default()
         };
+        let testing = reader.byte()?;
+
+        program.uses_testing = testing & 1 != 0;
+        program.is_test = testing & 2 != 0;
+        program.tests = reader.list(Test::read)?;
+        program.points = reader.list(Point::read)?;
+        program.functions = reader.list(Function::read)?;
 
         if reader.0.is_empty() && program.is_valid() {
             Ok(program)
@@ -207,6 +218,14 @@ impl Program {
                 .iter()
                 .all(|note| is_text(note.name) && is_text(note.label))
             && self
+                .tests
+                .iter()
+                .all(|test| is_text(test.name) && test.cases.is_none_or(is_text))
+            && self
+                .points
+                .iter()
+                .all(|point| point.name.is_none_or(is_text))
+            && self
                 .structures
                 .iter()
                 .all(|structure| is_text(structure.name) && structure.is_valid(self))
@@ -221,6 +240,115 @@ impl Program {
         self.functions
             .get(id.0 as usize)
             .is_some_and(|function| function.captures.is_empty())
+    }
+}
+
+impl Test {
+    fn write(&self, writer: &mut Writer) {
+        writer.number(u64::from(self.name.0));
+        writer.number(u64::from(self.parameters));
+        write_name(self.cases, writer);
+        self.place.write(writer);
+    }
+
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        Ok(Self {
+            name: TextId(reader.narrow()?),
+            parameters: reader.narrow()?,
+            cases: read_name(reader)?,
+            place: Place::read(reader)?,
+        })
+    }
+}
+
+impl Point {
+    fn write(&self, writer: &mut Writer) {
+        writer.byte(self.kind as u8);
+        write_name(self.name, writer);
+        self.place.write(writer);
+    }
+
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        Ok(Self {
+            kind: match reader.byte()? {
+                0 => PointKind::Statement,
+                1 => PointKind::Branch,
+                2 => PointKind::Loop,
+                3 => PointKind::Function,
+                _ => return Err(ReadError::Damaged),
+            },
+            name: read_name(reader)?,
+            place: Place::read(reader)?,
+        })
+    }
+}
+
+/// Un nombre que puede faltar: cero, o su número más uno.
+fn write_name(name: Option<TextId>, writer: &mut Writer) {
+    writer.number(name.map_or(0, |name| u64::from(name.0) + 1));
+}
+
+fn read_name(reader: &mut Reader<'_>) -> Result<Option<TextId>, ReadError> {
+    let number = reader.number()?;
+
+    number
+        .checked_sub(1)
+        .map(|index| u32::try_from(index).map(TextId))
+        .transpose()
+        .map_err(|_| ReadError::Damaged)
+}
+
+impl Place {
+    fn write(&self, writer: &mut Writer) {
+        for number in [
+            self.file,
+            self.start_line,
+            self.start_column,
+            self.end_line,
+            self.end_column,
+        ] {
+            writer.number(u64::from(number));
+        }
+    }
+
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        Ok(Self {
+            file: reader.narrow()?,
+            start_line: reader.narrow()?,
+            start_column: reader.narrow()?,
+            end_line: reader.narrow()?,
+            end_column: reader.narrow()?,
+        })
+    }
+}
+
+impl Span {
+    fn write(&self, writer: &mut Writer) {
+        writer.number(u64::from(self.start));
+        writer.number(u64::from(self.end));
+        match self.held {
+            Held::Owners(owners) => {
+                writer.byte(0);
+                writer.number(u64::from(owners.0));
+            }
+            Held::Slots(first, last) => {
+                writer.byte(1);
+                writer.number(u64::from(first.0));
+                writer.number(u64::from(last.0));
+            }
+        }
+    }
+
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        Ok(Self {
+            start: reader.narrow()?,
+            end: reader.narrow()?,
+            held: match reader.byte()? {
+                0 => Held::Owners(OwnersId(reader.narrow()?)),
+                1 => Held::Slots(Slot(reader.narrow()?), Slot(reader.narrow()?)),
+                _ => return Err(ReadError::Damaged),
+            },
+        })
     }
 }
 
@@ -278,6 +406,7 @@ impl Function {
         writer.list(&self.owners, |variables, writer| {
             writer.list(variables, OwnerVariable::write);
         });
+        writer.list(&self.spans, Span::write);
         writer.list(&self.code, |instruction, writer| instruction.write(writer));
 
         let mut last = 0;
@@ -285,15 +414,7 @@ impl Function {
         writer.number(self.marks.len() as u64);
         for Mark { start, place } in &self.marks {
             writer.number(u64::from(start - last));
-            for number in [
-                place.file,
-                place.start_line,
-                place.start_column,
-                place.end_line,
-                place.end_column,
-            ] {
-                writer.number(u64::from(number));
-            }
+            place.write(writer);
             last = *start;
         }
     }
@@ -306,17 +427,12 @@ impl Function {
             constants: reader.list(Constant::read)?,
             captures: reader.list(read_capture)?,
             owners: reader.list(|reader| reader.list(OwnerVariable::read))?,
+            spans: reader.list(Span::read)?,
             code: reader.list(Instruction::read)?,
             marks: reader.list(|reader| {
                 Ok(Mark {
                     start: reader.narrow()?,
-                    place: Place {
-                        file: reader.narrow()?,
-                        start_line: reader.narrow()?,
-                        start_column: reader.narrow()?,
-                        end_line: reader.narrow()?,
-                        end_column: reader.narrow()?,
-                    },
+                    place: Place::read(reader)?,
                 })
             })?,
         };
@@ -390,7 +506,15 @@ impl Function {
                 }
         });
 
-        constants && owners && code && self.code.last().is_some_and(Instruction::is_final)
+        let spans = self.spans.iter().all(|span| {
+            span.end as usize <= self.code.len()
+                && match span.held {
+                    Held::Owners(owners) => (owners.0 as usize) < self.owners.len(),
+                    Held::Slots(first, last) => first.0 <= last.0 && last.0 <= self.far_slots,
+                }
+        });
+
+        constants && owners && spans && code && self.code.last().is_some_and(Instruction::is_final)
     }
 }
 
@@ -493,10 +617,11 @@ fn read_capture(reader: &mut Reader<'_>) -> Result<Capture, ReadError> {
 mod tests {
     use crate::instruction::{
         Capture, CaptureId, ConstantId, Count, FunctionId, Instruction, Label, LibraryId, MemberId,
-        NoteId, Operand, OwnersId, Register, Slot, TextId, TypeId,
+        NoteId, Operand, OwnersId, PointId, Register, Slot, TextId, TypeId,
     };
     use crate::program::{
-        Constant, Function, Line, Mark, Note, OwnerPlace, OwnerVariable, Place, Program, Structure,
+        Constant, Function, Held, Line, Mark, Note, OwnerPlace, OwnerVariable, Place, Point,
+        PointKind, Program, Span, Structure, Test,
     };
     use crate::{FORMAT_VERSION, ReadError};
 
@@ -529,6 +654,19 @@ mod tests {
                 label: TextId(2),
                 line: Line { file: 1, line: 40 },
             }],
+            uses_testing: true,
+            is_test: true,
+            tests: vec![Test {
+                name: TextId(2),
+                parameters: 3,
+                cases: Some(TextId(1)),
+                place: place(5),
+            }],
+            points: vec![Point {
+                kind: PointKind::Loop,
+                name: None,
+                place: place(6),
+            }],
             functions: vec![
                 Function {
                     far_slots: 2,
@@ -551,6 +689,18 @@ mod tests {
                             place: OwnerPlace::FarCell(Slot(1)),
                         },
                     ]],
+                    spans: vec![
+                        Span {
+                            start: 1,
+                            end: 7,
+                            held: Held::Owners(OwnersId(0)),
+                        },
+                        Span {
+                            start: 3,
+                            end: 5,
+                            held: Held::Slots(Slot(0), Slot(2)),
+                        },
+                    ],
                     code: vec![
                         Instruction::OpenOwners {
                             owners: OwnersId(0),
@@ -566,7 +716,10 @@ mod tests {
                             first: Slot(0),
                             last: Slot(2),
                         },
-                        Instruction::NewCell { cell: Register(3) },
+                        Instruction::CountCondition {
+                            condition: Operand::register(Register(3)),
+                            point: PointId(0),
+                        },
                         Instruction::NewClosure {
                             target: Register(200),
                             function: FunctionId(1),
@@ -670,7 +823,7 @@ mod tests {
 
     #[test]
     fn what_a_program_names_must_exist() {
-        let breaks: [fn(&mut Program); 16] = [
+        let breaks: [fn(&mut Program); 21] = [
             |program| program.functions.clear(),
             |program| program.functions[1].name = TextId(9),
             |program| program.functions[0].constants[4] = Constant::Text(TextId(9)),
@@ -693,6 +846,11 @@ mod tests {
             |program| program.structures[0].fields[0].1 = TypeId(11),
             // El método usaría variables de otra función.
             |program| program.structures[0].methods[0].1 = FunctionId(1),
+            |program| program.points.clear(),
+            |program| program.points[0].name = Some(TextId(9)),
+            |program| program.tests[0].cases = Some(TextId(9)),
+            |program| program.functions[0].spans[0].end = 8,
+            |program| program.functions[0].spans[1].held = Held::Slots(Slot(1), Slot(3)),
             |program| {
                 program.functions[0].code[0] = Instruction::Write {
                     first: Register(200),

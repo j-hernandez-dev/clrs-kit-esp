@@ -4,19 +4,20 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { analyzeReference, runReference } from "./ReferenceResults.mjs";
+import { analyzeReference, runReference, testReference } from "./ReferenceResults.mjs";
 
 export const CASES_DIRECTORY = fileURLToPath(new URL("../../sdk/pruebas/casos/", import.meta.url));
 
 /** Los resultados que se comparan, con su nombre en los mensajes. */
-export const ASPECTS = Object.freeze({ tree: "árbol", errors: "errores", run: "ejecución" });
+export const ASPECTS = Object.freeze({ tree: "árbol", errors: "errores", run: "ejecución", tests: "pruebas" });
 
 /**
  * Lo que hace la 3.0.0 con cada programa: el JSON de cada resultado. `run` falta en el que no se
- * ejecuta, porque tiene errores, abre ventanas o supera los límites.
+ * ejecuta, porque tiene errores, abre ventanas o supera los límites. `tests` sólo está si su archivo
+ * es de pruebas.
  *
  * @param {readonly import("./ReferenceResults.mjs").ReferenceProgram[]} programs
- * @returns {Promise<{ tree: string, errors: string, run?: string }[]>}
+ * @returns {Promise<{ tree: string, errors: string, run?: string, tests?: string }[]>}
  */
 export async function computeReferences(programs) {
     const directory = await mkdtemp(path.join(os.tmpdir(), "clrs-referencia-"));
@@ -25,11 +26,15 @@ export async function computeReferences(programs) {
     const work = async () => {
         while (next < programs.length) {
             const index = next++;
-            const { tree, errors, code } = analyzeReference(programs[index]);
-            const run = code == null ? null
-                : await runReference(code, { directory, name: String(index), input: programs[index].input });
+            const { tree, errors, code, tested } = analyzeReference(programs[index]);
+            const options = { directory, name: String(index) };
+            const run = code == null ? null : await runReference(code, { ...options, input: programs[index].input });
+            const tests = tested == null ? null : await testReference(tested, options);
 
-            results[index] = { tree: tree ?? "null", errors, ...(run == null ? {} : { run: JSON.stringify(run) }) };
+            results[index] = {
+                tree: tree ?? "null", errors, ...(run == null ? {} : { run: JSON.stringify(run) }),
+                ...(tests == null ? {} : { tests: JSON.stringify(tests) })
+            };
         }
     };
 
@@ -47,14 +52,14 @@ export async function computeReferences(programs) {
  *
  * @param {string} group
  * @param {import("./ReferenceResults.mjs").ReferenceProgram} program
- * @param {{ tree: string, errors: string, run?: string }} reference
+ * @param {{ tree: string, errors: string, run?: string, tests?: string }} reference
  */
-export function writeCase(group, { files, fragment = false, input = "" }, { tree, errors, run }) {
+export function writeCase(group, { files, fragment = false, input = "" }, { tree, errors, run, tests }) {
     const program = JSON.stringify({ files, ...(fragment ? { fragment } : {}), ...(input === "" ? {} : { input }) });
     const id = `${group}/${fingerprint(program).slice(0, 8)}`;
     const hash = tree === "null" ? tree : JSON.stringify(fingerprint(tree));
 
-    return `{"id":${JSON.stringify(id)},${program.slice(1, -1)},"tree":${hash},"errors":${errors}${run == null ? "" : `,"run":${run}`}}`;
+    return `{"id":${JSON.stringify(id)},${program.slice(1, -1)},"tree":${hash},"errors":${errors}${run == null ? "" : `,"run":${run}`}${tests == null ? "" : `,"tests":${tests}`}}`;
 }
 
 /** @returns {Promise<{ group: string, line: string, program: import("./ReferenceResults.mjs").ReferenceProgram }[]>} */

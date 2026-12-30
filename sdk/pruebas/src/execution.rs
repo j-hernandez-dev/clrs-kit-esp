@@ -16,9 +16,6 @@ use crate::{Files, Program};
 /// La semilla de los números al azar con la que se guardaron los resultados.
 const SEED: u32 = 1;
 
-/// El código con el que termina un programa que se detuvo por un error.
-const FAILED: u8 = 70;
-
 /// La consola de un programa: lo que recibe ya está escrito, y lo que escribe se guarda.
 struct Recorded<'a> {
     input: Vec<&'a str>,
@@ -38,11 +35,11 @@ impl Console for Recorded<'_> {
 }
 
 /// Una carpeta vacía donde un programa puede crear archivos. Se borra al terminar.
-struct Folder(PathBuf);
+pub struct Folder(pub PathBuf);
 
 impl Folder {
     /// La de un programa, si usa archivos.
-    fn for_program(program: &bytecode::Program) -> Option<Self> {
+    pub fn for_program(program: &bytecode::Program) -> Option<Self> {
         static COUNT: AtomicU32 = AtomicU32::new(0);
 
         let uses_files = program
@@ -92,7 +89,7 @@ pub fn run_json(program: &Program<'_>) -> Option<String> {
             0,
             notice.map_or_else(String::new, |notice| format!("\n{notice}\n")),
         ),
-        Err(error) => (FAILED, error.report(&compiled) + "\n"),
+        Err(error) => (error.exit_code(), error.report(&compiled) + "\n"),
     };
 
     Some(format!(
@@ -186,7 +183,7 @@ pub fn run_file(path: &str) -> Result<ExitCode, String> {
         }
         Err(error) => {
             eprintln!("{}", error.report(&program));
-            ExitCode::from(FAILED)
+            ExitCode::from(error.exit_code())
         }
     })
 }

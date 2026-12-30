@@ -9,7 +9,7 @@ mod memory;
 mod numbers;
 mod order;
 mod random;
-mod texts;
+pub(crate) mod texts;
 
 use std::path::PathBuf;
 
@@ -18,13 +18,14 @@ use catalogo::values::{Kind, explain_argument_kind};
 
 use crate::convert::{TOO_LONG, add, plain_text, to_number};
 use crate::heap::Heap;
-use crate::show::{FunctionNames, value_text};
+use crate::show::value_text;
+use crate::testing::{self, Testing};
 use crate::text::Units;
 use crate::value::{ArrayRef, Packed, TextRef, Value};
 use random::Random;
 
 /// Lo que devuelve una función, o por qué se detiene el programa.
-type Answer = Result<Value, String>;
+pub(crate) type Answer = Result<Value, String>;
 
 /// Una función de biblioteca.
 pub(crate) struct Native {
@@ -42,8 +43,9 @@ type Quick = fn(&mut Heap, &[Packed]) -> Option<Packed>;
 /// Lo que puede usar una función mientras se ejecuta.
 pub(crate) struct Context<'a> {
     pub heap: &'a mut Heap,
-    pub names: FunctionNames<'a>,
+    pub program: &'a Program,
     pub outside: &'a mut Outside,
+    pub testing: &'a mut Testing,
     /// La línea desde donde se la llama, si la necesita.
     pub line: Option<Line>,
 }
@@ -83,7 +85,7 @@ macro_rules! math {
     };
 }
 
-const fn native(
+pub(crate) const fn native(
     name: &'static str,
     accepts: &'static [Kind],
     run: fn(&mut Context<'_>, &[Packed]) -> Answer,
@@ -203,6 +205,9 @@ static STANDARD: [Native; 59] = [
 /// Las de `clrs.lib.mem`. Sus números van después.
 static MEMORY: [Native; 27] = memory::FUNCTIONS;
 
+/// Las de `clrs.lib.tst`, después de ésas.
+static TESTING: [Native; 10] = testing::FUNCTIONS;
+
 /// Una función de las tablas, por su número.
 #[inline]
 pub(crate) fn native_at(index: u32) -> &'static Native {
@@ -210,13 +215,16 @@ pub(crate) fn native_at(index: u32) -> &'static Native {
 
     STANDARD
         .get(index)
-        .unwrap_or_else(|| &MEMORY[index - STANDARD.len()])
+        .or_else(|| MEMORY.get(index - STANDARD.len()))
+        .unwrap_or_else(|| &TESTING[index - STANDARD.len() - MEMORY.len()])
 }
 
 /// Si una función necesita saber desde qué línea se la llama: para decir después dónde se reservó un bloque, o dónde se
 /// liberó.
 pub(crate) const fn needs_line(index: u32) -> bool {
-    index as usize >= STANDARD.len()
+    let index = index as usize;
+
+    index >= STANDARD.len() && index < STANDARD.len() + MEMORY.len()
 }
 
 /// Las funciones que usa un programa, por el número que tienen en la tabla. Falla si nombra alguna que no existe.
@@ -226,7 +234,7 @@ pub(crate) fn find_used(program: &Program) -> Result<Vec<u32>, String> {
         .iter()
         .map(|name| {
             (0..)
-                .zip(STANDARD.iter().chain(&MEMORY))
+                .zip(STANDARD.iter().chain(&MEMORY).chain(&TESTING))
                 .find(|(_, function)| function.name == name)
                 .map(|(index, _)| index)
                 .ok_or_else(|| {
@@ -282,7 +290,7 @@ impl Context<'_> {
         match value.value() {
             Value::Text(text) => text,
             value => {
-                let text = value_text(self.heap, self.names, value);
+                let text = value_text(self.heap, self.program, value);
 
                 self.heap.add_text(Units::from(text.as_str()))
             }

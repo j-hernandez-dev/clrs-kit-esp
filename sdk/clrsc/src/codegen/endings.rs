@@ -4,7 +4,7 @@
 //! El error de algo que no puede terminar todavía es de la última instrucción que se ejecutó. Si un bloque de código acaba
 //! con un `si`, depende de por dónde se fue: por eso lo que lo cierra va al final de cada una de sus ramas.
 
-use bytecode::{Instruction, Operand, OwnerVariable, OwnersId, Register, Slot};
+use bytecode::{Held, Instruction, Operand, OwnerVariable, OwnersId, Register, Slot};
 
 use super::builder::Home;
 use super::{Generated, Generator};
@@ -29,9 +29,11 @@ impl Generator<'_> {
 
         self.emit(Instruction::ClearSlots { first, last });
         self.builder().loose = slots;
+        self.start_span(Held::Slots(first, last));
 
         let result = work(self)?;
 
+        self.end_span();
         self.emit(Instruction::SettleSlots { first, last });
         self.builder().loose = 0..0;
         Ok(result)
@@ -139,7 +141,14 @@ impl Generator<'_> {
         let owners = self.builder().add_owners(all);
 
         self.builder().open.push(owners);
+        self.start_span(Held::Owners(owners));
         Some(owners)
+    }
+
+    /// Lo que sigue ya no es del último bloque que se abrió.
+    pub(super) fn leave_owners(&mut self) {
+        self.builder().open.pop();
+        self.end_span();
     }
 
     fn describe_owners(&mut self, symbols: &[SymbolId]) -> Vec<OwnerVariable> {

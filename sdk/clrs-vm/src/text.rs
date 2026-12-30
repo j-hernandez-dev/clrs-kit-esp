@@ -25,7 +25,7 @@ pub(crate) enum Text {
 }
 
 /// Las unidades de un texto.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Units {
     Narrow(Box<[u8]>),
     Wide(Box<[u16]>),

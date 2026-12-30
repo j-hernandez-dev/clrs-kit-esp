@@ -132,12 +132,13 @@ pub fn explain_argument_kind(name: &str, kinds: &[Kind], received: Kind) -> Stri
 }
 
 /// Por qué no se puede llamar a una función con esa cantidad de argumentos. `minimum` es cuántos necesita y `maximum`,
-/// cuántos admite.
+/// cuántos admite. `place` dice dónde están los que se dan: casi siempre, «aquí».
 pub fn explain_argument_count(
     name: &str,
     minimum: usize,
     maximum: usize,
     received: usize,
+    place: &str,
 ) -> String {
     let accepted = match maximum {
         0 => "no recibe argumentos".to_owned(),
@@ -151,7 +152,7 @@ pub fn explain_argument_count(
         format!("hay {received}")
     };
 
-    format!("«{name}» {accepted}, y aquí {given}.")
+    format!("«{name}» {accepted}, y {place} {given}.")
 }
 
 #[cfg(test)]

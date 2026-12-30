@@ -8,11 +8,15 @@ use std::collections::BTreeMap;
 use std::fmt::{self, Display};
 use std::fs;
 use std::io;
+use std::panic;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 mod errors;
 mod execution;
 pub mod json;
+mod testing;
 mod tree;
 
 use clrsc::Sources;
@@ -39,11 +43,13 @@ pub enum Aspect {
     Errors,
     /// Lo que escribe, el error con el que se detiene y su código de salida.
     Run,
+    /// Cómo termina cada una de sus pruebas y por dónde pasa, si su archivo es de pruebas.
+    Tests,
 }
 
 impl Aspect {
     /// Todos, en el orden en que se obtienen.
-    pub const ALL: [Self; 3] = [Self::Tree, Self::Errors, Self::Run];
+    pub const ALL: [Self; 4] = [Self::Tree, Self::Errors, Self::Run, Self::Tests];
 
     /// Su clave en un caso y en la respuesta del SDK.
     pub const fn key(self) -> &'static str {
@@ -51,6 +57,7 @@ impl Aspect {
             Self::Tree => "tree",
             Self::Errors => "errors",
             Self::Run => "run",
+            Self::Tests => "tests",
         }
     }
 }
@@ -61,6 +68,7 @@ impl Display for Aspect {
             Self::Tree => "árbol",
             Self::Errors => "errores",
             Self::Run => "ejecución",
+            Self::Tests => "pruebas",
         })
     }
 }
@@ -79,7 +87,8 @@ const FINISHED: &[(Aspect, &[&str])] = &[
             "gui", "incluir", "lenguaje", "mem", "sintaxis", "std", "tst",
         ],
     ),
-    (Aspect::Run, &["lenguaje", "mem", "std"]),
+    (Aspect::Run, &["incluir", "lenguaje", "mem", "std", "tst"]),
+    (Aspect::Tests, &["incluir", "tst"]),
 ];
 
 /// Lo que da el SDK con un programa: el JSON de cada resultado, o nada si todavía no sabe obtenerlo.
@@ -154,6 +163,9 @@ pub fn evaluate(program: &Program<'_>, is_run: bool) -> Results {
 
         if is_run && let Some(run) = execution::run_json(program) {
             results.set(Aspect::Run, run);
+        }
+        if let Some(tests) = testing::tests_json(program) {
+            results.set(Aspect::Tests, tests);
         }
         return results;
     };
@@ -387,14 +399,51 @@ pub fn check_all() -> Result<Report, String> {
         let group = file.file_stem().unwrap_or_default().to_string_lossy();
         let text = fs::read_to_string(&file)
             .map_err(|error| format!("no se puede leer {}: {error}", file.display()))?;
+        let cases = text
+            .lines()
+            .enumerate()
+            .map(|(index, line)| {
+                Case::read(line).map_err(|error| format!("{group}, línea {}: {error}", index + 1))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
 
-        for (index, line) in text.lines().enumerate() {
-            let case = Case::read(line)
-                .map_err(|error| format!("{group}, línea {}: {error}", index + 1))?;
-
-            report.add(&group, &case, &case.evaluate(), FINISHED);
+        for (case, results) in cases.iter().zip(evaluate_all(&cases)) {
+            report.add(&group, case, &results, FINISHED);
         }
     }
 
     Ok(report)
+}
+
+/// Lo que hace el SDK con unos casos, varios a la vez. Los resultados van en el mismo orden.
+fn evaluate_all(cases: &[Case<'_>]) -> Vec<Results> {
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut done = Vec::new();
+
+        while let index = next.fetch_add(1, Ordering::Relaxed)
+            && let Some(case) = cases.get(index)
+        {
+            done.push((index, case.evaluate()));
+        }
+        done
+    };
+    let count = thread::available_parallelism().map_or(1, |count| count.get().max(2) - 1);
+    let mut results: Vec<_> = thread::scope(|scope| {
+        let threads: Vec<_> = (0..count)
+            .map(|_| scope.spawn(|| clrsc::with_deep_stack(work)))
+            .collect();
+
+        threads
+            .into_iter()
+            .flat_map(|thread| {
+                thread
+                    .join()
+                    .unwrap_or_else(|problem| panic::resume_unwind(problem))
+            })
+            .collect()
+    });
+
+    results.sort_unstable_by_key(|&(index, _)| index);
+    results.into_iter().map(|(_, results)| results).collect()
 }

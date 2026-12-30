@@ -6,6 +6,7 @@ import { createOwnershipProgram } from "../../test/support/OwnershipPrograms.js"
 import { createProgram, createRandom, pick, programText } from "../../test/support/RandomPrograms.js";
 import { createLibraryProgram } from "./LibraryPrograms.mjs";
 import { createMemoryProgram } from "./MemoryPrograms.mjs";
+import { createTestingProgram } from "./TestingPrograms.mjs";
 
 /** Los casos independientes que lleva cada programa de memoria. */
 const MEMORY_CASES = 4;
@@ -17,7 +18,8 @@ const COMPLETE = Object.freeze({
     memoria: seed => createManualProgram(createRandom(seed), MEMORY_CASES),
     propiedad: seed => createOwnershipProgram(createRandom(seed), MEMORY_CASES).source,
     metodos: seed => createMethodProgram(createRandom(seed)).source,
-    punteros: seed => createMemoryProgram(createRandom(seed))
+    punteros: seed => createMemoryProgram(createRandom(seed)),
+    pruebas: seed => createTestingProgram(createRandom(seed))
 });
 
 /**
@@ -35,6 +37,11 @@ export const RANDOM_FAMILIES = Object.freeze({
         return breakProgram(random() < 0.3 ? breakProgram(source, random) : source, random);
     }
 });
+
+/** El nombre del archivo de un programa al azar: el que tiene pruebas también se ejecuta para probarlo. */
+export function nameProgram(source) {
+    return /^Probar[A-Z0-9]/mu.test(source) ? "programa.prueba.clrs" : "programa.clrs";
+}
 
 const PIECES = /\r?\n|[^\S\r\n]+|"[^"\r\n]*"|[\p{L}_][\p{L}\p{N}_]*|\d+(?:\.\d+)?|./gu;
 const INTRUDERS = [

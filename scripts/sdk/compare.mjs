@@ -1,4 +1,4 @@
-// Compara lo que hacen la 3.0.0 y el SDK con un programa: su árbol, sus errores y su ejecución.
+// Compara lo que hacen la 3.0.0 y el SDK con un programa: su árbol, sus errores, su ejecución y sus pruebas.
 //
 // Uso:
 //   node scripts/sdk/compare.mjs programa.clrs [otro.clrs ...] [--input entrada.txt]
@@ -15,7 +15,7 @@ import { parseArgs } from "node:util";
 import { NodeSourceResolver } from "../../src/infrastructure/sources/NodeSourceResolver.js";
 import { linkProgram } from "../../src/language/linking/ProgramLinker.js";
 import { ASPECTS, computeReferences } from "./ReferenceCases.mjs";
-import { RANDOM_FAMILIES } from "./RandomCases.mjs";
+import { nameProgram, RANDOM_FAMILIES } from "./RandomCases.mjs";
 import { findDifference } from "./ResultComparison.mjs";
 
 const SDK_DIRECTORY = fileURLToPath(new URL("../../sdk/", import.meta.url));
@@ -84,8 +84,9 @@ function createPrograms({ random, count, seed }) {
 
     return families.flatMap(family => Array.from({ length: Number(count) }, (_, index) => {
         const current = Number(seed) + index;
+        const source = RANDOM_FAMILIES[family](current);
 
-        return { name: `${family}, semilla ${current}`, program: { files: { "/p/programa.clrs": RANDOM_FAMILIES[family](current) } } };
+        return { name: `${family}, semilla ${current}`, program: { files: { [`/p/${nameProgram(source)}`]: source } } };
     }));
 }
 

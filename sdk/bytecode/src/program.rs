@@ -1,7 +1,7 @@
 //! Un programa compilado.
 
 use crate::instruction::{
-    Capture, FunctionId, Instruction, LibraryId, MemberId, Register, Slot, TextId, TypeId,
+    Capture, FunctionId, Instruction, LibraryId, MemberId, OwnersId, Register, Slot, TextId, TypeId,
 };
 
 /// Un programa listo para ejecutarse.
@@ -21,6 +21,15 @@ pub struct Program {
     pub structures: Vec<Structure>,
     /// Lo que hace falta para explicar los errores de la memoria.
     pub notes: Vec<Note>,
+    /// Si usa alguna función de `clrs.lib.tst`: sus errores pueden ser afirmaciones que no se cumplen.
+    pub uses_testing: bool,
+    /// Si se compiló para ejecutar sus pruebas. Entonces el programa principal devuelve un arreglo con dos valores por
+    /// cada una: la función de la prueba y la que da sus casos, o NULO.
+    pub is_test: bool,
+    /// Sus pruebas, en el orden en que están escritas.
+    pub tests: Vec<Test>,
+    /// El código cuya cobertura se mide.
+    pub points: Vec<Point>,
     /// Sus funciones. La primera es el programa principal.
     pub functions: Vec<Function>,
 }
@@ -40,6 +49,9 @@ pub struct Function {
     pub captures: Vec<Capture>,
     /// De cada bloque de código que tiene alguna, las variables que pueden ser dueñas de un bloque de memoria.
     pub owners: Vec<Vec<OwnerVariable>>,
+    /// Lo que tienen que terminar unas instrucciones si un error las interrumpe y el programa sigue. De fuera hacia dentro.
+    /// Sólo hace falta si algo puede atrapar un error.
+    pub spans: Vec<Span>,
     /// Lo que hace. Termina siempre con un salto o un `Return`.
     pub code: Vec<Instruction>,
     /// De qué lugar del programa es cada instrucción, en orden.
@@ -118,6 +130,63 @@ pub enum OwnerPlace {
     FarCell(Slot),
 }
 
+/// Unas instrucciones, y lo que hay que terminar mientras se ejecutan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Span {
+    /// La primera instrucción.
+    pub start: u32,
+    /// La siguiente a la última.
+    pub end: u32,
+    /// Lo que tienen.
+    pub held: Held,
+}
+
+/// Lo que termina con unas instrucciones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    /// Las variables dueñas de un bloque de código.
+    Owners(OwnersId),
+    /// Lo que dieron unas llamadas y nadie guardó, desde una casilla lejana hasta la anterior a otra.
+    Slots(Slot, Slot),
+}
+
+/// Una prueba de un archivo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Test {
+    /// El nombre de su función en `texts`.
+    pub name: TextId,
+    /// Cuántos valores recibe.
+    pub parameters: u32,
+    /// Cómo se llama la función que da sus casos, exista o no. Nada, si no recibe valores.
+    pub cases: Option<TextId>,
+    /// Dónde está su nombre.
+    pub place: Place,
+}
+
+/// Un punto del código cuya cobertura se mide.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Point {
+    /// Qué se cuenta.
+    pub kind: PointKind,
+    /// El nombre en `texts`, si es una función.
+    pub name: Option<TextId>,
+    /// Lo que abarca.
+    pub place: Place,
+}
+
+/// Qué cuenta un punto. De una decisión y de un ciclo, cuántas veces se cumplió su condición y cuántas no.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum PointKind {
+    /// Una instrucción.
+    Statement,
+    /// La condición de un `si`.
+    Branch,
+    /// La de un ciclo.
+    Loop,
+    /// Una función.
+    Function,
+}
+
 /// El lugar de unas instrucciones: vale desde una hasta la siguiente marca.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Mark {
@@ -128,7 +197,7 @@ pub struct Mark {
 }
 
 /// Un lugar del programa que escribió una persona. Las líneas y las columnas empiezan en 1.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[allow(missing_docs, reason = "cada dato se llama como lo que es")]
 pub struct Place {
     pub file: u32,
@@ -192,6 +261,26 @@ impl Function {
             .partition_point(|mark| mark.start as usize <= instruction);
 
         next.checked_sub(1).map(|index| self.marks[index].place)
+    }
+}
+
+impl Point {
+    /// Para el listado: qué es y dónde está.
+    pub(crate) fn show(&self, program: &Program) -> String {
+        let kind = match self.kind {
+            PointKind::Statement => "instrucción",
+            PointKind::Branch => "decisión",
+            PointKind::Loop => "ciclo",
+            PointKind::Function => "función",
+        };
+        let name = self.name.map_or_else(String::new, |name| {
+            format!(" «{}»", program.texts[name.0 as usize])
+        });
+
+        format!(
+            "{kind}{name} en {}:{}",
+            self.place.start_line, self.place.start_column
+        )
     }
 }
 

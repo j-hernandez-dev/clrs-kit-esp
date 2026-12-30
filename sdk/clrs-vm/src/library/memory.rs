@@ -233,7 +233,7 @@ fn reserve_aligned(context: &mut Context<'_>, arguments: &[Packed]) -> Answer {
     else {
         return Err(format!(
             "La alineación debe ser una potencia de dos, como 16 o 64, y es {}.",
-            value_text(context.heap, context.names, arguments[2].value())
+            value_text(context.heap, context.program, arguments[2].value())
         ));
     };
     let pointer = context.heap.memory.reserve(&Request {
