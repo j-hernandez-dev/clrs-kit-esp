@@ -98,15 +98,24 @@ fn an_executable_carries_its_notices() {
 #[test]
 fn only_a_program_with_windows_carries_them() {
     let folder = Folder::new();
-    let console = folder.read(&export(&folder, "escribir 1\n")).len();
-    let windows = folder
-        .read(&export(
-            &folder,
-            "incluir \"clrs.lib.gui\"\nEtiqueta(\"a\", \"b\")\n",
-        ))
-        .len();
+    // Su letra. El tamaño no sirve: sin optimizar, en Linux llevan además sus datos de depuración.
+    let font = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../ventanas/letras/Inter.ttf"
+    ))
+    .expect("está la letra");
+    let piece = &font[font.len() / 2..][..256];
+    let has_font = |source: &str| {
+        folder
+            .read(&export(&folder, source))
+            .windows(piece.len())
+            .any(|bytes| bytes == piece)
+    };
 
-    assert!(console * 4 < windows, "{console} y {windows}");
+    assert!(!has_font("escribir 1\n"));
+    assert!(has_font(
+        "incluir \"clrs.lib.gui\"\nEtiqueta(\"a\", \"b\")\n"
+    ));
 }
 
 #[test]

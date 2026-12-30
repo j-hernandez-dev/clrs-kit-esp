@@ -54,7 +54,8 @@ jobs:
 
       - name: Pruebas y límites entre piezas
         if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
-        run: cargo test --workspace --locked
+        # Un fallo no impide ver los demás.
+        run: cargo test --workspace --locked --no-fail-fast
 
       # Los avisos de licencia que lleva cada ejecutable tienen que ser los de sus dependencias.
       - name: Avisos de licencia
