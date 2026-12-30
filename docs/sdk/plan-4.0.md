@@ -1,8 +1,8 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 15 terminados. Cómo se compila y se prueba está en
-[desarrollo del SDK](desarrollo.md), y cómo se compara con la 3.0.0, en
-[programas de referencia](programas-de-referencia.md).
+**Estado:** en marcha, con los bloques 1 a 15 terminados. El 16 está hecho, y falta publicar la primera beta. Cómo se
+compila y se prueba está en [desarrollo del SDK](desarrollo.md); cómo se compara con la 3.0.0, en
+[programas de referencia](programas-de-referencia.md), y cómo se instala y se publica, en [descarga](descarga.md).
 
 La 4.0.0 separa el lenguaje del editor. El compilador y la ejecución pasan a ser un programa propio,
 hecho en Rust, que no necesita Node.js ni GTK. CLRS Kit, la extensión de VS Code, lo usa como lo haría
@@ -150,6 +150,8 @@ sdk/
 ├── ventanas/            dibuja los componentes de clrs.lib.gui y abre las ventanas
 ├── servicio-lenguaje/   autocompletado, ayudas, formato y nombres, sin saber de protocolos
 ├── clrs/                comando, bases de los ejecutables, LSP y DAP
+├── instalador/          instalar y quitar el SDK
+├── descarga/            página de descarga y texto de cada publicación
 └── pruebas/             programas de referencia, sus resultados y la comparación
 ```
 
@@ -206,8 +208,8 @@ sdk/
 
 ## 9. La extensión y el SDK instalado
 
-1. **Dónde lo busca:** en la carpeta indicada en un ajuste; si no hay, donde lo deja el instalador y,
-   por último, en el `PATH`.
+1. **Dónde lo busca:** en la carpeta indicada en un ajuste; si no hay, [donde lo deja el
+   instalador](descarga.md#dónde-queda) y, por último, en el `PATH`.
 2. **Si no está**, la extensión lo dice y ofrece un botón que abre la página de descarga. No descarga ni
    instala nada por su cuenta. Mientras tanto hay colores y fragmentos, pero no errores, ejecución,
    diagramas ni complejidad.
@@ -249,4 +251,5 @@ Se vuelven a medir en los bloques 6, 8 y 14.
 
 | Pregunta | Propuesta | Antes del bloque |
 | --- | --- | ---: |
+| ¿Dónde se aloja la página de descarga, que abrirá la extensión? | GitHub Pages por ahora, y el sitio propio cuando exista | 17 |
 | ¿Qué ve quien tiene macOS cuando se le actualice la extensión? | Un aviso claro de que la 4.0 no lo admite y de cómo quedarse en la 3.0 | 21 |

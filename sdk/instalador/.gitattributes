@@ -1,0 +1,2 @@
+# En Linux no se ejecutan con los saltos de línea de Windows.
+*.sh text eol=lf

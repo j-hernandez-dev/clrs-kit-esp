@@ -6,13 +6,14 @@ members = [
     "clrs",
     "clrs-vm",
     "clrsc",
+    "instalador",
     "pruebas",
     "servicio-lenguaje",
     "ventanas",
 ]
 
 [workspace.package]
-version = "4.0.0-dev"
+version = "4.0.0-beta.1"
 edition = "2024"
 rust-version = "1.101"
 license = "MIT"

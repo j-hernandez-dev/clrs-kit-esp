@@ -2,6 +2,11 @@ name: CLRS SDK
 
 on:
   push:
+    branches:
+      - "**"
+    # La de una versión del SDK prepara además su publicación. Las de la extensión empiezan por `v`.
+    tags:
+      - "sdk-v*"
     paths:
       - "sdk/**"
       - "scripts/sdk/**"
@@ -98,10 +103,47 @@ jobs:
           dbus-run-session -- cargo test --locked --package pruebas --package clrs --test system --test exported --test debugger -- --ignored --nocapture \
             || { cat weston.txt; exit 1; }
 
-      - name: Compilar clrs como se publica
+      # Compila clrs como se publica.
+      - name: Crear el instalador
         id: release
         if: ${{ !cancelled() && steps.rust.outcome == 'success' }}
-        run: cargo build --release --locked --package clrs
+        run: node ../scripts/sdk/package-sdk.mjs --output ../dist/sdk
+
+      - name: Instalarlo, usarlo y quitarlo en Windows
+        id: installed-windows
+        if: ${{ !cancelled() && steps.release.outcome == 'success' && runner.os == 'Windows' }}
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./instalador/tests/windows.ps1 (Get-Item ../dist/sdk/*.exe).FullName
+
+      # Recién instalados, y sin ser administrador. En uno anterior a Ubuntu 22.04 no funciona, y tiene que decirlo.
+      - name: Instalarlo, usarlo y quitarlo en Linux
+        id: installed-linux
+        if: ${{ !cancelled() && steps.release.outcome == 'success' && runner.os == 'Linux' }}
+        timeout-minutes: 10
+        run: |
+          mkdir ../dist/extraido
+          tar xf ../dist/sdk/*.tar.gz -C ../dist/extraido
+          sh instalador/tests/limpio.sh "$(echo "$PWD"/../dist/extraido/*)"
+          limpio() {
+            docker run --rm --user 1000:1000 -v "$(realpath ../dist/extraido):/paquete:ro" -v "$PWD/instalador/tests:/ensayo:ro" "$1" \
+              sh -c 'sh /ensayo/limpio.sh /paquete/*'
+          }
+          for sistema in ubuntu:22.04 debian:12-slim fedora:latest; do
+            echo "== $sistema"
+            limpio "$sistema"
+          done
+          ! limpio ubuntu:20.04 2> antiguo.txt
+          cat antiguo.txt
+          grep -q "Necesita Ubuntu 22.04" antiguo.txt
+
+      # Son los mismos que se publican, si es una versión.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && (steps.installed-windows.outcome == 'success' || steps.installed-linux.outcome == 'success') }}
+        with:
+          name: clrs-sdk-${{ runner.os }}
+          path: dist/sdk/
+          if-no-files-found: error
 
       - name: Exportar dos programas
         id: export
@@ -145,3 +187,49 @@ jobs:
           salida="$(echo 21 | docker run --rm -i -v "$(cygpath -w "$PWD/entrega"):C:\entrega" \
             mcr.microsoft.com/windows/nanoserver:ltsc2025 'C:\entrega\consola.exe')"
           test "$salida" = "> Doble: 42"
+
+  # La publicación queda en borrador: la revisa y la publica quien mantiene el proyecto.
+  publish:
+    name: Preparar la publicación
+    needs: check
+    if: ${{ startsWith(github.ref, 'refs/tags/sdk-v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: clrs-sdk-*
+          path: dist/sdk
+          merge-multiple: true
+
+      - name: Reunir las sumas, la página de descarga y el texto
+        run: |
+          node scripts/sdk/prepare-release.mjs dist/sdk --output dist/descarga --tag "$GITHUB_REF_NAME"
+          cd dist/sdk && sha256sum --check SHA256SUMS
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pagina-de-descarga
+          path: |
+            dist/descarga/index.html
+            dist/descarga/clrs.png
+          if-no-files-found: error
+
+      # Marcada como beta: la última versión del repositorio sigue siendo la de la extensión.
+      - name: Crear el borrador
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --prerelease --verify-tag \
+            --title "CLRS SDK ${GITHUB_REF_NAME#sdk-v}" --notes-file dist/descarga/publicacion.md \
+            dist/sdk/*.exe dist/sdk/*.tar.gz dist/sdk/SHA256SUMS

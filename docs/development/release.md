@@ -1,5 +1,7 @@
 # Build, VSIX y publicación
 
+Esto es para la extensión. CLRS SDK se publica aparte: [cómo se crea y se publica](../sdk/descarga.md#publicar-una-versión).
+
 ## Compilar
 
 ```powershell

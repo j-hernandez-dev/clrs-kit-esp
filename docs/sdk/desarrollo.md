@@ -13,6 +13,7 @@ extensión. Su alcance y sus bloques están en el [plan](plan-4.0.md).
 | `ventanas` | Dibuja los componentes de `clrs.lib.gui` y [abre las ventanas](ventanas.md) | `clrs-vm` |
 | `servicio-lenguaje` | [Ayudas del editor](editores.md#cómo-está-hecho), sin protocolos | `clrsc`, `catalogo` |
 | `clrs` | [Comando](comando.md) para la terminal, servidores de [ayuda](editores.md) y de [depuración](depurador.md) para los editores, y bases de los ejecutables que exporta | Todas menos `pruebas` |
+| `instalador` | [Instala y quita el SDK](descarga.md) en Windows y en Linux | Nada |
 | `pruebas` | Compara el SDK con la 3.0.0 en miles de [programas de referencia](programas-de-referencia.md) | Todas |
 | `catalogo` | Funciones y tipos de las bibliotecas, sus ayudas, y cómo se nombran y se escriben los valores | Nada |
 
@@ -40,8 +41,8 @@ En Windows, las bibliotecas de C van dentro de cada programa. Lo pide [`.cargo/c
 eso, en un equipo recién instalado no se abriría ninguno.
 
 GitHub hace lo mismo en Windows y en Ubuntu 22.04, con
-[`sdk.yml`](../../.github/workflows/sdk.yml). Además exporta un programa y lo ejecuta en un Windows y en un Linux recién
-instalados, que no tienen nada más. Se usa el Ubuntu más antiguo que ofrece porque un programa
+[`sdk.yml`](../../.github/workflows/sdk.yml). Además crea los [instaladores](descarga.md), los prueba, exporta un programa y lo
+ejecuta en un Windows y en un Linux recién instalados, que no tienen nada más. Se usa el Ubuntu más antiguo que ofrece porque un programa
 compilado en un Linux reciente puede no abrir en uno anterior.
 
 ## Cómo analiza un programa clrsc

@@ -44,6 +44,7 @@ interna. El manual orientado a usuarios permanece en
 | El comando `clrs`: órdenes, lo que se ve en la terminal y cómo se exporta un ejecutable | [sdk/comando.md](sdk/comando.md) |
 | CLRS en un editor: qué ofrece `clrs lsp`, cómo se le habla y cómo está hecho | [sdk/editores.md](sdk/editores.md) |
 | Depurar desde un editor: qué ofrece `clrs dap`, qué se le pide y cómo está hecho | [sdk/depurador.md](sdk/depurador.md) |
+| Descargar, instalar y publicar CLRS SDK | [sdk/descarga.md](sdk/descarga.md) |
 | Bytecode de CLRS y CLRS VM: instrucciones, valores, límites y rapidez | [sdk/bytecode.md](sdk/bytecode.md) |
 | Programas de referencia: comparar el SDK con la 3.0.0 | [sdk/programas-de-referencia.md](sdk/programas-de-referencia.md) |
 | Apariencia de `clrs.lib.gui` en la 4.0.0: temas, medidas y estados | [sdk/apariencia-gui.md](sdk/apariencia-gui.md) |

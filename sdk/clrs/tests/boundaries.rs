@@ -28,6 +28,8 @@ const PIECES: &[(&str, &[&str])] = &[
             "ventanas",
         ],
     ),
+    // Copia los programas ya compilados: no usa ninguna pieza.
+    ("instalador", &[]),
     // Compara lo que hacen las demás con la 3.0.0. Ninguna la usa: no llega a quien instala el SDK.
     (
         "pruebas",
@@ -48,6 +50,7 @@ const PIECES: &[(&str, &[&str])] = &[
 const EXTERNAL: &[(&str, &str, &str)] = &[
     ("clrs", "libc", "MIT o Apache-2.0"),
     ("clrs", "windows", "MIT o Apache-2.0"),
+    ("instalador", "windows", "MIT o Apache-2.0"),
     ("ventanas", "egui", "MIT o Apache-2.0"),
     ("ventanas", "egui-wgpu", "MIT o Apache-2.0"),
     ("ventanas", "egui-winit", "MIT o Apache-2.0"),

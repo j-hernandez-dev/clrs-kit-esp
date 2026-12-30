@@ -464,7 +464,7 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
 name = "bytecode"
-version = "4.0.0-dev"
+version = "4.0.0-beta.1"
 
 [[package]]
 name = "bytemuck"
@@ -544,7 +544,7 @@ dependencies = [
 
 [[package]]
 name = "catalogo"
-version = "4.0.0-dev"
+version = "4.0.0-beta.1"
 
 [[package]]
 name = "cc"
@@ -590,7 +590,7 @@ dependencies = [
 
 [[package]]
 name = "clrs"
-version = "4.0.0-dev"
+version = "4.0.0-beta.1"
 dependencies = [
  "bytecode",
  "catalogo",
@@ -604,7 +604,7 @@ dependencies = [
 
 [[package]]
 name = "clrs-vm"
-version = "4.0.0-dev"
+version = "4.0.0-beta.1"
 dependencies = [
  "bytecode",
  "catalogo",
@@ -612,7 +612,7 @@ dependencies = [
 
 [[package]]
 name = "clrsc"
-version = "4.0.0-dev"
+version = "4.0.0-beta.1"
 dependencies = [
  "bytecode",
  "catalogo",
@@ -1573,6 +1573,13 @@ checksum = "79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.2",
+]
+
+[[package]]
+name = "instalador"
+version = "4.0.0-beta.1"
+dependencies = [
+ "windows",
 ]
 
 [[package]]
@@ -2563,7 +2570,7 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 
 [[package]]
 name = "pruebas"
-version = "4.0.0-dev"
+version = "4.0.0-beta.1"
 dependencies = [
  "bytecode",
  "catalogo",
@@ -2833,7 +2840,7 @@ dependencies = [
 
 [[package]]
 name = "servicio-lenguaje"
-version = "4.0.0-dev"
+version = "4.0.0-beta.1"
 dependencies = [
  "catalogo",
  "clrsc",
@@ -3419,7 +3426,7 @@ dependencies = [
 
 [[package]]
 name = "ventanas"
-version = "4.0.0-dev"
+version = "4.0.0-beta.1"
 dependencies = [
  "clrs-vm",
  "egui",
