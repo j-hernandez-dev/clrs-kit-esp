@@ -76,7 +76,11 @@ que es anterior, se explique por qué no funciona. Los paquetes quedan guardados
 3. GitHub crea los paquetes, los prueba en los dos sistemas y prepara un **borrador** de la publicación, marcado como beta, con los
    paquetes, `SHA256SUMS` y el texto de [`publicacion.md`](../../sdk/descarga/publicacion.md).
 4. Revisa el borrador y publícalo.
-5. Sube la página de descarga. Está en la misma ejecución de GitHub, como `pagina-de-descarga`.
+5. Actualiza la página de descarga con los datos de esa versión.
 
-La página es [`index.html`](../../sdk/descarga/index.html), que `prepare-release.mjs` rellena con la versión, los tamaños y las sumas. No
-depende de nada más, así que vale en cualquier alojamiento.
+La página no está en el repositorio. A partir de su plantilla y de los dos paquetes con sus `.sha256`, este guion la rellena con la versión,
+los tamaños y las sumas:
+
+```powershell
+node scripts/sdk/prepare-release.mjs <carpeta con los paquetes> --page <plantilla.html>
+```

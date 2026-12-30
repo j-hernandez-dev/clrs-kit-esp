@@ -151,7 +151,7 @@ sdk/
 ├── servicio-lenguaje/   autocompletado, ayudas, formato y nombres, sin saber de protocolos
 ├── clrs/                comando, bases de los ejecutables, LSP y DAP
 ├── instalador/          instalar y quitar el SDK
-├── descarga/            página de descarga y texto de cada publicación
+├── descarga/            texto de cada publicación
 └── pruebas/             programas de referencia, sus resultados y la comparación
 ```
 

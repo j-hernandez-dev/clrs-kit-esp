@@ -212,18 +212,10 @@ jobs:
           path: dist/sdk
           merge-multiple: true
 
-      - name: Reunir las sumas, la página de descarga y el texto
+      - name: Reunir las sumas y el texto
         run: |
           node scripts/sdk/prepare-release.mjs dist/sdk --output dist/descarga --tag "$GITHUB_REF_NAME"
           cd dist/sdk && sha256sum --check SHA256SUMS
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: pagina-de-descarga
-          path: |
-            dist/descarga/index.html
-            dist/descarga/clrs.png
-          if-no-files-found: error
 
       # Marcada como beta: la última versión del repositorio sigue siendo la de la extensión.
       - name: Crear el borrador

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { describeSum, readSums, sumOf } from "../scripts/sdk/Checksums.mjs";
 import { describeRelease, fill, largestPicture, PACKAGES, tagOf } from "../scripts/sdk/DownloadPage.mjs";
 
-/** La página de descarga de CLRS SDK y el texto de su publicación, con dos paquetes de mentira. */
+/** El texto con el que se publica CLRS SDK, con dos paquetes de mentira. */
 
 const SDK = fileURLToPath(new URL("../sdk/", import.meta.url));
 const read = name => readFileSync(path.join(SDK, name), "utf8");
@@ -28,23 +28,18 @@ function createPackages(t) {
     return folder;
 }
 
-test("la página y la publicación llevan los datos de cada paquete, y nada sin rellenar", t => {
+test("la publicación lleva los datos de cada paquete, y nada sin rellenar", t => {
     const folder = createPackages(t);
     const data = describeRelease(VERSION, folder, new Date(2027, 0, 9));
-    const page = fill(read("descarga/index.html"), data);
     const notes = fill(read("descarga/publicacion.md"), data);
 
-    for (const text of [page, notes]) {
-        assert.doesNotMatch(text, /\{\{|undefined/u);
-        for (const nameOf of Object.values(PACKAGES)) {
-            assert.ok(text.includes(nameOf(VERSION)) && text.includes(sumOf(path.join(folder, nameOf(VERSION)))));
-        }
+    assert.doesNotMatch(notes, /\{\{|undefined/u);
+    for (const nameOf of Object.values(PACKAGES)) {
+        assert.ok(notes.includes(nameOf(VERSION)) && notes.includes(sumOf(path.join(folder, nameOf(VERSION)))));
     }
-    assert.ok(page.includes(`/releases/download/${tagOf(VERSION)}/${PACKAGES.windows(VERSION)}"`));
-    assert.ok(page.includes("9 de enero de 2027") && page.includes("2,0 MB"));
-    // Funciona en cualquier sitio: no pide nada a otra página.
-    assert.doesNotMatch(page, /<(?:script|link|img)[^>]+(?:src|href)="https?:/u);
-    assert.deepEqual([...page.matchAll(/href="#([^"]+)"/gu)].filter(([, id]) => !page.includes(`id="${id}"`)), []);
+    assert.ok(notes.includes("2,0 MB"));
+    assert.equal(data.fecha, "9 de enero de 2027");
+    assert.ok(data["windows.enlace"].endsWith(`/releases/download/${tagOf(VERSION)}/${PACKAGES.windows(VERSION)}`));
 });
 
 test("un paquete que no es el que se creó no se publica", t => {
