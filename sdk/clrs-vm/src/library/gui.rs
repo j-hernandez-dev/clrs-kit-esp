@@ -113,7 +113,7 @@ fn call(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
 
     match perform(context, name, arguments) {
         Ok(value) => Ok(value),
-        Err(Stop::Problem(problem)) => Err(explain(problem, context.testing.is_test)),
+        Err(Stop::Problem(problem)) => Err(explain(problem)),
         // No es un error: quien ejecuta el programa ve por qué se detuvo.
         Err(Stop::Pause(pause)) => {
             if let Some(gui) = &mut context.gui {
@@ -124,21 +124,27 @@ fn call(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     }
 }
 
-/// Lo que se dice de un problema. Con su código, que sirve para buscarlo; una prueba ya da bastantes datos.
-pub(crate) fn explain(problem: Problem, is_test: bool) -> String {
-    if is_test {
-        problem.text().to_owned()
-    } else {
-        format!("[{}] {}", problem.code(), problem.text())
-    }
+/// Lo que se dice de un problema, con su código, que sirve para buscarlo.
+pub(crate) fn explain(problem: Problem) -> String {
+    with_code(problem, problem.text())
+}
+
+/// Lo mismo, si se explica de otra forma.
+pub(crate) fn with_code(problem: Problem, text: &str) -> String {
+    format!("[{}] {text}", problem.code())
+}
+
+/// Lo que recibe un programa que atrapa un error: el código es para quien lo lee en la terminal.
+pub(crate) fn without_code(message: &str) -> &str {
+    message
+        .strip_prefix("[CLRS_GUI_")
+        .and_then(|rest| rest.split_once("] "))
+        .map_or(message, |(_, text)| text)
 }
 
 /// Lo que se dice si no hay dónde abrir una ventana, con lo que explicó el sistema.
 pub(crate) fn no_screen(reason: &str) -> String {
-    format!(
-        "{} El sistema dice: {reason}",
-        explain(Problem::NoScreen, false)
-    )
+    format!("{} El sistema dice: {reason}", explain(Problem::NoScreen))
 }
 
 /// Por qué no da un resultado.

@@ -45,6 +45,8 @@ const PIECES: &[(&str, &[&str])] = &[
 /// Las dependencias externas aprobadas: quién las usa, cómo se llaman y su licencia. Al añadir una se comprueban también las
 /// de lo que trae.
 const EXTERNAL: &[(&str, &str, &str)] = &[
+    ("clrs", "libc", "MIT o Apache-2.0"),
+    ("clrs", "windows", "MIT o Apache-2.0"),
     ("ventanas", "egui", "MIT o Apache-2.0"),
     ("ventanas", "egui-wgpu", "MIT o Apache-2.0"),
     ("ventanas", "egui-winit", "MIT o Apache-2.0"),

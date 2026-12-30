@@ -10,6 +10,16 @@ publish.workspace = true
 
 [dependencies]
 bytecode.workspace = true
+catalogo.workspace = true
+clrs-vm.workspace = true
+clrsc.workspace = true
+ventanas.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_System_Console"] }
+
+[target.'cfg(not(windows))'.dependencies]
+libc = "0.2"
 
 [lints]
 workspace = true

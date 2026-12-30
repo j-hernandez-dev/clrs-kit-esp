@@ -11,7 +11,7 @@ extensión. Su alcance y sus bloques están en el [plan](plan-4.0.md).
 | `clrsc` | Compilador | `bytecode`, `catalogo` |
 | `clrs-vm` | Máquina virtual | `bytecode`, `catalogo` |
 | `ventanas` | Dibuja los componentes de `clrs.lib.gui` y [abre las ventanas](ventanas.md) | `clrs-vm` |
-| `clrs` | Comando para la terminal y los editores | Todas menos `pruebas` |
+| `clrs` | [Comando](comando.md) para la terminal y los editores, y las bases de los ejecutables que exporta | Todas menos `pruebas` |
 | `pruebas` | Compara el SDK con la 3.0.0 en miles de [programas de referencia](programas-de-referencia.md) | Todas menos `clrs` |
 | `catalogo` | Funciones y tipos de las bibliotecas, y cómo se nombran y se escriben los valores | Nada |
 | `servicio-lenguaje` | Ayudas del editor, sin protocolos. Se crea en el bloque 14 | `clrsc`, `catalogo` |
@@ -30,11 +30,18 @@ cd sdk
 cargo test --workspace
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo run --package clrs -- --version
+cargo run --package clrs -- programa.clrs
 ```
 
+Para usarlo como se publica, `cargo build --release --package clrs` deja en `target/release` los tres programas que van
+juntos: `clrs`, `clrs-consola` y `clrs-ventanas`.
+
+En Windows, las bibliotecas de C van dentro de cada programa. Lo pide [`.cargo/config.toml`](../../sdk/.cargo/config.toml): sin
+eso, en un equipo recién instalado no se abriría ninguno.
+
 GitHub hace lo mismo en Windows y en Ubuntu 22.04, con
-[`sdk.yml`](../../.github/workflows/sdk.yml). Se usa el Ubuntu más antiguo que ofrece porque un programa
+[`sdk.yml`](../../.github/workflows/sdk.yml). Además exporta un programa y lo ejecuta en un Windows y en un Linux recién
+instalados, que no tienen nada más. Se usa el Ubuntu más antiguo que ofrece porque un programa
 compilado en un Linux reciente puede no abrir en uno anterior.
 
 ## Cómo analiza un programa clrsc
@@ -132,8 +139,8 @@ camino corto, que da el resultado sin preparar nada cuando los datos son los nor
   abrió el programa.
 - **Números al azar.** Son distintos cada vez. `Environment` admite una semilla, que los repite.
 
-Parte de esto viene de otros autores. Sus licencias están en [`AVISOS.md`](../../sdk/AVISOS.md), que debe acompañar al SDK
-cuando se distribuya.
+Parte de esto viene de otros autores. Sus licencias están en [`AVISOS.md`](../../sdk/AVISOS.md), y las de todo lo que lleva
+dentro cada programa, en sus [avisos](comando.md#los-avisos).
 
 ### La memoria
 

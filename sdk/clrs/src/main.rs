@@ -1,22 +1,60 @@
 //! `clrs`: el comando que une el compilador y la máquina virtual para la terminal y los editores.
+//!
+//! - `arguments` lee la orden y `help` explica cuáles hay.
+//! - `orders` hace cada una.
+//! - `files` son los archivos del disco.
+//! - `style`, `faults` y `results` son lo que se ve en la terminal.
+
+mod arguments;
+mod faults;
+mod files;
+mod help;
+mod orders;
+mod results;
+mod style;
 
 use std::process::ExitCode;
 
-/// Código de salida cuando la orden no se entiende.
+use arguments::{Order, Request, read_arguments};
+
+/// El código de salida cuando el programa tiene errores o alguna prueba no pasa.
+const FAILURE: u8 = 1;
+/// El de una orden que no se entiende.
 const USAGE_ERROR: u8 = 2;
 
 fn main() -> ExitCode {
-    let arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    let request = match read_arguments(std::env::args_os().skip(1)) {
+        Ok(request) => request,
+        Err(problem) => {
+            eprintln!("{problem}\n\n{}", help::USAGE);
+            return ExitCode::from(USAGE_ERROR);
+        }
+    };
 
-    if arguments.len() == 1 && arguments[0] == "--version" {
-        println!(
-            "clrs {} (bytecode {})",
-            env!("CARGO_PKG_VERSION"),
-            bytecode::FORMAT_VERSION
-        );
-        return ExitCode::SUCCESS;
+    match request {
+        Request::Version => {
+            println!(
+                "clrs {} (bytecode {})",
+                env!("CARGO_PKG_VERSION"),
+                bytecode::FORMAT_VERSION
+            );
+            ExitCode::SUCCESS
+        }
+        Request::Help => {
+            println!("{}", help::all());
+            ExitCode::SUCCESS
+        }
+        Request::Notices => {
+            print!("{}", help::NOTICES.concat());
+            ExitCode::SUCCESS
+        }
+        // Un programa con muchos niveles, uno dentro de otro, no cabe en la pila normal.
+        Request::Do(order) => clrsc::with_deep_stack(|| match order {
+            Order::Run(path) => orders::run::start(&path),
+            Order::Test(path) => orders::test::start(&path),
+            Order::Compile { path, output } => orders::compile::start(&path, output),
+            Order::Export { path, output } => orders::export::start(&path, output),
+            Order::Listing(path) => orders::compile::show_listing(&path),
+        }),
     }
-
-    eprintln!("Uso: clrs --version");
-    ExitCode::from(USAGE_ERROR)
 }

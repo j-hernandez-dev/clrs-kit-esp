@@ -20,7 +20,7 @@ use crate::console::{Line, Waker};
 use crate::error::{ErrorKind, RuntimeError};
 use crate::following::{Debugger, FollowedFrame};
 use crate::gui::{Callback, Datum, Model, Notice, Problem, Request, Shared};
-use crate::library::gui::{Gui, Pause, explain, no_screen, to_value};
+use crate::library::gui::{Gui, Pause, explain, no_screen, to_value, with_code};
 use crate::text::Units;
 use crate::value::{Packed, Value};
 
@@ -250,7 +250,7 @@ impl Machine<'_> {
         let waits_for_someone = matches!(waiting, Waiting::Dialog(_) | Waiting::Line);
 
         if waits_for_someone && matches!(turn, Turn::Question(_)) {
-            return Err(explain(Problem::CallbackWaits, self.testing.is_test));
+            return Err(explain(Problem::CallbackWaits));
         }
         self.schedule_provoked();
         self.schedule.last += 1;
@@ -489,11 +489,7 @@ impl Machine<'_> {
                 let (_, callback) = question.request.callbacks[question.asked];
 
                 return Err(RuntimeError {
-                    message: if self.testing.is_test {
-                        text.to_owned()
-                    } else {
-                        format!("[{}] {text}", Problem::CallbackWaits.code())
-                    },
+                    message: with_code(Problem::CallbackWaits, text),
                     place: self
                         .gui
                         .as_ref()
@@ -557,7 +553,7 @@ impl Machine<'_> {
         // Sin nadie que las muestre, nadie va a hacer nada en ellas.
         if !has_screen && !self.testing.is_test && !self.is_waiting_for_line() {
             return Err(RuntimeError {
-                message: explain(Problem::NoScreen, false),
+                message: explain(Problem::NoScreen),
                 place: None,
                 kind: ErrorKind::Error,
             });

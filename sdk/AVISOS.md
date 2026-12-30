@@ -3,6 +3,9 @@
 CLRS VM lleva dentro cálculos y datos de otros autores. Sus licencias son compatibles con la MIT del SDK, y piden conservar
 estos avisos.
 
+Los de todo lo que lleva dentro un programa, también sus dependencias, están en [`clrs/avisos`](clrs/avisos/) y se ven con
+`clrs --licencias`.
+
 ## fdlibm
 
 Las funciones de [`clrs-vm/src/math`](clrs-vm/src/math/) siguen los cálculos de fdlibm.

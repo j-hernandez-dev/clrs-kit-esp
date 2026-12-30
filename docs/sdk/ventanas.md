@@ -55,6 +55,7 @@ egui dibuja, pero no reparte el espacio ni decide el aspecto:
 - **OpenGL o wgpu.** Se prueba primero OpenGL, que ocupa menos memoria. `CLRS_SIN_OPENGL=1` obliga a usar wgpu.
 - **La barra de título** la dibuja el sistema, menos en GNOME con Wayland, donde la dibuja CLRS. `CLRS_BARRA_PROPIA=1`
   obliga a dibujarla en cualquier sistema.
+- **El icono** es el de CLRS, y está en `icono/`. En Wayland no se ve: ahí sale del programa instalado, y no hay ninguno.
 - **La letra** es Inter, que va dentro del programa. Los caracteres que no tiene, como los japoneses, los árabes o los emojis,
   se toman del sistema la primera vez que hacen falta.
 - **Los archivos** se eligen con el diálogo del sistema: el de Windows o el del escritorio de Linux, por su portal.
@@ -65,15 +66,15 @@ egui dibuja, pero no reparte el espacio ni decide el aspecto:
 ## Probarlas
 
 ```powershell
-cargo run --package pruebas -- ejecutar programa.clrs
+cargo run --package clrs -- programa.clrs
 ```
 
 ```powershell
 cargo run --package pruebas -- ventanas programa.clrs guion.txt carpeta
 ```
 
-El primero abre el programa con sus ventanas; con `--sin-ventanas`, sin ellas. El segundo las usa siguiendo un guion, sin
-abrirlas, y deja las imágenes en una carpeta:
+El primero abre el programa con sus ventanas. El segundo las usa siguiendo un guion, sin abrirlas, y deja las imágenes en una
+carpeta:
 
 ```text
 clic Button Guardar
@@ -101,7 +102,5 @@ guardarlas.
 
 | Qué | Bloque |
 | --- | ---: |
-| El icono de las ventanas y los avisos de licencia de las bibliotecas que usa `ventanas` | 13 |
-| Abrirlas desde `clrs`, con el mismo `build.rs` que `pruebas` | 13 |
 | Lo que muestra el depurador mientras el programa espera eventos | 15 |
 | Los pasos de los eventos en el diagrama | 19 |

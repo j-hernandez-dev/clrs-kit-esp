@@ -121,7 +121,7 @@ impl Program {
     }
 
     /// Cómo se nombra un archivo en un mensaje: su ruta desde la carpeta del principal.
-    pub(crate) fn name(&self, id: FileId) -> String {
+    pub fn name(&self, id: FileId) -> String {
         relative(&self.files[0].path, &self.file(id).path)
     }
 

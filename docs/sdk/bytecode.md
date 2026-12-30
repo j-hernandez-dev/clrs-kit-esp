@@ -31,14 +31,10 @@ Mayor  (2 parámetros)
 `r0` y `r1` son los parámetros, `r2` es `mayor`, `r3` es `i` y `r4` guarda resultados intermedios. El primer dato de
 casi todas las instrucciones es donde dejan su resultado.
 
-Mientras no exista el comando `clrs` del bloque 13, se ve así, desde la carpeta `sdk`:
+Así se ve el de cualquier programa, con el [comando `clrs`](comando.md):
 
-```powershell
-cargo run --release --package pruebas -- bytecode programa.clrs
-```
-
-```powershell
-cargo run --release --package pruebas -- ejecutar programa.clrs
+```text
+clrs bytecode programa.clrs
 ```
 
 ## Registros y constantes
@@ -141,8 +137,12 @@ Doble  (1 parámetro)
 - **`entrar` y `salir`** dicen qué función empieza y cuál termina.
 - **`olvidar_variables`** empieza un bloque de código: las suyas todavía no tienen valor, aunque otra usara antes esos registros.
 
-La función lleva aparte los nombres de sus variables, en qué registro está cada una y entre qué instrucciones se ven. Para verlo,
-añade `--pasos` a la orden `bytecode`.
+La función lleva aparte los nombres de sus variables, en qué registro está cada una y entre qué instrucciones se ven. Desde la
+carpeta `sdk`, se ve con:
+
+```powershell
+cargo run --package pruebas -- pasos programa.clrs
+```
 
 ## El archivo `.clrsb`
 

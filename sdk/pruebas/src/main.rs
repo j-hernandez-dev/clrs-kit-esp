@@ -3,15 +3,15 @@
 //! - `pruebas` compara todos los casos y muestra cuántos coinciden.
 //! - `pruebas evaluar` lee un caso por línea y escribe, en otra línea, lo que da el SDK con él. Lo
 //!   usa `scripts/sdk/compare.mjs`.
-//! - `pruebas ejecutar archivo` ejecuta un programa en la terminal y `pruebas bytecode archivo` muestra en qué se
-//!   compila. Con `--pasos`, para seguirlo, y con `--sin-ventanas`, sin abrir las suyas. Los dos son provisionales: serán órdenes de `clrs`.
+//! - `pruebas pasos archivo` muestra en qué se compila un programa para seguirlo paso a paso. Sin los pasos lo hace
+//!   `clrs bytecode`.
 //! - `pruebas ventanas archivo guion carpeta` usa las ventanas de un programa siguiendo un guion, sin abrirlas, y guarda
 //!   imágenes de ellas.
 
 use std::io::{self, BufRead, Write};
 use std::process::ExitCode;
 
-use pruebas::{Case, check_all, follow_script, run_file, show_bytecode};
+use pruebas::{Case, check_all, follow_script, show_steps};
 
 fn main() -> ExitCode {
     let arguments: Vec<_> = std::env::args().skip(1).collect();
@@ -19,16 +19,13 @@ fn main() -> ExitCode {
     let result = match arguments[..] {
         [] => compare_saved_cases(),
         ["evaluar"] => clrsc::with_deep_stack(evaluate_input),
-        ["ejecutar", path] => clrsc::with_deep_stack(|| run_file(path, true)),
-        ["ejecutar", path, "--sin-ventanas"] => clrsc::with_deep_stack(|| run_file(path, false)),
-        ["bytecode", path] => clrsc::with_deep_stack(|| show_bytecode(path, false)),
-        ["bytecode", path, "--pasos"] => clrsc::with_deep_stack(|| show_bytecode(path, true)),
+        ["pasos", path] => clrsc::with_deep_stack(|| show_steps(path)),
         ["componentes", path] => compare_components(path),
         ["ventanas", path, script, folder] => {
             clrsc::with_deep_stack(|| follow_script(path, script, folder))
         }
         _ => Err(
-            "Uso: pruebas [evaluar | ejecutar archivo [--sin-ventanas] | bytecode archivo [--pasos] | componentes archivo | ventanas archivo guion carpeta]"
+            "Uso: pruebas [evaluar | pasos archivo | componentes archivo | ventanas archivo guion carpeta]"
                 .to_owned(),
         ),
     };

@@ -593,6 +593,12 @@ name = "clrs"
 version = "4.0.0-dev"
 dependencies = [
  "bytecode",
+ "catalogo",
+ "clrs-vm",
+ "clrsc",
+ "libc",
+ "ventanas",
+ "windows",
 ]
 
 [[package]]

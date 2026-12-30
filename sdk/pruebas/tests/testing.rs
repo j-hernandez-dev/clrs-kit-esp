@@ -314,3 +314,25 @@ fn a_normal_program_has_no_tests() {
     run_tests(&program, &TestSettings::default(), &mut |_| count += 1).unwrap();
     assert_eq!(count, 0);
 }
+
+#[test]
+fn a_window_error_shows_its_code_but_does_not_give_it() {
+    let source = r#"incluir "clrs.lib.gui"
+Repetir()
+    Etiqueta("a", "")
+    Etiqueta("a", "")
+ProbarUno()
+    Repetir()
+ProbarDos()
+    FallarPrueba(AfirmarError(Repetir, []))
+"#;
+    let text = "Ya existe un componente con ese identificador en esta ejecución.";
+
+    assert_eq!(
+        summary(&run(source, &TestSettings::default()).0),
+        [
+            format!("Uno Errored: [CLRS_GUI_DUPLICATE_ID] {text}"),
+            format!("Dos Failed: {text}")
+        ]
+    );
+}

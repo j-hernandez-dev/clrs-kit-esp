@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 12 terminados. Cómo se compila y se prueba está en
+**Estado:** en marcha, con los bloques 1 a 13 terminados. Cómo se compila y se prueba está en
 [desarrollo del SDK](desarrollo.md), y cómo se compara con la 3.0.0, en
 [programas de referencia](programas-de-referencia.md).
 
@@ -101,7 +101,7 @@ Cómo es por dentro está en [el bytecode y su máquina virtual](bytecode.md).
 - Es el mismo en Windows y en Linux.
 - Es interno y lleva su número de versión. Si CLRS VM no admite el de un archivo `.clrsb`, pide volver a
   compilarlo. Así el formato se puede mejorar sin quedar atados a él.
-- Un ejecutable exportado es una copia de CLRS VM con el bytecode del programa dentro.
+- Un ejecutable [exportado](comando.md#exportar-un-ejecutable) es una copia de CLRS VM con el bytecode del programa dentro.
 
 ## 6. Ventanas: egui
 
@@ -148,7 +148,7 @@ sdk/
 ├── clrs-vm/             máquina virtual
 ├── ventanas/            dibuja los componentes de clrs.lib.gui y abre las ventanas
 ├── servicio-lenguaje/   autocompletado, ayudas, formato y nombres, sin saber de protocolos
-├── clrs/                comando, LSP y DAP
+├── clrs/                comando, bases de los ejecutables, LSP y DAP
 └── pruebas/             programas de referencia, sus resultados y la comparación
 ```
 

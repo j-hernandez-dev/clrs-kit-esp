@@ -728,7 +728,10 @@ fn for_system(
     use winit::platform::windows::WindowAttributesExtWindows;
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-    let attributes = attributes.with_class_name("CLRS");
+    let attributes = attributes
+        .with_class_name("CLRS")
+        .with_window_icon(super::icon::small())
+        .with_taskbar_icon(super::icon::large());
     let owner = parent
         .and_then(|parent| parent.window_handle().ok())
         .and_then(|handle| match handle.as_raw() {
@@ -755,7 +758,9 @@ fn for_system(
     use winit::platform::x11::{WindowAttributesExtX11, WindowType};
 
     let attributes = WindowAttributesExtWayland::with_name(attributes, "clrs", "clrs");
-    let attributes = WindowAttributesExtX11::with_name(attributes, "clrs", "clrs");
+    // En Wayland el icono sale de la ficha del programa instalado, y aquí no hay ninguna.
+    let attributes = WindowAttributesExtX11::with_name(attributes, "clrs", "clrs")
+        .with_window_icon(super::icon::large());
 
     if wanted.is_dialog {
         attributes.with_x11_window_type(vec![WindowType::Dialog])

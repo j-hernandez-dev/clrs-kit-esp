@@ -23,7 +23,7 @@ mod tree;
 mod windows;
 
 use clrsc::Sources;
-pub use execution::{run_file, show_bytecode};
+pub use execution::show_steps;
 use following::Session;
 use json::{Kind, Value};
 pub use windows::{Person, Played, follow_script, play, play_in};

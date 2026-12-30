@@ -10,6 +10,7 @@ use catalogo::values::explain_argument_count;
 use super::memory::owner_value;
 use super::{Loaded, Machine, Position, WINDOW, far_index, main_base, native_at};
 use crate::error::{ErrorKind, RuntimeError};
+use crate::library::gui::without_code;
 use crate::memory::Loose;
 use crate::show::function_name;
 use crate::value::{ArrayRef, ClosureRef, Packed, Value};
@@ -173,7 +174,7 @@ impl Machine<'_> {
             self.heap.memory.end_loose(&now, before);
         }
 
-        let message = self.heap.text_value(&failure.error.message);
+        let message = self.heap.text_value(without_code(&failure.error.message));
 
         stack[guard.resume.base + usize::from(guard.target.0)] = message.into();
         Ok(guard.resume)

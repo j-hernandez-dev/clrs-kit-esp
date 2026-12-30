@@ -7,7 +7,7 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 Work on 4.0.0 has started. The plan is in `docs/sdk/plan-4.0.md`.
 
 - The license changes from GPL-3.0-only to MIT. Versions 3.x and earlier keep their license.
-- Added the `sdk/` folder, an independent Rust project for the CLRS SDK. For now, the `clrs` command only reports its version. The extension does not use it yet.
+- Added the `sdk/` folder, an independent Rust project for the CLRS SDK. The extension does not use it yet.
 - Added thousands of reference programs with the exact results of 3.0.0, and a command that compares any program between 3.0.0 and the SDK.
 - The SDK reads CLRS programs: tokens, indentation, grammar and syntax tree, with the same error messages and positions as 3.0.0. A number that does not fit in 64 bits, such as `1e999`, now gets a clear message instead of an internal error.
 - The SDK links the files of a program and finds the same errors as 3.0.0 before running it: names, scopes, calls, arrays, pointers, structures, methods and the rules of every library. It analyzes 1,000 lines in about 3.5 ms.
@@ -18,6 +18,8 @@ Work on 4.0.0 has started. The plan is in `docs/sdk/plan-4.0.md`.
 - The SDK follows a program step by step: it records the same steps as 3.0.0, with the same limits, and can stop it at breakpoints, with conditions, hit counts and log messages, or step by step. While stopped, it shows the same variables, calls and memory as 3.0.0. A program compiled to run normally carries none of this.
 - The SDK runs `clrs.lib.gui` with its own windows, without GTK: the 44 components, their events and their dialogs, on Windows and Linux. It draws them with one design in light and dark, reads them to screen readers, and opens in less than half a second. A long calculation no longer freezes the window. File dialogs are the ones of the system.
 - The SDK adds four GUI components, 48 in total. `SelectorColor` chooses a color from a panel or by its code. `BotonMenu` opens a list of actions anywhere in a window. `BarraEstado` tells what is happening at the bottom of the window. `Medidor` shows a value within a range and warns, with an icon and a color, when it leaves the good zone. A program that has its own function with one of these names keeps using it.
+- The `clrs` command runs, tests, compiles and exports programs from the terminal, without Node.js: `clrs programa.clrs`, `clrs probar`, `clrs compilar`, `clrs exportar` and `clrs bytecode`. The terminal shows the same text as 3.0.0, and a small program starts in about 12 ms.
+- `clrs exportar` creates an executable that works on a computer with nothing installed: about 2 MB for a console program and 17 MB for one with windows. It carries the license notices of everything inside it, shown with `--licencias`. On Windows, a program with windows no longer opens a console.
 - `EstablecerTema` now takes `"sistema"` (the default), `"claro"` or `"oscuro"`, and `ObtenerTema` returns one of them. `EstablecerModoTema` and `ObtenerModoTema` do not exist in the SDK.
 - JavaScript names such as `parseInt`, `Math` or `process`, which worked in 3.0.0 only because programs ran on Node.js, do not exist in the SDK.
 

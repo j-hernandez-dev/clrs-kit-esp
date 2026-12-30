@@ -1,19 +1,16 @@
 //! Ejecuta un programa como en la terminal y guarda lo que escribe, para compararlo con la 3.0.0.
 
 use std::fs;
-use std::io::{self, BufRead, Write};
+use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
-use std::thread;
 
 use catalogo::find_function;
 use clrs_vm::gui::{Screen, Shared};
-use clrs_vm::{Console, Environment, ErrorKind, Following, Line, Waker};
+use clrs_vm::{Console, Environment, ErrorKind, Following};
 use clrsc::{CompileOptions, Sources, normalize_path};
-use ventanas::SystemScreen;
 
 use crate::json::quote;
 use crate::{Files, Program};
@@ -169,93 +166,6 @@ fn lines(input: &str) -> Vec<&str> {
     lines
 }
 
-/// La terminal.
-struct Terminal {
-    output: io::BufWriter<io::Stdout>,
-    /// Quien lee la entrada mientras se atienden las ventanas. Avisa cuando hay una línea.
-    reader: Option<Reader>,
-}
-
-/// Por dónde se piden y se reciben las líneas.
-struct Reader {
-    ask: Sender<Waker>,
-    lines: Receiver<io::Result<Option<String>>>,
-    is_reading: bool,
-}
-
-impl Reader {
-    fn start() -> io::Result<Self> {
-        let (ask, asked) = mpsc::channel::<Waker>();
-        let (tell, lines) = mpsc::channel();
-
-        thread::Builder::new()
-            .name("entrada".to_owned())
-            .spawn(move || {
-                for wake in asked {
-                    if tell.send(read_line()).is_err() {
-                        break;
-                    }
-                    wake();
-                }
-            })?;
-        Ok(Self {
-            ask,
-            lines,
-            is_reading: false,
-        })
-    }
-}
-
-fn read_line() -> io::Result<Option<String>> {
-    let mut line = String::new();
-
-    if io::stdin().lock().read_line(&mut line)? == 0 {
-        return Ok(None);
-    }
-    Ok(Some(line.trim_end_matches(['\r', '\n']).to_owned()))
-}
-
-impl Console for Terminal {
-    fn write_line(&mut self, line: &str) -> io::Result<()> {
-        self.output.write_all(line.as_bytes())?;
-        self.output.write_all(b"\n")
-    }
-
-    fn read_line(&mut self) -> io::Result<Option<String>> {
-        self.output.flush()?;
-        read_line()
-    }
-
-    fn poll_line(&mut self, wake: &Waker) -> io::Result<Line> {
-        self.output.flush()?;
-
-        let reader = match &mut self.reader {
-            Some(reader) => reader,
-            None => self.reader.insert(Reader::start()?),
-        };
-
-        if !reader.is_reading {
-            reader.is_reading = true;
-            // Si quien lee ya no está, la entrada terminó.
-            if reader.ask.send(Arc::clone(wake)).is_err() {
-                return Ok(Line::Read(None));
-            }
-        }
-        match reader.lines.try_recv() {
-            Ok(line) => {
-                reader.is_reading = false;
-                line.map(Line::Read)
-            }
-            Err(TryRecvError::Empty) => Ok(Line::Waiting),
-            Err(TryRecvError::Disconnected) => Ok(Line::Read(None)),
-        }
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.output.flush()
-    }
-}
-
 /// Los archivos del disco.
 struct Disk;
 
@@ -290,42 +200,10 @@ pub fn compile_file(path: &str, options: CompileOptions) -> Result<bytecode::Pro
     })
 }
 
-/// Ejecuta un programa del disco en la terminal, con sus ventanas en la pantalla o sin ellas.
-pub fn run_file(path: &str, shows_windows: bool) -> Result<ExitCode, String> {
-    let program = compile_file(path, CompileOptions::default())?;
-    let mut terminal = Terminal {
-        output: io::BufWriter::new(io::stdout()),
-        reader: None,
-    };
-    let system = SystemScreen::default();
-    let result = clrs_vm::run(
-        &program,
-        Environment {
-            screen: Some(if shows_windows { &system } else { &NobodyLooks }),
-            today: ventanas::today(),
-            ..Environment::new(&mut terminal)
-        },
-    );
-
-    terminal.flush().map_err(|error| error.to_string())?;
-    Ok(match result {
-        Ok(notice) => {
-            if let Some(notice) = notice {
-                eprintln!("\n{notice}");
-            }
-            ExitCode::SUCCESS
-        }
-        Err(error) => {
-            eprintln!("{}", error.report(&program));
-            ExitCode::from(error.exit_code())
-        }
-    })
-}
-
-/// Muestra el bytecode de un programa del disco.
-pub fn show_bytecode(path: &str, steps: bool) -> Result<ExitCode, String> {
+/// Muestra el bytecode de un programa del disco, compilado para seguirlo paso a paso.
+pub fn show_steps(path: &str) -> Result<ExitCode, String> {
     let options = CompileOptions {
-        steps,
+        steps: true,
         ..CompileOptions::default()
     };
 

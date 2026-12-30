@@ -6,6 +6,7 @@
 mod files;
 mod fonts;
 mod graphics;
+mod icon;
 mod keyboard;
 mod theme;
 mod window;

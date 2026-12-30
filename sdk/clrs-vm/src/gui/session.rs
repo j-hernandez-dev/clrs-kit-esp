@@ -51,6 +51,15 @@ impl Shared {
         self.wake();
     }
 
+    /// Espera a que no quede nada abierto, o a que no se pueda abrir.
+    pub fn wait_until_closed(&self) {
+        let mut model = self.lock();
+
+        while model.is_running() && model.failure.is_none() {
+            model = self.wait(model, None);
+        }
+    }
+
     /// Suelta los componentes hasta que haya algo nuevo o pase ese tiempo.
     pub(crate) fn wait<'m>(
         &self,
