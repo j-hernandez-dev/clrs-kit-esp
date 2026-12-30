@@ -1,10 +1,11 @@
 import path from "node:path";
 
-import { requireObject, requirePort } from "../../src/api/shared/application.js";
+import { requireFunction, requireObject, requirePort } from "../../src/api/shared/application.js";
 import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
 import { NO_TESTS_MESSAGE } from "../../src/api/shared/standard-library.js";
 import { TerminalUI, TestResultsPresenter } from "../../src/api/host/execution.js";
 import { createVSCodeLocation } from "../adapters/VSCodeLocations.js";
+import { SdkProblem } from "../sdk/SdkLocator.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 import { joinComparedValues } from "./TestMessages.js";
 import { TEST_CONTROLLER_LABEL } from "./TestTree.js";
@@ -14,10 +15,12 @@ const DEBUG_PROFILE_LABEL = "Depurar";
 const COVERAGE_PROFILE_LABEL = "Cobertura";
 // Los demás errores de un archivo suelen ser consecuencia de los primeros.
 const MAXIMUM_ERRORS = 10;
+const NOT_RUN = "No fue posible ejecutar las pruebas de este archivo.";
+const SDK_PROBLEMS = new Set(Object.values(SdkProblem));
 
 /**
- * Ejecuta y depura desde el panel de pruebas. Usa el mismo caso de uso que la terminal,
- * y la salida del panel es la misma: aquí sólo se traduce a la API de VS Code.
+ * Ejecuta y depura desde el panel de pruebas. Quien las ejecuta es CLRS SDK, y la salida del panel es
+ * la de la terminal: aquí sólo se traduce a la API de VS Code.
  */
 export class TestRunController {
     #running = new Set();
@@ -25,13 +28,14 @@ export class TestRunController {
     #disposed = false;
 
     constructor({
-        vscodeApi, tree, workspace, runTestsUseCase, testDebugger, coverageReporter, resultStore, capabilities, developerLogger = console
+        vscodeApi, tree, workspace, sdk, runTests, testDebugger, coverageReporter, resultStore, capabilities, developerLogger = console
     }) {
         this.vscode = requireObject(vscodeApi, "vscodeApi");
         this.tree = tree;
         this.workspace = workspace;
-        this.runTestsUseCase = requirePort(runTestsUseCase, "runTestsUseCase", ["execute"]);
-        this.testDebugger = requirePort(testDebugger, "testDebugger", ["create"]);
+        this.sdk = requirePort(sdk, "sdk", ["find", "explain"]);
+        this.runTests = requireFunction(runTests, "runTests");
+        this.testDebugger = requirePort(testDebugger, "testDebugger", ["debug"]);
         this.coverageReporter = requirePort(coverageReporter, "coverageReporter", ["add", "loadDetails"]);
         this.resultStore = requirePort(resultStore, "resultStore", ["begin", "record", "end"]);
         this.capabilities = requirePort(capabilities, "workspaceCapabilities", ["check"]);
@@ -117,80 +121,77 @@ export class TestRunController {
 
     async #runFile(run, file, tests, abort, { isDebugging, measuresCoverage }) {
         const { signal } = abort;
-        const denied = this.capabilities.check(isDebugging ? WorkspaceCapability.DEBUG_PROGRAM : WorkspaceCapability.RUN_TESTS);
+        const capability = isDebugging ? WorkspaceCapability.DEBUG_PROGRAM : WorkspaceCapability.RUN_TESTS;
+        const denied = this.capabilities.check(capability);
 
         if (denied != null) {
             this.#reject(run, file, [new this.vscode.TestMessage(denied.publicMessage)]);
             return;
         }
 
-        const debugging = isDebugging
-            ? this.testDebugger.create({ uri: file.uri, run, signal, stop: () => abort.abort() })
-            : null;
-        let status = "error";
-
         try {
-            // Se ejecuta lo que se ve en el editor, aunque no esté guardado.
-            const sourceCode = await this.tree.update(file.uri);
-            const versionOf = this.workspace.captureVersions();
+            const sdk = await this.sdk.find();
 
-            if (sourceCode == null) {
+            // Se ejecuta lo que se ve en el editor, aunque no esté guardado.
+            if (await this.tree.update(file.uri) == null) {
                 this.#reject(run, file, [new this.vscode.TestMessage("El archivo ya no existe.")]);
                 return;
             }
 
+            const versionOf = this.workspace.captureVersions();
             const report = new FileReport({ vscode: this.vscode, tree: this.tree, run, file });
+            const sourcePath = file.uri.fsPath;
             const executed = {
-                sourcePath: file.uri.fsPath,
-                documentVersion: versionOf(file.uri.fsPath),
+                sourcePath,
+                documentVersion: versionOf(sourcePath),
                 selection: tests == null
                     ? null
                     : [...tests].map(([name, cases]) => ({ name, cases: cases == null ? null : [...cases] }))
             };
-
-            this.resultStore.begin(executed);
-
-            const result = await this.runTestsUseCase.execute({
-                sourceCode,
-                sourcePath: executed.sourcePath,
-                workingDirectory: this.workspace.getWorkingDirectory(file.uri),
-                signal,
+            const request = {
+                program: sourcePath,
+                folder: this.workspace.getWorkingDirectory(file.uri),
+                unsaved: this.workspace.listUnsaved(),
                 selection: executed.selection,
                 measuresCoverage,
-                recordsSteps: true,
+                signal,
                 onStart: test => report.start(test),
-                onResult: outcome => {
-                    report.result(outcome);
-                    this.resultStore.record(executed, outcome);
-                    debugging?.endCase();
-                },
-                debug: debugging == null ? null : { open: () => debugging.open(), onOutput: text => debugging.write(text) }
-            });
+                onResult: result => this.resultStore.record(executed, report.result(result))
+            };
 
-            if (result.ok) {
-                const isCorrect = report.end(result.value, tests);
+            // La confianza pudo cambiar mientras se leía.
+            this.capabilities.require(capability);
+            this.resultStore.begin(executed);
 
+            const outcome = isDebugging
+                ? await this.testDebugger.debug({ ...request, uri: file.uri, run })
+                : await this.runTests(sdk, request);
+
+            if (outcome.problems != null) {
+                this.#reject(run, file, this.#describeProblems(outcome.problems, file));
+                return;
+            }
+
+            report.end(outcome, tests);
+            if (outcome.isCancelled) {
+                // También la detiene quien cierra la sesión de depuración.
+                abort.abort();
+            } else if (measuresCoverage) {
                 // Lo que midió una ejecución a medias no dice qué falta por probar.
-                if (measuresCoverage && !result.value.isCancelled) {
-                    this.coverageReporter.add(run, {
-                        points: result.value.coveragePoints, measurements: report.measurements, versionOf
-                    });
-                }
-                status = result.value.isCancelled ? "cancelled" : isCorrect ? "correct" : "error";
-            } else {
-                this.#reject(run, file, this.#describeErrors(result.errors, file));
+                this.coverageReporter.add(run, { points: outcome.points, measurements: report.measurements, versionOf });
             }
         } catch (error) {
             // Cancelar mientras se abre el depurador no es un fallo del archivo.
-            if (signal.aborted) {
-                status = "cancelled";
-                return;
+            if (signal.aborted) { return; }
+            if (SDK_PROBLEMS.has(error?.code)) {
+                // Los demás archivos fallarían por lo mismo.
+                this.sdk.explain(error);
+                abort.abort();
+            } else {
+                this.developerLogger.error(formatDeveloperError(error));
             }
-            this.developerLogger.error(formatDeveloperError(error));
-            this.#reject(run, file, [new this.vscode.TestMessage(
-                error?.publicMessage ?? "No fue posible ejecutar las pruebas de este archivo.")]);
+            this.#reject(run, file, [new this.vscode.TestMessage(error?.publicMessage ?? NOT_RUN)]);
         } finally {
-            debugging?.close(status);
             this.resultStore.end({ sourcePath: file.uri.fsPath });
         }
     }
@@ -202,21 +203,16 @@ export class TestRunController {
             undefined, file.item);
     }
 
-    #describeErrors(errors, file) {
-        return errors
-            .flatMap(error => error.diagnostics?.length > 0
-                ? error.diagnostics
-                : [{ message: error.publicMessage, location: error.location }])
-            .slice(0, MAXIMUM_ERRORS)
-            .map(({ message, location }) => {
-                const item = new this.vscode.TestMessage(message);
+    #describeProblems(problems, file) {
+        const messages = problems.slice(0, MAXIMUM_ERRORS).map(({ message, location }) => {
+            const item = new this.vscode.TestMessage(message);
 
-                if (location?.startLine != null) {
-                    item.location = locate(this.vscode, file, location, location.sourceId);
-                }
+            if (location != null) { item.location = locate(this.vscode, file, location); }
 
-                return item;
-            });
+            return item;
+        });
+
+        return messages.length === 0 ? [new this.vscode.TestMessage(NOT_RUN)] : messages;
     }
 }
 
@@ -250,13 +246,17 @@ class FileReport {
         if (item != null) { this.run.started(item); }
     }
 
+    /** @returns {any} el mismo resultado, con el lugar de la prueba si no se sabe dónde ocurrió */
     result(result) {
         const item = this.#find(result);
 
+        if (result.status !== "passed" && result.location == null) {
+            result = { ...result, location: this.#locateTest(item) };
+        }
         this.#item = item;
         this.presenter.result(result);
         this.#item = null;
-        if (item == null) { return; }
+        if (item == null) { return result; }
         this.#measurements.push({ item, counts: result.coverage });
 
         switch (result.status) {
@@ -272,10 +272,12 @@ class FileReport {
             default:
                 this.run.errored(item, this.#createMessage(result), result.durationMs);
         }
+
+        return result;
     }
 
     end(outcome, tests) {
-        const isCorrect = this.presenter.end(outcome);
+        this.presenter.end(outcome);
 
         for (const [name, items] of this.#cases) {
             const wasComplete = tests == null || tests.get(name) === null;
@@ -285,8 +287,15 @@ class FileReport {
                 this.tree.keepCases(this.file.tests.get(name), items);
             }
         }
+    }
 
-        return isCorrect;
+    #locateTest(item) {
+        const { start, end } = item?.range ?? { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
+
+        return {
+            sourcePath: this.file.uri.fsPath, sourceName: null,
+            startLine: start.line + 1, startColumn: start.character + 1, endLine: end.line + 1, endColumn: end.character
+        };
     }
 
     /** Null si la prueba desapareció del archivo mientras se ejecutaba. */
@@ -310,20 +319,20 @@ class FileReport {
         // El editor sólo muestra la primera línea junto al código: que tenga los dos valores.
         const item = new this.vscode.TestMessage(joinComparedValues(message));
 
-        item.location = locate(this.vscode, this.file, location, location.sourcePath);
+        item.location = locate(this.vscode, this.file, location);
 
         return item;
     }
 }
 
 /** Una ubicación del lenguaje: en ese archivo o en uno que incluye. */
-function locate(vscode, file, location, sourceId) {
+function locate(vscode, file, { sourcePath, ...location }) {
     return createVSCodeLocation(vscode, {
         uri: file.uri,
         // Sin el documento abierto, VS Code ajusta el rango a sus líneas.
         lineCount: Number.MAX_SAFE_INTEGER,
         lineAt: () => ({ text: { length: Number.MAX_SAFE_INTEGER } })
-    }, { ...location, sourceId });
+    }, { ...location, sourceId: sourcePath });
 }
 
 function toTerminal(text) {

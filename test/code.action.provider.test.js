@@ -11,7 +11,7 @@ import {
 import {
     CLRSCodeActionProvider,
     CLRS_EXPLAIN_CORRECTION_COMMAND
-} from "../extension/providers/CodeActionProvider.js";
+} from "./reference/providers/CodeActionProvider.js";
 
 test("convierte una corrección segura en WorkspaceEdit nativo", () => {
     const sourceCode = [

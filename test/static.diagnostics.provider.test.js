@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import {
     CLRSStaticDiagnosticsProvider
-} from "../extension/providers/StaticDiagnosticsProvider.js";
+} from "./reference/providers/StaticDiagnosticsProvider.js";
 
 test("el adaptador publica, reemplaza y elimina diagnósticos de VS Code", async () => {
     const fake = createFakeVSCode();

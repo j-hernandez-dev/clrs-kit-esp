@@ -11,7 +11,7 @@ import { JavaScriptIdentifierResolver } from "../src/compiler/JavaScriptIdentifi
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import {
     CLRSDebugStateStore
-} from "../extension/debug/CLRSDebugStateStore.js";
+} from "./reference/debug/CLRSDebugStateStore.js";
 
 test("la instrumentación separa globales, parámetros y variables de cada bloque", () => {
     const { ast } = parseSource([

@@ -12,7 +12,7 @@ import {
 } from "../src/language/intelligence/LanguageIntelligenceService.js";
 import {
     CLRSLanguageIntelligenceProvider
-} from "../extension/providers/LanguageIntelligenceProvider.js";
+} from "./reference/providers/LanguageIntelligenceProvider.js";
 
 test("adapta completado, hover y firmas a objetos de VS Code", () => {
     const vscode = createFakeVSCode();

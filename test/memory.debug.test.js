@@ -4,8 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
 
-import { BreakpointExpressionCompiler } from "../extension/debug/BreakpointExpressionCompiler.js";
-import { CLRSDebugStateStore } from "../extension/debug/CLRSDebugStateStore.js";
+import { BreakpointExpressionCompiler } from "./reference/debug/BreakpointExpressionCompiler.js";
+import { CLRSDebugStateStore } from "./reference/debug/CLRSDebugStateStore.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { TestExecutor, TestSessionProcess } from "../src/testing/index.js";
 import { runDebugged } from "./support/DebugContrast.js";

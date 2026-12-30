@@ -19,10 +19,10 @@ import {
 } from "../extension/providers/DecoratorProvider.js";
 import {
     CLRSStaticDiagnosticsProvider
-} from "../extension/providers/StaticDiagnosticsProvider.js";
+} from "./reference/providers/StaticDiagnosticsProvider.js";
 import {
     CLRSSymbolNavigationProvider
-} from "../extension/providers/SymbolNavigationProvider.js";
+} from "./reference/providers/SymbolNavigationProvider.js";
 
 test("reutiliza frontend, semántica y costo para una misma versión", () => {
     let analysisCount = 0;

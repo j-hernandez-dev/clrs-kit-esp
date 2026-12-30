@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { CLRSCodeActionProvider } from "../extension/providers/CodeActionProvider.js";
-import { CLRSIncludePathProvider } from "../extension/providers/IncludePathProvider.js";
-import { CLRSLanguageIntelligenceProvider } from "../extension/providers/LanguageIntelligenceProvider.js";
-import { createVSCodeDiagnostic } from "../extension/providers/StaticDiagnosticsProvider.js";
+import { CLRSCodeActionProvider } from "./reference/providers/CodeActionProvider.js";
+import { CLRSIncludePathProvider } from "./reference/providers/IncludePathProvider.js";
+import { CLRSLanguageIntelligenceProvider } from "./reference/providers/LanguageIntelligenceProvider.js";
+import { createVSCodeDiagnostic } from "../extension/adapters/VSCodeDiagnostics.js";
 import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
 import { CLRSCorrectionExplanationPlanner, CLRSCorrectionPlanner } from "../src/language/corrections/index.js";
 import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";

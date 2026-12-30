@@ -20,7 +20,10 @@ suite("CLRS Kit Extension Host", () => {
     let advancedDebugUri;
     let advancedBreakpointsUri;
 
-    suiteSetup(async () => {
+    suiteSetup(async function () {
+        // Casi todo lo que se comprueba aquí lo da CLRS SDK.
+        if (!process.env.CLRS_SDK) { this.skip(); }
+
         extension =
             vscode.extensions
                 .getExtension(extensionId);
@@ -109,6 +112,8 @@ suite("CLRS Kit Extension Host", () => {
             application.config.languageId,
             "clrs-es"
         );
+        await application.languageReady;
+        assert.equal(application.languageServer.isConnected, true, "No se abrieron las ayudas de CLRS SDK.");
 
         const commands =
             await vscode.commands
@@ -166,8 +171,7 @@ suite("CLRS Kit Extension Host", () => {
             );
     });
 
-    test("un programa nuevo se guarda, sigue abierto y es el que se ejecuta", async function () {
-        if (!process.env.CLRS_SDK) { this.skip(); }
+    test("un programa nuevo se guarda, sigue abierto y es el que se ejecuta", async () => {
         await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(sourceUri), { preview: false });
         await vscode.commands.executeCommand("CLRS.createFirstProgram");
 
@@ -196,9 +200,7 @@ suite("CLRS Kit Extension Host", () => {
         }
     });
 
-    test("un programa se ejecuta con CLRS SDK, y el diagrama recibe sus pasos y sus pruebas", async function () {
-        if (!process.env.CLRS_SDK) { this.skip(); }
-
+    test("un programa se ejecuta con CLRS SDK, y el diagrama recibe sus pasos y sus pruebas", async () => {
         const program = await createMultiFileProgram();
         const folder = path.basename(path.dirname(program.mainUri.fsPath));
         // Con acentos y un signo que las terminales tratan de forma especial.
@@ -238,9 +240,7 @@ suite("CLRS Kit Extension Host", () => {
         await waitUntil(() => application.testing.tree.getFile(uri) == null, "El archivo borrado sigue en el panel.");
     });
 
-    test("un programa que no termina se puede detener", async function () {
-        if (!process.env.CLRS_SDK) { this.skip(); }
-
+    test("un programa que no termina se puede detener", async () => {
         const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, `sin-fin-${Date.now()}.clrs`);
 
         await vscode.workspace.fs.writeFile(uri, Buffer.from("mientras VERDAD\n    x = 1\n"));
@@ -599,6 +599,8 @@ suite("CLRS Kit Extension Host", () => {
     });
 
     test("no confunde tabulaciones ni continuaciones con bloques nuevos", async () => {
+        const published = new Set();
+        const subscription = application.languageServer.onDidPublishDiagnostics(({ uri }) => { published.add(uri.toString()); });
         const document =
             await vscode.workspace
                 .openTextDocument({
@@ -615,10 +617,8 @@ suite("CLRS Kit Extension Host", () => {
 
         await vscode.window
             .showTextDocument(document);
-        await application
-            .providers
-            .staticDiagnostics
-            .refresh(document);
+        await waitUntil(() => published.has(document.uri.toString()), "El programa no se revisó.");
+        subscription.dispose();
 
         const diagnostics =
             vscode.languages
@@ -1635,10 +1635,7 @@ suite("CLRS Kit Extension Host", () => {
             const breakpointFrame =
                 await waitForStackLine(
                     session,
-                    2,
-                    () => application
-                        .debugExecutionTraceService
-                        .getSnapshot()
+                    2
                 );
 
             assert.equal(
@@ -1661,22 +1658,6 @@ suite("CLRS Kit Extension Host", () => {
                 ),
                 []
             );
-            assert.equal(
-                application
-                    .debugExecutionTraceService
-                    .getSnapshot()
-                    .debug.status,
-                "paused"
-            );
-            assert.equal(
-                application
-                    .debugExecutionTraceService
-                    .getSnapshot()
-                    .debug.location
-                    .startLine,
-                2
-            );
-
             assert.equal(
                 application.executionTraceService
                     .getSnapshot()?.traceId ?? null,
@@ -2065,9 +2046,6 @@ suite("CLRS Kit Extension Host", () => {
                 2
             );
 
-            const debugTraceId = application
-                .debugExecutionTraceService
-                .getSnapshot().traceId;
             const openedDiagram =
                 await vscode.commands
                     .executeCommand(
@@ -2085,18 +2063,6 @@ suite("CLRS Kit Extension Host", () => {
                     .diagram.panel,
                 null
             );
-            assert.equal(
-                application
-                    .debugExecutionTraceService
-                    .getSnapshot().traceId,
-                debugTraceId
-            );
-            assert.equal(
-                application
-                    .debugExecutionTraceService
-                    .getSnapshot().debug.status,
-                "paused"
-            );
 
             const reopenedDiagram =
                 await vscode.commands
@@ -2108,12 +2074,8 @@ suite("CLRS Kit Extension Host", () => {
                 reopenedDiagram.ok,
                 true
             );
-            assert.equal(
-                application
-                    .debugExecutionTraceService
-                    .getSnapshot().traceId,
-                debugTraceId
-            );
+            // Abrir y cerrar el diagrama no afecta a la sesión.
+            await waitForStackLine(session, 2);
 
             await vscode.debug
                 .stopDebugging(session);
@@ -2123,21 +2085,10 @@ suite("CLRS Kit Extension Host", () => {
                     10000,
                     "La sesión DAP CLRS no se detuvo."
                 );
-            const trace = application
-                .debugExecutionTraceService
-                .getSnapshot();
 
             assert.equal(
                 terminatedSession.id,
                 session.id
-            );
-            assert.equal(
-                trace.status,
-                "cancelled"
-            );
-            assert.equal(
-                trace.debug.status,
-                "ended"
             );
             assert.equal(
                 application.executionTraceService
@@ -2162,9 +2113,12 @@ suite("CLRS Kit Extension Host", () => {
     test("dos sesiones DAP del mismo archivo conservan pila y cancelación independientes", async () => {
         const document = await vscode.workspace.openTextDocument(sourceUri);
         await vscode.window.showTextDocument(document);
-        const traces = application.debugExecutionTraceService;
-        const finalEvents = [];
-        const subscription = traces.subscribe(event => { if (event.type === "end") { finalEvents.push(event); } });
+        const said = new Map();
+        const tracker = vscode.debug.registerDebugAdapterTrackerFactory("clrs", {
+            createDebugAdapterTracker: ({ id }) => ({
+                onDidSendMessage: ({ event, body }) => { if (event === "output") { said.set(id, `${said.get(id) ?? ""}${body.output}`); } }
+            })
+        });
         const remaining = new Set();
         const launched = [];
         try {
@@ -2172,33 +2126,30 @@ suite("CLRS Kit Extension Host", () => {
             launched.push(a);
             remaining.add(a.session);
             await waitForStackLine(a.session, 2);
-            const first = traces.getSnapshot().traceId;
 
             const b = await launchCLRSSession(sourceUri, document.version, true, "Aislamiento DAP B");
             launched.push(b);
             remaining.add(b.session);
             await waitForStackLine(b.session, 2);
-            const second = traces.getSnapshot().traceId;
-            assert.notEqual(first, second);
-            assert.equal(traces.getSnapshot(first).debug.status, "paused");
-            assert.equal(traces.getSnapshot(second).debug.status, "paused");
+            // La primera sigue detenida donde estaba.
+            await waitForStackLine(a.session, 2);
 
             await vscode.debug.stopDebugging(a.session);
             assert.equal((await withTimeout(a.ended, 10_000, "No terminó DAP A.")).id, a.session.id);
             remaining.delete(a.session);
-            assert.equal(finalEvents.find(event => event.traceId === first)?.status, "cancelled");
-            assert.equal(finalEvents.some(event => event.traceId === second), false);
+            assert.match(said.get(a.session.id), /fue detenida/u);
+            assert.doesNotMatch(said.get(b.session.id), /fue detenida|terminó/u);
             await waitForStackLine(b.session, 2);
             await b.session.customRequest("next", { threadId: 1 });
             await waitForStackLine(b.session, 3);
             await b.session.customRequest("continue", { threadId: 1 });
             assert.equal((await withTimeout(b.ended, 10_000, "No terminó DAP B.")).id, b.session.id);
             remaining.delete(b.session);
-            assert.equal(finalEvents.find(event => event.traceId === second)?.status, "correct");
+            assert.match(said.get(b.session.id), /terminó correctamente/u);
         } finally {
             for (const session of remaining) { await vscode.debug.stopDebugging(session); }
             for (const launch of launched) { launch.dispose(); }
-            subscription.dispose();
+            tracker.dispose();
         }
     });
 
@@ -3129,8 +3080,7 @@ function observeDebugSession(predicate) {
 
 async function waitForStackLine(
     session,
-    expectedLine,
-    getDebugSnapshot = () => null
+    expectedLine
 ) {
     const deadline = Date.now() + 10000;
     let lastResult = null;
@@ -3167,8 +3117,7 @@ async function waitForStackLine(
     assert.fail(
         `La sesión DAP ${session.id} no se detuvo en la línea ${expectedLine}. ` +
         `Última pila: ${JSON.stringify(lastResult)}. ` +
-        `Último error: ${String(lastError ?? "ninguno")}. ` +
-        `Traza: ${JSON.stringify(getDebugSnapshot())}.`
+        `Último error: ${String(lastError ?? "ninguno")}.`
     );
 }
 

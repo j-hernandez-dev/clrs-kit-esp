@@ -169,7 +169,7 @@ línea, cuentas, mensajes, y condiciones con toda clase de operaciones. No hay n
 ## El editor
 
 Lo que contesta [`clrs lsp`](editores.md) se compara con lo que veía el editor de la 3.0.0: los proveedores de la propia
-extensión, con un VS Code simulado. [`preguntas.jsonl`](../../sdk/pruebas/editor/) guarda 330 programas y más de 10,000
+extensión, con un VS Code simulado. Están en [`test/reference`](../../test/reference/README.md). [`preguntas.jsonl`](../../sdk/pruebas/editor/) guarda 330 programas y más de 10,000
 preguntas, con la huella de cada respuesta. Entre los programas de referencia y otros al azar, enteros y a medio escribir, se
 compararon además más de un millón de respuestas. Sólo quedan estas diferencias, a propósito:
 

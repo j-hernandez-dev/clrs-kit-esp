@@ -8,7 +8,8 @@ import test from "node:test";
 
 import { VSCodeProgramRunner } from "../extension/adapters/VSCodeProgramRunner.js";
 import { SDK_FOLDER_SETTING, VSCodeSdkHost } from "../extension/adapters/VSCodeSdkHost.js";
-import { SdkConnection } from "../extension/sdk/SdkConnection.js";
+import { DebugConnection } from "../extension/sdk/DebugConnection.js";
+import { InstalledSdk } from "../extension/sdk/InstalledSdk.js";
 import { SdkLocator, SdkProblem } from "../extension/sdk/SdkLocator.js";
 import { SdkProgramRun } from "../extension/sdk/SdkProgramRun.js";
 import { SdkTrace } from "../extension/sdk/SdkTrace.js";
@@ -112,6 +113,25 @@ test("se busca donde lo deja el instalador y después en el PATH", async t => {
     assert.equal((await locator.find()).command, installed);
 });
 
+test("quien encuentra un SDK distinto se lo cuenta a los demás, también si es el mismo y se actualizó", async t => {
+    const { home, locator, install } = createComputer(t);
+    const folder = path.join(home, "bin");
+    const inTerminals = [], told = [];
+    const sdk = new InstalledSdk(locator, { explain() {}, addToTerminals: ({ version }) => inTerminals.push(version) });
+    const listener = sdk.onDidChange(({ version }) => told.push(version));
+
+    await assert.rejects(sdk.find());
+    install(folder);
+    assert.equal(await sdk.find(), await sdk.find());
+    install(folder, "clrs 4.0.0 (bytecode 1)");
+    await sdk.find();
+    assert.deepEqual([told, inTerminals], [[MINIMUM_SDK_VERSION, "4.0.0"], [MINIMUM_SDK_VERSION, "4.0.0"]]);
+    listener.dispose();
+    install(folder, "clrs 4.1.0 (bytecode 1)");
+    await sdk.find();
+    assert.equal(told.length, 2);
+});
+
 test("la carpeta que indica la persona manda, y vale la del SDK, la de sus programas o el propio clrs", async t => {
     const { root, home, settings, locator, install } = createComputer(t);
     const chosen = path.join(root, "mi sdk");
@@ -210,7 +230,7 @@ test("las terminales de VS Code encuentran clrs, y no se cambia dos veces lo mis
 test("los mensajes se entienden aunque lleguen partidos o juntos, y las respuestas van a quien preguntó", async () => {
     const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), exitCode: null, kill() {} });
     const sent = [], events = [], closings = [];
-    const connection = new SdkConnection("clrs", {
+    const connection = new DebugConnection("clrs", {
         folder: "/p", open: (...args) => { sent.push(args.slice(0, 2)); return child; },
         onEvent: (name, body) => events.push([name, body]),
         onRequest: command => { if (command !== "runInTerminal") { throw new Error("No sé."); } },
@@ -258,7 +278,7 @@ test("los mensajes se entienden aunque lleguen partidos o juntos, y las respuest
 test("un clrs que no se puede abrir lo dice", async () => {
     const closing = Promise.withResolvers();
 
-    new SdkConnection(path.resolve("no-existe", COMMAND), { folder: process.cwd(), onEvent() {}, onRequest() {}, onClose: closing.resolve });
+    new DebugConnection(path.resolve("no-existe", COMMAND), { folder: process.cwd(), onEvent() {}, onRequest() {}, onClose: closing.resolve });
     assert.match(await closing.promise, /ENOENT/u);
 });
 

@@ -70,7 +70,7 @@ fn span(start: (u32, u32), end: (u32, u32)) -> String {
 }
 
 /// Un lugar del documento, con al menos un carácter para que se vea.
-fn range(text: &Text, place: Location) -> String {
+pub fn range(text: &Text, place: Location) -> String {
     let length = |line: u32| -> u32 {
         text.line(line + 1)
             .chars()

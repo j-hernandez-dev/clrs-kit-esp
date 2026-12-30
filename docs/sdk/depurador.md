@@ -1,8 +1,8 @@
 # Depurar desde un editor: `clrs dap`
 
 `clrs dap` ejecuta los programas que pide un editor y los detiene donde haga falta. Hablan por DAP (*Debug Adapter Protocol*), el
-protocolo común para eso, por la entrada y la salida del comando. La extensión de VS Code ya
-[ejecuta](../extension/sdk.md) con él y lo usará para depurar desde el [bloque 18](plan-4.0.md#8-bloques); cualquier otro editor con DAP puede hacerlo ya.
+protocolo común para eso, por la entrada y la salida del comando. La extensión de VS Code
+[lo usa](../extension/sdk.md) para ejecutar, depurar y probar; cualquier otro editor con DAP puede hacerlo también.
 
 ```text
 clrs dap

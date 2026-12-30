@@ -51,11 +51,11 @@ test("la integración continua comprueba lo mismo que release:check, en los tres
 test("un paso que falla no impide ver el resultado de los demás", () => {
     const checks = automatic.split(/^ {6}- /mu).filter(step => /npm run (?:check|lint|test|build)/u.test(step));
 
-    // El primero de cada trabajo sólo necesita las dependencias instaladas.
+    // El primero sólo necesita las dependencias instaladas. Las unitarias siguen aunque no se pueda compilar el SDK.
     const conditions = checks.map(step => /^ +if: (.+)$/mu.exec(step)?.[1] ?? "");
     assert.equal(checks.length, 7);
     assert.deepEqual(conditions.map(condition => condition.includes("!cancelled()")),
-        [false, true, true, false, true, true, true]);
+        [false, true, true, true, true, true, true]);
 });
 
 test("test:unit ejecuta todas las pruebas, sin una lista que mantener", () => {

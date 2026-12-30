@@ -404,3 +404,52 @@ fn a_cancelled_question_has_one_answer() {
     assert!(answer.contains("-32800") || answer.contains("\"result\""));
     assert_eq!(editor.close(), Some(0));
 }
+
+#[test]
+fn the_tests_of_a_file_are_listed_without_opening_it() {
+    let mut editor = Editor::open("{}");
+    let mut ask = |text: &str| editor.ask("clrs/tests", &format!(r#"{{"text":{}}}"#, quote(text)));
+    let answer = ask("/* @etiquetas lenta */\nProbarDosVeces(n)\n    x = n\n");
+
+    assert!(
+        answer.contains(
+            r#""result":{"tests":[{"name":"ProbarDosVeces","title":"Dos veces","tags":["lenta"],"hasCases":true,"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":14}}}]}"#
+        ),
+        "{answer}"
+    );
+    assert!(ask("escribir 1\n").contains(r#""result":{"tests":[]}"#));
+
+    let problem = ask("ProbarA(\n");
+
+    assert!(problem.contains(r#""problem":{"message":"#) && problem.contains(r#""line":1"#));
+    assert_eq!(editor.close(), Some(0));
+}
+
+#[test]
+fn a_deleted_file_is_missing_even_if_the_editor_keeps_it() {
+    let folder = Folder::new();
+    let uri = |name: &str| uri_of(&folder.path().join(name));
+    let mut editor = Editor::open("{}");
+
+    folder.write("a.clrs", "incluir \"./b.clrs\"\nescribir Uno()\n");
+    folder.write("b.clrs", "Uno()\n    retornar 1\n");
+    editor.open_document(&uri("b.clrs"), "Uno()\n    retornar 1\n");
+    editor.open_document(&uri("a.clrs"), "incluir \"./b.clrs\"\nescribir Uno()\n");
+    assert!(editor.problems(&uri("a.clrs")).is_empty());
+
+    let mut change = |kind: u32| {
+        editor.tell(
+            "workspace/didChangeWatchedFiles",
+            &format!(
+                r#"{{"changes":[{{"uri":"{}","type":{kind}}}]}}"#,
+                uri("b.clrs")
+            ),
+        );
+        editor.problems(&uri("a.clrs"))
+    };
+
+    folder.remove("b.clrs");
+    assert_eq!(change(3), ["CLRS_INCLUDE_NOT_FOUND"]);
+    folder.write("b.clrs", "Uno()\n    retornar 1\n");
+    assert!(change(1).is_empty());
+}

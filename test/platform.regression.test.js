@@ -11,9 +11,6 @@ import {
     fileURLToPath
 } from "node:url";
 
-import {
-    createExtensionConfiguration
-} from "../extension/config/ExtensionConfiguration.js";
 
 const projectRoot = path.resolve(
     fileURLToPath(
@@ -21,34 +18,8 @@ const projectRoot = path.resolve(
     )
 );
 
-test("las entradas publicadas se resuelven con rutas Windows y POSIX", async () => {
-    const manifest = JSON.parse(
-        await source("package.json")
-    );
-    const configuration =
-        createExtensionConfiguration();
-    const cliSegments =
-        configuration.cliEntryRelativePath
-            .split("/");
-
-    assert.equal(
-        manifest.main,
-        "./extension-dist/extension.js"
-    );
-    assert.equal(
-        path.win32.join(
-            "C:\\clrs-kit",
-            ...cliSegments
-        ),
-        "C:\\clrs-kit\\extension-dist\\clrs-cli.js"
-    );
-    assert.equal(
-        path.posix.join(
-            "/opt/clrs-kit",
-            ...cliSegments
-        ),
-        "/opt/clrs-kit/extension-dist/clrs-cli.js"
-    );
+test("la entrada publicada es la extensión compilada", async () => {
+    assert.equal(JSON.parse(await source("package.json")).main, "./extension-dist/extension.js");
 });
 
 test("el VSIX contiene todo lo que usa el manifiesto y nada que no se haya pedido", async () => {

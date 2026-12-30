@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { EditorDocument } from "./EditorDocument.js";
 
 /** Lo que el depurador necesita del editor: el programa y dónde iniciar la sesión. */
@@ -17,6 +19,13 @@ export class VSCodeDebugHost {
 
     getWorkspaceFolder(document) {
         return this.vscode.workspace.getWorkspaceFolder(document.uri);
+    }
+
+    /** La carpeta de la que parten los archivos que usa un programa: la abierta o, si no hay ninguna, la suya. */
+    getProgramFolder(filePath) {
+        const { Uri, workspace } = this.vscode;
+
+        return workspace.getWorkspaceFolder(Uri.file(filePath))?.uri.fsPath ?? path.dirname(filePath);
     }
 
     startDebugging(folder, configuration) {

@@ -12,7 +12,7 @@ import {
 import {
     getTestTagCompletions, getTestTagHover, getTestTagTokens, readTestProgram, TestDiagnosticsService
 } from "../src/testing/index.js";
-import { CLRSTestTagProvider, TEST_TAG_TRIGGER_CHARACTERS } from "../extension/providers/TestTagProvider.js";
+import { CLRSTestTagProvider, TEST_TAG_TRIGGER_CHARACTERS } from "./reference/providers/TestTagProvider.js";
 
 /**
  * Qué es una prueba, de dónde salen sus datos y sus etiquetas, y los avisos de

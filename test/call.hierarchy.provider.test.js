@@ -12,7 +12,7 @@ import {
 } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
 import {
     CLRSCallHierarchyProvider
-} from "../extension/providers/CallHierarchyProvider.js";
+} from "./reference/providers/CallHierarchyProvider.js";
 
 const SOURCE = [
     "dato = BASE(1)",

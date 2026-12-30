@@ -17,11 +17,9 @@ import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocume
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
 import { VSCodeSourceResolver } from "../extension/adapters/VSCodeSourceResolver.js";
 import { IncludeDependencyMonitor } from "../extension/adapters/IncludeDependencyMonitor.js";
-import { CLRSDebugSources } from "../extension/debug/CLRSDebugSources.js";
-import {
-    CLRSStaticDiagnosticsProvider,
-    createVSCodeDiagnostic
-} from "../extension/providers/StaticDiagnosticsProvider.js";
+import { CLRSDebugSources } from "./reference/debug/CLRSDebugSources.js";
+import { createVSCodeDiagnostic } from "../extension/adapters/VSCodeDiagnostics.js";
+import { CLRSStaticDiagnosticsProvider } from "./reference/providers/StaticDiagnosticsProvider.js";
 
 /**
  * Bloque 6 de `incluir`: el editor analiza un documento con cabecera como

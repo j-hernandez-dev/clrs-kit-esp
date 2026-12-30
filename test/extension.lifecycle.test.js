@@ -57,6 +57,7 @@ test("una lectura pendiente no repuebla el panel de pruebas después de desactiv
             listFiles: async () => [uri],
             read: () => reading.promise
         },
+        listTests: async () => ({ tests: [{ name: "ProbarX", title: "X", tags: [], hasCases: false, range: { start: {}, end: {} } }] }),
         debounceMs: 0, developerLogger: { error: message => assert.fail(message) }
     });
     const ready = tree.start();

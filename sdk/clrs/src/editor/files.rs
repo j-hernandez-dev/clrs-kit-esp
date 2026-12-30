@@ -33,6 +33,8 @@ struct OpenFile {
     /// Su ruta real, si está en el disco.
     real: Option<String>,
     text: String,
+    /// Si el editor avisó de que se borró del disco, aunque él lo conserve.
+    is_deleted: bool,
 }
 
 impl Files {
@@ -64,6 +66,7 @@ impl Files {
             uri: uri.to_owned(),
             real: Disk.find(path),
             text: String::new(),
+            is_deleted: false,
         });
 
         text.clone_into(&mut entry.text);
@@ -74,6 +77,13 @@ impl Files {
         self.open
             .get(&key(path))
             .map_or_else(|| uris::from_path(path), |open| open.uri.clone())
+    }
+
+    /// Un archivo se borró del disco, o volvió a él. Un editor puede conservar un tiempo el documento de uno borrado.
+    pub fn set_deleted(&mut self, path: &str, is_deleted: bool) {
+        if let Some(open) = self.open.get_mut(&key(path)) {
+            open.is_deleted = is_deleted;
+        }
     }
 
     /// Un documento que se cierra: vuelve a valer lo que hay en el disco.
@@ -134,7 +144,11 @@ impl Sources for Files {
     fn find(&self, path: &str) -> Option<String> {
         match Disk.find(path).or_else(|| self.find_above(path)) {
             Some(real) => Some(self.opened_path(path, real)),
-            None => self.open.get(&key(path)).map(|open| open.path.clone()),
+            None => self
+                .open
+                .get(&key(path))
+                .filter(|open| !open.is_deleted)
+                .map(|open| open.path.clone()),
         }
     }
 
@@ -204,6 +218,11 @@ mod tests {
             Some("/no/existe.clrs")
         );
         assert_eq!(files.read("/no/existe.clrs").unwrap(), "x = 1");
+        files.set_deleted("/no/existe.clrs", true);
+        files.open("/no/existe.clrs", "file:///no/existe.clrs", "x = 2");
+        assert_eq!(files.find("/no/existe.clrs"), None);
+        files.set_deleted("/no/existe.clrs", false);
+        assert!(files.find("/no/existe.clrs").is_some());
         files.close("/no/existe.clrs");
         assert_eq!(files.find("/no/existe.clrs"), None);
     }

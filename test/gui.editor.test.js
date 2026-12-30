@@ -8,7 +8,7 @@ import { SemanticTokenService } from "../src/language/intelligence/SemanticToken
 import { getSemanticNavigationIndex } from "../src/semantic/SemanticNavigationIndex.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
-import { CLRSLanguageIntelligenceProvider } from "../extension/providers/LanguageIntelligenceProvider.js";
+import { CLRSLanguageIntelligenceProvider } from "./reference/providers/LanguageIntelligenceProvider.js";
 
 const service = new LanguageIntelligenceService();
 const snapshot = source => { const ast = parseSource(source).ast; return { ok: true, ast, semanticModel: new SemanticAnalyzer().analyze(ast) }; };

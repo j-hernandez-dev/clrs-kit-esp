@@ -1,8 +1,8 @@
 # CLRS en un editor: `clrs lsp`
 
 `clrs lsp` es un servidor: un editor lo abre y le pide ayuda sobre los programas que tiene abiertos. Hablan por LSP
-(*Language Server Protocol*), el protocolo común para eso, por la entrada y la salida del comando. La extensión de VS Code lo
-usará desde el [bloque 18](plan-4.0.md#8-bloques); cualquier otro editor con LSP puede hacerlo ya.
+(*Language Server Protocol*), el protocolo común para eso, por la entrada y la salida del comando. La extensión de VS Code
+[lo usa](../extension/sdk.md#las-ayudas-del-editor); cualquier otro editor con LSP puede hacerlo también.
 
 ```text
 clrs lsp
@@ -27,7 +27,8 @@ Lo mismo que el editor de la 3.0.0:
 
 - **Responde mientras se escribe**, aunque el programa tenga errores.
 - **Un archivo incluido que está abierto vale con sus cambios sin guardar.** Si cambia, los documentos que lo usan se vuelven a
-  revisar. De los que no están abiertos, pide al editor que avise cuando cambien en el disco.
+  revisar. De los que no están abiertos, pide al editor que avise cuando cambien en el disco. Si uno se borra, deja de contar aunque
+  el editor lo conserve abierto.
 - **Los errores se publican al hacer una pausa** de 0.3 segundos, para que no aparezcan y desaparezcan con cada letra.
 - Los comentarios de requisitos, la complejidad y los diagramas no están aquí: siguen siendo de la extensión.
 
@@ -46,11 +47,12 @@ Lo mismo que el editor de la 3.0.0:
 
 ## Lo que no está en LSP
 
-Dos peticiones propias, por la misma conexión:
+Tres peticiones propias, por la misma conexión:
 
 | Petición | Qué da |
 | --- | --- |
 | `clrs/program`, con `textDocument` | Los archivos del programa (`files`), en qué orden se ejecutan (`order`) y si no tiene errores (`isCorrect`). Cada archivo lleva su ruta, su nombre desde el principal y su árbol, o `null` si tiene un error de sintaxis. El primero es el documento |
+| `clrs/tests`, con `text` | Las pruebas de un archivo, en `tests`: su función, cómo se lee, sus etiquetas, si tiene casos y dónde está. Si no se puede leer, `problem`, con el mensaje y la línea. No hace falta que esté abierto |
 | `clrs/catalog`, sin parámetros | Las bibliotecas, con sus funciones, y los tipos de la memoria: parámetros, lo que devuelven, qué hacen y cuánto cuestan |
 
 El árbol tiene la forma del de la 3.0.0, que es la que usan los diagramas, los requisitos y la complejidad.

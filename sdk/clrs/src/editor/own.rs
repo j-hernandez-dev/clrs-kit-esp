@@ -1,9 +1,10 @@
-//! Lo que no está en LSP: el árbol de un programa y el catálogo de las bibliotecas.
+//! Lo que no está en LSP: el árbol de un programa, las pruebas de un archivo y el catálogo de las bibliotecas.
 
 use catalogo::memory::Type;
 use catalogo::{Accepts, Cost, Library, help_for};
-use servicio_lenguaje::Document;
+use servicio_lenguaje::{Document, Text, find_tests};
 
+use super::shapes::range;
 use crate::json::{Object, list, quote};
 use crate::tree;
 
@@ -28,6 +29,46 @@ pub fn program(document: &Document) -> String {
         .list("files", files)
         .list("order", order)
         .end()
+}
+
+/// `clrs/tests`: las pruebas de un texto, o por qué no se pueden leer. No hace falta que esté abierto.
+pub fn tests(source: &str) -> String {
+    match find_tests(source) {
+        Ok(tests) => {
+            let text = Text::new(source);
+
+            Object::new()
+                .list(
+                    "tests",
+                    tests.iter().map(|test| {
+                        Object::new()
+                            .text("name", &test.name)
+                            .text("title", &test.title)
+                            .list("tags", test.tags.iter().map(|tag| quote(tag)))
+                            .field("hasCases", if test.has_cases { "true" } else { "false" })
+                            .field("range", range(&text, test.location))
+                            .end()
+                    }),
+                )
+                .end()
+        }
+        Err(problem) => {
+            let problem = problem.map_or_else(
+                || "null".to_owned(),
+                |problem| {
+                    Object::new()
+                        .text("message", &problem.message)
+                        .optional(
+                            "line",
+                            problem.location.map(|place| place.start_line.to_string()),
+                        )
+                        .end()
+                },
+            );
+
+            Object::new().field("problem", problem).end()
+        }
+    }
 }
 
 /// `clrs/catalog`: las bibliotecas, sus funciones y los tipos de la memoria.
@@ -100,5 +141,5 @@ fn function(function: &catalogo::Function) -> String {
 
 /// Los nombres de las peticiones propias, para que un editor sepa que están.
 pub fn abilities() -> String {
-    list(["clrs/program", "clrs/catalog"].map(quote))
+    list(["clrs/program", "clrs/tests", "clrs/catalog"].map(quote))
 }

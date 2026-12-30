@@ -67,9 +67,7 @@ export class DebugCommandController {
             request: "launch",
             name: this.debugName,
             program: document.filePath,
-            stopOnEntry: true,
-            __clrsDocumentVersion:
-                document.version
+            stopOnEntry: true
         };
         const started =
             await this.host.startDebugging(

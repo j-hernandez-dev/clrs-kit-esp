@@ -6,32 +6,28 @@ descripciones y propiedades/eventos. La gramática y
 El formateador conserva llamadas y callbacks como sintaxis ordinaria.
 Referencia: [catálogo GUI](../gui/api-catalog.md).
 
-## Servicios del editor
+## Quién da cada ayuda
 
-La extensión registra proveedores nativos de VS Code; actualmente no existe un proceso Language Server separado.
+| Ayuda | Quién la da |
+|---|---|
+| Errores y avisos, esquema, definiciones, referencias y llamadas, sugerencias, explicaciones, firmas, indicaciones, cambio de nombre, formato, correcciones y rutas de `incluir` | [CLRS SDK](../sdk/editores.md), con `clrs lsp`. Cómo llega a VS Code está en [CLRS SDK desde la extensión](../extension/sdk.md#las-ayudas-del-editor) |
+| Colores según lo que es cada nombre | CLRS SDK, junto con los de los comentarios de requisitos |
+| [Requisitos](../language/requirements.md#editor): avisos, sugerencias, ayuda y navegación | La extensión: `CLRSRequirementDiagnosticsProvider` y `CLRSRequirementIntelligenceProvider` |
+| Costo sobre cada función y en cada línea | La extensión: `CodeLensProvider` y `DecoratorProvider`, con el análisis de `DocumentAnalysisService` |
 
-| Capacidad | Servicio de dominio | Adaptador VS Code |
-|---|---|---|
-| Diagnósticos | `LanguageDiagnosticsService` | `StaticDiagnosticsProvider` |
-| Outline/Breadcrumbs | `SemanticNavigationIndex` | `SymbolNavigationProvider` |
-| Definiciones y referencias | `SemanticNavigationIndex` | `SymbolNavigationProvider` |
-| Jerarquía de llamadas | `SemanticCallGraph` | `CallHierarchyProvider` |
-| Completion, hover y firmas | `LanguageIntelligenceService` | `LanguageIntelligenceProvider` |
-| Inlay Hints (`CLRS.toggleInlayHints` los muestra u oculta) | `LanguageIntelligenceService` | `LanguageIntelligenceProvider` |
-| Tokens semánticos | `SemanticTokenService` | `SemanticTokensProvider` |
-| [Pruebas](../testing/library-3.0.md#8-ayuda-del-editor): avisos, colores, sugerencias y ayuda de `@etiquetas` | `TestDiagnosticsService`, `getTestTagTokens`, `getTestTagCompletions`, `getTestTagHover` | `CLRSStaticDiagnosticsProvider`, `SemanticTokensProvider`, `CLRSTestTagProvider` |
-| [Requisitos](../language/requirements.md#editor): avisos, colores, sugerencias, ayuda y navegación | `RequirementProjectService`, `getRequirementTokens`, `RequirementIntelligenceService` | `CLRSRequirementDiagnosticsProvider`, `SemanticTokensProvider`, `CLRSRequirementIntelligenceProvider` |
-| Rename | `RenameService` | `RenameProvider` |
-| Formato documental | `CLRSFormatter` | `CLRSDocumentFormattingProvider` |
-| CodeLens de complejidad | análisis documental | `CodeLensProvider` |
-| Costos inline | análisis de costo | `DecoratorProvider` |
-| Rutas y bibliotecas de `incluir` | `ProgramLinker` | `CLRSIncludePathProvider` |
+## Los servicios en JavaScript
+
+Lo que sigue describe los servicios de la 3.0.0 que daban esas ayudas. El editor ya no los usa, salvo la
+[sesión documental](#sesión-documental-compartida), de la que salen el costo, los diagramas y el informe de complejidad. Se conservan
+como referencia para [comparar el SDK](../sdk/programas-de-referencia.md#el-editor), con los adaptadores que tenían, en
+[`test/reference`](../../test/reference/README.md), y se retiran en el [bloque 20](../sdk/plan-4.0.md#etapa-4-la-extensión). Las
+reglas que explican son también las del SDK.
 
 ### Formateador documental
 
 `src/language/formatting/CLRSFormatter.js` implementa el formato como una transformación pura y neutral respecto de VS Code. Recibe el texto, el `Program` ya construido y las opciones de sangría; utiliza la estructura del AST para determinar la profundidad de bloques y los tokens del frontend para normalizar espacios sin reinterpretar el programa.
 
-El adaptador `extension/providers/FormattingProvider.js` consume el snapshot exacto de `DocumentAnalysisService` y publica una única edición documental mediante la API nativa de VS Code. `extension/commands/LanguageFormatting.js` registra el proveedor y el comando público `CLRS.formatDocument` durante la composición de la extensión. El manifiesto expone **Formatear documento CLRS** tanto en la paleta de comandos como en el menú contextual de un editor `clrs-es`, sin duplicar la transformación: el comando delega en `editor.action.formatDocument` y vuelve al mismo proveedor. Si el documento no posee un AST sintácticamente completo, el proveedor no propone cambios: el formateador nunca intenta corregir una estructura ambigua mediante heurísticas destructivas.
+El manifiesto expone **Formatear documento CLRS** tanto en la paleta de comandos como en el menú contextual de un editor `clrs-es`, sin duplicar la transformación: el comando delega en `editor.action.formatDocument` y vuelve al mismo proveedor. Si el documento no posee un AST sintácticamente completo, el proveedor no propone cambios: el formateador nunca intenta corregir una estructura ambigua mediante heurísticas destructivas.
 
 El contrato del formateador conserva cadenas, secuencias de escape, comentarios, líneas vacías, salto final y estilo `LF` o `CRLF`. Los comentarios los localiza `src/language/SourceComments.js` con las mismas reglas que el lexer. Un comentario de bloque entre tokens lleva un espacio a cada lado, y uno al final del código lleva dos espacios antes, igual que `//`. Las líneas interiores de un comentario de varias líneas se desplazan lo mismo que la línea que lo abre, así que conservan su alineación (por ejemplo, la columna de ` * `). El texto de los comentarios no cambia. Respeta `tabSize` e `insertSpaces`, distingue la continuación de expresiones entre paréntesis o corchetes de los bloques estructurales y es idempotente. En arreglos multilínea registra la profundidad exacta de cada corchete y descuenta los cierres iniciales para alinear correctamente filas, dimensiones anidadas y el `]` exterior. La contribución `[clrs-es].editor.defaultFormatter` de `package.json` selecciona `j-hernandez-dev.clrs-kit-esp`, por lo que **Formato del documento** y el formato al guardar utilizan este mismo pipeline.
 
@@ -49,13 +45,13 @@ texto. Contiene:
 - diagnósticos;
 - análisis de costo perezoso.
 
-Los diagnósticos, la navegación, la inteligencia, CodeLens y el informe
+El costo, el diagrama y el informe
 reutilizan el snapshot. La caché tiene dos formas de lectura:
 
 - **Documento abierto:** `analyzeDocument(document)` atiende consultas
-  inmediatas. `analyzeDocumentAsync(document, { signal })` permite a los
-  diagnósticos y al informe esperar la misma tarea por revisión, con
-  cancelación independiente por lector.
+  inmediatas. `analyzeDocumentAsync(document, { signal })` permite a varios
+  lectores esperar la misma tarea por revisión, con
+  cancelación independiente.
 - **Captura de código:** `analyze({ key, version, sourceCode })` analiza ese
   texto, aunque el editor haya avanzado. Sólo reutiliza un snapshot que
   coincida con la clave, versión y texto; nunca desplaza la revisión de un
@@ -78,7 +74,7 @@ antes de publicar diagnósticos, informes o errores.
 
 `src/call-graph/DirectedCallGraph.js` aporta la topología dirigida neutral, componentes fuertemente conexos, orden de evaluación y detección de ciclos. `src/semantic/SemanticCallGraph.js` la proyecta sobre las funciones y referencias ya resueltas por `SemanticModel`, conserva los rangos CLRS y almacena exactamente una instancia por snapshot documental.
 
-`extension/providers/CallHierarchyProvider.js` adapta esa proyección a la Call Hierarchy API para consultas entrantes y salientes. `SemanticCallDiagnosticsService` consume el mismo grafo para detectar funciones inalcanzables desde el flujo global o `Principal`. Estos diagnósticos se publican como sugerencias; la recursión, directa o indirecta, no genera avisos. No se agregan a `DocumentAnalysisSnapshot.diagnostics`, no invalidan el programa y no fuerzan el análisis de costo perezoso.
+`SemanticCallDiagnosticsService` consume el mismo grafo para detectar funciones inalcanzables desde el flujo global o `Principal`. Estos diagnósticos se publican como sugerencias; la recursión, directa o indirecta, no genera avisos. No se agregan a `DocumentAnalysisSnapshot.diagnostics`, no invalidan el programa y no fuerzan el análisis de costo perezoso.
 
 ### Nombres de la biblioteca y funciones propias homónimas
 
@@ -118,7 +114,7 @@ Un documento con [`incluir`](../language/frontend.md#inclusión-de-archivos) se 
 
 La identidad de cada archivo es la ruta con la que lo muestra el editor. Si el proyecto se abrió por un enlace simbólico, una unidad de `subst` o un nombre corto de Windows, `VSCodeSourceResolver` traduce la ruta real a la de la carpeta abierta: así las definiciones, los cambios sin guardar y los breakpoints son los del mismo documento. `ParsedSources` conserva el análisis de cada archivo incluido mientras su texto no cambie.
 
-`IncludeDependencyMonitor` vigila esas dependencias en los buffers abiertos y en el disco, también fuera del workspace. Cuando una cambia, `DocumentAnalysisService.invalidateSource(ruta)` descarta los snapshots que la usaban, y sus diagnósticos, costos y diagramas se actualizan sin editar el documento.
+`IncludeDependencyMonitor` vigila esas dependencias en los buffers abiertos y en el disco, también fuera del workspace. Cuando una cambia, `DocumentAnalysisService.invalidateSource(ruta)` descarta los snapshots que la usaban, y sus costos y diagramas se actualizan sin editar el documento.
 
 | Servicio | Comportamiento con archivos incluidos |
 |---|---|

@@ -14,13 +14,14 @@ exports.run = async () => {
     const document = await vscode.workspace.openTextDocument(vscode.Uri.file(program));
     await vscode.window.showTextDocument(document);
     assert.equal(document.languageId, "clrs-es");
-    await extension.activate();
     const commands = await vscode.commands.getCommands();
     for (const command of ["CLRS.runCode", "CLRS.generateCode", "CLRS.debugCode", "CLRS.toggleDiagram"]) {
         assert.ok(commands.includes(command), `Falta el comando registrado ${command}.`);
     }
-    const symbols = await vscode.commands.executeCommand("vscode.executeDocumentSymbolProvider", document.uri);
-    assert.ok(symbols?.some(symbol => symbol.name.includes("Principal")));
+    const { languageReady } = await extension.activate();
+    await languageReady;
+    const symbols = !process.env.CLRS_SDK ? null : await vscode.commands.executeCommand("vscode.executeDocumentSymbolProvider", document.uri);
+    assert.ok(symbols == null || symbols.some(symbol => symbol.name.includes("Principal")));
 
     const diagram = await vscode.commands.executeCommand("CLRS.toggleDiagram");
     assert.ok(diagram?.ok && diagram.value?.panel, "No se pudo abrir el diagrama desde el VSIX instalado.");

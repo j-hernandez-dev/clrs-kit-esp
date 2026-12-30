@@ -17,10 +17,10 @@ import {
 
 import {
     ExecutionControlFileSession
-} from "../extension/adapters/ExecutionControlFileSession.js";
+} from "./reference/adapters/ExecutionControlFileSession.js";
 import {
     BreakpointExpressionCompiler
-} from "../extension/debug/BreakpointExpressionCompiler.js";
+} from "./reference/debug/BreakpointExpressionCompiler.js";
 
 // Cada prueba arranca dos procesos de Node: la CLI y el programa. Con la
 // suite completa en paralelo ese arranque puede superar con creces los

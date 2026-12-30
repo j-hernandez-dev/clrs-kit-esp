@@ -17,8 +17,13 @@ export class SdkTrace {
     #places = [];
 
     /** @param {(event: any) => void} accept recibe cada aviso */
-    constructor(accept) {
+    constructor(accept = () => {}) {
         this.#accept = accept;
+    }
+
+    /** Cómo se nombra un archivo del programa. Null, si es el principal. */
+    nameOf(file) {
+        return file === 0 ? null : this.#sourceNames?.[file] ?? null;
     }
 
     /** El primer archivo es el principal, y los demás se nombran desde su carpeta. */
@@ -52,16 +57,18 @@ export class SdkTrace {
         if (isTruncated) { this.#accept({ type: "truncated" }); }
     }
 
-    addTest({ name, title, case: ownCase, status, message, steps }) {
-        this.#accept({
-            type: "test",
-            result: {
-                name, title, status, message,
-                caseIndex: ownCase?.index ?? null,
-                caseName: ownCase?.name ?? null,
-                steps: steps == null ? null : { ...summarizeSteps(steps), sourceNames: this.#sourceNames }
-            }
-        });
+    addTest(test) {
+        this.#accept({ type: "test", result: this.describeTest(test) });
+    }
+
+    /** Cómo terminó una prueba, como lo guarda `TestResultStore`. */
+    describeTest({ name, title, case: ownCase, status, message, steps }) {
+        return {
+            name, title, status, message,
+            caseIndex: ownCase?.index ?? null,
+            caseName: ownCase?.name ?? null,
+            steps: steps == null ? null : { ...summarizeSteps(steps), sourceNames: this.#sourceNames }
+        };
     }
 }
 

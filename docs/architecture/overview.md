@@ -140,12 +140,12 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.prue
 | `CLRS.stopCode` | `CodeCommands` | Detiene el programa que se está ejecutando. |
 | `CLRS.generateCode` | `CodeCommands` | Genera el artefacto JavaScript. |
 | `CLRS.toggleCost` | `CodeCommands` | Alterna decoraciones y CodeLens de costo, ocultos al iniciar. |
-| `CLRS.toggleInlayHints` | `LanguageIntelligence` | Alterna los Inlay Hints, visibles al iniciar. |
+| `CLRS.toggleInlayHints` | `LanguageCommands` | Alterna los Inlay Hints, visibles al iniciar. |
 | `CLRS.showComplexityReport` | `ComplexityReportCommands` | Abre el informe por función. |
 | `CLRS.showRequirements` | `RequirementCommands` | Abre la [especificación de requisitos](../language/requirements.md#ventana) del proyecto. |
 | `CLRS.toggleDiagram` | `DiagramCommands` | Abre o revela el diagrama sincronizado. |
 | `CLRS.debugCode` | `DebugCommands` | Inicia una configuración DAP `clrs`. |
-| `CLRS.formatDocument` | `LanguageFormatting` | Formatea el documento CLRS activo. |
+| `CLRS.formatDocument` | `LanguageCommands` | Formatea el documento CLRS activo. |
 | `CLRS.openWalkthrough` | `GettingStartedCommands` | Abre el walkthrough nativo de la extensión. |
 | `CLRS.createFirstProgram` | `GettingStartedCommands` | Expone **Crear programa CLRS** y abre una plantilla sin guardar. |
 | `CLRS.createTestFile` | `GettingStartedCommands` | Expone **Crear archivo de pruebas CLRS** y escribe `nombre.prueba.clrs` junto al programa. |

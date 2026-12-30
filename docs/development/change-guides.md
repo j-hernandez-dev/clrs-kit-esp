@@ -40,12 +40,18 @@ Los ejemplos de código del README, de las plantillas y de Copilot deben incluir
 
 ### Añadir una capacidad del editor
 
-1. Implementar lógica independiente de VS Code en `src/language/` o el dominio correspondiente.
-2. Reutilizar `DocumentAnalysisService`.
-3. Crear un adaptador en `extension/providers/`.
-4. Registrarlo en `extension/commands/` y, si es un comando, en `contributes.commands`. Un comando de un botón recibe su documento con `targetUri`.
-5. Componerlo en la [capacidad](../architecture/extension-composition.md) que le corresponde.
-6. Agregar pruebas unitarias y de Extension Host.
+Si trata del lenguaje, va en [CLRS SDK](../sdk/editores.md#cómo-está-hecho), para que valga en cualquier editor:
+
+1. Implementarla en `servicio-lenguaje` y contestarla en `clrs/src/editor/`.
+2. Pedirla en `extension/language/LanguageFeatures.js` y dar forma a la respuesta en `LanguageShapes.js`.
+3. Probarla en `sdk/clrs/tests/editor.rs` y en `test/language.server.test.js`.
+
+Si es de la extensión, como el costo o los requisitos:
+
+1. Implementar la lógica, independiente de VS Code, en el dominio correspondiente de `src/`.
+2. Crear un adaptador en `extension/providers/` y registrarlo. Un comando va en `extension/commands/` y en `contributes.commands`; el de un botón recibe su documento con `targetUri`.
+3. Componerlo en la [capacidad](../architecture/extension-composition.md) que le corresponde.
+4. Agregar pruebas unitarias y dentro de VS Code.
 
 ### Cambiar un Webview
 

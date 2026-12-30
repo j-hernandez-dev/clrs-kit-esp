@@ -1,13 +1,16 @@
-import test from "node:test";
+import nodeTest from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 
 import { readTestSteps } from "../src/testing/index.js";
+import { WITHOUT_SDK } from "./support/InstalledSdk.js";
 import { find, list, openPanel, ROOT, states } from "./support/TestPanelHarness.js";
+
+const test = (name, ...rest) => nodeTest(name, { skip: WITHOUT_SDK, ...(rest.length > 1 ? rest[0] : {}) }, rest.at(-1));
 
 /**
  * Depurar desde el panel de pruebas: una sesión para lo elegido, con pausas y
- * variables. El adaptador, los canales y los procesos son los reales.
+ * variables. Quien depura es CLRS SDK, de verdad.
  */
 
 const FILE = "orden.prueba.clrs";
@@ -162,8 +165,9 @@ test("si la sesión no se abre, o el programa tiene errores, se dice y no queda 
     const broken = await debug({ files: { ...FILES, [FILE]: FILES[FILE].replace("base + 1", "noExiste") } });
 
     assert.deepEqual(broken.run.events.at(-1)[2].map(({ message }) => message), ["El identificador «noExiste» no está definido."]);
-    assert.equal(broken.sessions.length, 0);
-    assert.throws(() => broken.testDebugger.launch({ __clrsTests: "otra" }), /ya no corresponde a ninguna prueba/u);
+    // Quien lo descubre es el SDK, con la sesión ya abierta: se cierra enseguida.
+    assert.deepEqual(broken.sessions.map(({ isTerminated }) => isTerminated), [true]);
+    assert.equal(broken.stops.length, 0);
 });
 
 test("un archivo recién guardado se depura aunque el panel no lo conozca todavía", async () => {

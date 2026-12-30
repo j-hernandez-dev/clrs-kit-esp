@@ -197,7 +197,7 @@ async function measureRequirements(root) {
 
 /** Procesos completos, desde que se piden hasta que terminan. */
 async function measureProcesses(root, directory) {
-    const cli = path.join(root, "extension-dist", "clrs-cli.js");
+    const cli = path.join(root, "src", "compiler", "CliEntry.js");
     const program = path.join(directory, "hola.clrs");
     const tests = path.join(directory, "cien.prueba.clrs");
     const window = path.join(directory, "ventana.mjs");
@@ -224,7 +224,7 @@ async function measureArtifacts(root) {
     const sizes = await Promise.all(views.map(async file => (await stat(path.join(root, file))).size));
 
     return {
-        bundles: await Promise.all([manifest.main, "extension-dist/clrs-cli.js",
+        bundles: await Promise.all([manifest.main,
             ...views.filter(file => WEBVIEW_BUNDLE.test(path.basename(file))).sort()].map(file => sizeOf(root, file))),
         views: { files: views.length, bytes: sizes.reduce((total, size) => total + size, 0) },
         guiProgramBytes: Buffer.byteLength(compileScenario(await scenarioSource(scenarioNamed("first-interface")), GUI_BINDING).generatedCode),

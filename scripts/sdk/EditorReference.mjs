@@ -1,7 +1,7 @@
-import { createLanguageCapability } from "../../extension/composition/createLanguageCapability.js";
-import { registerTestTags } from "../../extension/commands/TestTags.js";
+import { createLanguageCapability } from "../../test/reference/composition/createLanguageCapability.js";
+import { registerTestTags } from "../../test/reference/commands/TestTags.js";
 import { DisposableStore } from "../../extension/application/DisposableStore.js";
-import { CLRSTestTagProvider } from "../../extension/providers/TestTagProvider.js";
+import { CLRSTestTagProvider } from "../../test/reference/providers/TestTagProvider.js";
 import { createCompilationServices } from "../../extension/composition/createExecutionCapability.js";
 import { getRequirementTokens } from "../../src/api/host/requirements.js";
 import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";

@@ -11,10 +11,10 @@ import { SemanticTokenService } from "../src/language/intelligence/SemanticToken
 import { LanguageIntelligenceService } from "../src/language/intelligence/LanguageIntelligenceService.js";
 import { RenameService } from "../src/language/refactoring/RenameService.js";
 import { createVSCodeLocation } from "../extension/adapters/VSCodeLocations.js";
-import { CLRSSymbolNavigationProvider } from "../extension/providers/SymbolNavigationProvider.js";
-import { CLRSCallHierarchyProvider } from "../extension/providers/CallHierarchyProvider.js";
-import { CLRSRenameProvider } from "../extension/providers/RenameProvider.js";
-import { CLRSIncludePathProvider } from "../extension/providers/IncludePathProvider.js";
+import { CLRSSymbolNavigationProvider } from "./reference/providers/SymbolNavigationProvider.js";
+import { CLRSCallHierarchyProvider } from "./reference/providers/CallHierarchyProvider.js";
+import { CLRSRenameProvider } from "./reference/providers/RenameProvider.js";
+import { CLRSIncludePathProvider } from "./reference/providers/IncludePathProvider.js";
 
 /**
  * Bloque 7 de `incluir`: la navegación y los servicios del editor cruzan

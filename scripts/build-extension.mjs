@@ -39,8 +39,10 @@ await mkdir(outputDirectory, {
     recursive: true
 });
 
-const sharedOptions = {
+const { metafile } = await build({
     absWorkingDir: projectRoot,
+    entryPoints: [path.join(projectRoot, "extension", "extension.js")],
+    outfile: path.join(outputDirectory, "extension.js"),
     bundle: true,
     platform: "node",
     format: "esm",
@@ -52,62 +54,10 @@ const sharedOptions = {
     external: ["vscode"],
     metafile: true,
     logLevel: "warning"
-};
+});
+const { bytes, modules } = summarize(metafile);
 
-const [extensionResult, cliResult] =
-    await Promise.all([
-        build({
-            ...sharedOptions,
-            entryPoints: [
-                path.join(
-                    projectRoot,
-                    "extension",
-                    "extension.js"
-                )
-            ],
-            outfile: path.join(
-                outputDirectory,
-                "extension.js"
-            )
-        }),
-        build({
-            ...sharedOptions,
-            entryPoints: [
-                path.join(
-                    projectRoot,
-                    "src",
-                    "compiler",
-                    "CliEntry.js"
-                )
-            ],
-            outfile: path.join(
-                outputDirectory,
-                "clrs-cli.js"
-            )
-        })
-    ]);
-
-const extensionStats = summarize(
-    extensionResult.metafile
-);
-const cliStats = summarize(
-    cliResult.metafile
-);
-
-console.log(
-    [
-        "Extension Host bundle:",
-        `${formatBytes(extensionStats.bytes)},`,
-        `${extensionStats.modules} modules`
-    ].join(" ")
-);
-console.log(
-    [
-        "CLRS CLI bundle:",
-        `${formatBytes(cliStats.bytes)},`,
-        `${cliStats.modules} modules`
-    ].join(" ")
-);
+console.log(`Extension Host bundle: ${formatBytes(bytes)}, ${modules} modules`);
 
 function summarize(metafile) {
     return {

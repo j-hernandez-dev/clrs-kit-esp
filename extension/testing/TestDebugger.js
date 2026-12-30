@@ -1,159 +1,76 @@
 import path from "node:path";
 
 import { ApplicationError, requireObject } from "../../src/api/shared/application.js";
-import { VSCodeExecutionSessions } from "../adapters/VSCodeExecutionSessions.js";
+import { DisposableStore } from "../application/DisposableStore.js";
+import { SdkTestReport, describeTestLaunch } from "./SdkTestRun.js";
 
 /**
- * Une una ejecución del panel de pruebas con el depurador de CLRS.
- *
- * El panel abre la sesión de VS Code; su adaptador pide lanzar el programa y,
- * en vez de abrir una terminal, recibe los canales del proceso que ejecuta las
- * pruebas. La misma sesión sirve a todos los casos de un archivo.
+ * Depura las pruebas de un archivo. Quien habla con `clrs dap` es VS Code, en una sesión como la de
+ * cualquier programa; aquí se recibe además lo que cuenta de cada prueba.
  */
 export class TestDebugger {
-    #sessions;
-    // Las sesiones que esperan a que el adaptador las lance.
-    #waiting = new Map();
+    #vscode;
+    #debugType;
     #nextId = 1;
 
-    constructor({ vscodeApi, traceService, debugType, developerLogger = console }) {
-        this.vscode = requireObject(vscodeApi, "vscodeApi");
-        this.traceService = traceService;
-        this.debugType = debugType;
-        this.#sessions = new VSCodeExecutionSessions({ executionTraceService: traceService, logger: developerLogger });
+    constructor({ vscodeApi, debugType }) {
+        this.#vscode = requireObject(vscodeApi, "vscodeApi");
+        this.#debugType = debugType;
     }
 
     /**
-     * @param {{ uri: any, run: any, stop: () => void, signal: AbortSignal }} options
-     * `run` es la ejecución del panel y `stop` la detiene si quien depura cierra la sesión.
+     * @param {import("./SdkTestRun.js").TestRequest & {
+     *   uri: any, run: any, signal: AbortSignal, onStart: (test: any) => void, onResult: (result: any) => void
+     * }} request `run` es la ejecución del panel
+     * @returns {Promise<import("./SdkTestRun.js").TestOutcome>}
      */
-    create({ uri, run, stop, signal }) {
-        return new TestDebugSession({
-            uri, run, stop, signal,
-            id: `clrs-pruebas-${this.#nextId++}`,
-            vscode: this.vscode,
-            traceService: this.traceService,
-            debugType: this.debugType,
-            sessions: this.#sessions,
-            waiting: this.#waiting
-        });
-    }
+    async debug({ uri, run, signal, onStart, onResult, ...request }) {
+        const { debug, workspace } = this.#vscode;
+        const id = `clrs-pruebas-${this.#nextId++}`;
+        const isOwn = session => session.configuration.__clrsRun === id;
+        const report = new SdkTestReport({ program: request.program, onStart, onResult });
+        const ending = Promise.withResolvers();
+        const subscriptions = new DisposableStore();
+        let session = null;
+        const stop = () => { if (session != null) { void debug.stopDebugging(session); } };
 
-    /** Lo que pide el adaptador al configurar los puntos de interrupción. */
-    launch(configuration, owner) {
-        const session = this.#waiting.get(configuration.__clrsTests);
-
-        if (session == null) {
-            throw ApplicationError.invalidRequest("Esta sesión de depuración ya no corresponde a ninguna prueba.");
-        }
-        this.#waiting.delete(configuration.__clrsTests);
-
-        return session.launch(configuration, owner);
-    }
-
-    dispose() {
-        this.#waiting.clear();
-        this.#sessions.dispose();
-    }
-}
-
-class TestDebugSession {
-    #record = null;
-    #resolve;
-    #reject;
-
-    constructor(options) {
-        Object.assign(this, options);
-    }
-
-    /** Abre la sesión y espera sus canales. */
-    async open() {
-        const { debug, workspace } = this.vscode;
-        const channels = new Promise((resolve, reject) => {
-            this.#resolve = resolve;
-            this.#reject = reject;
-        });
-        const fail = message => this.#reject(ApplicationError.invalidRequest(message));
-        // Puede cerrarse antes de lanzar el programa, y nadie más avisaría.
-        const subscription = debug.onDidTerminateDebugSession(session => {
-            if (session.configuration?.__clrsTests === this.id) { fail("La sesión de depuración se cerró antes de empezar."); }
-        });
-        const cancel = () => fail("La depuración se canceló.");
-
-        this.signal.addEventListener("abort", cancel, { once: true });
-        this.waiting.set(this.id, this);
-        // Si la apertura falla, el rechazo ya se trata más abajo.
-        channels.catch(() => {});
+        subscriptions.add(
+            debug.onDidStartDebugSession(started => {
+                if (!isOwn(started)) { return; }
+                session = started;
+                // Se canceló mientras se abría.
+                if (signal.aborted) { stop(); }
+            }),
+            debug.onDidReceiveDebugSessionCustomEvent(event => {
+                if (isOwn(event.session)) { report.hear(event.event, event.body); }
+            }),
+            debug.onDidTerminateDebugSession(ended => { if (isOwn(ended)) { ending.resolve(); } })
+        );
+        signal.addEventListener("abort", stop, { once: true });
 
         try {
-            const isStarted = await debug.startDebugging(workspace.getWorkspaceFolder?.(this.uri), {
-                type: this.debugType,
+            const isStarted = await debug.startDebugging(workspace.getWorkspaceFolder(uri), {
+                type: this.#debugType,
                 request: "launch",
-                name: `Pruebas: ${path.basename(this.uri.fsPath)}`,
-                program: this.uri.fsPath,
-                __clrsTests: this.id
+                name: `Pruebas: ${path.basename(uri.fsPath)}`,
+                ...describeTestLaunch(request),
+                // Un punto de interrupción basta para detenerse. Sin ninguno, se detiene al empezar cada prueba.
+                __clrsRun: id
             }, {
                 // Así «Reiniciar» repite la prueba, en vez de lanzar esta configuración otra vez.
-                testRun: this.run,
+                testRun: run,
                 // Se ejecuta lo que se ve, sin guardar. Si no, VS Code guardaría los archivos abiertos y,
                 // con uno sin título, abriría «Guardar como» y no empezaría hasta que se cerrara.
                 suppressSaveBeforeStart: true
             });
 
-            if (!isStarted) { fail("VS Code no pudo iniciar la sesión de depuración."); }
+            if (!isStarted) { throw ApplicationError.invalidRequest("VS Code no pudo iniciar la sesión de depuración."); }
+            await ending.promise;
 
-            return await channels;
+            return report.end({ isCancelled: signal.aborted });
         } finally {
-            this.waiting.delete(this.id);
-            this.signal.removeEventListener("abort", cancel);
-            subscription.dispose();
+            signal.removeEventListener("abort", stop);
+            subscriptions.dispose();
         }
-    }
-
-    launch(configuration, owner) {
-        const record = this.sessions.start(this.uri.fsPath, {
-            breakpoints: configuration.__clrsBreakpoints,
-            stopOnEntry: configuration.stopOnEntry,
-            debugOwner: owner
-        });
-        const control = record.controlSession;
-
-        this.#record = record;
-        this.#resolve({ tracePath: record.files.file("trace.jsonl"), controlPath: record.files.file("control.json") });
-
-        return {
-            trace: this.sessions.snapshot(record),
-            // El proceso es de esta ejecución: lo detiene ella, y no el propio programa.
-            controlSession: Object.freeze({
-                setBreakpoints: breakpoints => control.setBreakpoints(breakpoints),
-                ...Object.fromEntries(["pause", "continue", "stepIn", "stepOver", "stepOut"].map(name => [name, () => control[name]()])),
-                terminate: () => this.stop()
-            })
-        };
-    }
-
-    /** El caso siguiente es otro proceso: no debe repetir las órdenes del anterior. */
-    endCase() {
-        this.#record?.controlSession.clearOrders();
-    }
-
-    /** Muestra en la consola de depuración lo que escribe la prueba. */
-    write(text) {
-        this.#accept({ type: "output", category: "stdout", output: `${text}\n` });
-    }
-
-    /** @param {"correct"|"error"|"cancelled"} status */
-    close(status) {
-        if (this.#record == null) { return; }
-
-        // Los últimos avisos del proceso van antes del final.
-        this.#record.reader.poll();
-        this.#accept({ type: "end", status });
-        this.sessions.finish(this.#record);
-        this.#record = null;
-    }
-
-    #accept(event) {
-        if (this.#record != null) { this.traceService.accept(this.#record.traceId, event); }
     }
 }

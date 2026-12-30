@@ -10,10 +10,11 @@ sus identificadores y su orden visual.
 
 | Capacidad | Posee | Recibe de otras capacidades |
 |---|---|---|
-| [Lenguaje y editor](../../extension/composition/createLanguageCapability.js) | Análisis documental, documento activo, diagnósticos, proveedores y estado de presentación del costo. | Servicios base de compilación y análisis de costo. |
+| [CLRS SDK](../../extension/composition/createSdk.js) | Dónde está el [SDK instalado](../extension/sdk.md) y qué se dice si falta. | |
+| [Lenguaje y editor](../../extension/composition/createLanguageCapability.js) | Las ayudas de `clrs lsp`, el análisis documental propio, el documento activo y la presentación del costo. | CLRS SDK y servicios base de compilación. |
 | [Requisitos](../../extension/composition/createRequirementsCapability.js) | [Proyectos de requisitos](../language/requirements.md), sus avisos y la ayuda para escribirlos. | Resolutor de archivos fuente. |
-| [Ejecución](../../extension/composition/createExecutionCapability.js) | Servicios de compilación, comandos de código, [CLRS SDK](../extension/sdk.md), terminales y trazas, configuración y adaptadores DAP. Registra el CodeLens de costo y los eventos que actualizan sus decoraciones. | Documento activo y presentación del costo del editor. |
-| [Testing](../../extension/composition/createTestingCapability.js) | El árbol de los archivos `.prueba.clrs`, los perfiles Ejecutar, Depurar y Cobertura, y la última cobertura y los últimos resultados de cada archivo. La preparación GUI y el proceso de pruebas pasan por la política del Host. | Servicio de compilación, depurador de pruebas y la traza de ▶, por la que llegan sus resultados. |
+| [Ejecución](../../extension/composition/createExecutionCapability.js) | Comandos de código, la terminal de cada programa y sus pasos, y la configuración de las sesiones de depuración. Registra el CodeLens de costo y los eventos que actualizan sus decoraciones. | CLRS SDK, documento activo y presentación del costo del editor. |
+| [Testing](../../extension/composition/createTestingCapability.js) | El árbol de los archivos `.prueba.clrs`, los perfiles Ejecutar, Depurar y Cobertura, y la última cobertura y los últimos resultados de cada archivo. | CLRS SDK, las ayudas del editor, que dicen qué pruebas hay, y la traza de ▶, por la que llegan sus resultados. |
 | [Visualización](../../extension/composition/createVisualizationCapability.js) | Comandos y sesiones del diagrama y del informe de complejidad. | Análisis y documento, cobertura y resultados de Testing, y puertos de ejecución y traza. |
 | [Inicio y Copilot](../../extension/composition/createOnboardingCapability.js) | Registros del inicio guiado y contextual, plantillas, proyectos e instalación de instrucciones de Copilot CLI. | Programa en uso del editor. |
 

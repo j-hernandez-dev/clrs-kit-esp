@@ -91,7 +91,17 @@ jobs:
         id: install
         run: npm ci && npm --prefix frontend ci
 
+      # Las ayudas del editor, el panel de pruebas y todo lo que se comprueba dentro de VS Code necesitan el SDK. Sin él se
+      # saltan: basta hacerlas una vez en cada sistema.
+      - name: Compilar CLRS SDK
+        if: matrix.node == 24 && runner.os != 'macOS'
+        working-directory: sdk
+        run: |
+          rustup toolchain install
+          cargo build --locked --package clrs
+
       - name: Pruebas unitarias
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run test:unit
 
       - name: Compilar la extensión y sus vistas
@@ -99,20 +109,13 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run build
 
-      # Ejecutar un programa necesita el SDK. Sin él, esas pruebas se saltan: basta hacerlas una vez en cada sistema.
-      - name: Compilar CLRS SDK
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.node == 24 && runner.os != 'macOS' }}
-        working-directory: sdk
-        run: |
-          rustup toolchain install
-          cargo build --locked --package clrs
-
+      # VS Code trae su propio Node.js: el del equipo no cambia nada.
       - name: Pruebas dentro de VS Code
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.node == 24 }}
         run: ${{ env.DISPLAY_SERVER }} npm run test:extension
 
       - name: Pruebas en un espacio de trabajo restringido
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.node == 24 }}
         run: ${{ env.DISPLAY_SERVER }} npm run test:extension:trust
 
       # Sólo si todo lo anterior pasó.

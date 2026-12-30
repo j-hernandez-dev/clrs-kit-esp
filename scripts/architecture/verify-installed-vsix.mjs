@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath } from "@vscode/test-electron";
-import { createVSCodeTestProfile } from "./vscode-test-profile.mjs";
+import { createVSCodeTestProfile, findTestSdk } from "./vscode-test-profile.mjs";
 
 const run = promisify(execFile);
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -37,7 +37,7 @@ try {
         assert.deepEqual(installedManifest[field], manifest[field], `Manifest publicado: ${field}`);
     }
     const resources = [
-        manifest.main, manifest.icon, "extension-dist/clrs-cli.js", "frontend/dist/index.html",
+        manifest.main, manifest.icon, "frontend/dist/index.html",
         ...manifest.contributes.grammars.map(entry => entry.path),
         ...manifest.contributes.snippets.map(entry => entry.path),
         ...manifest.contributes.languages.map(entry => entry.configuration).filter(Boolean),
@@ -55,23 +55,11 @@ try {
         "LICENSE.txt", "changelog.md", "copilot", "extension", "extension-dist", "frontend", "package.json", "readme.md"
     ]);
     assert.deepEqual(await contents("extension"), ["getting-started", "images", "language-config", "snippets", "syntaxes"]);
-    assert.deepEqual(await contents("extension-dist"), ["clrs-cli.js", "extension.js"]);
+    assert.deepEqual(await contents("extension-dist"), ["extension.js"]);
     assert.deepEqual(await contents("frontend"), ["dist"]);
 
     const program = path.join(profile.root, "programa.clrs");
     await writeFile(program, 'Principal()\n    escribir "CLRS_VSIX_SMOKE_OK"\n');
-    const runCli = file => run(process.execPath, [path.join(installed, "extension-dist", "clrs-cli.js"), file], {
-        cwd: profile.root, windowsHide: true, timeout: 30_000, env: { ...process.env, NO_COLOR: "1" }
-    });
-    assert.match((await runCli(program)).stdout, /^CLRS_VSIX_SMOKE_OK\r?$/mu);
-
-    const tests = path.join(profile.root, "programa.prueba.clrs");
-    await writeFile(tests, [
-        'incluir "clrs.lib.tst"', 'incluir "./programa.clrs"', "", "ProbarPrincipal()", "    Principal()",
-        '    AfirmarIgual(["CLRS_VSIX_SMOKE_OK"], ObtenerSalida())', ""
-    ].join("\n"));
-    assert.match((await runCli(tests)).stdout, /✓ Principal\r?\n[^]*✓ 1 pasó/u);
-
     const probe = path.join(root, "test", "extension-installed");
     const marker = path.join(profile.root, "checked.json");
     const host = await run(executable, [
@@ -83,6 +71,7 @@ try {
         timeout: 90_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024,
         env: {
             ...process.env, ELECTRON_RUN_AS_NODE: undefined,
+            CLRS_SDK: findTestSdk(),
             CLRS_VSIX_PROBE_ID: id,
             CLRS_VSIX_PROBE_VERSION: manifest.version,
             CLRS_VSIX_PROBE_INSTALLED: installed,
@@ -96,7 +85,7 @@ try {
     console.log(JSON.stringify({
         extension: id, version: manifest.version, archive: path.basename(archive), sha256: archiveHash,
         platform: process.platform, arch: process.arch, activationMs: Number.isFinite(activationMs) ? activationMs : null,
-        installed: true, cli: true, editor: result
+        installed: true, editor: result
     }));
 } finally {
     profile.dispose();

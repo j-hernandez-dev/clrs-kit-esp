@@ -333,7 +333,7 @@ No agrega funciones ni cambia el comportamiento documentado.
 - **Depurar era sesenta veces más lento de lo necesario.** El programa leía el archivo de control en cada
   instrucción. Un ciclo de 20 000 vueltas tardaba 26 s sin ningún punto de interrupción; ahora, 0,5 s.
 - **Órdenes que se perdían.** El archivo sólo guardaba la última: continuar y pausar, o avanzar y cambiar un punto,
-  dejaban la sesión esperando para siempre. Ahora guarda [las que faltan por leer](../tooling/debugger.md#el-canal-de-control).
+  dejaban la sesión esperando para siempre. Ahora guarda las que faltan por leer.
 - **Un `para` se detenía dos veces por vuelta**, y el conteo de impactos salía doble. Con una condición como `i == 3`,
   la primera parada daba un error, porque la variable no existía todavía.
 - **Puntos que nunca detenían nada.** En un comentario, un `sino` o un encabezado se veían activos. Ahora

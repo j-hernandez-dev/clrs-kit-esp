@@ -169,7 +169,7 @@ prueba normal, el primer fallo ocultaría el resto.
 
 ## 6. Dónde se ejecutan
 
-Un solo ejecutor para los dos lugares: el resultado no puede ser distinto.
+Quien las ejecuta en los dos lugares es [CLRS SDK](../extension/sdk.md): el resultado no puede ser distinto.
 
 ### ▶ Ejecutar y la terminal
 
@@ -218,8 +218,8 @@ carpeta de la terminal, igual que en un programa.
 - **Se ejecuta lo que se ve en el editor**, aunque no esté guardado, con el mismo ejecutor y la
   misma salida que la terminal.
 - **Si el programa tiene errores**, falla el archivo, con cada error en su línea.
-- **Depurar** usa una sola sesión para lo elegido, aunque sean varios casos, con un proceso para
-  cada uno. No tiene límite de tiempo.
+- **Depurar** usa una sola sesión para lo elegido, aunque sean varios casos. No tiene límite de
+  tiempo.
   - Se detiene en los puntos de interrupción, también en los archivos incluidos y en la función que
     da los casos. Si ninguno es de estos archivos, o sólo escriben un mensaje, se detiene en la primera
     línea de cada prueba.
@@ -333,6 +333,12 @@ incluyen los de pruebas. Los avisos aparecen cuando el programa no tiene errores
 
 ## 9. Cómo se ejecuta por dentro
 
+En VS Code y con `clrs probar`, las pruebas las ejecuta CLRS VM: [las pruebas](../sdk/desarrollo.md#las-pruebas). Cómo llegan sus
+resultados a la extensión está en [CLRS SDK desde la extensión](../extension/sdk.md#el-panel-de-pruebas).
+
+Lo que sigue es el ejecutor en JavaScript de la 3.0.0, que se conserva como referencia hasta el
+[bloque 20](../sdk/plan-4.0.md#etapa-4-la-extensión). Los límites y las reglas son los mismos.
+
 - **Un proceso por archivo.** El programa se genera como una función, `loadTestProgram`, que se
   llama en cada caso y da variables nuevas. Mil casos sencillos tardan unos 0.2 segundos; con un
   proceso para cada uno, como hacía el marco anterior, sería cerca de un minuto.
@@ -384,7 +390,7 @@ incluyen los de pruebas. Los avisos aparecen cuando el programa no tiene errores
 | Mostrar los resultados en la terminal y en la salida del panel | `src/application/presenters/TestResultsPresenter.js` |
 | El árbol del panel y sus archivos | `extension/testing/TestTree.js` y `TestWorkspace.js` |
 | Ejecutar y depurar desde el panel | `extension/testing/TestRunController.js` |
-| Unir una ejecución con el depurador | `extension/testing/TestDebugger.js` |
+| Pedir las pruebas a CLRS SDK, y depurarlas | `extension/testing/SdkTestRun.js` y `TestDebugger.js` |
 | Poner los contadores de la cobertura | `src/compiler/runtime/TestCoverageInstrumentation.js` |
 | Decidir qué código se mide y reunirlo por archivo | `src/testing/TestCoverage.js` |
 | Llevar la cobertura a VS Code y al diagrama | `extension/testing/TestCoverageReporter.js` y `TestCoverageStore.js` |

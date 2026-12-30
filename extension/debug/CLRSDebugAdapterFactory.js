@@ -1,55 +1,17 @@
-import {
-    CLRSDebugAdapter
-} from "./CLRSDebugAdapter.js";
-
+/** Quien depura es `clrs dap`: VS Code habla con él, y abre la terminal que le pide para el programa. */
 export class CLRSDebugAdapterFactory {
+    #vscode;
+    #sdk;
 
-    constructor(options) {
-        this.vscode = options.vscodeApi;
-        this.executionTraceService =
-            options.executionTraceService;
-        this.launchProgram =
-            options.launchProgram;
-        this.createDebugSources =
-            options.createDebugSources;
-        this.logger =
-            options.logger ?? console;
-        this.adapters = new Set();
+    /** @param {{ vscodeApi: any, sdk: import("../sdk/InstalledSdk.js").InstalledSdk }} options */
+    constructor({ vscodeApi, sdk }) {
+        this.#vscode = vscodeApi;
+        this.#sdk = sdk;
     }
 
-    createDebugAdapterDescriptor() {
-        const adapter =
-            new CLRSDebugAdapter({
-                messageEmitter:
-                    new this.vscode
-                        .EventEmitter(),
-                executionTraceService:
-                    this.executionTraceService,
-                launchProgram:
-                    this.launchProgram,
-                createDebugSources:
-                    this.createDebugSources,
-                logger: this.logger,
-                onDispose: disposed => {
-                    this.adapters.delete(
-                        disposed
-                    );
-                }
-            });
+    async createDebugAdapterDescriptor() {
+        const { command, folder } = await this.#sdk.find();
 
-        this.adapters.add(adapter);
-
-        return new this.vscode
-            .DebugAdapterInlineImplementation(
-                adapter
-            );
-    }
-
-    dispose() {
-        for (const adapter of this.adapters) {
-            adapter.dispose();
-        }
-
-        this.adapters.clear();
+        return new this.#vscode.DebugAdapterExecutable(command, ["dap"], { cwd: folder });
     }
 }

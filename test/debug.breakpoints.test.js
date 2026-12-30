@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import {
     BreakpointExpressionCompiler
-} from "../extension/debug/BreakpointExpressionCompiler.js";
+} from "./reference/debug/BreakpointExpressionCompiler.js";
 
 test("compila condiciones CLRS y llamadas estándar seguras", () => {
     const compiler =

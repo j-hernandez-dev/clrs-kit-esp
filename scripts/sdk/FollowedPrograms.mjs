@@ -2,7 +2,7 @@
 //
 // El programa cree que escribe su traza y que lee las órdenes del editor en unos archivos. Aquí las recibe de memoria, en
 // cuanto se detiene, así que no hay esperas y el resultado es siempre el mismo.
-import { BreakpointExpressionCompiler } from "../../extension/debug/BreakpointExpressionCompiler.js";
+import { BreakpointExpressionCompiler } from "../../test/reference/debug/BreakpointExpressionCompiler.js";
 import { findDebugStatements, findDeclaredFunctions } from "../../src/compiler/runtime/DebugStatements.js";
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { pick } from "../../test/support/RandomPrograms.js";

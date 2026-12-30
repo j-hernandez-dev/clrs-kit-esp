@@ -12,7 +12,7 @@ import {
 } from "../src/language/refactoring/RenameService.js";
 import {
     CLRSRenameProvider
-} from "../extension/providers/RenameProvider.js";
+} from "./reference/providers/RenameProvider.js";
 
 test("adapta preparación y ediciones de renombrado a VS Code", () => {
     const vscode = createFakeVSCode();

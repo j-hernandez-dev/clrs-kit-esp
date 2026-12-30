@@ -6,7 +6,6 @@ import { installCopilotCliSupport } from "../extension/commands/CopilotCommands.
 import { CodeCommandController } from "../extension/controllers/CodeCommandController.js";
 import {
     createWorkspaceCapabilities,
-    guardWorkspacePort,
     WorkspaceCapability,
     WORKSPACE_TRUST_REQUIRED
 } from "../extension/security/WorkspaceCapabilities.js";
@@ -14,7 +13,7 @@ import { createSdkDouble } from "./support/SdkDouble.js";
 
 const trustError = { code: WORKSPACE_TRUST_REQUIRED };
 
-test("la política falla cerrada, reevalúa la confianza y rechaza capacidades no declaradas", async () => {
+test("la política falla cerrada, reevalúa la confianza y rechaza capacidades no declaradas", () => {
     const workspace = {};
     const capabilities = createWorkspaceCapabilities(workspace);
     for (const capability of Object.values(WorkspaceCapability)) {
@@ -22,19 +21,10 @@ test("la política falla cerrada, reevalúa la confianza y rechaza capacidades n
     }
     assert.throws(() => capabilities.check("desconocida"), TypeError);
 
-    let calls = 0;
-    const port = guardWorkspacePort(capabilities, WorkspaceCapability.PREPARE_GUI, {
-        async prepare(value) {
-            calls += 1;
-            return value;
-        }
-    }, ["prepare"]);
-    await assert.rejects(port.prepare("GUI"), trustError);
     workspace.isTrusted = true;
-    assert.equal(await port.prepare("GUI"), "GUI");
+    assert.equal(capabilities.check(WorkspaceCapability.RUN_TESTS), null);
     workspace.isTrusted = false;
-    await assert.rejects(port.prepare("GUI"), trustError);
-    assert.equal(calls, 1);
+    assert.throws(() => capabilities.require(WorkspaceCapability.RUN_TESTS), trustError);
 });
 
 test("ejecutar no guarda en modo restringido y revalida antes de lanzar después de guardar", async () => {

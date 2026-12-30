@@ -24,8 +24,10 @@ export class TestWorkspace {
         const loose = (this.workspace.textDocuments ?? [])
             .filter(document => document.isClosed !== true && isLoadedTestFile(document) && !listed.has(String(document.uri)))
             .map(({ uri }) => uri);
+        // VS Code conserva un tiempo el documento de un archivo borrado.
+        const present = await Promise.all(loose.map(uri => this.workspace.fs.stat(uri).then(() => true, () => false)));
 
-        return [...found, ...loose].toSorted((left, right) => left.fsPath.localeCompare(right.fsPath));
+        return [...found, ...loose.filter((_, index) => present[index])].toSorted((left, right) => left.fsPath.localeCompare(right.fsPath));
     }
 
     /** El texto del editor, aunque no esté guardado, o el del disco si no está abierto. */
@@ -51,6 +53,13 @@ export class TestWorkspace {
             .map(({ uri, version }) => [sourcePathKey(uri.fsPath), version]));
 
         return sourcePath => versions.get(sourcePathKey(sourcePath)) ?? 1;
+    }
+
+    /** Lo que hay escrito y no está guardado: se ejecuta lo que se ve, también de los archivos que se incluyen. */
+    listUnsaved() {
+        return (this.workspace.textDocuments ?? [])
+            .filter(({ isClosed, isDirty, uri }) => isDirty && isClosed !== true && uri.scheme === "file" && path.extname(uri.fsPath) === ".clrs")
+            .map(document => ({ path: document.uri.fsPath, text: document.getText() }));
     }
 
     /** De dónde parten las rutas relativas: la misma carpeta que usa la terminal. */

@@ -1,7 +1,7 @@
 import { requireObject, requirePort } from "../../src/api/shared/application.js";
 import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
 import { describeRequirementDocument, isRequirementDocument } from "../adapters/RequirementDocuments.js";
-import { createVSCodeDiagnostic } from "./StaticDiagnosticsProvider.js";
+import { createVSCodeDiagnostic } from "../adapters/VSCodeDiagnostics.js";
 
 /**
  * Publica los avisos de los requisitos en los documentos abiertos. Van aparte

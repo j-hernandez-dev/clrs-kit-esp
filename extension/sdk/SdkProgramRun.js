@@ -1,5 +1,6 @@
 import { ApplicationError } from "../../src/api/shared/application.js";
-import { SdkConnection } from "./SdkConnection.js";
+import { DebugConnection } from "./DebugConnection.js";
+import { describeEarlyEnd } from "./SdkProcess.js";
 import { SdkTrace } from "./SdkTrace.js";
 
 /**
@@ -21,13 +22,13 @@ export class SdkProgramRun {
      *   sdk: import("./SdkLocator.js").Sdk, program: string, folder: string,
      *   openTerminal: (args: string[]) => void, onEvent: (event: any) => void,
      *   onEnd: (status: "correct"|"error"|"cancelled", problem: string|null) => void,
-     *   connect?: (command: string, options: any) => SdkConnection
+     *   connect?: (command: string, options: any) => DebugConnection
      * }} options
      *   `folder` es de donde parten los archivos que usa el programa. `openTerminal` recibe lo que
      *   hay que pedirle a `clrs` en ella y `onEvent`, los avisos de la ejecución. `problem` explica
      *   por qué no se pudo ejecutar: lo que falla dentro del programa ya lo dice la terminal.
      */
-    constructor({ sdk, program, folder, openTerminal, onEvent, onEnd, connect = (command, options) => new SdkConnection(command, options) }) {
+    constructor({ sdk, program, folder, openTerminal, onEvent, onEnd, connect = (command, options) => new DebugConnection(command, options) }) {
         this.sdk = sdk;
         this.program = program;
         this.folder = folder;
@@ -49,7 +50,7 @@ export class SdkProgramRun {
                 this.openTerminal(args.args.slice(1));
                 this.#opening.resolve();
             },
-            onClose: reason => this.#end("error", `CLRS SDK terminó antes de tiempo.${reason === "" ? "" : ` ${reason}`}`)
+            onClose: reason => this.#end("error", describeEarlyEnd(reason))
         });
         this.#converse().catch(error => this.#end("error", error.publicMessage ?? error.message));
 

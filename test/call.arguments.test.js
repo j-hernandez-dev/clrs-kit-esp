@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { BreakpointExpressionCompiler } from "../extension/debug/BreakpointExpressionCompiler.js";
+import { BreakpointExpressionCompiler } from "./reference/debug/BreakpointExpressionCompiler.js";
 import { describeCall, listCallableFunctions } from "../frontend/src/editor/DiagramCallCatalog.js";
 import { explainArguments } from "../src/standard-library/CallArguments.js";
 import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";

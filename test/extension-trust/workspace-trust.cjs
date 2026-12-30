@@ -17,8 +17,12 @@ exports.run = async function () {
     const application = await extension.activate();
     assert.ok(application);
 
-    const hovers = await vscode.commands.executeCommand("vscode.executeHoverProvider", uri, new vscode.Position(2, 14));
-    assert.ok(hovers.length > 0, "El análisis del editor sigue activo.");
+    // Las ayudas no ejecutan el programa: las da CLRS SDK, que es de este equipo y no del proyecto.
+    if (process.env.CLRS_SDK) {
+        await application.languageReady;
+        const hovers = await vscode.commands.executeCommand("vscode.executeHoverProvider", uri, new vscode.Position(2, 14));
+        assert.ok(hovers.length > 0, "Las ayudas del editor siguen activas.");
+    }
     await editor.edit(builder => builder.insert(new vscode.Position(0, 0), "\n"));
     assert.equal(document.isDirty, true);
     const terminals = vscode.window.terminals.length;
@@ -34,28 +38,31 @@ exports.run = async function () {
         assert.equal(result.code, trustRequired, command);
     }
 
-    assert.equal(application.providers.debugConfiguration.resolveDebugConfiguration(workspace, {
+    assert.equal(await application.providers.debugConfiguration.resolveDebugConfiguration(workspace, {
         type: "clrs", request: "launch", name: "Prueba de confianza", program: uri.fsPath
     }), undefined, "La configuración desde launch.json/F5 se rechaza.");
 
     await application.testing.ready;
     const { runController, tree } = application.testing;
     const profiles = [runController.profile, runController.coverageProfile, runController.debugProfile];
-    assert.ok(profiles.every(Boolean), "Las pruebas se listan sin confianza.");
-    assert.equal(tree.controller.items.size, 1);
-    const token = new vscode.CancellationTokenSource();
-    const { runTestsUseCase } = runController;
-    let invocations = 0;
-    runController.runTestsUseCase = { execute() { invocations += 1; throw new Error("Ejecutor alcanzado sin confianza"); } };
-    try {
-        for (const profile of profiles) {
-            await profile.runHandler(new vscode.TestRunRequest(), token.token);
+    if (process.env.CLRS_SDK) {
+        assert.ok(profiles.every(Boolean), "Las pruebas se listan sin confianza.");
+        assert.equal(tree.controller.items.size, 1);
+        const token = new vscode.CancellationTokenSource();
+        const { runTests, testDebugger } = runController;
+        let invocations = 0;
+        const fail = () => { invocations += 1; throw new Error("Ejecutor alcanzado sin confianza"); };
+        Object.assign(runController, { runTests: fail, testDebugger: { debug: fail } });
+        try {
+            for (const profile of profiles) {
+                await profile.runHandler(new vscode.TestRunRequest(), token.token);
+            }
+        } finally {
+            Object.assign(runController, { runTests, testDebugger });
+            token.dispose();
         }
-    } finally {
-        runController.runTestsUseCase = runTestsUseCase;
-        token.dispose();
+        assert.equal(invocations, 0, "Los perfiles restringidos no alcanzan al ejecutor de pruebas.");
     }
-    assert.equal(invocations, 0, "Los perfiles restringidos no alcanzan al ejecutor de pruebas.");
 
     const diagram = await vscode.commands.executeCommand("CLRS.toggleDiagram");
     assert.equal(diagram.ok, true, "El diagrama se puede consultar.");

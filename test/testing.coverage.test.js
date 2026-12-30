@@ -6,6 +6,8 @@ import { GuiRuntimePreparation } from "../src/compiler/gui/GuiRuntimePreparation
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { collectTestCoverage, TestExecutor, TestSessionProcess } from "../src/testing/index.js";
+import { runSdkTests } from "../extension/testing/SdkTestRun.js";
+import { WITHOUT_SDK } from "./support/InstalledSdk.js";
 import { find, openPanel, ROOT } from "./support/TestPanelHarness.js";
 
 /**
@@ -163,7 +165,7 @@ const PROJECT = Object.freeze({
 const plain = text => text.replaceAll(/\u001b\[[0-9]*m/gu, "");
 const measureInPanel = (runner, request = {}) => runner.coverageProfile.values[2](request);
 
-test("el perfil Cobertura suma lo de todos los archivos de pruebas y da el detalle", async () => {
+test("el perfil Cobertura suma lo de todos los archivos de pruebas y da el detalle", { skip: WITHOUT_SDK }, async () => {
     const { vscode, tree, runner, errors, coverageStore } = await openPanel(PROJECT);
     const source = path.join(ROOT, "orden.clrs");
     const { coverageProfile } = runner;
@@ -204,7 +206,7 @@ test("el perfil Cobertura suma lo de todos los archivos de pruebas y da el detal
     assert.ok(!plain(run.output).includes("obertura"));
 });
 
-test("ejecutar sin cobertura no la reemplaza, y se avisa cuando es parcial o no hay nada que medir", async () => {
+test("ejecutar sin cobertura no la reemplaza, y se avisa cuando es parcial o no hay nada que medir", { skip: WITHOUT_SDK }, async () => {
     const { vscode, runner, coverageStore } = await openPanel({
         ...PROJECT, "c.prueba.clrs": `${TESTS}ProbarDatos(x)\n    Mayor([x], 1)\n`,
         "d.prueba.clrs": `${TST}ProbarX()\n    AfirmarIgual(1, 1)\n`
@@ -221,21 +223,19 @@ test("ejecutar sin cobertura no la reemplaza, y se avisa cuando es parcial o no 
     assert.equal(vscode.runs.at(-1).coverages.size, 0);
 });
 
-test("la cobertura es del documento que se ejecutó, aunque cambie mientras tanto", async () => {
-    const { vscode, tree, runner, coverageStore } = await openPanel(PROJECT);
+test("la cobertura es del documento que se ejecutó, aunque cambie mientras tanto", { skip: WITHOUT_SDK }, async () => {
+    const runTests = async (...request) => {
+        const outcome = await runSdkTests(...request);
+
+        document.version += 1;
+        return outcome;
+    };
+    const { vscode, tree, runner, coverageStore } = await openPanel(PROJECT, { runTests });
     const document = { uri: vscode.uris.get("orden.clrs"), version: 7, isClosed: false, getText: () => PROGRAM };
     const source = path.join(ROOT, "orden.clrs");
 
     vscode.documents.push(document);
-    const running = measureInPanel(runner, { include: [find(tree, "a.prueba.clrs")] });
-    const { runTestsUseCase } = runner;
-    const execute = runTestsUseCase.execute.bind(runTestsUseCase);
-    runTestsUseCase.execute = async request => {
-        const result = await execute(request);
-        document.version += 1;
-        return result;
-    };
-    await running;
+    await measureInPanel(runner, { include: [find(tree, "a.prueba.clrs")] });
     assert.deepEqual([document.version, coverageStore.getSnapshot(source).documentVersion], [8, 7]);
 
     // Lo medido con otro texto no se suma: el segundo archivo empieza de nuevo.
@@ -244,7 +244,7 @@ test("la cobertura es del documento que se ejecutó, aunque cambie mientras tant
     assert.deepEqual([documentVersion, coverage.testCount], [9, 1]);
 });
 
-test("cancelar no publica una cobertura a medias", async () => {
+test("cancelar no publica una cobertura a medias", { skip: WITHOUT_SDK }, async () => {
     const { vscode, runner, coverageStore } = await openPanel({
         "orden.clrs": PROGRAM, "a.prueba.clrs": `${TESTS}ProbarMayor()\n    Mayor([1, 3], 2)\nProbarCiclo()\n    mientras VERDAD\n        x = 1\n`
     });

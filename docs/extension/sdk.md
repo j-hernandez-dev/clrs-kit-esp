@@ -1,8 +1,17 @@
 # CLRS SDK desde la extensión
 
-**Ejecutar código CLRS** usa el [CLRS SDK](../sdk/plan-4.0.md) que cada persona instala aparte. El VSIX no lo incluye, ni la
-extensión lo descarga. Depurar, el panel **Pruebas** y los análisis siguen usando el compilador en JavaScript hasta sus
-[bloques](../sdk/plan-4.0.md#etapa-4-la-extensión).
+La extensión usa el [CLRS SDK](../sdk/plan-4.0.md) que cada persona instala aparte. El VSIX no lo incluye, ni la extensión lo
+descarga. De él salen casi todas las funciones que tratan con el lenguaje:
+
+| Qué | De dónde sale |
+| --- | --- |
+| Errores y avisos, sugerencias, explicaciones, navegación, cambios de nombre, formato, correcciones y colores | [`clrs lsp`](../sdk/editores.md) |
+| Ejecutar un programa | [`clrs dap`](../sdk/depurador.md), sin depurar |
+| Depurar | `clrs dap`, con quien habla el propio VS Code |
+| El panel **Pruebas**: cuáles hay, ejecutarlas, depurarlas y su cobertura | `clrs lsp` y `clrs dap` |
+| Costo, informe de complejidad, diagramas y requisitos | La extensión, con el compilador en JavaScript hasta los [bloques 19 y 20](../sdk/plan-4.0.md#etapa-4-la-extensión) |
+
+Sin el SDK quedan los colores básicos, los fragmentos y lo que da la extensión.
 
 ## Dónde lo busca
 
@@ -13,14 +22,16 @@ extensión lo descarga. Depurar, el panel **Pruebas** y los análisis siguen usa
 2. Donde lo dejan los [instaladores](../sdk/descarga.md#dónde-queda).
 3. Las carpetas del `PATH`. Otro programa que se llame igual no cuenta.
 
-Mira cada vez que se ejecuta un programa, así que reconoce el que se acaba de instalar, actualizar o quitar. Sólo le pregunta la
-versión la primera vez y cuando su archivo cambia.
+Mira al abrir VS Code, al volver a su ventana, al cambiar el ajuste y al ejecutar, depurar o probar. Así reconoce el que se acaba de
+instalar, actualizar o quitar, y cambia de servidor si hace falta. Sólo le pregunta la versión la primera vez y cuando su archivo
+cambia.
 
 VS Code no se entera de los cambios del `PATH` hasta que se reinicia. Sólo afecta a quien lo instaló en otra carpeta y no la
 indicó en el ajuste.
 
-El ajuste es del equipo (`"scope": "machine"`): un proyecto no puede decir qué programa se ejecuta. En
-[modo restringido](../platform/workspace-trust.md) no se busca ni se abre ninguno.
+El ajuste es del equipo (`"scope": "machine"`): un proyecto no puede decir qué programa se ejecuta. Por eso las ayudas funcionan
+también en [modo restringido](../platform/workspace-trust.md): `clrs lsp` lee los programas, pero no los ejecuta. Los servidores se
+abren desde la carpeta del SDK y no desde la del proyecto.
 
 ## Qué versiones sirven
 
@@ -35,6 +46,8 @@ sólo se sube cuando la extensión necesita algo que las anteriores no tienen.
 | Es anterior | `CLRS_SDK_OLD` | Lo mismo |
 | No se puede abrir | `CLRS_SDK_BROKEN` | Lo mismo, con el motivo que da el sistema |
 | Es de una serie posterior | `CLRS_SDK_NEW` | Actualizar la extensión, o indicar otra carpeta |
+
+Si falta al abrir un programa se dice una vez. Después, sólo cuando se pide algo que lo necesita.
 
 **Descargar CLRS SDK** abre `sdkDownloadUrl`, en
 [`ExtensionConfiguration.js`](../../extension/config/ExtensionConfiguration.js). Esa página tiene que existir antes de publicar
@@ -60,15 +73,51 @@ llegan los pasos y el resultado de cada prueba, que son los que usan el diagrama
 | Archivo | Qué hace |
 | --- | --- |
 | `extension/sdk/SdkLocator.js`, `SdkVersion.js` | Encuentran el SDK y deciden si sirve |
-| `extension/sdk/SdkConnection.js` | Los mensajes con `clrs dap` |
 | `extension/sdk/SdkProgramRun.js`, `SdkTrace.js` | La conversación para ejecutar un programa, y sus pasos como los entiende el diagrama |
 | `extension/adapters/VSCodeSdkHost.js` | El ajuste, los avisos y el `PATH` de las terminales |
 | `extension/adapters/VSCodeProgramRunner.js` | La terminal, y el programa en marcha |
 
+## Las ayudas del editor
+
+Hay un `clrs lsp` por ventana, y habla con él la propia extensión, sin la biblioteca de Microsoft para eso: sólo hacen falta los
+mensajes que se usan.
+
+- **`LanguageServer`** lo abre, le cuenta qué documentos hay y qué cambia en ellos, y vigila los archivos que él pide. Si se cierra
+  solo, lo abre otra vez; si pasa más de cuatro veces en tres minutos, lo dice y no insiste.
+- **`LanguageFeatures`** registra las ayudas en VS Code al conectarse y las retira al perder la conexión. Por eso, al instalar el SDK,
+  VS Code las pide de nuevo para los programas que ya estaban abiertos.
+- **`LanguageShapes`** da a cada respuesta la forma que espera VS Code. Añade lo que LSP no puede decir: que al aceptar una función se
+  muestre la ayuda de sus parámetros, o que tras una carpeta se sigan sugiriendo sus archivos.
+- **Los avisos de un texto que ya cambió no se publican**: enseguida llegan otros.
+- **Los comentarios de requisitos** siguen siendo de la extensión. VS Code sólo pide los colores a uno, así que se unen a los del SDK.
+
+## Depurar
+
+`CLRSDebugConfigurationProvider` completa la configuración y `CLRSDebugAdapterFactory` dice a VS Code qué ejecutar. Lo demás es entre
+VS Code y [`clrs dap`](../sdk/depurador.md), que le pide una terminal para el programa.
+
+## El panel de pruebas
+
+- **Cuáles hay** lo dice la petición `clrs/tests`, a partir del texto: no hace falta que el archivo esté abierto.
+- **Ejecutarlas** es pedir a `clrs dap` ese archivo sin depurar, con sus resultados y sus pasos. La cobertura se pide aparte.
+- **Depurarlas** es una sesión de VS Code con los mismos datos. Lo que cuenta de cada prueba llega en avisos propios, que
+  `TestDebugger` recibe de esa sesión.
+- **Vale lo que se ve**: se envía lo que hay sin guardar en cualquier archivo `.clrs`.
+
+| Archivo | Qué hace |
+| --- | --- |
+| `extension/sdk/InstalledSdk.js` | El SDK que comparten todos, y el aviso de que cambió |
+| `extension/sdk/SdkProcess.js` | Un servidor de `clrs` y sus mensajes. Encima van `DebugConnection.js` (DAP) y `LanguageConnection.js` (LSP) |
+| `extension/language/` | Las ayudas del editor |
+| `extension/debug/` | Cómo empieza una sesión de depuración |
+| `extension/testing/SdkTestRun.js`, `TestDebugger.js` | Ejecutar y depurar las pruebas de un archivo |
+
 ## Comprobarlo
 
-[`sdk.connection.test.js`](../../test/sdk.connection.test.js) no necesita el SDK: imita sus respuestas. Dentro de VS Code sí se
-usa uno de verdad, el compilado en `sdk/target` o el de la carpeta que diga `CLRS_SDK`. Sin ninguno, esas pruebas se saltan:
+Las pruebas del panel, las de las ayudas y todas las que se hacen dentro de VS Code usan un SDK de verdad: el de la carpeta que diga
+`CLRS_SDK` o, si no, el compilado en `sdk/target`. Sin ninguno se saltan. Lo que no depende de él, como qué se hace si falta o se
+cierra, está en [`sdk.connection.test.js`](../../test/sdk.connection.test.js) y en
+[`language.server.test.js`](../../test/language.server.test.js), que imitan sus respuestas:
 
 ```powershell
 cd sdk

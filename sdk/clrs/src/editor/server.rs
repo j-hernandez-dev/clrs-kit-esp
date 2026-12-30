@@ -22,6 +22,8 @@ use crate::transport;
 
 /// Cuánto se espera desde el último cambio para publicar los problemas.
 const PAUSE: Duration = Duration::from_millis(300);
+/// Cómo se dice que un archivo se borró del disco.
+const DELETED: u32 = 3;
 
 /// Los errores del protocolo.
 mod codes {
@@ -224,8 +226,19 @@ impl<W: Write> Server<'_, W> {
                 self.is_leaving = true;
                 return reply(self.output, id, "null");
             }
-            // No depende de ningún documento.
+            // Las que no dependen de ningún documento abierto.
             "clrs/catalog" => return reply(self.output, id, &own::catalog()),
+            "clrs/tests" => {
+                let text = parameters
+                    .get("text")
+                    .and_then(Value::as_text)
+                    .unwrap_or_default();
+
+                return match panic::catch_unwind(|| own::tests(text)) {
+                    Ok(result) => reply(self.output, id, &result),
+                    Err(_) => fail_inside(self.output, id),
+                };
+            }
             _ => {}
         }
 
@@ -250,12 +263,7 @@ impl<W: Write> Server<'_, W> {
         }));
 
         match answered {
-            Err(_) => fail(
-                self.output,
-                id,
-                codes::INTERNAL_ERROR,
-                "El servidor de CLRS falló con esta petición.",
-            ),
+            Err(_) => fail_inside(self.output, id),
             Ok(None) if self.documents.contains_key(&uri) || uri.is_empty() => fail(
                 self.output,
                 id,
@@ -430,6 +438,10 @@ impl<W: Write> Server<'_, W> {
                         .and_then(Value::as_text)
                         .and_then(uris::to_path)
                     {
+                        let is_deleted =
+                            change.get("type").and_then(Value::as_index) == Some(DELETED);
+
+                        self.files.set_deleted(&path, is_deleted);
                         self.invalidate(&path);
                     }
                 }
@@ -676,6 +688,15 @@ fn fail(output: &mut impl Write, id: &str, code: i32, message: &str) -> io::Resu
         .end();
 
     send(output, Object::new().field("id", id).field("error", error))
+}
+
+fn fail_inside(output: &mut impl Write, id: &str) -> io::Result<()> {
+    fail(
+        output,
+        id,
+        codes::INTERNAL_ERROR,
+        "El servidor de CLRS falló con esta petición.",
+    )
 }
 
 fn notify(output: &mut impl Write, method: &str, parameters: &str) -> io::Result<()> {

@@ -16,7 +16,7 @@ import {
 } from "../src/language/formatting/CLRSFormatter.js";
 import {
     CLRSDocumentFormattingProvider
-} from "../extension/providers/FormattingProvider.js";
+} from "./reference/providers/FormattingProvider.js";
 import {
     createProgram,
     createRandom,

@@ -12,7 +12,7 @@ import {
 } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
 import {
     CLRSSymbolNavigationProvider
-} from "../extension/providers/SymbolNavigationProvider.js";
+} from "./reference/providers/SymbolNavigationProvider.js";
 
 test("adapta esquema, definición y referencias a VS Code", () => {
     const fake = createFakeVSCode();

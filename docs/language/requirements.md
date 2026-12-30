@@ -200,8 +200,8 @@ crea el servicio y publica los avisos. Entra al núcleo por
 ### Colores
 
 `marks` contiene sólo lo que el lector reconoce. `getRequirementTokens` lo
-convierte en tokens semánticos y `CLRSSemanticTokensProvider` los une a los del
-código. Se usan tipos estándar de VS Code, a los que cualquier tema da color:
+convierte en tokens semánticos y `LanguageFeatures` los une a los del
+código, que da [CLRS SDK](../extension/sdk.md#las-ayudas-del-editor). Se usan tipos estándar de VS Code, a los que cualquier tema da color:
 
 | Marca | Tipo |
 |---|---|

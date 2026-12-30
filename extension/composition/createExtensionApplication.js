@@ -2,6 +2,7 @@ import { createHostEnvironment } from "./createHostEnvironment.js";
 import { createCompilationServices, createExecutionCapability } from "./createExecutionCapability.js";
 import { createLanguageCapability } from "./createLanguageCapability.js";
 import { createRequirementsCapability } from "./createRequirementsCapability.js";
+import { createSdk } from "./createSdk.js";
 import { createTestingCapability } from "./createTestingCapability.js";
 import { createVisualizationCapability } from "./createVisualizationCapability.js";
 import { createOnboardingCapability } from "./createOnboardingCapability.js";
@@ -23,24 +24,26 @@ export function createExtensionApplication(options = {}) {
         // buffer abierto si lo hay, si no del disco.
         const sourceResolver = options.sourceResolver ?? new VSCodeSourceResolver({ vscodeApi: host.vscode });
         const compilation = createCompilationServices({ sourceResolver });
-        const language = createLanguageCapability(host, { ...compilation, sourceResolver });
+        const sdk = createSdk(host);
+        const language = createLanguageCapability(host, { ...compilation, sourceResolver, sdk });
         const requirements = createRequirementsCapability(host, {
             sourceResolver,
             clrsDocumentResolver: language.clrsDocumentResolver
         });
         const execution = createExecutionCapability(host, {
+            sdk,
             compilation,
-            sourceResolver,
             clrsDocumentResolver: language.clrsDocumentResolver,
             costPresentation: language.costPresentation,
             // El panel se crea después, porque usa el depurador.
             debugTests: (filePath, options) => testing.debugFile(filePath, options)
-        }, options);
+        });
         const testing = createTestingCapability(host, {
-            compilationService: compilation.compilationService,
-            testDebugger: execution.testDebugger,
+            sdk,
+            languageServer: language.server,
+            languageReady: language.ready,
             executionTraceService: execution.executionTraceService
-        }, options);
+        });
         const visualization = createVisualizationCapability(host, {
             documentAnalysisService: language.documentAnalysisService,
             clrsDocumentResolver: language.clrsDocumentResolver,
@@ -58,9 +61,10 @@ export function createExtensionApplication(options = {}) {
             lifecycle,
             performance: performanceMonitor,
             compilationService: compilation.compilationService,
-            ...language.services,
+            documentAnalysisService: language.documentAnalysisService,
+            languageServer: language.server,
+            languageReady: language.ready,
             executionTraceService: execution.executionTraceService,
-            debugExecutionTraceService: execution.debugExecutionTraceService,
             testing: testing.publicView(),
             useCases: Object.freeze({
                 generateJavaScript: compilation.generateJavaScriptUseCase
@@ -81,7 +85,6 @@ export function createExtensionApplication(options = {}) {
             registrations: Object.freeze({
                 ...execution.registrations,
                 ...visualization.registrations,
-                ...language.registrations,
                 ...requirements.registrations,
                 ...onboarding
             }),

@@ -1,122 +1,57 @@
-import {
-    LanguageDiagnosticsService,
-    MemoryDiagnosticsService,
-    SemanticCallDiagnosticsService,
-    DocumentAnalysisService,
-    LanguageIntelligenceService,
-    SemanticTokenService,
-    RenameService,
-    CLRSFormatter,
-    CLRSCorrectionExplanationPlanner,
-    CLRSCorrectionPlanner
-} from "../../src/api/host/language.js";
-import { TestDiagnosticsService } from "../../src/api/host/testing.js";
-import { VSCodeClrsDocumentResolver } from "../adapters/VSCodeClrsDocumentResolver.js";
+import { DocumentAnalysisService, LanguageDiagnosticsService } from "../../src/api/host/language.js";
 import { IncludeDependencyMonitor } from "../adapters/IncludeDependencyMonitor.js";
+import { VSCodeClrsDocumentResolver } from "../adapters/VSCodeClrsDocumentResolver.js";
 import { trackDisposable } from "../application/DisposableStore.js";
-import { registerIncludePaths } from "../commands/IncludePaths.js";
-import { registerLanguageNavigation } from "../commands/LanguageNavigation.js";
-import { registerLanguageRefactoring } from "../commands/LanguageRefactoring.js";
-import { registerLanguageFormatting } from "../commands/LanguageFormatting.js";
-import { registerLanguageCorrections } from "../commands/LanguageCorrections.js";
-import { registerLanguageIntelligence } from "../commands/LanguageIntelligence.js";
-import { registerSemanticTokens } from "../commands/SemanticTokens.js";
+import { registerLanguageCommands } from "../commands/LanguageCommands.js";
+import { LanguageFeatures } from "../language/LanguageFeatures.js";
+import { LanguageServer } from "../language/LanguageServer.js";
 import { CLRSCodeLensProvider } from "../providers/CodeLensProvider.js";
-import { CLRSLanguageIntelligenceProvider } from "../providers/LanguageIntelligenceProvider.js";
 import { CLRSCostDecorator } from "../providers/DecoratorProvider.js";
-import { CLRSStaticDiagnosticsProvider } from "../providers/StaticDiagnosticsProvider.js";
-import { CLRSSymbolNavigationProvider } from "../providers/SymbolNavigationProvider.js";
-import { CLRSCallHierarchyProvider } from "../providers/CallHierarchyProvider.js";
-import { CLRSSemanticTokensProvider } from "../providers/SemanticTokensProvider.js";
-import { CLRSRenameProvider } from "../providers/RenameProvider.js";
-import { CLRSDocumentFormattingProvider } from "../providers/FormattingProvider.js";
-import { CLRSCodeActionProvider } from "../providers/CodeActionProvider.js";
-import { CLRSIncludePathProvider } from "../providers/IncludePathProvider.js";
 import { createViewState } from "../providers/ViewState.js";
 
-/** Lo que el editor ofrece sobre un programa: avisos, navegación, ayuda, formato, correcciones y costo. */
-export function createLanguageCapability(host, { compilationService, sourceResolver }) {
+/**
+ * Lo que el editor ofrece sobre un programa. Los avisos, la navegación, las sugerencias, el formato y
+ * las correcciones los da CLRS SDK. El costo sale del análisis propio de la extensión, que comparten
+ * el diagrama y el informe de complejidad.
+ */
+export function createLanguageCapability(host, { compilationService, sourceResolver, sdk }) {
     const { vscode, config, performanceMonitor, developerLogger, presenter } = host;
     const { languageId } = config;
     const lifecycle = host.createScope();
     const own = resource => trackDisposable(lifecycle, resource);
 
-    // Todos los proveedores comparten el mismo análisis de cada documento.
-    const diagnosticsService = new LanguageDiagnosticsService({
-        languageAnalysis: compilationService.languageAnalysis, sourceResolver
-    });
     const documentAnalysisService = own(new DocumentAnalysisService({
-        languageDiagnosticsService: diagnosticsService,
+        languageDiagnosticsService: new LanguageDiagnosticsService({
+            languageAnalysis: compilationService.languageAnalysis, sourceResolver
+        }),
         analyzeCost: (ast, { semanticModel }) => compilationService.analyzeCostAST(ast, semanticModel),
         maximumSnapshots: config.maximumAnalysisSnapshots,
         performanceMonitor
     }));
 
     own(new IncludeDependencyMonitor({ vscodeApi: vscode, documentAnalysisService }).start());
-
-    const callGraphDiagnosticsService = new SemanticCallDiagnosticsService();
-    const testDiagnosticsService = new TestDiagnosticsService();
-    const memoryDiagnosticsService = new MemoryDiagnosticsService();
-    const languageIntelligenceService = new LanguageIntelligenceService({ sourceResolver });
-    const semanticTokenService = new SemanticTokenService({ sourceResolver });
-    const renameService = new RenameService({ sourceResolver });
-    const formatter = new CLRSFormatter();
-    const correctionPlanner = new CLRSCorrectionPlanner();
-    const correctionExplanationPlanner = new CLRSCorrectionExplanationPlanner();
+    own(vscode.workspace.onDidCloseTextDocument(document => { documentAnalysisService.invalidateDocument(document); }));
 
     const viewState = createViewState(config.initialShowCost);
     const clrsDocumentResolver = own(new VSCodeClrsDocumentResolver(vscode, languageId));
     const shared = { vscodeApi: vscode, documentAnalysisService, languageId, developerLogger };
     const providers = {
         codeLens: own(new CLRSCodeLensProvider({ ...shared, viewState })),
-        costDecorator: own(new CLRSCostDecorator({ ...shared, viewState })),
-        staticDiagnostics: own(new CLRSStaticDiagnosticsProvider({
-            ...shared, diagnosticsService, debounceMs: config.diagnosticsDebounceMs,
-            derivedDiagnosticsServices: [callGraphDiagnosticsService, testDiagnosticsService, memoryDiagnosticsService]
-        })),
-        symbolNavigation: own(new CLRSSymbolNavigationProvider(shared)),
-        callHierarchy: own(new CLRSCallHierarchyProvider(shared)),
-        intelligence: own(new CLRSLanguageIntelligenceProvider({
-            ...shared, intelligenceService: languageIntelligenceService, viewState
-        })),
-        semanticTokens: own(new CLRSSemanticTokensProvider({ ...shared, semanticTokenService })),
-        rename: own(new CLRSRenameProvider({ ...shared, renameService })),
-        formatting: own(new CLRSDocumentFormattingProvider({ ...shared, formatter })),
-        codeActions: own(new CLRSCodeActionProvider({
-            ...shared, correctionPlanner, explanationPlanner: correctionExplanationPlanner,
-            derivedDiagnosticsServices: [memoryDiagnosticsService]
-        })),
-        includePaths: own(new CLRSIncludePathProvider({ vscodeApi: vscode, sourceResolver, languageId, developerLogger }))
+        costDecorator: own(new CLRSCostDecorator({ ...shared, viewState }))
     };
+    const server = own(new LanguageServer({ vscodeApi: vscode, sdk, languageId, logger: developerLogger }));
+    const features = own(new LanguageFeatures({ vscodeApi: vscode, server, languageId, viewState, logger: developerLogger }));
 
-    providers.staticDiagnostics.start();
-    // Los nombres de los parámetros pueden venir de un archivo incluido que cambió.
-    own(documentAnalysisService.onDidInvalidate(() => providers.intelligence.refreshInlayHints()));
-
-    const target = { vscodeApi: vscode, lifecycle, languageId };
-    const registrations = {
-        navigation: registerLanguageNavigation({
-            ...target, provider: providers.symbolNavigation, callHierarchyProvider: providers.callHierarchy
-        }),
-        includePaths: registerIncludePaths({ ...target, provider: providers.includePaths }),
-        intelligence: registerLanguageIntelligence({ ...target, provider: providers.intelligence, viewState, presenter }),
-        semanticTokens: registerSemanticTokens({ ...target, provider: providers.semanticTokens }),
-        refactoring: registerLanguageRefactoring({ ...target, provider: providers.rename }),
-        formatting: registerLanguageFormatting({ ...target, provider: providers.formatting }),
-        corrections: registerLanguageCorrections({ ...target, provider: providers.codeActions })
-    };
+    registerLanguageCommands({ vscodeApi: vscode, sdk, features, viewState, presenter, lifecycle });
 
     return {
         documentAnalysisService,
         clrsDocumentResolver,
         viewState,
+        server,
+        /** Termina cuando se sabe si hay un CLRS SDK y sus ayudas están disponibles. */
+        ready: server.start(),
         costPresentation: { viewState, codeLensProvider: providers.codeLens, costDecorator: providers.costDecorator },
-        services: {
-            diagnosticsService, callGraphDiagnosticsService, testDiagnosticsService, memoryDiagnosticsService, documentAnalysisService,
-            languageIntelligenceService, semanticTokenService, renameService, formatter,
-            correctionPlanner, correctionExplanationPlanner
-        },
-        providers,
-        registrations
+        providers
     };
 }

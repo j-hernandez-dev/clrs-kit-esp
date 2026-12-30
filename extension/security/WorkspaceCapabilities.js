@@ -6,7 +6,6 @@ export const WorkspaceCapability = Object.freeze({
     RUN_PROGRAM: "run-program",
     DEBUG_PROGRAM: "debug-program",
     RUN_TESTS: "run-tests",
-    PREPARE_GUI: "prepare-gui",
     WRITE_FILES: "write-files",
     EDIT_DIAGRAM_SOURCE: "edit-diagram-source",
     WRITE_PERSONAL_CONFIGURATION: "write-personal-configuration"
@@ -16,7 +15,6 @@ const actions = {
     [WorkspaceCapability.RUN_PROGRAM]: "ejecutar programas CLRS",
     [WorkspaceCapability.DEBUG_PROGRAM]: "depurar programas CLRS",
     [WorkspaceCapability.RUN_TESTS]: "ejecutar pruebas CLRS",
-    [WorkspaceCapability.PREPARE_GUI]: "preparar el entorno gráfico de CLRS",
     [WorkspaceCapability.WRITE_FILES]: "guardar o generar archivos desde CLRS",
     [WorkspaceCapability.EDIT_DIAGRAM_SOURCE]: "modificar el programa desde el diagrama",
     [WorkspaceCapability.WRITE_PERSONAL_CONFIGURATION]: "instalar instrucciones personales para Copilot CLI"
@@ -45,17 +43,4 @@ export function createWorkspaceCapabilities(workspace) {
             if (denied) { throw denied; }
         }
     });
-}
-
-/** Limita un puerto de efectos asíncronos sin trasladar la política al núcleo. */
-export function guardWorkspacePort(capabilities, capability, port, methods) {
-    return Object.freeze(Object.fromEntries(methods.map(method => {
-        if (typeof port?.[method] !== "function") {
-            throw ApplicationError.configuration("workspace effect", method + "()");
-        }
-        return [method, async (...args) => {
-            capabilities.require(capability);
-            return port[method](...args);
-        }];
-    })));
 }

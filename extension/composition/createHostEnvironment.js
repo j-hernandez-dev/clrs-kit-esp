@@ -8,7 +8,7 @@ import { createWorkspaceCapabilities } from "../security/WorkspaceCapabilities.j
 const HOST_PORTS = {
     commands: ["registerCommand", "executeCommand"],
     debug: [
-        "startDebugging", "onDidTerminateDebugSession",
+        "startDebugging", "stopDebugging", "onDidStartDebugSession", "onDidTerminateDebugSession", "onDidReceiveDebugSessionCustomEvent",
         "registerDebugConfigurationProvider", "registerDebugAdapterDescriptorFactory"
     ],
     languages: [
@@ -20,11 +20,12 @@ const HOST_PORTS = {
     ],
     window: [
         "showInformationMessage", "showErrorMessage", "createWebviewPanel", "createTextEditorDecorationType",
-        "onDidChangeActiveTextEditor", "onDidChangeVisibleTextEditors"
+        "onDidChangeActiveTextEditor", "onDidChangeVisibleTextEditors", "onDidChangeWindowState"
     ],
     workspace: [
         "findFiles", "createFileSystemWatcher", "onDidOpenTextDocument", "onDidChangeTextDocument",
-        "onDidSaveTextDocument", "onDidCloseTextDocument", "getWorkspaceFolder"
+        "onDidSaveTextDocument", "onDidCloseTextDocument", "onDidChangeConfiguration", "onDidChangeWorkspaceFolders",
+        "getWorkspaceFolder"
     ],
     tests: ["createTestController"],
     Uri: ["file", "joinPath"]
@@ -38,7 +39,7 @@ export function createHostEnvironment(options) {
     }
     requirePort(vscode.workspace.fs, "vscodeApi.workspace.fs", ["readFile", "stat"]);
     requireObject(vscode.TestRunProfileKind, "vscodeApi.TestRunProfileKind");
-    for (const key of ["DebugAdapterInlineImplementation", "TestMessage", "Location", "Range", "EventEmitter"]) {
+    for (const key of ["DebugAdapterExecutable", "TestMessage", "Location", "Range", "EventEmitter"]) {
         requireFunction(vscode[key], "vscodeApi." + key);
     }
     requirePort(context.subscriptions, "extensionContext.subscriptions", ["push"]);

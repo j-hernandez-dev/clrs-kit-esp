@@ -7,10 +7,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { parseSource } from "../../../src/language/LanguageFrontend.js";
 import { JavaScriptGenerator } from "../../../src/compiler/JavaScriptGenerator.js";
 import { getGuiRuntimeFactorySource } from "../../../src/runtime/gui/GuiRuntimeSource.js";
-import { ExecutionControlFileSession } from "../../../extension/adapters/ExecutionControlFileSession.js";
-import { ExecutionTraceFileSession } from "../../../extension/adapters/ExecutionTraceFileSession.js";
+import { ExecutionControlFileSession } from "../../reference/adapters/ExecutionControlFileSession.js";
+import { ExecutionTraceFileSession } from "../../reference/adapters/ExecutionTraceFileSession.js";
 import { ExecutionTraceService } from "../../../src/runtime/ExecutionTraceService.js";
-import { CLRSDebugAdapter } from "../../../extension/debug/CLRSDebugAdapter.js";
+import { CLRSDebugAdapter } from "../../reference/debug/CLRSDebugAdapter.js";
 
 export async function guiDapHarness(source, options = {}) {
     const generated = new JavaScriptGenerator().generate(parseSource(source).ast, { runtimeContext: { gui: {

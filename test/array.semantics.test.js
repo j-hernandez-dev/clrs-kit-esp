@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { BreakpointExpressionCompiler } from "../extension/debug/BreakpointExpressionCompiler.js";
+import { BreakpointExpressionCompiler } from "./reference/debug/BreakpointExpressionCompiler.js";
 import { buildRuntimeDebugger } from "../src/compiler/runtime/source/RuntimeDebugSource.js";
 import { buildRuntimeValues } from "../src/compiler/runtime/source/RuntimeValueSource.js";
 import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";

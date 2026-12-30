@@ -12,7 +12,7 @@ import {
 } from "../src/language/intelligence/SemanticTokenService.js";
 import {
     CLRSSemanticTokensProvider
-} from "../extension/providers/SemanticTokensProvider.js";
+} from "./reference/providers/SemanticTokensProvider.js";
 
 test("codifica tipos y modificadores según la leyenda de VS Code", () => {
     const vscode = createFakeVSCode();

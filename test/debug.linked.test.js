@@ -5,11 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 
-import { ExecutionControlFileSession } from "../extension/adapters/ExecutionControlFileSession.js";
-import { BreakpointExpressionCompiler } from "../extension/debug/BreakpointExpressionCompiler.js";
-import { CLRSDebugSources } from "../extension/debug/CLRSDebugSources.js";
-import { CLRSDebugAdapter } from "../extension/debug/CLRSDebugAdapter.js";
-import { CLRSDebugStateStore } from "../extension/debug/CLRSDebugStateStore.js";
+import { ExecutionControlFileSession } from "./reference/adapters/ExecutionControlFileSession.js";
+import { BreakpointExpressionCompiler } from "./reference/debug/BreakpointExpressionCompiler.js";
+import { CLRSDebugSources } from "./reference/debug/CLRSDebugSources.js";
+import { CLRSDebugAdapter } from "./reference/debug/CLRSDebugAdapter.js";
+import { CLRSDebugStateStore } from "./reference/debug/CLRSDebugStateStore.js";
 import { localizeExecutionEvent, localizeTraceSteps } from "../extension/controllers/DiagramExecutionFeed.js";
 import { normalizeLocation } from "../src/runtime/ExecutionTraceProtocol.js";
 import { buildProgramRuntime } from "../src/compiler/runtime/ProgramRuntimeSource.js";

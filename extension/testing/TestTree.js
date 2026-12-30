@@ -2,8 +2,6 @@ import path from "node:path";
 
 import { requireObject } from "../../src/api/shared/application.js";
 import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
-import { discoverTests } from "../../src/api/host/testing.js";
-import { createVSCodeRange } from "../adapters/VSCodeLocations.js";
 
 /** Aparece en el filtro del panel: `@clrs:lenta` son las pruebas con la etiqueta «lenta». */
 const TEST_CONTROLLER_ID = "clrs";
@@ -35,9 +33,18 @@ export class TestTree {
     #subscription = null;
     #disposed = false;
 
-    constructor({ vscodeApi, workspace, debounceMs = 300, developerLogger = console }) {
+    /**
+     * @param {{
+     *   vscodeApi: any, workspace: import("./TestWorkspace.js").TestWorkspace, debounceMs?: number, developerLogger?: any,
+     *   listTests: (text: string) => Promise<{ tests?: readonly any[], problem?: { message: string, line?: number }|null }|null>
+     * }} options
+     *   `listTests` da las pruebas de un archivo a partir de su texto, o por qué no se puede leer. Null, si ahora no hay
+     *   quien lo haga.
+     */
+    constructor({ vscodeApi, workspace, listTests, debounceMs = 300, developerLogger = console }) {
         this.vscode = requireObject(vscodeApi, "vscodeApi");
         this.workspace = workspace;
+        this.listTests = listTests;
         this.debounceMs = debounceMs;
         this.developerLogger = developerLogger;
         this.controller = null;
@@ -95,9 +102,9 @@ export class TestTree {
             return null;
         }
 
-        if (!this.#disposed && this.#reads.get(key) === read) {
-            this.#render(uri, sourceCode, discoverTests(sourceCode));
-        }
+        const found = await this.listTests(sourceCode);
+
+        if (found != null && !this.#disposed && this.#reads.get(key) === read) { this.#render(uri, found); }
 
         return sourceCode;
     }
@@ -250,17 +257,16 @@ export class TestTree {
         }
     }
 
-    #render(uri, sourceCode, { tests, error }) {
+    #render(uri, { tests, problem }) {
         const known = this.getFile(uri);
 
         // Mientras se escribe, el programa pasa por muchos errores: se conserva
         // lo que había. Un archivo nuevo sí dice por qué no se ven sus pruebas.
         if (tests == null) {
             if (known == null) {
-                const line = error.location?.startLine;
-
-                this.#ensureFile(uri).item.error =
-                    `${error.publicMessage}${line == null ? "" : ` (línea ${line})`}`;
+                this.#ensureFile(uri).item.error = problem == null
+                    ? "No se pudieron leer sus pruebas."
+                    : `${problem.message}${problem.line == null ? "" : ` (línea ${problem.line})`}`;
             }
             return;
         }
@@ -270,28 +276,26 @@ export class TestTree {
         }
 
         const file = this.#ensureFile(uri);
-        const lines = sourceCode.split(/\r\n?|\n/u);
-        const document = { lineCount: lines.length, lineAt: line => ({ text: lines[line] }) };
 
         file.item.error = undefined;
-        file.tests = new Map(tests.map((test, index) => [test.name, this.#updateTest(file, test, index, document)]));
+        file.tests = new Map(tests.map((test, index) => [test.name, this.#updateTest(file, test, index)]));
         file.item.children.replace([...file.tests.values()]);
     }
 
-    #updateTest(file, { name, title, tags, casesFunction, nameLocation }, index, document) {
+    #updateTest(file, { name, title, tags, hasCases, range }, index) {
         const item = file.tests.get(name) ?? this.controller.createTestItem(`${file.item.id}#${name}`, title, file.uri);
 
         item.label = title;
         // En el orden del archivo, no en el alfabético.
         item.sortText = String(index).padStart(6, "0");
-        item.range = createVSCodeRange(this.vscode, document, nameLocation);
+        item.range = new this.vscode.Range(range.start.line, range.start.character, range.end.line, range.end.character);
         item.tags = tags.map(tag => new this.vscode.TestTag(tag));
-        if (casesFunction == null) { item.children.replace([]); }
+        if (!hasCases) { item.children.replace([]); }
         item.children.forEach(child => {
             child.range = item.range;
             child.tags = item.tags;
         });
-        this.#nodes.set(item, { kind: "test", file, name, hasCases: casesFunction != null });
+        this.#nodes.set(item, { kind: "test", file, name, hasCases });
 
         return item;
     }

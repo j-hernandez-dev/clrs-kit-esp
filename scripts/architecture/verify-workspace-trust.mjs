@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { downloadAndUnzipVSCode } from "@vscode/test-electron";
-import { createVSCodeTestProfile, createVSCodeTestWorkspace } from "./vscode-test-profile.mjs";
+import { createVSCodeTestProfile, createVSCodeTestWorkspace, findTestSdk } from "./vscode-test-profile.mjs";
 
 // test-electron añade --disable-workspace-trust incluso cuando launchArgs no
 // lo incluye. Esta prueba inicia un perfil desechable sin ese argumento.
@@ -32,7 +32,7 @@ try {
         "--user-data-dir=" + profile.userData, "--extensions-dir=" + profile.extensions,
         "--extensionDevelopmentPath=" + project,
         "--extensionTestsPath=" + path.join(project, "test", "extension-trust", "workspace-trust.cjs")
-    ], { CLRS_TRUST_TEST_MARKER: marker, COPILOT_HOME: path.join(sandbox, "copilot") });
+    ], { CLRS_TRUST_TEST_MARKER: marker, CLRS_SDK: findTestSdk(), COPILOT_HOME: path.join(sandbox, "copilot") });
 
     assert.deepEqual(JSON.parse(await readFile(marker, "utf8")), { trusted: false, completed: true });
     console.log("Extension Host: comprobación con Workspace Trust activo y workspace restringido superada.");

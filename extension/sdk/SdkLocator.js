@@ -24,10 +24,12 @@ const ANSWER_LIMIT_MS = 20_000;
  * actualizar o de quitar. Sólo le pide la versión si el archivo cambió.
  *
  * @typedef {Readonly<{ command: string, folder: string, version: string }>} Sdk
- *   `command` es el ejecutable `clrs` y `folder`, la carpeta en la que está.
+ *   `command` es el ejecutable `clrs` y `folder`, la carpeta en la que está. Mientras el archivo no cambie, es
+ *   siempre el mismo objeto.
  */
 export class SdkLocator {
-    #versions = new Map();
+    // Lo que se sabe de cada archivo, mientras no cambie.
+    #known = new Map();
 
     /**
      * @param {{
@@ -67,10 +69,10 @@ export class SdkLocator {
             const command = this.#commandIn(folder);
 
             // Otro programa puede llamarse igual: sólo cuenta si es CLRS SDK.
-            if (command != null && await this.#readVersion(command).catch(() => null) != null) { return this.#check(command); }
+            if (command != null && (await this.#read(command).catch(() => null))?.version != null) { return this.#check(command); }
         }
 
-        throw problem(SdkProblem.NOT_FOUND, "Para ejecutar programas hace falta CLRS SDK, que se instala aparte.");
+        throw problem(SdkProblem.NOT_FOUND, "Para ejecutar programas y ver sus errores hace falta CLRS SDK, que se instala aparte.");
     }
 
     /** Donde lo dejan los instaladores. */
@@ -122,37 +124,40 @@ export class SdkLocator {
     }
 
     async #check(command) {
-        let version;
+        let known;
 
         try {
-            version = await this.#readVersion(command);
+            known = await this.#read(command);
         } catch (error) {
             throw problem(SdkProblem.BROKEN, `CLRS SDK está en ${path.dirname(command)}, pero no se pudo abrir: ${error.message}`, error);
         }
+
+        const { version } = known;
 
         switch (version == null ? null : checkVersion(version)) {
             case null:
                 throw problem(SdkProblem.BROKEN, `El programa «clrs» que está en ${path.dirname(command)} no es el de CLRS SDK.`);
             case "old":
-                throw problem(SdkProblem.OLD, `CLRS Kit necesita CLRS SDK ${MINIMUM_SDK_VERSION} o posterior, y el instalado es el ${version}. Actualízalo para ejecutar programas.`);
+                throw problem(SdkProblem.OLD, `CLRS Kit necesita CLRS SDK ${MINIMUM_SDK_VERSION} o posterior, y el instalado es el ${version}. Actualízalo para poder usarlo.`);
             case "new":
-                throw problem(SdkProblem.NEW, `Esta versión de CLRS Kit no conoce CLRS SDK ${version}. Actualiza la extensión para ejecutar programas.`);
+                throw problem(SdkProblem.NEW, `Esta versión de CLRS Kit no conoce CLRS SDK ${version}. Actualiza la extensión para poder usarlo.`);
             default:
-                return Object.freeze({ command, folder: path.dirname(command), version });
+                return known.sdk ??= Object.freeze({ command, folder: path.dirname(command), version });
         }
     }
 
-    async #readVersion(command) {
+    /** La versión de un `clrs`, o null si no es el del SDK. */
+    async #read(command) {
         const { mtimeMs, size } = statSync(command);
-        const known = this.#versions.get(command);
+        const known = this.#known.get(command);
 
-        if (known?.mtimeMs === mtimeMs && known.size === size) { return known.version; }
+        if (known?.mtimeMs === mtimeMs && known.size === size) { return known; }
 
-        const version = readVersion(await this.ask(command));
+        const read = { mtimeMs, size, version: readVersion(await this.ask(command)), sdk: null };
 
-        this.#versions.set(command, { mtimeMs, size, version });
+        this.#known.set(command, read);
 
-        return version;
+        return read;
     }
 }
 

@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
 
-import { ExecutionControlFileSession } from "../extension/adapters/ExecutionControlFileSession.js";
-import { CLRSDebugAdapter } from "../extension/debug/CLRSDebugAdapter.js";
-import { CLRSDebugConfigurationProvider } from "../extension/debug/CLRSDebugConfigurationProvider.js";
-import { CLRSDebugSources } from "../extension/debug/CLRSDebugSources.js";
+import { ExecutionControlFileSession } from "./reference/adapters/ExecutionControlFileSession.js";
+import { CLRSDebugAdapter } from "./reference/debug/CLRSDebugAdapter.js";
+import { CLRSDebugSources } from "./reference/debug/CLRSDebugSources.js";
 import { linkProgram } from "../src/language/linking/ProgramLinker.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { ExecutionTraceService } from "../src/runtime/ExecutionTraceService.js";
@@ -168,32 +167,4 @@ test("las órdenes que el programa no ha leído siguen en el canal, y una escrit
     // El caso siguiente de una prueba es otro proceso.
     control.clearOrders();
     assert.deepEqual(commands(), []);
-});
-
-test("launch.json admite rutas relativas y variables, y las pruebas siguen su propio camino", () => {
-    const calls = [];
-    const errors = [];
-    const root = path.resolve("/p");
-    const folder = { uri: { fsPath: root } };
-    const provider = new CLRSDebugConfigurationProvider({
-        capabilities: { check: () => null }, debugType: "clrs", debugName: "Depurar",
-        host: { getActiveDocument: () => ({ filePath: PROGRAM, version: 3 }) },
-        presenter: { error: message => errors.push(message) },
-        debugTests: (...args) => calls.push(args)
-    });
-    const complete = program => provider.resolveDebugConfigurationWithSubstitutedVariables(folder, { program });
-
-    assert.equal(complete("main.clrs").program, PROGRAM);
-    assert.equal(complete("main.clrs").__clrsDocumentVersion, 3);
-    assert.equal(complete(path.join(root, "otro.clrs")).__clrsDocumentVersion, null);
-
-    // Antes de sustituir las variables todavía no se sabe qué archivo es.
-    for (const program of ["${workspaceFolder}/a.prueba.clrs", "${input:programa}"]) {
-        assert.equal(provider.resolveDebugConfiguration(folder, { program }).program, program);
-    }
-    assert.deepEqual([calls, errors], [[], []]);
-
-    complete("a.prueba.clrs");
-    provider.resolveDebugConfiguration(folder, { program: path.join(root, "a.prueba.clrs"), noDebug: true });
-    assert.deepEqual(calls, [true, false].map(isDebugging => [path.join(root, "a.prueba.clrs"), { isDebugging }]));
 });

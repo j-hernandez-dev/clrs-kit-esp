@@ -18,7 +18,7 @@ import { includeProblem } from "../src/semantic/IncludeValidation.js";
 import {
     GuiFunctionName, LIBRARY_MODULE_NAMES, MemoryFunctionName, MemoryTypeName, StandardFunctionName, TestingFunctionName
 } from "../src/standard-library/LibraryNames.js";
-import { CLRSDebugSources } from "../extension/debug/CLRSDebugSources.js";
+import { CLRSDebugSources } from "./reference/debug/CLRSDebugSources.js";
 import { createServices, createSession } from "./support/DiagramHostHarness.js";
 
 /**

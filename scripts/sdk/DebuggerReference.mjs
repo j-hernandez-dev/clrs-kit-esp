@@ -1,6 +1,6 @@
 // Lo que contesta el depurador de la 3.0.0: el adaptador de la extensión, con un programa que recibe las órdenes de memoria.
-import { CLRSDebugAdapter } from "../../extension/debug/CLRSDebugAdapter.js";
-import { CLRSDebugSources } from "../../extension/debug/CLRSDebugSources.js";
+import { CLRSDebugAdapter } from "../../test/reference/debug/CLRSDebugAdapter.js";
+import { CLRSDebugSources } from "../../test/reference/debug/CLRSDebugSources.js";
 import { linkProgram } from "../../src/language/linking/ProgramLinker.js";
 import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";
 import { ExecutionTraceService } from "../../src/runtime/ExecutionTraceService.js";

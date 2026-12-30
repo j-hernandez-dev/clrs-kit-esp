@@ -1,12 +1,18 @@
-import test from "node:test";
+import nodeTest from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 
+import { DebugConnection } from "../extension/sdk/DebugConnection.js";
+import { runSdkTests } from "../extension/testing/SdkTestRun.js";
+import { TestWorkspace } from "../extension/testing/TestWorkspace.js";
+import { WITHOUT_SDK } from "./support/InstalledSdk.js";
 import { draw, find, list, openPanel as open, ROOT, settle, states } from "./support/TestPanelHarness.js";
+
+const test = (name, ...rest) => nodeTest(name, { skip: WITHOUT_SDK, ...(rest.length > 1 ? rest[0] : {}) }, rest.at(-1));
 
 /**
  * El panel de pruebas de VS Code: el árbol se lee sin ejecutar nada, y al
- * ejecutar usa el mismo caso de uso que la terminal, con procesos reales.
+ * ejecutar usa CLRS SDK, de verdad.
  */
 
 const TST = "incluir \"clrs.lib.tst\"\n";
@@ -139,6 +145,13 @@ test("un archivo que se abre suelto también aparece, y sale al cerrarlo y actua
     vscode.emit("open", document);
     await settle();
     assert.deepEqual(draw(tree.controller.items), [{ "suelto.prueba.clrs": ["X"] }]);
+    await tree.refresh();
+    assert.equal(tree.controller.items.size, 1);
+    // VS Code puede conservar el documento de un archivo borrado.
+    document.isDeleted = true;
+    await tree.refresh();
+    assert.equal(tree.controller.items.size, 0);
+    document.isDeleted = false;
     await tree.refresh();
     assert.equal(tree.controller.items.size, 1);
     document.isClosed = true;
@@ -303,4 +316,43 @@ test("cambiar el nombre de una prueba mientras se ejecuta no afecta a las demás
 
     assert.deepEqual(errors, []);
     assert.deepEqual(states(vscode.runs[0]), { a: "passed", b: "passed", Lenta: "passed" });
+});
+
+test("sin CLRS SDK se dice una vez, y no se intenta con los demás archivos", async () => {
+    const body = `${TST}ProbarX()\n    AfirmarIgual(1, 1)\n`;
+    const missing = Object.assign(new Error("interno"), { code: "CLRS_SDK_NOT_FOUND", publicMessage: "Hace falta CLRS SDK." });
+    const { vscode, runner, errors, explained } = await open({ "a.prueba.clrs": body, "b.prueba.clrs": body },
+        { sdk: { find: async () => { throw missing; } } });
+
+    await runner.run({});
+    assert.deepEqual([errors, explained], [[], [missing]]);
+    assert.deepEqual(vscode.runs[0].events.filter(([kind]) => kind !== "enqueued").map(([kind, item, [{ message }]]) => [kind, item.label, message]),
+        [["errored", "a.prueba.clrs", "Hace falta CLRS SDK."]]);
+    assert.equal(vscode.runs[0].isEnded, true);
+});
+
+test("si el SDK se cierra a medias, el archivo lo dice y lo que ya había terminado se queda", async () => {
+    const connect = (command, options) => new DebugConnection(command, {
+        ...options,
+        onEvent(event, body) {
+            options.onEvent(event, body);
+            if (event === "clrs/testFinished") { options.onClose("Se cortó."); }
+        }
+    });
+    const { vscode, runner } = await open(PROJECT, { runTests: (sdk, request) => runSdkTests(sdk, { ...request, connect }) });
+
+    await runner.run({});
+    const { events, isEnded } = vscode.runs[0];
+    assert.deepEqual([events.find(([kind]) => kind === "passed")[1].label, isEnded], ["Suma", true]);
+    assert.match(events.at(-1)[2][0].message, /CLRS SDK terminó antes de tiempo\. Se cortó\./u);
+});
+
+test("se ejecuta lo que está escrito sin guardar, también de los archivos que se incluyen", () => {
+    const document = (fsPath, isDirty, extra = {}) => ({ uri: { scheme: "file", fsPath }, isDirty, getText: () => fsPath, ...extra });
+    const workspace = new TestWorkspace({ workspace: { textDocuments: [
+        document("/p/a.clrs", true), document("/p/b.clrs", false), document("/p/notas.md", true),
+        document("/p/c.clrs", true, { isClosed: true }), document("Sin título", true, { uri: { scheme: "untitled", fsPath: "a.clrs" } })
+    ] } });
+
+    assert.deepEqual(workspace.listUnsaved(), [{ path: "/p/a.clrs", text: "/p/a.clrs" }]);
 });

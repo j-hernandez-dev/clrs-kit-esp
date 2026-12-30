@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { BreakpointExpressionCompiler } from "../extension/debug/BreakpointExpressionCompiler.js";
+import { BreakpointExpressionCompiler } from "./reference/debug/BreakpointExpressionCompiler.js";
 import { findDebugStatements } from "../src/compiler/runtime/DebugStatements.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { isValidProgram, listVisits, predictStops, readStops, runDebugged } from "./support/DebugContrast.js";

@@ -51,7 +51,7 @@ de readline y libera la interfaz de entrada en `finally`. Se presenta como
 `Cancelado` y conserva los códigos de salida anteriores. Otros errores de
 entrada y señales fatales conservan su clasificación de error.
 
-`StaticDiagnosticsProvider` combina los errores autoritativos del snapshot con diagnósticos derivados que implementan el puerto neutral `diagnose(snapshot)`. La combinación ocurre únicamente en el adaptador del editor, por lo que compilación, runtime y diagramas siguen dependiendo sólo de la validez sintáctica y semántica del documento.
+En el editor, los errores y los avisos los publica [CLRS SDK](../extension/sdk.md#las-ayudas-del-editor). Los avisos que no impiden ejecutar un programa sólo aparecen ahí: la compilación y los diagramas dependen sólo de que no tenga errores.
 
 ---
 

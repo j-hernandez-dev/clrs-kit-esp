@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,22 @@ const NATIVE_FIXTURES = [
     ...BASE_FIXTURES, ".vscode/settings.json", "breakpoints-avanzados.clrs",
     "depuracion-avanzada.clrs", "jerarquia.clrs"
 ];
+
+/**
+ * La carpeta del CLRS SDK con el que se prueba: la que diga `CLRS_SDK` o, si no, la del compilado en
+ * `sdk/target`. Vacía si no hay ninguno: se salta lo que lo necesita.
+ */
+export function findTestSdk() {
+    const name = process.platform === "win32" ? "clrs.exe" : "clrs";
+    const built = ["release", "debug"].map(profile => fileURLToPath(new URL(`../../sdk/target/${profile}`, import.meta.url)));
+    const found = [process.env.CLRS_SDK, ...built].find(folder => folder && existsSync(path.join(folder, name))) ?? "";
+
+    if (process.env.CLRS_SDK && found !== process.env.CLRS_SDK) {
+        throw new Error(`CLRS_SDK no indica la carpeta de «clrs»: ${process.env.CLRS_SDK}`);
+    }
+
+    return found;
+}
 
 /** Ambos escenarios de confianza arrancan sin datos heredados de otra sesión. */
 export function createVSCodeTestProfile(settings = {}) {
@@ -38,6 +54,7 @@ export function createVSCodeTestProfile(settings = {}) {
             "telemetry.telemetryLevel": "off",
             "window.closeWhenEmpty": false,
             "workbench.startupEditor": "none",
+            "clrs.sdk.carpeta": findTestSdk(),
             ...settings
         }));
         return Object.freeze({ root, userData, extensions, dispose });

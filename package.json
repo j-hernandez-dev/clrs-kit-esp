@@ -344,6 +344,10 @@
                 "type": "boolean",
                 "description": "Detiene la ejecución en el primer punto ejecutable.",
                 "default": true
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Carpeta de la que parten los archivos que usa el programa. Si falta, la que está abierta en VS Code."
               }
             }
           }

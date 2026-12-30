@@ -1,4 +1,5 @@
 import path from "node:path";
+
 import { requireFunction, requirePort } from "../../src/api/shared/application.js";
 import { isTestFile } from "../../src/api/shared/standard-library.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
@@ -10,7 +11,8 @@ export class CLRSDebugConfigurationProvider {
 
     constructor(options) {
         this.capabilities = requirePort(options.capabilities, "workspaceCapabilities", ["check"]);
-        this.host = options.host;
+        this.sdk = requirePort(options.sdk, "sdk", ["find", "explain"]);
+        this.host = requirePort(options.host, "debugHost", ["getActiveDocument", "getProgramFolder"]);
         this.debugTests = requireFunction(options.debugTests, "debugTests");
         this.presenter = options.presenter;
         this.debugType = options.debugType;
@@ -29,7 +31,7 @@ export class CLRSDebugConfigurationProvider {
     }
 
     /** VS Code todavía no sustituyó las variables: «${workspaceFolder}/a.clrs» aún no es una ruta. */
-    resolveDebugConfiguration(folder, configuration) {
+    async resolveDebugConfiguration(folder, configuration) {
         const { program } = configuration ?? {};
 
         return typeof program === "string" && program !== ACTIVE_FILE && program.includes("${")
@@ -37,11 +39,12 @@ export class CLRSDebugConfigurationProvider {
             : this.resolve(folder, configuration);
     }
 
-    resolveDebugConfigurationWithSubstitutedVariables(folder, configuration) {
+    async resolveDebugConfigurationWithSubstitutedVariables(folder, configuration) {
         return this.resolve(folder, configuration);
     }
 
-    resolve(folder, configuration = {}) {
+    /** @returns {Promise<any>} undefined si no se va a depurar: VS Code no dice nada más. */
+    async resolve(folder, configuration = {}) {
         const denied = this.capabilities.check(WorkspaceCapability.DEBUG_PROGRAM);
 
         if (denied) {
@@ -49,9 +52,8 @@ export class CLRSDebugConfigurationProvider {
             return undefined;
         }
 
-        const document = this.host.getActiveDocument();
         const program = !configuration.program || configuration.program === ACTIVE_FILE
-            ? document?.filePath
+            ? this.host.getActiveDocument()?.filePath
             : this.#locate(folder, configuration.program);
 
         if (typeof program !== "string" || path.extname(program).toLowerCase() !== ".clrs") {
@@ -60,8 +62,15 @@ export class CLRSDebugConfigurationProvider {
         }
 
         // F5 en un archivo de pruebas las depura: como programa no haría nada.
-        if (isTestFile(program) && configuration.__clrsTests == null) {
+        if (isTestFile(program) && configuration.__clrsRun == null) {
             void this.debugTests(program, { isDebugging: configuration.noDebug !== true });
+            return undefined;
+        }
+
+        try {
+            await this.sdk.find();
+        } catch (error) {
+            this.sdk.explain(error);
             return undefined;
         }
 
@@ -71,9 +80,9 @@ export class CLRSDebugConfigurationProvider {
             request: configuration.request ?? "launch",
             name: configuration.name ?? this.debugName,
             program,
-            stopOnEntry: configuration.stopOnEntry ?? true,
-            __clrsDocumentVersion: configuration.__clrsDocumentVersion ??
-                (document?.filePath === program ? document.version : null)
+            // De donde parten los archivos que use, como al ejecutarlo sin depurar.
+            cwd: configuration.cwd ?? this.host.getProgramFolder(program),
+            ...(configuration.__clrsRun == null ? { stopOnEntry: configuration.stopOnEntry ?? true } : {})
         };
     }
 

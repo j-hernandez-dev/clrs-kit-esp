@@ -32,7 +32,7 @@ import {
 
 const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
-test("la raíz de VS Code protege los puertos hasta recibir confianza", async t => {
+test("sin confianza se pueden ver las ayudas, pero no ejecutar ni depurar", async t => {
     const fixture = createFakeVSCode();
     const workspace = fixture.api.workspace;
     workspace.isTrusted = false;
@@ -44,37 +44,24 @@ test("la raíz de VS Code protege los puertos hasta recibir confianza", async t 
             extensionUri: fixture.api.Uri.file("/extension"),
             subscriptions: []
         },
-        developerLogger: silentLogger(),
-        testRuntimePreparation: { async prepare() { return "gui-ready"; } },
-        testSessionProcess: { async run() { return "program-ran"; } }
+        developerLogger: silentLogger()
     });
     t.after(() => application.dispose());
 
     await application.testing.ready;
 
-    const denial = { code: "CLRS_WORKSPACE_TRUST_REQUIRED" };
-    const { testExecutor } = application.testing.runController.runTestsUseCase;
-    await assert.rejects(testExecutor.runtimePreparation.prepare({}), denial);
-    await assert.rejects(testExecutor.sessionProcess.run({}), denial);
+    const run = () => fixture.commandHandlers.get("CLRS.runCode")();
+    const debug = () => application.providers.debugConfiguration.resolveDebugConfiguration(undefined, { program: "/p/a.clrs" });
 
-    const descriptor = application.providers.debugAdapterFactory.createDebugAdapterDescriptor();
-    const messages = [];
-    const adapter = descriptor.implementation;
-    adapter.messageEmitter.fire = message => messages.push(message);
-    adapter.handleMessage({
-        seq: 1, type: "request", command: "launch", arguments: { program: "/workspace/programa.clrs" }
-    });
-    adapter.handleMessage({ seq: 2, type: "request", command: "configurationDone" });
-    const response = messages.find(message => message.type === "response" && message.request_seq === 2);
-    assert.equal(response.success, false);
-    assert.match(response.message, /modo restringido no permite depurar programas CLRS/u);
-    assert.equal(application.debugExecutionTraceService.getSnapshot(), null);
+    assert.equal((await run()).errors[0].code, "CLRS_WORKSPACE_TRUST_REQUIRED");
+    assert.equal(await debug(), undefined);
+    assert.match(fixture.errors.at(-1), /modo restringido no permite depurar programas CLRS/u);
 
     // La confianza se consulta de nuevo antes de cada acción; no hace falta esperar el evento de concesión.
     workspace.isTrusted = true;
-    await application.testing.ready;
-    assert.equal(await testExecutor.runtimePreparation.prepare({}), "gui-ready");
-    assert.equal(await testExecutor.sessionProcess.run({}), "program-ran");
+    assert.equal((await run()).errors[0].code, "CLRS_NO_ACTIVE_DOCUMENT");
+    assert.equal(await debug(), undefined);
+    assert.match(fixture.errors.at(-1), /no está CLRS SDK/u);
 });
 
 test("la raíz CLI comparte dependencias y aplica su configuración", async () => {
@@ -189,18 +176,10 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
 
     // Un documento se analiza una sola vez, lo pida quien lo pida.
     const { providers, controllers, registrations, documentAnalysisService } = application;
-    const consumers = [
-        "codeLens", "costDecorator", "staticDiagnostics", "symbolNavigation", "callHierarchy", "intelligence",
-        "semanticTokens", "rename", "formatting", "codeActions"
-    ].map(name => providers[name]);
 
-    for (const consumer of [...consumers, controllers.complexityReport]) {
+    for (const consumer of [providers.codeLens, providers.costDecorator, controllers.complexityReport]) {
         assert.equal(consumer.documentAnalysisService, documentAnalysisService, consumer.constructor.name);
     }
-    assert.deepEqual(providers.staticDiagnostics.derivedDiagnosticsServices,
-        [application.callGraphDiagnosticsService, application.testDiagnosticsService, application.memoryDiagnosticsService]);
-    // Las correcciones de los avisos de memoria también se ofrecen.
-    assert.deepEqual(providers.codeActions.derivedDiagnosticsServices, [application.memoryDiagnosticsService]);
 
     assert.deepEqual([registrations.gettingStarted.walkthroughId, registrations.contextualStart.commandId, registrations.copilot.commandId],
         ["clrsGettingStarted", "CLRS.openContextualStart", "CLRS.installCopilotCliSupport"]);
@@ -208,11 +187,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     assert.deepEqual([application.viewState.showCost, application.config.diagnosticsDebounceMs, application.config.terminalName],
         [false, 300, "CLRS test"]);
 
-    // Depurar no mezcla su traza con la de ▶, que es la que sigue el diagrama.
-    assert.notEqual(application.executionTraceService, application.debugExecutionTraceService);
-    assert.equal(application.debugExecutionTraceService.traceIdPrefix, "debug-execution");
     assert.equal(controllers.diagram.execution.executionTraceService, application.executionTraceService);
-    assert.equal(providers.debugAdapterFactory.executionTraceService, application.debugExecutionTraceService);
     await application.testing.ready;
     // Sin pruebas en el espacio de trabajo no se ocupa el panel.
     assert.equal(fake.testControllers.length, 0);
@@ -220,14 +195,6 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     assert.equal(tree.controller, null);
     assert.deepEqual([runController.profile, runController.debugProfile, runController.coverageProfile], [null, null, null]);
     assert.equal(runController.tree, tree);
-    assert.equal(
-        runController.runTestsUseCase.testExecutor.generator,
-        application.compilationService.generator
-    );
-    assert.equal(
-        runController.testDebugger.traceService,
-        application.debugExecutionTraceService
-    );
     // El diagrama muestra lo que miden las pruebas.
     assert.equal(application.controllers.diagram.execution.testCoverageStore, coverageStore);
     assert.equal(
@@ -302,7 +269,11 @@ test("un fallo de registro DAP libera la capacidad incompleta y las previas sin 
     const failure = new Error("registro DAP interrumpido");
     fake.api.debug.registerDebugAdapterDescriptorFactory = () => { throw failure; };
     const reported = [];
-    let factoryDisposals = 0;
+    let attempts = 0;
+    // Uno de los recursos previos falla además al liberarse.
+    fake.api.languages.createDiagnosticCollection = () => ({
+        clear() {}, dispose() { attempts += 1; throw new Error("limpieza de los avisos"); }
+    });
     const context = {
         extensionPath: "/extension",
         extensionUri: { path: "/extension" },
@@ -312,17 +283,12 @@ test("un fallo de registro DAP libera la capacidad incompleta y las previas sin 
     assert.throws(() => createExtensionApplication({
         vscodeApi: fake.api,
         context,
-        debugAdapterFactory: {
-            dispose() {
-                factoryDisposals += 1;
-                throw new Error("limpieza de la fábrica");
-            }
-        },
         developerLogger: { error(...args) { reported.push(args); } }
     }), error => error === failure);
 
     assert.equal(context.subscriptions.length, 0);
-    assert.equal(factoryDisposals, 1);
+    // Los del programa y los de los requisitos.
+    assert.equal(attempts, 2);
     assert.ok(fake.disposables.every(item => item.disposed));
     assert.ok(fake.emitters.every(item => item.disposed));
     assert.equal(reported.length, 1);
@@ -392,6 +358,7 @@ function createFakeVSCode() {
     const emitters = [];
     const webviewPanels = [];
     const testControllers = [];
+    const errors = [];
     const disposable = () => {
         const item = {
             disposed: false,
@@ -428,13 +395,7 @@ function createFakeVSCode() {
         }
     }
 
-    class DebugAdapterInlineImplementation {
-
-        constructor(implementation) {
-            this.implementation =
-                implementation;
-        }
-    }
+    class DebugAdapterExecutable {}
 
     class SemanticTokensLegend {
 
@@ -521,6 +482,7 @@ function createFakeVSCode() {
         decoration,
         webviewPanels,
         testControllers,
+        errors,
         api: {
             commands: {
                 registerCommand(
@@ -548,6 +510,9 @@ function createFakeVSCode() {
                     return disposable();
                 },
                 onDidTerminateDebugSession() {
+                    return disposable();
+                },
+                onDidReceiveDebugSessionCustomEvent() {
                     return disposable();
                 },
                 registerDebugConfigurationProvider() {
@@ -618,7 +583,7 @@ function createFakeVSCode() {
                 activeTextEditor: null,
                 terminals: [],
                 showInformationMessage() {},
-                showErrorMessage() {},
+                async showErrorMessage(message) { errors.push(message); },
                 createTextEditorDecorationType() {
                     return decoration;
                 },
@@ -680,6 +645,9 @@ function createFakeVSCode() {
                 },
                 onDidChangeVisibleTextEditors() {
                     return disposable();
+                },
+                onDidChangeWindowState() {
+                    return disposable();
                 }
             },
             workspace: {
@@ -724,6 +692,11 @@ function createFakeVSCode() {
                 onDidChangeWorkspaceFolders() {
                     return disposable();
                 },
+                onDidChangeConfiguration() {
+                    return disposable();
+                },
+                // Para no usar el SDK que tenga instalado este equipo.
+                getConfiguration: () => ({ get: () => "/no-hay-sdk" }),
                 getWorkspaceFolder() {
                     return undefined;
                 }
@@ -792,7 +765,7 @@ function createFakeVSCode() {
                 }
             },
             EventEmitter,
-            DebugAdapterInlineImplementation,
+            DebugAdapterExecutable,
             TestMessage,
             Location,
             Range,

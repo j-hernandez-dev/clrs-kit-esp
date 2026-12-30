@@ -1,63 +1,42 @@
-import {
-    GuiRuntimePreparation,
-    NodeGtkDependencyManager,
-    RunTestsUseCase
-} from "../../src/api/host/execution.js";
 import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
-import { TestExecutor, TestSessionProcess } from "../../src/api/host/testing.js";
+import { runSdkTests } from "../testing/SdkTestRun.js";
 import { TestCoverageReporter } from "../testing/TestCoverageReporter.js";
 import { TestCoverageStore } from "../testing/TestCoverageStore.js";
+import { TestDebugger } from "../testing/TestDebugger.js";
 import { TestResultStore } from "../testing/TestResultStore.js";
 import { TestRunController } from "../testing/TestRunController.js";
 import { TestTree } from "../testing/TestTree.js";
 import { TestWorkspace } from "../testing/TestWorkspace.js";
-import { registerTestTags } from "../commands/TestTags.js";
-import { CLRSTestTagProvider } from "../providers/TestTagProvider.js";
-import {
-    guardWorkspacePort,
-    WorkspaceCapability
-} from "../security/WorkspaceCapabilities.js";
 
-export function createTestingCapability(host, { compilationService, testDebugger, executionTraceService }, options) {
-    const { vscode, context, config, capabilities, developerLogger } = host;
+/** El panel de pruebas. Cuáles hay, y su ejecución, su cobertura y su depuración, lo da CLRS SDK. */
+export function createTestingCapability(host, { sdk, languageServer, languageReady, executionTraceService }) {
+    const { vscode, config, capabilities, developerLogger } = host;
     const lifecycle = host.createScope();
-    const runtimePreparation = options.testRuntimePreparation ?? compilationService.runtimePreparation ??
-        new GuiRuntimePreparation({ dependencyManager: new NodeGtkDependencyManager({ extensionRoot: context.extensionPath }) });
-    const testRuntimePreparation = guardWorkspacePort(
-        capabilities, WorkspaceCapability.PREPARE_GUI, runtimePreparation, ["prepare"]);
-
-    const testTagProvider = new CLRSTestTagProvider({
-        vscodeApi: vscode, languageId: config.languageId, developerLogger
-    });
-    registerTestTags({ vscodeApi: vscode, provider: testTagProvider, lifecycle, languageId: config.languageId });
-
     const workspace = new TestWorkspace(vscode);
     const tree = new TestTree({
-        vscodeApi: vscode, workspace, debounceMs: config.diagnosticsDebounceMs, developerLogger
+        vscodeApi: vscode, workspace, debounceMs: config.diagnosticsDebounceMs, developerLogger,
+        listTests: async text => languageServer.isConnected ? languageServer.request("clrs/tests", { text }) : null
     });
     const coverageStore = new TestCoverageStore();
     const resultStore = new TestResultStore();
     const runController = new TestRunController({
-        coverageReporter: new TestCoverageReporter({ vscodeApi: vscode, coverageStore }),
-        resultStore,
-        vscodeApi: vscode, tree, workspace, testDebugger, capabilities, developerLogger,
-        runTestsUseCase: new RunTestsUseCase({
-            compilationService,
-            testExecutor: new TestExecutor({
-                generator: compilationService.generator,
-                runtimePreparation: testRuntimePreparation,
-                sessionProcess: guardWorkspacePort(
-                    capabilities, WorkspaceCapability.RUN_TESTS,
-                    options.testSessionProcess ?? new TestSessionProcess(), ["run"])
-            })
-        })
+        vscodeApi: vscode, tree, workspace, sdk, capabilities, developerLogger, resultStore,
+        runTests: runSdkTests,
+        testDebugger: new TestDebugger({ vscodeApi: vscode, debugType: config.debugType }),
+        coverageReporter: new TestCoverageReporter({ vscodeApi: vscode, coverageStore })
     });
 
     lifecycle.add(coverageStore, resultStore, resultStore.follow(executionTraceService), tree, runController);
     runController.start();
 
+    const start = async () => {
+        await languageReady;
+        await tree.start();
+        // Si el SDK se instala después, entonces se sabe qué pruebas hay.
+        lifecycle.add(languageServer.onDidConnect(() => { void tree.refresh(); }));
+    };
     // Un fallo al buscar las pruebas no impide usar las demás herramientas.
-    const ready = tree.start().catch(error => developerLogger.error?.(formatDeveloperError(error)));
+    const ready = start().catch(error => developerLogger.error?.(formatDeveloperError(error)));
 
     return {
         coverageStore,
