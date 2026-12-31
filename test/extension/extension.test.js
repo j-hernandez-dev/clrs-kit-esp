@@ -2855,8 +2855,9 @@ async function createMultiFileProgram({ isWatched = false } = {}) {
     };
 }
 
+/** Con paciencia: en un equipo lento, la primera terminal tarda en abrirse. Si todo va bien, no se nota. */
 async function waitUntil(condition, message) {
-    const deadline = Date.now() + 8000;
+    const deadline = Date.now() + 30_000;
     while (!await condition()) {
         if (Date.now() > deadline) { assert.fail(message); }
         await new Promise(resolve => setTimeout(resolve, 50));

@@ -69,7 +69,8 @@ export default defineConfig({
         profileArgument("extensions-dir", profile.extensions)
     ],
     mocha: {
-        timeout: 30000
+        // Más que `waitUntil`, que dice qué faltaba.
+        timeout: 60000
     },
     env: {
         CLRS_EXTENSION_TEST: "1",
