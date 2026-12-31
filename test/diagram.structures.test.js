@@ -199,6 +199,19 @@ test("al cambiarla sólo se escriben su nombre y los campos distintos, con sus c
     assert.equal(change({ fields: "solo: Real64" }), `${HEAD}    solo: Real64 // en años\n    // quién`);
 });
 
+test("un campo puede ser otra estructura, y sus métodos se enlazan igual", () => {
+    const DATE = "Fecha\n    dia: Entero8\n\n";
+    const source = calls => `${MEM}${DATE}${PERSON}    nacimiento: Fecha\n${calls}`;
+    const asMethod = source("Fecha.Ver()\n    escribir este.dia\np = Reservar(Persona)\np.nacimiento.Ver()\n");
+    const asFunction = source("Ver(fecha)\n    escribir fecha.dia\np = Reservar(Persona)\nVer(p.nacimiento)\n");
+
+    assert.equal(create(`${MEM}${DATE}x = 1\n`, { fields: "cuando: Fecha" }), `${MEM}${DATE}Nodo\n    cuando: Fecha\n\nx = 1\n`);
+    assert.equal(open(asMethod).structure("Persona").identity.editor.fields, "edad: Entero32\namigo: Puntero\nnacimiento: Fecha");
+    assert.equal(update(asMethod, { fields: "edad: Entero32\nnacimiento: Fecha\nboda: Fecha" }), asMethod.replace("    amigo: Puntero\n    nacimiento: Fecha\n", "    nacimiento: Fecha\n    boda: Fecha\n"));
+    assert.equal(update(asMethod, { methods: "" }, { name: "Fecha" }), asFunction);
+    assert.equal(update(asFunction, { methods: "Ver\n" }, { name: "Fecha" }), asMethod);
+});
+
 test("un nombre o un campo que no vale se explica, y el archivo no cambia", () => {
     const source = `${MEM}incluir "./otro.clrs"\n${PERSON}F(x)\n    retornar x\n`;
     const options = { files: { "C:/p/otro.clrs": "Lejana()\n    retornar 1\nPunto\n    x: Real64\n" } };

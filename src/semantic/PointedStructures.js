@@ -29,6 +29,8 @@ export class PointedStructures {
     #found = new Map();
     /** La estructura de cada `este`. */
     #receivers = new Map();
+    /** Los campos que son otra estructura, que va dentro, por su nombre: cuáles pueden ser. */
+    #innerStructures = new Map();
 
     /**
      * @param {any} ast
@@ -95,6 +97,16 @@ export class PointedStructures {
 
         walkAST(ast, (node, owner) => {
             switch (node.type) {
+                case N.STRUCTURE_FIELD: {
+                    const inner = this.model.getSymbol(node.valueType);
+
+                    // Un campo que es otra estructura siempre lleva a ella: va dentro.
+                    if (isStructure(inner)) {
+                        this.#typesAt(node.field.name).add(inner);
+                        this.#innerStructures.set(node.field.name, new Set(this.#innerStructures.get(node.field.name)).add(inner));
+                    }
+                    break;
+                }
                 case N.FUNCTION_DECLARATION:
                     if (node.method != null) {
                         this.#receivers.set(this.model.getSymbol(node.method.receiver.identifier), this.model.getSymbol(node.method.structure));
@@ -206,8 +218,14 @@ export class PointedStructures {
         switch (place?.type) {
             case N.ACCESS:
                 return this.#typesOf({ ...place, indexes: place.indexes.slice(0, -1) });
-            case N.FIELD_ACCESS:
-                return place.indexes.length === 0 ? new Set([POINTERS]) : this.#typesOf({ ...place, indexes: place.indexes.slice(0, -1) });
+            case N.FIELD_ACCESS: {
+                if (place.indexes.length > 0) { return this.#typesOf({ ...place, indexes: place.indexes.slice(0, -1) }); }
+
+                const inner = this.#innerStructures.get(place.field.name) ?? new Set();
+
+                // La dirección de una estructura que va dentro de otra es la de ella; la de cualquier otro campo, la de un dato.
+                return inner.size > 0 ? inner : new Set([POINTERS]);
+            }
             default:
                 return this.#typesOf(place?.pointer);
         }

@@ -22,8 +22,10 @@ const RETURN_TYPES = new Map([
     [StandardLibraryReturnType.VOID, NULL],
     [StandardLibraryReturnType.NEVER, 0]
 ]);
-/** Qué se lee de un campo de cada tipo; los demás guardan números. */
+/** Qué se lee de un campo de cada tipo; los demás de la biblioteca guardan números. */
 const FIELD_TYPES = new Map([[T.BOOLEAN, BOOLEAN], [T.CHARACTER, STRING], [T.POINTER, POINTER | NULL]]);
+/** De un campo que es otra estructura se obtiene un puntero a ella. */
+const typeOfFieldNamed = name => isLibraryType(name) ? FIELD_TYPES.get(name) ?? NUMBER : POINTER;
 const COMPARISONS = new Set(["==", "!=", "<", ">", "<=", ">="]);
 
 /**
@@ -143,7 +145,7 @@ export class ValueTypes {
                 add(this.#returns, this.getSymbol(owner?.identifier), node.expression);
                 break;
             case N.STRUCTURE_FIELD:
-                this.#fields.set(node.field.name, (this.#fields.get(node.field.name) ?? 0) | (FIELD_TYPES.get(node.valueType.name) ?? NUMBER));
+                this.#fields.set(node.field.name, (this.#fields.get(node.field.name) ?? 0) | typeOfFieldNamed(node.valueType.name));
                 break;
             case N.METHOD_HEADER:
                 add(this.#methods, node.name.name, this.getSymbol(node.name));

@@ -23,7 +23,7 @@ Es el mismo al crear y al editar la figura, con el título «Tipo de dato · est
 | Campo | Qué se escribe | Ejemplo de ayuda |
 | --- | --- | --- |
 | Estructura | Su nombre, en una línea, como «Variable» en un proceso | `Nodo` |
-| Campos | Uno por línea, en un cuadro de varias líneas como «Expresión» en un proceso | `clave: Entero32` y, debajo, `siguiente: Puntero` |
+| Campos | Uno por línea, en un cuadro de varias líneas como «Expresión» en un proceso. Su tipo puede ser otra estructura: `nacimiento: Fecha` | `clave: Entero32` y, debajo, `siguiente: Puntero` |
 | Métodos | Opcional. Una lista desplegable por método, para elegir una función del archivo | Ninguno: empieza sin listas |
 
 «Estructura» y «Campos» son obligatorios. Los ejemplos sólo orientan: esos dos empiezan vacíos. En el código se escribe el
@@ -98,7 +98,7 @@ el motivo:
 Tampoco se puede desenlazar un método si ya hay algo que se llama como él. Un método sigue sus propias
 [reglas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/memory-library.md#métodos): con propiedad no recibe el bloque, así que una función que lo libera o lo transfiere deja de poder hacerlo.
 
-Al eliminar la figura, lo que use la estructura, como `Reservar(Persona)`, queda señalado como error en el código, igual que
+Al eliminar la figura, lo que use la estructura, como `Reservar(Persona)` o un campo de otra que sea una `Persona`, queda señalado como error en el código, igual que
 al eliminar una función que se llama desde otra. Lo mismo al cambiarle el nombre: **Cambiar nombre** (`F2`) en el editor sí
 cambia todos sus usos.
 

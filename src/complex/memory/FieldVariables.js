@@ -3,11 +3,11 @@ import { receivedParameters } from "../../ast/declarations/Receivers.js";
 import { unwrapGroup } from "../../ast/expressions/unwrapGroup.js";
 import { walkAST } from "../../ast/visitors/walkAST.js";
 import { namesLibrary } from "../../semantic/SemanticSymbol.js";
-import { MemoryFunctionName as M, MemoryTypeName, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { isLibraryType, MemoryFunctionName as M, MemoryTypeName, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { INTERNAL_NAME_MARK } from "../algebra/InternalNameMark.js";
 import { givesNewBlock, givesSameBlock } from "./MemoryNames.js";
 
-/** `este.lista.cantidad`, y no más: al recorrer una lista con recursión cada llamada añadiría otro. */
+/** `este.lista.cantidad`, y no más: al recorrer una lista con recursión cada llamada añadiría otro. Una estructura que va dentro no cuenta. */
 const MAXIMUM_DEPTH = 2;
 /** Cuánto mide un bloque, como si fuera un campo suyo que nunca cambia. */
 export const SIZE = "tamaño";
@@ -48,7 +48,9 @@ export class FieldVariables {
     #variables = new Map();
     /** Los campos cuya dirección se toma: también se pueden cambiar con `*p`. */
     #addressed = new Set();
-    /** Los que guardan un número o un valor lógico, y no un puntero. */
+    /** Los que siempre son otra estructura, que va dentro: seguirlos no lleva a otro bloque. */
+    #inner = new Set();
+    /** Los que guardan un número, una letra o un valor lógico, y no un puntero ni otra estructura. */
     #values = new Set();
     #keys = new Map();
 
@@ -64,6 +66,7 @@ export class FieldVariables {
         this.model = model;
         this.targets = targets;
         this.structures = structures;
+        this.#collectInner(model);
         walkAST(ast, (node, owner, parent) => this.#collect(node, owner, parent));
         this.#scopes.forEach((scope, owner) => {
             for (const [field, writers] of scope.written) {
@@ -182,6 +185,27 @@ export class FieldVariables {
         return this.#scopes.get(owner);
     }
 
+    /** `p.nacimiento`, si es una estructura que va dentro de `p`: está en su mismo bloque. */
+    isInner({ type, field, indexes }) {
+        return type === N.FIELD_ACCESS && indexes.length === 0 && this.#inner.has(field.name);
+    }
+
+    /** Si esos campos no salen del bloque de donde parten. */
+    #isInBlock(path) {
+        return path.every(field => this.#inner.has(field));
+    }
+
+    #collectInner({ structures }) {
+        const fields = [...structures.values()].flatMap(structure => structure.fields);
+
+        for (const { field, valueType } of fields) {
+            if (!isLibraryType(valueType.name)) { this.#inner.add(field.name); }
+        }
+        for (const { field, valueType } of fields) {
+            if (isLibraryType(valueType.name)) { this.#inner.delete(field.name); }
+        }
+    }
+
     #collect(node, owner, parent) {
         const scope = this.#scopeOf(owner);
 
@@ -190,7 +214,7 @@ export class FieldVariables {
                 this.#variables.set(this.model.getSymbol(node.identifier), { owner, assignments: 0, isParameter: true });
                 break;
             case N.STRUCTURE_FIELD:
-                if (node.valueType.name !== MemoryTypeName.POINTER) { this.#values.add(node.field.name); }
+                if (isLibraryType(node.valueType.name) && node.valueType.name !== MemoryTypeName.POINTER) { this.#values.add(node.field.name); }
                 break;
             case N.ASSIGNMENT:
                 // La variable de un `para` cambia en cada vuelta.
@@ -244,9 +268,9 @@ export class FieldVariables {
         return source?.type === N.FUNCTION_CALL && this.targets.of(source) === null && givesNewBlock(source.identifier.name);
     }
 
-    /** `x`, si esa función sólo guarda en ella bloques que acaba de reservar. */
+    /** `x`, o lo que lleva dentro, si esa función sólo guarda en ella bloques que acaba de reservar. */
     #isNewBlock(place, owner) {
-        const variable = place?.path.length === 0 ? this.#variables.get(place.symbol) : undefined;
+        const variable = place !== null && this.#isInBlock(place.path) ? this.#variables.get(place.symbol) : undefined;
 
         return variable !== undefined && variable.owner === owner && !variable.isParameter && variable.isNew;
     }
@@ -436,9 +460,10 @@ export class FieldVariables {
 
     #extend(place, path) {
         const followed = place === null ? [] : [...place.path, ...path];
+        const depth = followed.filter(field => field !== ELEMENT && !this.#inner.has(field)).length;
 
         // De dos en dos, como en `x[i].datos[j].clave`, harían falta matrices irregulares.
-        return place === null || followed.filter(field => field !== ELEMENT).length > MAXIMUM_DEPTH || followed.indexOf(ELEMENT) !== followed.lastIndexOf(ELEMENT)
+        return place === null || depth > MAXIMUM_DEPTH || followed.indexOf(ELEMENT) !== followed.lastIndexOf(ELEMENT)
             ? null
             : { symbol: place.symbol, path: followed };
     }
@@ -458,7 +483,7 @@ export class FieldVariables {
 
         return this.#isFixed(symbol, owner) && !copiesStructures && !below.copiesStructures && path.every((field, depth) => {
             const base = this.#keyOf({ symbol, path: path.slice(0, depth) });
-            const isOther = writer => depth === 0 && isKnownBlock && this.#isNewBlock(writer, owner);
+            const isOther = writer => isKnownBlock && this.#isInBlock(path.slice(0, depth)) && this.#isNewBlock(writer, owner);
 
             // El último es un arreglo, y su contenido se conoce con él.
             return field === SIZE || (field === ELEMENT ? depth === path.length - 1 || !movesElements && !below.movesElements

@@ -429,6 +429,7 @@ El motor razona con variables, arreglos y funciones. Si un programa incluye `clr
 |---|---|
 | `este.cantidad`, mientras nadie más pueda cambiarlo | Una variable: es una medida, el límite de un ciclo o un arreglo. Si una función la necesita, la recibe aparte y se ve en su firma: `F(v, v.cantidad)`. |
 | `personas[i].edad` | Una posición del arreglo de todas las edades, `personas[].edad`. Así representa el libro los objetos: con un arreglo por atributo. |
+| `c.vector.cantidad`, si `vector` es una estructura que va dentro de la de `c` | Un campo más de `c`: está en su mismo bloque. |
 | Cualquier otro `*p` o `x.campo` | Un dato que no se conoce, como `A[i]`. |
 | Escribir con un puntero | Una llamada sin costo que puede cambiar lo que hay en cualquier bloque, pero nunca cuánto mide un arreglo ni cuánto vale un número. |
 | `p.Metodo()` | Una función que recibe también `este`. Si puede llevar a varias, otra que elige una: cuesta entre lo que la más barata y lo que la más cara. |
@@ -455,7 +456,7 @@ Cuando un costo depende de la memoria, la causa lo dice con las palabras del pro
 
 Lo que sigue sin conocerse: cuántos nodos tiene una lista, y lo que vale un campo después de que otra función lo escriba, como `v.cantidad` tras `v = Crear(n)`.
 
-[`memory.complexity`](../../test/memory.complexity.test.js) tiene un caso por cada regla: al quitar cualquiera, alguno falla. [`memory.extremes`](../../test/memory.extremes.test.js) contrasta programas al azar con su ejecución.
+[`memory.complexity`](../../test/memory.complexity.test.js) tiene un caso por cada regla: al quitar cualquiera, alguno falla. [`memory.extremes`](../../test/memory.extremes.test.js) contrasta programas al azar con su ejecución. [`memory.nested`](../../test/memory.nested.test.js) toma esos mismos programas, pone los campos de cada estructura en otra que va dentro y exige la misma conclusión.
 
 ### Semántica entera y no terminación
 

@@ -49,6 +49,8 @@ export class ReleaseFlow {
     unknown = new Map();
     /** Lo que devuelve cada función, por su declaración; mientras no se sabe, nada. */
     #results = new Map();
+    /** Los campos que pueden poseer algo en cada estructura, por su símbolo. */
+    #owningPaths = new Map();
     /** Las variables de cada bloque de código que no ha terminado, del último al primero: su nombre, por su símbolo. */
     #scopes = [];
     #statement = null;
@@ -324,23 +326,41 @@ export class ReleaseFlow {
 
     /** Si un bloque no posee ningún otro. */
     #isAlone(node, { free }) {
-        const own = structure => this.#fieldsOf(structure).filter(field => this.owning.has(field));
         const known = this.structures.structuresOf(node);
         // Si no se sabe cuál es, tiene al menos los campos que ya se usaron.
         if (known?.length === 0) { return true; }
 
-        const candidates = known ?? (free.size === 0 ? [] : [...this.model.structures.keys()].filter(structure => {
-            const fields = this.#fieldsOf(structure);
-
-            return [...free].every(path => fields.includes(path.split(".")[0]));
-        }));
+        const candidates = known ?? (free.size === 0 ? [] : [...this.model.structures.keys()].filter(structure =>
+            [...free].every(path => this.#hasPath(structure, path.split(".")))));
 
         return candidates.length > 0 && !this.isAnyResized &&
-            candidates.every(structure => !this.grouped.has(structure) && own(structure).every(field => free.has(field)));
+            candidates.every(structure => !this.grouped.has(structure) && this.#owningPathsOf(structure).every(path => free.has(path)));
     }
 
+    /** Los campos de una estructura que pueden poseer algo, también los de las que lleva dentro: `siguiente` o `lista.cabeza`. */
+    #owningPathsOf(structure) {
+        if (!this.#owningPaths.has(structure)) {
+            this.#owningPaths.set(structure, this.#fieldsOf(structure).flatMap(({ name, inner }) =>
+                inner !== null ? this.#owningPathsOf(inner).map(path => `${name}.${path}`) : this.owning.has(name) ? [name] : []));
+        }
+
+        return this.#owningPaths.get(structure);
+    }
+
+    /** Si desde una estructura se puede seguir ese camino. A dónde lleva un puntero no se mira. */
+    #hasPath(structure, [first, ...rest]) {
+        const field = this.#fieldsOf(structure).find(({ name }) => name === first);
+
+        return field !== undefined && (field.inner === null || rest.length === 0 || this.#hasPath(field.inner, rest));
+    }
+
+    /** @returns {{ name: string, inner: any }[]} `inner`: la estructura que es, si va dentro */
     #fieldsOf(structure) {
-        return (this.model.structures.get(structure)?.fields ?? []).map(({ field }) => field.name);
+        return (this.model.structures.get(structure)?.fields ?? []).map(({ field, valueType }) => {
+            const type = this.model.getSymbol(valueType);
+
+            return { name: field.name, inner: isStructure(type) ? type : null };
+        });
     }
 
     // --- Expresiones ----------------------------------------------------------------------------
@@ -387,6 +407,14 @@ export class ReleaseFlow {
             case N.ACCESS:
             case N.DEREFERENCE:
             case N.FIELD_ACCESS: {
+                if (this.fields.isInner(node)) {
+                    const { free, ...held } = this.#read(node.object, state, { isStored });
+                    const start = `${node.field.name}.`;
+
+                    // Está en el mismo bloque: de lo que no posee nada quedan los campos que son suyos.
+                    return { ...held, free: new Set([...free].filter(path => path.startsWith(start)).map(path => path.slice(start.length))) };
+                }
+
                 // Con lo que se guarda o se pasa se llega a una parte de ese bloque.
                 const base = this.#read(baseOf(node), state, { isStored: isStored && this.owners.mayOwn(node) });
 
@@ -447,7 +475,7 @@ export class ReleaseFlow {
         switch (name) {
             case M.RESERVE_OWNED:
             case M.RESERVE_SHARED:
-                return { isEmpty: false, isForeign: false, isKnownByOthers: name === M.RESERVE_SHARED, free: isStructure(this.model.getSymbol(first)) ? this.owning : new Set() };
+                return { isEmpty: false, isForeign: false, isKnownByOthers: name === M.RESERVE_SHARED, free: this.#freeOf(this.model.getSymbol(first)) };
             case M.CLONE: {
                 const held = this.#read(first, state);
 
@@ -492,6 +520,11 @@ export class ReleaseFlow {
                 return isSame ? { ...held, isKnownByOthers: true } : NOTHING;
             }
         }
+    }
+
+    /** De una estructura recién reservada nada posee nada. */
+    #freeOf(structure) {
+        return isStructure(structure) ? new Set([...this.owning, ...this.#owningPathsOf(structure)]) : new Set();
     }
 
     /** `Transferir(sitio)`: el sitio queda sin nada. */

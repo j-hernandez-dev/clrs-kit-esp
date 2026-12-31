@@ -180,10 +180,12 @@ export class SemanticBinder extends ASTVisitor {
             }
         }
 
+        // Un campo es de un tipo de la biblioteca o de otra estructura, que va dentro.
         for (const { valueType } of structures.flatMap(({ fields }) => fields)) {
-            const type = this.context.environmentScope.resolveOwn(valueType.name);
+            const isLibrary = isLibraryType(valueType.name);
+            const type = (isLibrary ? this.context.environmentScope : this.context.globalScope).resolveOwn(valueType.name);
 
-            if (type != null && isLibraryType(valueType.name)) {
+            if (type != null && (isLibrary || type.hasKind(Kind.STRUCTURE))) {
                 this.context.bind(valueType, type);
             }
         }
