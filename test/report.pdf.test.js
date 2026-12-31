@@ -12,10 +12,9 @@ import { highlightFunctionSource } from "../src/api/host/language.js";
 import {
     createVisualizationMessage, MAX_REPORT_PDF_UNITS, WebviewDirection, WebviewMode, WebviewProtocolError
 } from "../src/webview/VisualizationProtocol.js";
-import { CompilationService } from "../src/compiler/services/CompilationService.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { FONTS, ICON, parsePdf, readTexts } from "./fixtures/pdf/PdfReader.js";
-import { programReader } from "./support/ProgramReader.js";
+import { parseSource, programReader } from "./support/ProgramReader.js";
+import { analyzeCosts } from "./support/ProgramCosts.js";
 
 const PAGE = { width: 595.28, margin: 48 };
 
@@ -43,7 +42,7 @@ ${LONG}(arregloConNombreLargo, cantidadDeElementos, otroParametroConNombreLargo)
     escribir "Terminó con un mensaje bastante largo para que la línea de código no quepa → 漢", cantidadDeElementos
 `;
 const WORDS = await programReader.readWords(SOURCE);
-const REPORT = complexityReportBuilder.build(new CompilationService().analyzeSource(SOURCE), { fileName: "orden.clrs", version: 1 });
+const REPORT = complexityReportBuilder.build(analyzeCosts(SOURCE), { fileName: "orden.clrs", version: 1 });
 
 function exportFunction(name, options = {}) {
     const item = REPORT.functions.find(candidate => candidate.name === name);
@@ -123,7 +122,7 @@ test("la medida de una recursión lleva el nombre que tiene en el orden", async 
         "    retornar AVANZAR(p + 1, r, n) + s"
     ].join("\n");
     const report = complexityReportBuilder.build(
-        new CompilationService().analyzeSource(code), { fileName: "orden.clrs", version: 1 }
+        analyzeCosts(code), { fileName: "orden.clrs", version: 1 }
     );
     const [item] = report.functions;
     const { pages, fonts } = parsePdf(await exportFunction("MERGE_SORT", {
@@ -152,7 +151,7 @@ test("ningún texto se sale de los márgenes, ni con nombres muy largos", async 
 });
 
 test("una función sin orden determinado, código ni relaciones también se exporta", async () => {
-    const report = complexityReportBuilder.build(new CompilationService().analyzeSource([
+    const report = complexityReportBuilder.build(analyzeCosts([
         "F(n)", "    k = NULO", "    leer k", "    mientras n > 0", "        n = n - k"
     ].join("\n")), { fileName: "orden.clrs", version: 1 });
     const item = { ...report.functions[0], file: "otro.clrs" };

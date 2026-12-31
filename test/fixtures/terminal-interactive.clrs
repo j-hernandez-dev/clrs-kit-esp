@@ -1,9 +1,0 @@
-Principal()
-    dato = NULO
-    otro = NULO
-    escribir "Entrada"
-    leer dato
-    escribir dato
-    escribir "SEGUNDA Entrada"
-    leer otro
-    escribir otro

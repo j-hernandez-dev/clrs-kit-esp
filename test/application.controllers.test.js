@@ -1,33 +1,11 @@
 import { INSTALLED_SDK, createSdkDouble } from "./support/SdkDouble.js";
 import { trustedTestCapabilities } from "./support/trusted-workspace.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 
-import {
-    applicationFailure,
-    applicationSuccess
-} from "../src/application/ApplicationResult.js";
-import {
-    CliController
-} from "../src/application/controllers/CliController.js";
-import {
-    ConsolePresenter
-} from "../src/application/presenters/ConsolePresenter.js";
-import {
-    GenerateJavaScriptUseCase
-} from "../src/application/usecases/GenerateJavaScriptUseCase.js";
-import {
-    RunProgramUseCase
-} from "../src/application/usecases/RunProgramUseCase.js";
-import {
-    CompilationService
-} from "../src/compiler/services/CompilationService.js";
-import {
-    ApplicationError
-} from "../src/errors/ApplicationError.js";
+import { applicationSuccess } from "../src/application/ApplicationResult.js";
 import {
     ExecutionTraceService
 } from "../src/runtime/ExecutionTraceService.js";
@@ -38,7 +16,7 @@ import {
     DiagramCommandController
 } from "../extension/controllers/DiagramCommandController.js";
 import { settle } from "./support/DiagramHostHarness.js";
-import { programReader } from "./support/ProgramReader.js";
+import { parseSource, programReader } from "./support/ProgramReader.js";
 
 const sourceCode = [
     "Principal()",
@@ -46,152 +24,7 @@ const sourceCode = [
     "    escribir dato"
 ].join("\n");
 
-test("los casos de uso comparten el mismo contrato integral", async () => {
-    const writtenArtifacts = [];
-    const compilationService =
-        new CompilationService({
-            fileEmitter: {
-                async writeArtifact(artifact) {
-                    writtenArtifacts.push(
-                        artifact
-                    );
-                    return artifact;
-                }
-            },
-            projectExporter: {
-                async export(artifact) {
-                    writtenArtifacts.push(
-                        artifact
-                    );
-                    return artifact;
-                }
-            },
-            programRunner: {
-                async run(request) {
-                    return {
-                        ok: true,
-                        exitCode: 0,
-                        programPath:
-                            request.programPath
-                    };
-                }
-            }
-        });
-    const generate =
-        new GenerateJavaScriptUseCase({
-            compilationService
-        });
-    const run = new RunProgramUseCase({
-        compilationService
-    });
-    const request = {
-        sourceCode,
-        sourcePath: "integral.clrs"
-    };
-
-    const generated =
-        await generate.execute(request);
-    const executed =
-        await run.execute(request);
-
-    assert.equal(generated.ok, true);
-    assert.match(
-        generated.value.generatedCode,
-        /function \$clrs\$0\$f\$5072696e636970616c/
-    );
-    assert.equal(executed.ok, true);
-    assert.equal(
-        executed.value.execution.exitCode,
-        0
-    );
-    assert.equal(
-        writtenArtifacts.length,
-        2
-    );
-});
-
-test("los casos de uso propagan el mismo error sintáctico", async () => {
-    const compilationService =
-        new CompilationService({
-            fileEmitter: {
-                async writeArtifact(artifact) {
-                    return artifact;
-                }
-            }
-        });
-    const invalidRequest = {
-        sourceCode: "si",
-        sourcePath: "invalido.clrs"
-    };
-    const results = [
-        await new GenerateJavaScriptUseCase({
-            compilationService
-        }).execute(invalidRequest),
-        await new RunProgramUseCase({
-            compilationService
-        }).execute(invalidRequest)
-    ];
-
-    for (const result of results) {
-        assert.equal(result.ok, false);
-        assert.equal(
-            result.errors[0].phase,
-            "parser"
-        );
-    }
-});
-
-test("CliController traduce archivo, resultado y código de salida", async () => {
-    const presented = [];
-    const controller = new CliController({
-        sourceFileReader: {
-            async read(sourcePath) {
-                assert.equal(
-                    sourcePath,
-                    path.resolve(
-                        "programa.clrs"
-                    )
-                );
-                return sourceCode;
-            }
-        },
-        runProgramUseCase: {
-            async execute(request) {
-                return applicationSuccess(
-                    request
-                );
-            }
-        },
-        presenter: {
-            present(result) {
-                presented.push(result);
-                return result.ok ? 0 : 1;
-            }
-        },
-        resolvePath: path.resolve
-    });
-
-    const execution =
-        await controller.execute([
-            "programa.clrs"
-        ]);
-    const missing =
-        await controller.execute([]);
-
-    assert.equal(execution.exitCode, 0);
-    assert.equal(
-        execution.result.value.sourceCode,
-        sourceCode
-    );
-    assert.equal(missing.exitCode, 1);
-    assert.ok(
-        missing.result.errors[0]
-        instanceof ApplicationError
-    );
-    assert.equal(presented.length, 2);
-});
-
-test("CodeCommandController coordina la terminal y la generación", async () => {
+test("CodeCommandController guarda el programa, lo ejecuta y lo detiene", async () => {
     const actions = [];
     const document = {
         filePath:
@@ -206,16 +39,7 @@ test("CodeCommandController coordina la terminal y la generación", async () => 
         }
     };
     const host = {
-        getActiveDocument: () =>
-            document,
-        withExportProgress: run => run(new AbortController().signal),
-        showGeneratedPath(outputPath, artifact) {
-            actions.push([
-                "output",
-                outputPath,
-                artifact
-            ]);
-        }
+        getActiveDocument: () => document
     };
     const messages = [];
     const presenter = {
@@ -231,33 +55,15 @@ test("CodeCommandController coordina la terminal y la generación", async () => 
             capabilities: trustedTestCapabilities,
             ...createSdkDouble({ run: (...request) => actions.push(["run", ...request]), stop: () => true }),
             host,
-            presenter,
-            generateJavaScriptUseCase: {
-                async execute(request) {
-                    return applicationSuccess({
-                        outputPath:
-                            path.join(
-                                "workspace",
-                                ".clrs",
-                                "js",
-                                "programa.js"
-                            ),
-                        request
-                    });
-                }
-            }
+            presenter
         });
 
     const runResult =
         await controller.runProgram();
-    const generateResult =
-        await controller
-            .generateJavaScript();
     const stopResult =
         controller.stopProgram();
 
     assert.equal(runResult.ok, true);
-    assert.equal(generateResult.ok, true);
     assert.equal(stopResult.ok, true);
     assert.equal(
         stopResult.value.stopped,
@@ -265,20 +71,6 @@ test("CodeCommandController coordina la terminal y la generación", async () => 
     );
     assert.equal(actions[0], "save");
     assert.deepEqual(actions[1], ["run", INSTALLED_SDK, document]);
-    assert.equal(actions[2][0], "output");
-    assert.equal(
-        actions[2][1],
-        path.join(
-            "workspace",
-            ".clrs",
-            "js",
-            "programa.js"
-        )
-    );
-    assert.equal(
-        actions[2][2].request.sourcePath,
-        document.filePath
-    );
     assert.deepEqual(
         messages,
         [
@@ -305,22 +97,13 @@ test("CodeCommandController ejecuta un documento enlazado sin depender del edito
         new CodeCommandController({
             capabilities: trustedTestCapabilities,
             ...createSdkDouble({ run: (_sdk, document) => actions.push(document) }),
-            host: {
-                getActiveDocument: () => null,
-                withExportProgress: run => run(),
-                showGeneratedPath() {}
-            },
+            host: { getActiveDocument: () => null },
             presenter: {
                 info(message) {
                     actions.push(message);
                 },
                 present(result) {
                     return result;
-                }
-            },
-            generateJavaScriptUseCase: {
-                async execute() {
-                    return applicationSuccess({});
                 }
             }
         });
@@ -935,26 +718,26 @@ test("DiagramCommandController agrupa y reenvía pasos de ejecución", async () 
 
     await controller.toggleDiagram({});
 
-    const trace = traceService.start({
+    const traceId = traceService.start({
         sourcePath: "programa.clrs",
         documentVersion: 1
     });
 
-    traceService.accept(trace.traceId, {
+    traceService.accept(traceId, {
         type: "location",
         location: {
             startLine: 2,
             startColumn: 5
         }
     });
-    traceService.accept(trace.traceId, {
+    traceService.accept(traceId, {
         type: "location",
         location: {
             startLine: 3,
             startColumn: 5
         }
     });
-    traceService.accept(trace.traceId, {
+    traceService.accept(traceId, {
         type: "end",
         status: "correct"
     });
@@ -1096,42 +879,6 @@ test("DiagramCommandController publica y descarta cobertura según la versión e
     );
 
     controller.dispose();
-});
-
-test("la consola presenta un fallo y devuelve su código de salida", () => {
-    const consoleMessages = [];
-    const consolePresenter =
-        new ConsolePresenter({
-            logger: {
-                log(message) {
-                    consoleMessages.push(
-                        message
-                    );
-                },
-                error(message) {
-                    consoleMessages.push(
-                        message
-                    );
-                }
-            }
-        });
-    const failure =
-        applicationFailure(
-            ApplicationError
-                .invalidRequest(
-                    "Solicitud inválida."
-                )
-        );
-
-    assert.equal(
-        consolePresenter.present(failure),
-        1
-    );
-
-    assert.match(
-        consoleMessages[0],
-        /Solicitud inválida/
-    );
 });
 
 function disposable(resources) {

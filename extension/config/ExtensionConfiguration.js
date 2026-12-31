@@ -10,7 +10,6 @@ const SETTINGS = Object.freeze({
     languageId: ["clrs-es", isText, "a non-empty string"],
     sdkDownloadUrl: ["https://clrs-lang.org/descargar", isText, "a non-empty string"],
     terminalName: ["CLRS", isText, "a non-empty string"],
-    outputChannelName: ["CLRS", isText, "a non-empty string"],
     diagramViewType: ["clrsDiagram", isText, "a non-empty string"],
     diagramTitlePrefix: ["Diagrama de flujo", isText, "a non-empty string"],
     diagramInitialSourceDelay: [500, isDelay, "a number greater than or equal to zero"],

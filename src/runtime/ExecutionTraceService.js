@@ -1,561 +1,105 @@
 import { normalizeExecutionFlow } from "./ExecutionFlowEvent.js";
 
-import {
-    ExecutionStepLimit,
-    ExecutionTraceStatus,
-    normalizeBreakpointIds,
-    normalizeLocation,
-    normalizeOutputCategory,
-    normalizeSourceNames,
-    normalizeStatus,
-    normalizeStopReason
-} from "./ExecutionTraceProtocol.js";
+const RUNNING = "running";
 
+/** Cuántos pasos cuenta el SDK de un programa, que después sigue sin ellos. */
+const MAXIMUM_STEPS = 100_000;
+
+/**
+ * Por dónde pasó el último programa que se ejecutó, y avisa según ocurre a quien lo muestra.
+ *
+ * @typedef {{ index: number, location: any|null, sourceName?: string, flow?: any }} ExecutionStep
+ *   `sourceName` es el archivo incluido donde ocurre; `flow`, si además entra o sale de una función o espera algo.
+ * @typedef {{
+ *   traceId: string, sourcePath: string, documentVersion: number|null, status: "running"|"correct"|"error"|"cancelled",
+ *   steps: readonly ExecutionStep[], truncated: boolean, maxSteps: number
+ * }} ExecutionTrace
+ */
 export class ExecutionTraceService {
+    #listeners = new Set();
+    #trace = null;
+    #sourceNames = null;
+    #count = 0;
 
-    constructor(options = {}) {
-        this.maxSteps =
-            positiveInteger(
-                options.maxSteps
-            ) ?? ExecutionStepLimit.PROGRAM;
-        this.traceIdPrefix =
-            nonEmptyString(
-                options.traceIdPrefix
-            ) ?? "execution";
-        this.listeners = new Set();
-        this.currentTrace = null;
-        this.traces = new Map();
-        this.parallel = options.parallel === true;
-        this.nextTraceId = 1;
-        this.disposed = false;
+    /**
+     * Empieza a ejecutarse un programa. El anterior deja de contar.
+     *
+     * @param {{ sourcePath: string, documentVersion?: number|null }} program
+     * @returns {string} la clave con la que se cuenta lo que ocurre en él
+     */
+    start({ sourcePath, documentVersion = null }) {
+        const traceId = `execution-${this.#count += 1}`;
+
+        this.#sourceNames = null;
+        this.#trace = { traceId, sourcePath, documentVersion, status: RUNNING, steps: [], truncated: false, maxSteps: MAXIMUM_STEPS };
+        this.#emit({ type: "start", trace: this.getSnapshot() });
+
+        return traceId;
     }
 
-    start(request, binding = null) {
-        const trace = {
-            traceId:
-                `${this.traceIdPrefix}-${this.nextTraceId++}`,
-            sourcePath:
-                String(request.sourcePath),
-            documentVersion:
-                positiveInteger(
-                    request.documentVersion
-                ),
-            status:
-                ExecutionTraceStatus.RUNNING,
-            steps: [],
-            truncated: false,
-            maxSteps: this.maxSteps,
-            cancellationRequested: false,
-            debug:
-                request.debug === true
-                    ? createDebugState()
-                    : null
-        };
-
-        if (!this.parallel) {
-            this.traces.clear();
-        }
-        this.traces.set(trace.traceId, trace);
-        this.currentTrace = trace;
-        this.emit({
-            type: "start",
-            trace: cloneTrace(trace),
-            ...(binding == null ? {} : { binding })
-        });
-
-        return cloneTrace(trace);
-    }
-
+    /** Lo que cuenta `SdkTrace` y cómo terminó el programa. No hace nada si ya no es el que se sigue. */
     accept(traceId, event) {
-        const trace = this.traces.get(traceId);
+        const trace = this.#trace;
 
-        if (
-            !trace
-        ) {
-            return false;
-        }
+        if (trace?.traceId !== traceId || trace.status !== RUNNING) { return; }
 
-        if (
-            trace.status !==
-                ExecutionTraceStatus.RUNNING
-        ) {
-            return false;
-        }
+        const { sourcePath, documentVersion } = trace;
+        const tell = (type, details) => this.#emit({ type, traceId, sourcePath, documentVersion, ...details });
 
-        switch (event?.type) {
+        switch (event.type) {
             case "start":
-                trace.sourceNames = normalizeSourceNames(event.sourceNames);
-                return true;
-
+                this.#sourceNames = event.sourceNames;
+                break;
             case "location":
-                return this.addLocation(
-                    trace,
-                    event.location,
-                    normalizeExecutionFlow(event.flow)
-                );
-
-            case "gui-flow":
-            case "execution-flow": {
-                const flow = normalizeExecutionFlow(event.flow);
-                return flow != null && this.addLocation(trace, event.location, flow);
-            }
-
+            case "execution-flow":
+                tell("step", { step: this.#addStep(event) });
+                break;
             case "truncated":
-                return this.markTruncated(trace);
-
+                trace.truncated = true;
+                tell("truncated", { maxSteps: MAXIMUM_STEPS });
+                break;
             // Una prueba completa, con sus pasos. Quien muestra los resultados los guarda.
             case "test":
-                this.emit({
-                    type: "test",
-                    traceId: trace.traceId,
-                    sourcePath: trace.sourcePath,
-                    documentVersion: trace.documentVersion,
-                    result: event.result
-                });
-                return true;
-
-            case "stopped":
-                return this.stopExecution(
-                    trace,
-                    event
-                );
-
-            case "output":
-                return this.addOutput(
-                    trace,
-                    event
-                );
-
-            case "continued":
-                return this.continueExecution(
-                    trace
-                );
-
+                tell("test", { result: event.result });
+                break;
             case "end":
-                return this.finish(
-                    trace,
-                    normalizeStatus(
-                        event.status
-                    )
-                );
-
-            default:
-                return false;
+                trace.status = event.status;
+                tell("end", { status: event.status, truncated: trace.truncated });
         }
     }
 
-    cancel(traceId) {
-        const trace = this.traces.get(traceId);
-
-        if (
-            !trace ||
-            trace.status !==
-                ExecutionTraceStatus.RUNNING
-        ) {
-            return false;
-        }
-
-        return this.finish(
-            trace,
-            ExecutionTraceStatus.CANCELLED
-        );
-    }
-
-    requestCancellation(traceId) {
-        const trace = this.traces.get(traceId);
-
-        if (
-            !trace ||
-            trace.status !==
-                ExecutionTraceStatus.RUNNING
-        ) {
-            return false;
-        }
-
-        if (trace.cancellationRequested) {
-            return true;
-        }
-
-        trace.cancellationRequested = true;
-
-        if (trace.debug) {
-            trace.debug = {
-                ...trace.debug,
-                status: "stopping"
-            };
-        }
-
-        this.emit({
-            type: "cancelling",
-            traceId: trace.traceId,
-            sourcePath: trace.sourcePath,
-            documentVersion:
-                trace.documentVersion
-        });
-
-        return true;
-    }
-
-    getSnapshot(traceId = this.currentTrace?.traceId) {
-        const trace = traceId === this.currentTrace?.traceId
-            ? this.currentTrace
-            : this.traces.get(traceId);
-        return trace ? cloneTrace(trace) : null;
-    }
-
-    // El dueño del archivo llama al liberar su canal. Se retiene únicamente
-    // el último snapshot para las vistas; los IDs liberados no aceptan eventos.
-    release(traceId) {
-        return this.traces.delete(traceId);
+    /** @returns {ExecutionTrace|null} lo que se sabe hasta ahora */
+    getSnapshot() {
+        return this.#trace == null ? null : { ...this.#trace, steps: [...this.#trace.steps] };
     }
 
     subscribe(listener) {
-        this.listeners.add(listener);
+        this.#listeners.add(listener);
 
-        return {
-            dispose: () => {
-                this.listeners.delete(listener);
-            }
-        };
+        return { dispose: () => { this.#listeners.delete(listener); } };
     }
 
     dispose() {
-        if (this.disposed) {
-            return;
-        }
-
-        this.disposed = true;
-        this.listeners.clear();
-        this.traces.clear();
-        this.currentTrace = null;
+        this.#listeners.clear();
+        this.#trace = null;
     }
 
-    addLocation(trace, location, flow = null) {
-        if (trace.cancellationRequested) {
-            return true;
-        }
-
-        const normalized =
-            normalizeLocation(location);
-
-        if (!normalized && flow?.kind !== "idle") {
-            return false;
-        }
-
-        if (
-            trace.steps.length >=
-                this.maxSteps
-        ) {
-            return this.markTruncated(trace);
-        }
-
-        // Un paso de un archivo incluido lleva el nombre de su archivo.
-        const sourceName = trace.sourceNames?.[normalized?.sourceIndex] ?? null;
-        const step = {
-            index: trace.steps.length,
-            location: normalized,
-            ...(sourceName == null ? {} : { sourceName }),
-            ...(flow ? { flow } : {})
-        };
-
-        trace.steps.push(step);
-        this.emit({
-            type: "step",
-            traceId: trace.traceId,
-            sourcePath: trace.sourcePath,
-            documentVersion:
-                trace.documentVersion,
-            step: cloneStep(step)
-        });
-
-        return true;
-    }
-
-    markTruncated(trace) {
-        if (trace.truncated) {
-            return true;
-        }
-
-        trace.truncated = true;
-        this.emit({
-            type: "truncated",
-            traceId: trace.traceId,
-            sourcePath: trace.sourcePath,
-            documentVersion:
-                trace.documentVersion,
-            maxSteps: trace.maxSteps
-        });
-
-        return true;
-    }
-
-    stopExecution(trace, event) {
-        if (trace.cancellationRequested) {
-            return true;
-        }
-
-        const location =
-            normalizeLocation(
-                event.location
-            );
-
-        if (!location) {
-            return false;
-        }
-
-        const lastStep = trace.steps.at(-1);
-        if (lastStep?.flow) {
-            trace.flowBeforePause = lastStep;
-            this.addLocation(trace, location, { ...lastStep.flow, kind: "paused" });
-        }
-
-        const runtimeState =
-            event.state &&
-            typeof event.state === "object"
-                ? clonePlainValue(
-                    event.state
-                )
-                : null;
-        const breakpointIds =
-            normalizeBreakpointIds(
-                event.breakpointIds
-            );
-        const text = nonEmptyString(
-            event.text
-        );
-
-        if (trace.debug) {
-            trace.debug = {
-                ...trace.debug,
-                status: "paused",
-                reason:
-                    normalizeStopReason(
-                        event.reason
-                    ),
-                location,
-                state: runtimeState,
-                breakpointIds,
-                text
-            };
-        }
-
-        this.emit({
-            type: "stopped",
-            traceId: trace.traceId,
-            sourcePath: trace.sourcePath,
-            documentVersion:
-                trace.documentVersion,
-            reason:
-                normalizeStopReason(
-                    event.reason
-                ),
+    #addStep({ location, flow }) {
+        const { steps } = this.#trace;
+        const sourceName = this.#sourceNames?.[location?.sourceIndex];
+        const step = Object.freeze({
+            index: steps.length,
             location,
-            state: runtimeState,
-            breakpointIds,
-            text
+            ...(sourceName == null ? {} : { sourceName }),
+            ...(flow == null ? {} : { flow: normalizeExecutionFlow(flow) })
         });
 
-        return true;
+        steps.push(step);
+
+        return step;
     }
 
-    addOutput(trace, event) {
-        if (trace.cancellationRequested) {
-            return true;
-        }
-
-        if (typeof event.output !== "string") {
-            return false;
-        }
-
-        this.emit({
-            type: "output",
-            traceId: trace.traceId,
-            sourcePath: trace.sourcePath,
-            documentVersion:
-                trace.documentVersion,
-            category:
-                normalizeOutputCategory(
-                    event.category
-                ),
-            output: event.output,
-            location:
-                normalizeLocation(
-                    event.location
-                ),
-            breakpointId:
-                positiveInteger(
-                    event.breakpointId
-                )
-        });
-
-        return true;
+    #emit(event) {
+        this.#listeners.forEach(listener => listener(event));
     }
-
-    continueExecution(trace) {
-        if (trace.cancellationRequested) {
-            return true;
-        }
-
-        if (trace.flowBeforePause) {
-            const previous = trace.flowBeforePause;
-            delete trace.flowBeforePause;
-            this.addLocation(trace, previous.location, previous.flow);
-        }
-
-        if (trace.debug) {
-            trace.debug = {
-                ...trace.debug,
-                status: "running",
-                reason: null,
-                location: null,
-                state: null,
-                breakpointIds: [],
-                text: null
-            };
-        }
-
-        this.emit({
-            type: "continued",
-            traceId: trace.traceId,
-            sourcePath: trace.sourcePath,
-            documentVersion:
-                trace.documentVersion
-        });
-
-        return true;
-    }
-
-    finish(trace, status) {
-        trace.status =
-            trace.cancellationRequested
-                ? ExecutionTraceStatus.CANCELLED
-                : status;
-
-        if (trace.debug) {
-            trace.debug = {
-                ...trace.debug,
-                status: "ended"
-            };
-        }
-
-        this.emit({
-            type: "end",
-            traceId: trace.traceId,
-            sourcePath: trace.sourcePath,
-            documentVersion:
-                trace.documentVersion,
-            status: trace.status,
-            truncated: trace.truncated
-        });
-
-        return true;
-    }
-
-    emit(event) {
-        if (this.disposed) {
-            return;
-        }
-
-        for (const listener of this.listeners) {
-            listener(event);
-        }
-    }
-}
-
-function cloneTrace(trace) {
-    const snapshot = {
-        ...trace,
-        steps: trace.steps.map(cloneStep),
-        debug: cloneDebugState(
-            trace.debug
-        )
-    };
-    delete snapshot.flowBeforePause;
-    delete snapshot.sourceNames;
-    return snapshot;
-}
-
-function createDebugState() {
-    return {
-        enabled: true,
-        status: "running",
-        reason: null,
-        location: null,
-        state: null,
-        breakpointIds: [],
-        text: null
-    };
-}
-
-function cloneDebugState(debug) {
-    if (!debug) {
-        return null;
-    }
-
-    return {
-        ...debug,
-        location:
-            debug.location
-                ? { ...debug.location }
-                : null,
-        state: clonePlainValue(
-            debug.state
-        ),
-        breakpointIds:
-            [...debug.breakpointIds ?? []]
-    };
-}
-
-function clonePlainValue(value, seen = new WeakMap()) {
-    if (
-        value == null ||
-        typeof value !== "object"
-    ) {
-        return value;
-    }
-
-    if (seen.has(value)) {
-        return null;
-    }
-
-    const clone = Array.isArray(value)
-        ? []
-        : {};
-
-    seen.set(value, clone);
-
-    for (const [key, item] of Object.entries(value)) {
-        Object.defineProperty(clone, key, {
-            value: clonePlainValue(item, seen),
-            enumerable: true,
-            writable: true,
-            configurable: true
-        });
-    }
-
-    return clone;
-}
-
-function cloneStep(step) {
-    return {
-        index: step.index,
-        location: step.location ? {
-            ...step.location
-        } : null,
-        ...(step.sourceName == null ? {} : { sourceName: step.sourceName }),
-        ...(step.flow ? { flow: { ...step.flow } } : {})
-    };
-}
-
-function positiveInteger(value) {
-    return Number.isInteger(value) && value > 0
-        ? value
-        : null;
-}
-
-function nonEmptyString(value) {
-    return typeof value === "string" &&
-        value.trim() !== ""
-        ? value.trim()
-        : null;
 }

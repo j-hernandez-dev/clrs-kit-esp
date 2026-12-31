@@ -3,8 +3,7 @@
 // de sitio. No se comparan tiempos: dependen del equipo.
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
-import { createCoveragePoint } from "../../src/runtime/CoveragePoint.js";
-import { createTestCoverage } from "../../src/testing/index.js";
+import { createTestCoverage } from "../../src/testing/TestCoverage.js";
 import { reportPanels, runPanels } from "./panel-session.mjs";
 import { diagramPerformanceCorpus } from "../../test/fixtures/diagram-performance-corpus.v1.js";
 
@@ -110,7 +109,7 @@ async function exercise(panel, shard) {
     });
     await check("reproducir una ejecución paso a paso", async () => {
         await visual(async () => {
-            const { traceId } = trace.start({ sourcePath: session.filePath, documentVersion: session.version });
+            const traceId = trace.start({ sourcePath: session.filePath, documentVersion: session.version });
             for (const line of [11, 12, 13, 16]) { trace.accept(traceId, { type: "location", location: { startLine: line, startColumn: 5 } }); }
             await until(async () => (await state("panel.playback()")).active.length > 0, "Sin ejecución.");
             for (const label of ["Primer paso", "Paso siguiente", "Paso siguiente", "Último paso"]) { await state(`panel.press("${label}")`); }
@@ -119,7 +118,7 @@ async function exercise(panel, shard) {
     });
     await check("cobertura, diagnósticos, búsqueda y cursor", async () => {
         const location = { startLine: 11, startColumn: 5, endLine: 11, endColumn: 14 };
-        const point = { ...createCoveragePoint("statement", location), name: null, hitCount: 3, outcomeCounts: null };
+        const point = { pointId: `statement:${location.startLine}`, kind: "statement", location, name: null, hitCount: 3, outcomeCounts: null };
         const facts = async () => Object.values(await state("panel.facts()"))[0] ?? {};
         await visual(async () => {
             coverage.publish({ sourcePath: session.filePath, documentVersion: session.version, coverage: createTestCoverage({ points: [point] }) });

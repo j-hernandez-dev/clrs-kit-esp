@@ -24,7 +24,7 @@ import {
     analyzeRelationalInterval
 } from "./LoopProgressionAnalysis.js";
 import { StandardFunctionName as S, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
-import { forLoopStep, isDescendingForLoop } from "../../ast/statements/ForNode.js";
+import { forLoopStep, isDescendingForLoop } from "../../ast/statements/ForLoops.js";
 import { analyzeSymbolicStep } from "./AdditiveProgression.js";
 import { createKnownIteration, createUnknownIteration } from "./IterationResults.js";
 import { parseUpdate } from "./UpdateParsing.js";

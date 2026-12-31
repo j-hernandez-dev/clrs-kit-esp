@@ -1,7 +1,6 @@
 //! `clrs lsp` contesta a un editor lo mismo que la extensión de la 3.0.0.
 //!
-//! `editor/preguntas.jsonl` guarda programas, lo que se pregunta de ellos y la huella de cada respuesta. Las crea
-//! `scripts/sdk/update-editor.mjs`, y `scripts/sdk/compare-editor.mjs` compara cualquier otro programa y enseña las diferencias.
+//! `editor/preguntas.jsonl` guarda programas, lo que se pregunta de ellos y la huella de cada respuesta.
 
 use std::collections::HashMap;
 use std::fs;
@@ -11,8 +10,7 @@ use std::path::Path;
 use clrs::json::{Kind, Object, Value, list, parse, quote};
 use pruebas::fingerprint;
 
-/// Lo que no es igual a propósito: hablaba de GTK, o cambió con los componentes nuevos y los temas. Es la misma lista que en
-/// `EditorQuestions.mjs`.
+/// Lo que no es igual a propósito: hablaba de GTK, o cambió con los componentes nuevos y los temas.
 const CHANGED: [&str; 15] = [
     "SelectorColor",
     "BotonMenu",

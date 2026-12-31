@@ -16,29 +16,16 @@ export class DocumentAnalysisSnapshot {
         this.ok = options.analysis.ok;
         this.diagnostics =
             options.analysis.diagnostics;
-        this.frontend =
-            options.analysis.frontend;
-        this.ast =
-            options.analysis.frontend?.ast ??
-            options.analysis.ast ??
-            null;
-        // Ruta del documento y, si incluye otros archivos, el programa
-        // enlazado y los archivos de los que depende este resultado.
-        this.sourcePath = options.sourcePath ?? null;
-        this.linked = options.analysis.linked ?? null;
-        this.dependencies = Object.freeze([
-            ...(options.analysis.dependencies ?? [])
-        ]);
+        this.ast = options.analysis.ast;
+        /** El programa enlazado, si el documento incluye otros archivos. */
+        this.linked = options.analysis.linked;
 
         COST_STATE.set(this, {
             resolved: false,
             result: null,
             documentResult: null,
             analyzeCost:
-                options.analyzeCost,
-            performanceMonitor:
-                options.performanceMonitor ??
-                null
+                options.analyzeCost
         });
 
         Object.freeze(this);
@@ -47,11 +34,6 @@ export class DocumentAnalysisSnapshot {
     /** Puede calcularse la primera vez que se pide. */
     get semanticModel() {
         return this.#analysis.semanticModel;
-    }
-
-    get hasCostAnalysis() {
-        return COST_STATE.get(this)
-            ?.resolved ?? false;
     }
 
     /**
@@ -94,22 +76,9 @@ export class DocumentAnalysisSnapshot {
         try {
             // Con cabecera, el costo es el del programa enlazado: las funciones
             // incluidas se analizan con su cuerpo.
-            const analyze = () =>
-                state.analyzeCost(
-                    this.linked?.ast ?? this.ast,
-                    this
-                );
-            const value =
-                state.performanceMonitor == null
-                    ? analyze()
-                    : state.performanceMonitor
-                        .measure(
-                            "analysis.cost",
-                            analyze
-                        );
-
-            state.result =
-                analysisSuccess(value);
+            state.result = analysisSuccess(
+                state.analyzeCost(this.linked?.ast ?? this.ast, this)
+            );
         } catch (error) {
             state.result = analysisFailure([
                 error

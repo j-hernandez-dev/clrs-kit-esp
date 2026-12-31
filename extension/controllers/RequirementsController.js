@@ -20,7 +20,6 @@ export class RequirementsController {
     #session = null;
     #resources = [];
     #isReady = false;
-    #openedAt = 0;
     #pendingUpdate = null;
     #request = null;
     // Cada publicación numera sus destinos; los de una anterior no valen.
@@ -35,7 +34,7 @@ export class RequirementsController {
 
     constructor({
         host, presenter, projectService, changeMonitor, capabilities, product, updateDelay = 300,
-        performanceMonitor = null, developerLogger = console
+        developerLogger = console
     }) {
         this.host = requirePort(host, "requirementsHost", [
             "getActiveSession", "describe", "findSavedCopy", "onDidMove", "createPanel", "titleOf", "schedule", "revealLocation",
@@ -53,7 +52,6 @@ export class RequirementsController {
             successMessage: EXPORTED
         });
         this.updateDelay = updateDelay;
-        this.performanceMonitor = performanceMonitor;
         this.developerLogger = developerLogger;
     }
 
@@ -131,7 +129,7 @@ export class RequirementsController {
         }
 
         if (message.type === "ready") {
-            this.#recordReady();
+            this.#isReady = true;
             // Una vista nueva no conoce lo que ya se publicó.
             this.#published = null;
             await this.refresh();
@@ -299,16 +297,7 @@ export class RequirementsController {
         this.#request = null;
     }
 
-    #recordReady() {
-        if (!this.#isReady) {
-            this.performanceMonitor?.record("webview.requirements.ready", this.performanceMonitor.now() - this.#openedAt);
-        }
-
-        this.#isReady = true;
-    }
-
     #createPanel(context) {
-        this.#openedAt = this.performanceMonitor?.now() ?? 0;
         const panel = this.host.createPanel(context, this.host.titleOf(this.host.describe(this.#session)?.documentName ?? ""));
 
         this.#panel = panel;

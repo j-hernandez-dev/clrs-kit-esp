@@ -15,8 +15,8 @@ import { createDiagramModelPacket, restoreDiagramModel } from "../src/diagram/mo
 import { findDiagramNodeAtLocation, getDiagramNodes } from "../src/diagram/model/DiagramLocations.js";
 import { focusDiagram } from "../frontend/src/navigation/DiagramNavigation.js";
 import { describeExecutionStep } from "../frontend/src/execution/ExecutionTraceState.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { ExecutionTraceService } from "../src/runtime/ExecutionTraceService.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const SOURCE = [
     "Avisar(n)", //                   1
@@ -49,8 +49,8 @@ const finishing = [flow("return", 5, "Fallar", 4, 1), statement(9), flow("return
 
 function play(events, status = "running", diagram = model, extra = {}) {
     const service = new ExecutionTraceService();
-    const { traceId } = service.start({ sourcePath: "p.clrs", debug: true });
-    for (const event of events) { assert.equal(service.accept(traceId, event), true); }
+    const traceId = service.start({ sourcePath: "p.clrs" });
+    for (const event of events) { service.accept(traceId, event); }
     const trace = createDiagramPlaybackTrace(diagram, { ...service.getSnapshot(), status, ...extra });
     const nodes = trace.steps.map(step => findDiagramExecutionNode(diagram, step));
     return { ...trace, nodes, labels: nodes.map(node => node?.label ?? null) };
@@ -101,8 +101,8 @@ test("con la traza limitada no se afirma que se llegó a Fin", () => {
     assert.deepEqual(labels({ status: "correct", truncated: false }), ["Inicio", "valor = 1", "Fin"]);
 });
 
-test("esperar, reanudar, pausar o quedar inactivo es un estado, no otro paso", () => {
-    for (const kind of ["wait", "resume", "paused", "idle"]) {
+test("esperar o quedar inactivo es un estado, no otro paso", () => {
+    for (const kind of ["wait", "idle"]) {
         const { steps, presentationState } = createDiagramPlaybackTrace(model, { traceId: "t", status: "running", steps: [
             { index: 0, location: at(5), flow: { kind: "statement", contextId: 1 } },
             { index: 1, location: kind === "idle" ? null : at(5), flow: { kind, contextId: 1 } }
@@ -122,8 +122,8 @@ test("cada retorno se anota en el paso de su función, y dos contextos no se une
         step(7), enter(5, "A", 1), step(6), enter(3, "B", 2), step(4), enter(1, "C", 3), step(2), leave("C", 3), leave("B", 2), leave("A", 1)
     ].map((item, index) => ({ index, ...item })) });
 
-    assert.deepEqual(steps.filter(({ presentation }) => presentation.kind === "return").map(({ presentation }) =>
-        [presentation.frameId, presentation.stateOriginIndex]), [[1, 9], [2, 8], [3, 7]]);
+    assert.deepEqual(steps.filter(({ presentation }) => presentation.kind === "return").map(({ presentation, flow }) =>
+        [presentation.frameId, flow.functionName]), [[1, "A"], [2, "B"], [3, "C"]]);
 
     const callbacks = build(parseSource("CAMBIO()\n    escribir \"uno\"\n    escribir \"dos\"").ast);
     const raw = [[2, 1], [3, 2]].map(([startLine, contextId], index) =>
@@ -141,29 +141,6 @@ test("lo ya mostrado no cambia al llegar más pasos ni al terminar", () => {
         }
     }
     assert.deepEqual(play([...opening, ...finishing], "correct").labels.slice(-5), ["Salida A[9][1]", "Fin", "Salida \"Listo\"", "Fin", "Fin"]);
-});
-
-test("pausar en el depurador no repite el paso donde se detuvo", () => {
-    const pause = line => [{ type: "stopped", reason: "breakpoint", location: at(line), state: {} }, { type: "continued" }];
-    const events = [statement(5, 1), flow("enter", 5, "Principal", 1), statement(6, 1), statement(7, 1),
-        flow("enter", 1, "Avisar", 2, 1), statement(2, 2), flow("return", 7, "Avisar", 2, 1), statement(6, 1), statement(6, 1), statement(8, 1)];
-    const expected = play(events);
-    for (let index = 1; index < events.length; index++) {
-        const stopped = [...events.slice(0, index + 1), ...pause(events[index].location.startLine)];
-        const paused = play(stopped.slice(0, -1));
-        assert.equal(paused.presentationState.flow.kind, "paused");
-        assert.equal(play(stopped).presentationState, null, "Al continuar deja de estar en pausa");
-        const { steps, labels } = play([...stopped, ...events.slice(index + 1)]);
-        assert.deepEqual(labels, expected.labels, `Pausa tras el evento ${index}`);
-        assert.deepEqual(steps.map(step => step.presentation.frameId), expected.steps.map(step => step.presentation.frameId));
-    }
-    // Una sentencia repetida por un ciclo sí es otro paso, también tras pausar.
-    const twice = [...events.slice(0, 4), ...pause(7), statement(7, 1)];
-    assert.equal(play(twice).steps.length, play(events.slice(0, 4)).steps.length + 1);
-    // Una espera recupera su estado al continuar.
-    const waiting = [...events.slice(0, 4), { type: "gui-flow", location: at(7), flow: { kind: "wait", contextId: 1, frameId: 1, reason: "dialog" } }];
-    assert.equal(play([...waiting, ...pause(7)]).presentationState.flow.kind, "wait");
-    assert.equal(play([...waiting, ...pause(7)]).steps.length, play(waiting).steps.length);
 });
 
 test("al aislar una función su entrada es un solo paso", () => {
@@ -260,7 +237,7 @@ test("cada lote sólo consulta sus propios pasos", () => {
     const diagram = received();
     const { steps } = (() => {
         const service = new ExecutionTraceService();
-        const { traceId } = service.start({ sourcePath: "p.clrs" });
+        const traceId = service.start({ sourcePath: "p.clrs" });
         for (const event of [...opening, ...finishing]) { service.accept(traceId, event); }
         return service.getSnapshot();
     })();
@@ -477,7 +454,7 @@ test("mensajes: cada figura dice qué hace el programa, siempre en gerundio y co
         "Evaluando ciclo mientras dato > 9", "Saliendo de Principal", "Finalizando el programa"
     ]);
     for (const [flow, text] of [[{ kind: "wait", functionName: "AbrirArchivo" }, "Esperando un cuadro de diálogo: AbrirArchivo"],
-        [{ kind: "idle" }, "Esperando operaciones pendientes"], [{ kind: "resume" }, "Reanudando después de la espera"], [{ kind: "paused" }, "Esperando al depurador"]]) {
+        [{ kind: "idle" }, "Esperando eventos: la ventana permanece abierta"]]) {
         assert.equal(describeExecutionStep({ flow }), text);
     }
 });

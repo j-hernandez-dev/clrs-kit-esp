@@ -1,17 +1,14 @@
 /**
- * Las convenciones de `clrs.lib.tst`: cómo se llaman los archivos, las pruebas
- * y las funciones que les dan datos. Es el único lugar que las define.
+ * Cómo se llaman los archivos de pruebas y las pruebas.
  */
 
 /** Cómo termina el nombre de un archivo de pruebas. */
 export const TEST_FILE_SUFFIX = ".prueba.clrs";
 
-/** Cómo empieza el nombre de una prueba, y el de la función que le da sus casos. */
+/** Cómo empieza el nombre de una prueba. */
 export const TEST_PREFIX = "Probar";
-export const CASES_PREFIX = "Casos";
 // Después del prefijo empieza otra palabra: «Probarla» no es una prueba.
 const TEST_NAME = new RegExp(`^${TEST_PREFIX}(?=[A-Z0-9])`, "u");
-const CASES_NAME = new RegExp(`^${CASES_PREFIX}(?=[A-Z0-9])`, "u");
 export const NO_TESTS_MESSAGE = `Este archivo no tiene pruebas. Cada una es una función cuyo nombre empieza con «${TEST_PREFIX}» ` +
     `seguido de una mayúscula o un número, como «${TEST_PREFIX}Ordenar».`;
 
@@ -26,21 +23,6 @@ export function isTestFile(path) {
 /** @param {string} name */
 export function isTestFunction(name) {
     return TEST_NAME.test(name);
-}
-
-/** @param {string} name */
-export function isCasesFunction(name) {
-    return CASES_NAME.test(name);
-}
-
-/** `ProbarOrdenar` → `CasosOrdenar` */
-export function casesFunctionOf(testName) {
-    return testName.replace(TEST_NAME, CASES_PREFIX);
-}
-
-/** `CasosOrdenar` → `ProbarOrdenar` */
-export function testFunctionOf(casesName) {
-    return casesName.replace(CASES_NAME, TEST_PREFIX);
 }
 
 /**

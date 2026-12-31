@@ -148,11 +148,9 @@ export function describeExecutionStep(step, node = null) {
     }
     switch (flow?.kind) {
         case "wait": return "Esperando un cuadro de diálogo" + (flow.functionName ? ": " + flow.functionName : "");
-        case "idle": return flow.reason === "windows" ? "Esperando eventos: la ventana permanece abierta" : "Esperando operaciones pendientes";
+        case "idle": return "Esperando eventos: la ventana permanece abierta";
         case "enter": return "Entrando a " + (flow.functionName ?? FUNCTION);
         case "return": return "Saliendo de " + (flow.functionName ?? FUNCTION);
-        case "resume": return "Reanudando después de " + (flow.functionName ?? "la espera");
-        case "paused": return "Esperando al depurador";
     }
     return ACTIONS[node?.type]?.(label) ?? "";
 }

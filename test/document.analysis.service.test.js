@@ -1,726 +1,191 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
 
-import {
-    DocumentAnalysisService
-} from "../src/language/analysis/DocumentAnalysisService.js";
 import { isDocumentAnalysisCancelled } from "../src/api/host/language.js";
-import {
-    LanguageDiagnosticsService
-} from "../src/language/diagnostics/LanguageDiagnosticsService.js";
-import {
-    CompilationService
-} from "../src/compiler/services/CompilationService.js";
-import {
-    CLRSCodeLensProvider
-} from "../extension/providers/CodeLensProvider.js";
-import {
-    CLRSCostDecorator
-} from "../extension/providers/DecoratorProvider.js";
-import {
-    CLRSStaticDiagnosticsProvider
-} from "./reference/providers/StaticDiagnosticsProvider.js";
-import {
-    CLRSSymbolNavigationProvider
-} from "./reference/providers/SymbolNavigationProvider.js";
+import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
+import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
+import { programReader } from "./support/ProgramReader.js";
 
-test("reutiliza frontend, semántica y costo para una misma versión", () => {
-    let analysisCount = 0;
-    let costCount = 0;
-    const ast = {
-        type: "Program",
-        statements: []
-    };
-    const semanticModel = {
-        globalScope: {}
-    };
-    const costReport = {
-        statementsCost: []
-    };
-    const service =
-        new DocumentAnalysisService({
-            languageDiagnosticsService: {
-                analyze(sourceCode) {
-                    analysisCount += 1;
+/** El análisis que comparten el costo, el diagrama y el informe: uno por revisión de cada documento. */
 
-                    return {
-                        ok: true,
-                        diagnostics: [],
-                        frontend: {
-                            sourceCode,
-                            ast
-                        },
-                        semanticModel
-                    };
-                }
-            },
-            analyzeCost(receivedAST) {
-                costCount += 1;
-                assert.equal(
-                    receivedAST,
-                    ast
-                );
+const succeed = sourceCode => ({ ok: true, ast: { type: "Program", sourceCode }, diagnostics: [], semanticModel: null, linked: null });
 
-                return costReport;
-            }
-        });
-    const document =
-        createDocument("dato = 1");
-    const first =
-        service.analyzeDocument(document);
-    const repeated =
-        service.analyzeDocument(document);
+function createService({ analyze = succeed, ...options } = {}) {
+    return new DocumentAnalysisService({
+        programReader: { analyze }, scheduleAnalysis: () => undefined, analyzeCost: () => ({ statementsCost: [] }), ...options
+    });
+}
 
-    assert.equal(repeated, first);
-    assert.equal(analysisCount, 1);
-    assert.equal(costCount, 0);
-    assert.equal(first.ast, ast);
-    assert.equal(
-        first.semanticModel,
-        semanticModel
-    );
-    assert.equal(
-        Object.isFrozen(first),
-        true
-    );
-    assert.equal(first.hasCostAnalysis, false);
+function createDocument(sourceCode, uri = "file:///programa.clrs") {
+    return { uri, version: 1, isClosed: false, sourceCode, getText() { return this.sourceCode; } };
+}
 
-    const firstCost =
-        first.getCostAnalysisResult();
-    const repeatedCost =
-        repeated.getCostAnalysisResult();
-
-    assert.equal(repeatedCost, firstCost);
-    assert.equal(firstCost.ok, true);
-    assert.equal(firstCost.value, costReport);
-    assert.equal(costCount, 1);
-    assert.equal(first.hasCostAnalysis, true);
-
-    document.sourceCode = "dato = 2";
+function edit(document, sourceCode) {
     document.version += 1;
+    document.sourceCode = sourceCode;
+}
 
-    const next =
-        service.analyzeDocument(document);
+test("cada revisión se lee una vez, y su costo se calcula cuando alguien lo pide", async () => {
+    const read = [], measured = [];
+    const service = createService({
+        analyze(sourceCode) { read.push(sourceCode); return succeed(sourceCode); },
+        analyzeCost(ast) { measured.push(ast.sourceCode); return { statementsCost: [] }; }
+    });
+    const document = createDocument("dato = 1");
+    const first = await service.analyzeDocumentAsync(document);
 
-    assert.notEqual(next, first);
-    assert.equal(analysisCount, 2);
-    assert.equal(service.size, 1);
-    assert.equal(
-        service.peek(
-            document.uri.toString()
-        ),
-        next
-    );
+    assert.equal(await service.analyzeDocumentAsync(document), first);
+    assert.deepEqual([read, measured, Object.isFrozen(first)], [["dato = 1"], [], true]);
+    assert.equal(first.getCostAnalysisResult(), first.getCostAnalysisResult());
+    assert.deepEqual([first.getCostAnalysisResult().ok, measured], [true, ["dato = 1"]]);
 
-    assert.equal(
-        service.invalidateDocument(
-            document
-        ),
-        true
-    );
-    assert.equal(service.size, 0);
+    edit(document, "dato = 2");
+    assert.notEqual(await service.analyzeDocumentAsync(document), first);
+    assert.deepEqual(read, ["dato = 1", "dato = 2"]);
 
     service.dispose();
     service.dispose();
-
-    assert.throws(
-        () => service.analyzeDocument(
-            document
-        ),
-        error =>
-            error.code ===
-            "CLRS_DOCUMENT_ANALYSIS_DISPOSED"
-    );
+    await assert.rejects(service.analyzeDocumentAsync(document), { code: "CLRS_DOCUMENT_ANALYSIS_DISPOSED" });
 });
 
-test("limita documentos por uso reciente y conserva una sola versión por clave", () => {
-    const service =
-        new DocumentAnalysisService({
-            maximumSnapshots: 2,
-            languageDiagnosticsService: {
-                analyze(sourceCode) {
-                    return {
-                        ok: true,
-                        diagnostics: [],
-                        frontend: {
-                            sourceCode,
-                            ast: {
-                                type: "Program",
-                                statements: []
-                            }
-                        },
-                        semanticModel: {}
-                    };
-                }
-            },
-            analyzeCost() {
-                return {
-                    statementsCost: []
-                };
-            }
-        });
+test("recuerda los últimos documentos que se usaron, con una sola revisión de cada uno", async () => {
+    const service = createService({ maximumSnapshots: 2 });
+    const [one, two, three] = ["uno", "dos", "tres"].map(name => createDocument(`${name} = 1`, `file:///${name}.clrs`));
+    const first = await service.analyzeDocumentAsync(one);
+    const second = await service.analyzeDocumentAsync(two);
 
-    const open = (name, sourceCode) => {
-        const document = createDocument(sourceCode);
-
-        document.uri.value = `file:///${name}.clrs`;
-        return document;
-    };
-    const one = open("uno", "uno = 1");
-    const first = service.analyzeDocument(one);
-    service.analyzeDocument(open("dos", "dos = 2"));
-
-    assert.equal(service.analyzeDocument(one), first);
-
-    service.analyzeDocument(open("tres", "tres = 3"));
-
-    assert.equal(service.size, 2);
-    assert.equal(
-        service.peek("file:///dos.clrs"),
-        null
-    );
-    assert.equal(
-        service.peek("file:///uno.clrs"),
-        first
-    );
-
-    one.sourceCode = "uno = 10";
-    one.version = 2;
-
-    const updated = service.analyzeDocument(one);
-
-    assert.notEqual(updated, first);
-    assert.equal(service.size, 2);
+    assert.equal(await service.analyzeDocumentAsync(one), first);
+    await service.analyzeDocumentAsync(three);
+    assert.equal(await service.analyzeDocumentAsync(one), first);
+    assert.notEqual(await service.analyzeDocumentAsync(two), second);
+    service.dispose();
 });
 
-test("un snapshot inválido conserva diagnósticos y no calcula costo", () => {
-    const diagnostic = {
-        code: "CLRS_PARSER_ERROR",
-        message: "Código incompleto."
-    };
-    let costCount = 0;
-    const service =
-        new DocumentAnalysisService({
-            languageDiagnosticsService: {
-                analyze() {
-                    return {
-                        ok: false,
-                        diagnostics: [
-                            diagnostic
-                        ],
-                        frontend: null,
-                        semanticModel: null
-                    };
-                }
-            },
-            analyzeCost() {
-                costCount += 1;
-                return {};
-            }
-        });
-    const snapshot = service.analyzeDocument(createDocument("si"));
-    const cost =
-        snapshot.getCostAnalysisResult();
+test("de un programa con errores se conservan los errores, y no se calcula su costo", async () => {
+    const problem = { code: "CLRS_PARSER_ERROR", message: "Código incompleto." };
+    const service = createService({
+        analyze: () => ({ ok: false, ast: null, diagnostics: [problem], semanticModel: null, linked: null }),
+        analyzeCost: () => assert.fail("Un programa con errores no tiene costo.")
+    });
+    const snapshot = await service.analyzeDocumentAsync(createDocument("si"));
 
-    assert.equal(snapshot.ok, false);
-    assert.equal(snapshot.ast, null);
-    assert.deepEqual(
-        snapshot.diagnostics,
-        [diagnostic]
-    );
-    assert.equal(cost.ok, false);
-    assert.deepEqual(
-        cost.errors,
-        [diagnostic]
-    );
-    assert.equal(costCount, 0);
+    assert.deepEqual([snapshot.ok, snapshot.ast, snapshot.diagnostics], [false, null, [problem]]);
+    assert.deepEqual(snapshot.getCostAnalysisResult(), { ok: false, value: null, errors: [problem] });
+    service.dispose();
 });
 
-test("una edición cancela una revisión en cola antes de que entre al frontend", async () => {
-    const scheduled = Promise.withResolvers();
-    const run = Promise.withResolvers();
-    const parses = [];
-    const service = createRevisionService({
-        scheduleAnalysis(signal) {
-            scheduled.resolve(signal);
-            return run.promise;
-        },
-        languageDiagnosticsService: {
-            analyze(sourceCode) {
-                parses.push(sourceCode);
-                return successfulAnalysis(sourceCode);
-            }
-        }
+test("una edición cancela una revisión en cola antes de que se lea", async () => {
+    const scheduled = Promise.withResolvers(), run = Promise.withResolvers(), read = [];
+    const service = createService({
+        scheduleAnalysis(signal) { scheduled.resolve(signal); return run.promise; },
+        analyze(sourceCode) { read.push(sourceCode); return succeed(sourceCode); }
     });
     const document = createDocument("dato = 1");
     const obsolete = assert.rejects(service.analyzeDocumentAsync(document), isDocumentAnalysisCancelled);
-    const oldSignal = await scheduled.promise;
+    const signal = await scheduled.promise;
 
-    document.version = 2;
-    document.sourceCode = "dato = 2";
-    assert.equal(service.observeDocument(document), true);
-    assert.equal(oldSignal.aborted, true);
+    edit(document, "dato = 2");
+    const current = service.analyzeDocumentAsync(document);
     await obsolete;
     run.resolve();
 
-    const current = await service.analyzeDocumentAsync(document);
-    assert.deepEqual(parses, ["dato = 2"]);
-    assert.equal(current.version, 2);
-    assert.equal(service.peek(document.uri), current);
+    assert.deepEqual([(await current).version, read, signal.aborted], [2, ["dato = 2"], true]);
     service.dispose();
 });
 
-test("un análisis que termina tarde no sobrescribe el snapshot de la revisión actual", async () => {
-    const started = Promise.withResolvers();
-    const finishOld = Promise.withResolvers();
-    const service = createRevisionService({
-        languageDiagnosticsService: {
-            analyze(sourceCode, { signal }) {
-                if (sourceCode === "escribir anterior") {
-                    started.resolve(signal);
-                    return finishOld.promise;
-                }
-                return successfulAnalysis(sourceCode);
-            }
+test("un análisis que termina tarde no sustituye al de la revisión actual", async () => {
+    const started = Promise.withResolvers(), late = Promise.withResolvers();
+    const service = createService({
+        analyze(sourceCode, { signal }) {
+            if (sourceCode !== "anterior") { return succeed(sourceCode); }
+            started.resolve(signal);
+            return late.promise;
         }
     });
-    const document = createDocument("escribir anterior");
+    const document = createDocument("anterior");
     const obsolete = assert.rejects(service.analyzeDocumentAsync(document), isDocumentAnalysisCancelled);
-    const oldSignal = await started.promise;
+    const signal = await started.promise;
 
-    document.version += 1;
-    document.sourceCode = "dato = 2";
+    edit(document, "dato = 2");
     const current = await service.analyzeDocumentAsync(document);
-    assert.equal(oldSignal.aborted, true);
     await obsolete;
-    finishOld.resolve({
-        ok: false,
-        diagnostics: [{ code: "CLRS_UNDEFINED_IDENTIFIER" }],
-        frontend: null,
-        semanticModel: null
-    });
+    late.resolve({ ...succeed("anterior"), ok: false });
     await new Promise(setImmediate);
 
-    assert.equal(service.analyzeDocument(document), current);
-    assert.deepEqual(current.diagnostics, []);
+    assert.equal(await service.analyzeDocumentAsync(document), current);
+    assert.deepEqual([signal.aborted, current.ok], [true, true]);
     service.dispose();
 });
 
 test("dos lectores comparten una revisión y pueden cancelar su espera por separado", async () => {
-    const started = Promise.withResolvers();
-    const finish = Promise.withResolvers();
-    const caller = new AbortController();
-    let parses = 0;
-    const service = createRevisionService({
-        languageDiagnosticsService: {
-            analyze(_sourceCode, { signal }) {
-                parses += 1;
-                started.resolve(signal);
-                return finish.promise;
-            }
-        }
-    });
+    const started = Promise.withResolvers(), finish = Promise.withResolvers(), caller = new AbortController();
+    let count = 0;
+    const service = createService({ analyze(_sourceCode, { signal }) { count += 1; started.resolve(signal); return finish.promise; } });
     const document = createDocument("dato = 1");
     const first = assert.rejects(service.analyzeDocumentAsync(document, { signal: caller.signal }), isDocumentAnalysisCancelled);
     const second = service.analyzeDocumentAsync(document);
-    const workSignal = await started.promise;
-    caller.abort();
+    const signal = await started.promise;
 
+    caller.abort();
     await first;
-    assert.equal(workSignal.aborted, false);
-    finish.resolve(successfulAnalysis(document.sourceCode));
-    const snapshot = await second;
-    assert.equal(service.analyzeDocument(document), snapshot);
-    assert.equal(parses, 1);
+    assert.equal(signal.aborted, false);
+    finish.resolve(succeed(document.sourceCode));
+
+    assert.equal(await service.analyzeDocumentAsync(document), await second);
+    assert.equal(count, 1);
     service.dispose();
 });
 
-test("cerrar, reabrir y disponer no dejan que una sesión anterior recupere la misma URI", async () => {
-    const suspended = Promise.withResolvers();
-    const service = createRevisionService({ scheduleAnalysis: () => suspended.promise });
+test("un documento cerrado no recupera su sitio cuando se abre otro con su dirección", async () => {
+    const service = createService();
     const previous = createDocument("dato = 8");
+
     previous.version = 8;
-    const previousJob = assert.rejects(service.analyzeDocumentAsync(previous), isDocumentAnalysisCancelled);
+    await service.analyzeDocumentAsync(previous);
     previous.isClosed = true;
     service.invalidateDocument(previous);
 
     const reopened = createDocument("dato = 1");
-    const current = service.analyzeDocument(reopened);
-    assert.equal(current.key, previous.uri.toString());
+    const current = await service.analyzeDocumentAsync(reopened);
+
     assert.equal(current.version, 1);
     assert.equal(service.invalidateDocument(previous), false);
-    assert.equal(service.peek(reopened.uri), current);
-    assert.throws(() => service.analyzeDocument(previous), isDocumentAnalysisCancelled);
-    await previousJob;
+    await assert.rejects(service.analyzeDocumentAsync(previous), isDocumentAnalysisCancelled);
+    assert.equal(await service.analyzeDocumentAsync(reopened), current);
 
-    reopened.version += 1;
+    // Al cerrar la ventana, lo que está en marcha se cancela.
+    edit(reopened, "dato = 2");
     const pending = assert.rejects(service.analyzeDocumentAsync(reopened), isDocumentAnalysisCancelled);
     service.dispose();
-    suspended.resolve();
     await pending;
-    assert.equal(service.peek(reopened.uri), null);
-    assert.equal(service.size, 0);
 });
 
-test("integra el frontend y el costo reales sin repetir la semántica", () => {
-    const compilationService =
-        new CompilationService();
-    const service =
-        new DocumentAnalysisService({
-            languageDiagnosticsService:
-                new LanguageDiagnosticsService(),
-            analyzeCost:
-                ast =>
-                    compilationService
-                        .analyzeCostAST(ast)
-        });
-    const document = createDocument([
-        "Principal()",
-        "    dato = 1",
-        "    escribir dato"
-    ].join("\n"));
-    const snapshot =
-        service.analyzeDocument(document);
-    const cost =
-        snapshot.getCostAnalysisResult();
+test("lo que se sabía de un documento se descarta, y se avisa, si cambia algo de lo que depende", async () => {
+    const service = createService(), told = [];
+    const [one, two] = ["uno", "dos"].map(name => createDocument(`${name} = 1`, `file:///${name}.clrs`));
+    const [first, second] = [await service.analyzeDocumentAsync(one), await service.analyzeDocumentAsync(two)];
+    const subscription = service.onDidInvalidate(uris => told.push(uris));
 
-    assert.equal(snapshot.ok, true);
-    assert.equal(
-        snapshot.ast.type,
-        "Program"
-    );
-    assert.ok(snapshot.semanticModel);
-    assert.equal(cost.ok, true);
-    assert.equal(
-        cost.value
-            .statementsCost.length,
-        1
-    );
-});
-
-test("diagnósticos, costos y navegación comparten el mismo snapshot", async () => {
-    const fake = createFakeVSCode();
-    let analysisCount = 0;
-    let costCount = 0;
-    const service =
-        new DocumentAnalysisService({
-            languageDiagnosticsService: {
-                analyze(sourceCode) {
-                    analysisCount += 1;
-
-                    return {
-                        ok: true,
-                        diagnostics: [],
-                        frontend: {
-                            sourceCode,
-                            ast: {
-                                type: "Program",
-                                statements: []
-                            }
-                        },
-                        semanticModel: {}
-                    };
-                }
-            },
-            analyzeCost() {
-                costCount += 1;
-
-                return {
-                    statementsCost: []
-                };
-            }
-        });
-    const codeLens =
-        new CLRSCodeLensProvider({
-            documentAnalysisService:
-                service,
-            vscodeApi: fake.api,
-            viewState: {
-                showCost: true
-            },
-            languageId: "clrs-es"
-        });
-    const decorator =
-        new CLRSCostDecorator({
-            documentAnalysisService:
-                service,
-            vscodeApi: fake.api,
-            viewState: {
-                showCost: true
-            },
-            languageId: "clrs-es"
-        });
-    const diagnostics =
-        new CLRSStaticDiagnosticsProvider({
-            vscodeApi: fake.api,
-            diagnosticsService: {
-                diagnose() {
-                    throw new Error(
-                        "No debe usarse la ruta antigua."
-                    );
-                }
-            },
-            documentAnalysisService:
-                service,
-            languageId: "clrs-es"
-        });
-    const navigation =
-        new CLRSSymbolNavigationProvider({
-            vscodeApi: fake.api,
-            documentAnalysisService:
-                service,
-            languageId: "clrs-es"
-        });
-    const document =
-        createDocument("Principal()");
-    const editor = {
-        document,
-        setDecorations(
-            _decoration,
-            values
-        ) {
-            this.decorations = values;
-        }
-    };
-
-    await decorator.update(editor);
-    await codeLens.provideCodeLenses(document);
-    assert.deepEqual(
-        navigation
-            .provideDocumentSymbols(
-                document
-            ),
-        []
-    );
-    assert.equal(
-        await diagnostics.refresh(
-            document
-        ),
-        true
-    );
-
-    assert.equal(analysisCount, 1);
-    assert.equal(costCount, 1);
-    assert.equal(service.size, 1);
-    assert.deepEqual(
-        editor.decorations,
-        []
-    );
-    assert.deepEqual(
-        fake.collection.values,
-        []
-    );
-
-    diagnostics.clear(document);
-    assert.equal(service.size, 0);
-
-    diagnostics.dispose();
-    navigation.dispose();
-    decorator.dispose();
-    codeLens.dispose();
+    service.invalidateDocuments([one.uri]);
+    assert.notEqual(await service.analyzeDocumentAsync(one), first);
+    assert.equal(await service.analyzeDocumentAsync(two), second);
+    service.invalidateDocuments();
+    subscription.dispose();
+    service.invalidateDocuments();
+    assert.deepEqual(told, [[one.uri], [two.uri, one.uri]]);
     service.dispose();
 });
 
-test("una edición cancela el diagnóstico activo antes del debounce y evita que se publique o registre su error", async () => {
-    const fake = createFakeVSCode();
-    const started = Promise.withResolvers();
-    const oldAnalysis = Promise.withResolvers();
-    const language = new LanguageDiagnosticsService();
-    const service = createRevisionService({
-        languageDiagnosticsService: {
-            analyze(sourceCode, { signal }) {
-                if (sourceCode === "escribir viejo") {
-                    started.resolve(signal);
-                    return oldAnalysis.promise;
-                }
-                return language.analyze(sourceCode, { signal });
-            }
-        }
+test("con CLRS SDK, el costo sale del árbol y de los nombres del programa que leyó", async () => {
+    const service = createService({
+        analyze: (sourceCode, options) => programReader.analyze(sourceCode, options),
+        analyzeCost: (ast, { semanticModel }) => new CostAnalysisVisitor().costAnalysis(ast, { semanticModel })
     });
-    const messages = [];
-    const provider = new CLRSStaticDiagnosticsProvider({
-        vscodeApi: fake.api,
-        diagnosticsService: language,
-        documentAnalysisService: service,
-        developerLogger: { error: message => messages.push(message) },
-        languageId: "clrs-es"
-    });
-    const document = createDocument("escribir viejo");
-    try {
-        const stale = provider.refresh(document);
-        const workSignal = await started.promise;
-        document.version += 1;
-        document.sourceCode = "escribir nuevo";
-        provider.schedule(document);
-        assert.equal(workSignal.aborted, true);
-        assert.equal(await provider.refresh(document), true);
+    const snapshot = await service.analyzeDocumentAsync(createDocument("incluir \"clrs.lib.std\"\nF(A[])\n    retornar Suma(A)\n"));
+    const { value } = snapshot.getCostAnalysisResult();
 
-        oldAnalysis.reject(new Error("Error de la revisión anterior"));
-        assert.equal(await stale, false);
-        await new Promise(setImmediate);
-        assert.equal(fake.collection.values.length, 1);
-        assert.equal(fake.collection.values[0].code, "CLRS_UNDEFINED_IDENTIFIER");
-        assert.match(fake.collection.values[0].message, /«nuevo»/u);
-        assert.deepEqual(fake.collection.values[0].range.start, { line: 0, character: 9 });
-        assert.deepEqual(messages, []);
-    } finally {
-        provider.dispose();
-        service.dispose();
-    }
+    assert.deepEqual([snapshot.ok, snapshot.diagnostics], [true, []]);
+    assert.equal(value.statementsCost.length, 1);
+    assert.equal(snapshot.getDocumentCostAnalysisResult().value, value);
+    service.dispose();
 });
-
-function createRevisionService(overrides) {
-    return new DocumentAnalysisService({
-        scheduleAnalysis: () => undefined,
-        analyzeCost: () => ({ statementsCost: [] }),
-        languageDiagnosticsService: { analyze: successfulAnalysis },
-        ...overrides
-    });
-}
-
-function successfulAnalysis(sourceCode) {
-    return { ok: true, frontend: { sourceCode }, diagnostics: [], semanticModel: null };
-}
-
-function createDocument(sourceCode) {
-    const uri = {
-        value: "file:///programa.clrs",
-        toString() {
-            return this.value;
-        }
-    };
-
-    return {
-        uri,
-        languageId: "clrs-es",
-        version: 1,
-        isClosed: false,
-        sourceCode,
-        get lineCount() {
-            return this.sourceCode
-                .split("\n")
-                .length;
-        },
-        getText() {
-            return this.sourceCode;
-        },
-        lineAt(line) {
-            return {
-                text:
-                    this.sourceCode
-                        .split("\n")[line] ??
-                    ""
-            };
-        }
-    };
-}
-
-function createFakeVSCode() {
-    const disposable = () => ({
-        dispose() {}
-    });
-    const collection = {
-        values: null,
-        set(_uri, values) {
-            this.values = values;
-        },
-        delete() {
-            this.values = null;
-        },
-        clear() {
-            this.values = null;
-        },
-        dispose() {}
-    };
-    const decoration = disposable();
-
-    class Range {
-        constructor(
-            startLine,
-            startCharacter,
-            endLine,
-            endCharacter
-        ) {
-            this.start = {
-                line: startLine,
-                character: startCharacter
-            };
-            this.end = {
-                line: endLine,
-                character: endCharacter
-            };
-        }
-    }
-
-    class EventEmitter {
-        constructor() {
-            this.event = () => {};
-        }
-
-        fire() {}
-
-        dispose() {}
-    }
-
-    class CodeLens {
-        constructor(range, command) {
-            this.range = range;
-            this.command = command;
-        }
-    }
-
-    class Diagnostic {
-        constructor(range, message, severity) {
-            this.range = range;
-            this.message = message;
-            this.severity = severity;
-        }
-    }
-
-    class ThemeColor {
-        constructor(id) {
-            this.id = id;
-        }
-    }
-
-    return {
-        collection,
-        api: {
-            Range,
-            EventEmitter,
-            CodeLens,
-            Diagnostic,
-            ThemeColor,
-            DiagnosticSeverity: {
-                Error: 0,
-                Warning: 1,
-                Information: 2,
-                Hint: 3
-            },
-            DecorationRangeBehavior: {
-                OpenClosed: 1
-            },
-            languages: {
-                createDiagnosticCollection() {
-                    return collection;
-                }
-            },
-            window: {
-                createTextEditorDecorationType() {
-                    return decoration;
-                }
-            },
-            workspace: {
-                textDocuments: [],
-                onDidOpenTextDocument:
-                    disposable,
-                onDidChangeTextDocument:
-                    disposable,
-                onDidSaveTextDocument:
-                    disposable,
-                onDidCloseTextDocument:
-                    disposable
-            }
-        }
-    };
-}

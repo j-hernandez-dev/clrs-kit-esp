@@ -19,8 +19,8 @@ sus identificadores y su orden visual.
 | [Inicio y Copilot](../../extension/composition/createOnboardingCapability.js) | Registros del inicio guiado y contextual, plantillas, proyectos e instalación de instrucciones de Copilot CLI. | Programa en uso del editor. |
 
 [createHostEnvironment.js](../../extension/composition/createHostEnvironment.js)
-valida los puertos nativos e inyecta configuración, confianza, presentación,
-medición y un contexto público que contiene las rutas de la extensión. CLRS Kit
+valida los puertos nativos e inyecta configuración, confianza, presentación
+y un contexto público que contiene las rutas de la extensión. CLRS Kit
 no usa `globalState` ni `SecretStorage`.
 
 El único import directo de `vscode` permanece en `extension/extension.js`.
@@ -40,7 +40,7 @@ Todo comando actúa sobre un documento, y
    CLRS o el panel **Salida**, que para VS Code también es un editor de texto. Al pasar a otro
    archivo se olvida.
 
-Ejecutar, exportar y abrir el diagrama o el informe admiten además un archivo activo con otra
+Ejecutar y abrir el diagrama o el informe admiten además un archivo activo con otra
 extensión. [EditorDocument](../../extension/adapters/EditorDocument.js) lo guarda antes de
 ejecutarlo: un documento nuevo pide su nombre, sigue abierto y es el que se ejecuta.
 

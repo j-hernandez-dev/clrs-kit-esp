@@ -194,6 +194,7 @@ impl Memory {
             ));
         }
         self.reject_owners(&source, count, name)?;
+        self.work += u64::from(count);
 
         let (to, from) = (self.start_of(&target), self.start_of(&source));
 
@@ -307,7 +308,7 @@ impl Memory {
     }
 
     /// `CompararMemoria`. Las estructuras se comparan campo a campo, sin mirar los bytes que no se usan.
-    pub fn compare_zones(&self, left: Value, right: Value, count: Packed) -> Checked<Ordering> {
+    pub fn compare_zones(&mut self, left: Value, right: Value, count: Packed) -> Checked<Ordering> {
         let (left, _) = self.require_zone(left, count, COMPARE, false)?;
         let (right, count) = self.require_zone(right, count, COMPARE, false)?;
 
@@ -316,6 +317,7 @@ impl Memory {
         let (first, second) = (self.start_of(&left), self.start_of(&right));
 
         for step in 0..count {
+            self.work += 1;
             for part in &self.kind_of(&left).parts {
                 let result = self.order(
                     &self.load_part(&left, first, step, part, COMPARE)?,
@@ -370,6 +372,7 @@ impl Heap {
         for step in 0..count {
             self.store_item(pointer.block, simple, start + step * size, value)?;
         }
+        self.memory.work += u64::from(count);
         Ok(())
     }
 
@@ -395,6 +398,8 @@ impl Heap {
         let start = self.memory.start_of(&pointer);
 
         for step in 0..count {
+            self.memory.work += 1;
+
             let item = self.memory.load_part(&pointer, start, step, &part, FIND)?;
 
             if self.memory.order(&item, &wanted).is_eq() {

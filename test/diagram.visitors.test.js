@@ -5,92 +5,21 @@ import {
     NodeTypes
 } from "../src/ast/core/NodeTypes.js";
 import {
-    ASTVisitor
-} from "../src/ast/visitors/ASTVisitor.js";
-import {
     DiagramGenerationError
 } from "../src/errors/DiagramGenerationError.js";
 import {
     DiagramContext
 } from "../src/diagram/model/DiagramContext.js";
 import {
-    DiagramControlFlowVisitor
-} from "../src/diagram/model/DiagramControlFlowVisitor.js";
-import {
-    DiagramDeclarationVisitor
-} from "../src/diagram/model/DiagramDeclarationVisitor.js";
-import {
     DiagramExpressionVisitor
 } from "../src/diagram/model/DiagramExpressionVisitor.js";
-import {
-    DiagramStatementVisitor
-} from "../src/diagram/model/DiagramStatementVisitor.js";
 import {
     DiagramVisitor
 } from "../src/diagram/model/DiagramVisitor.js";
 import {
     DIAGRAM_NODE_ROLES
 } from "../src/diagram/model/DiagramEditableIdentity.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
-
-test("los visitors de diagramas especializan ASTVisitor", () => {
-    const coordinator = new DiagramVisitor();
-
-    assert.ok(coordinator instanceof ASTVisitor);
-    assert.ok(
-        coordinator.expressionVisitor
-        instanceof DiagramExpressionVisitor
-    );
-    assert.ok(
-        coordinator.statementVisitor
-        instanceof DiagramStatementVisitor
-    );
-    assert.ok(
-        coordinator.controlFlowVisitor
-        instanceof DiagramControlFlowVisitor
-    );
-    assert.ok(
-        coordinator.declarationVisitor
-        instanceof DiagramDeclarationVisitor
-    );
-
-    assert.equal(
-        coordinator.expressionVisitor
-            .supports(NodeTypes.ACCESS),
-        true
-    );
-    assert.equal(
-        coordinator.expressionVisitor
-            .supports(
-                NodeTypes.ARRAY_EXPRESSION
-            ),
-        true
-    );
-    assert.equal(
-        coordinator.statementVisitor
-            .supports(NodeTypes.ASSIGNMENT),
-        true
-    );
-    assert.equal(
-        coordinator.statementVisitor
-            .supports(NodeTypes.IF_STATEMENT),
-        false
-    );
-    assert.equal(
-        coordinator.controlFlowVisitor
-            .supports(NodeTypes.IF_STATEMENT),
-        true
-    );
-    assert.equal(
-        coordinator.declarationVisitor
-            .supports(
-                NodeTypes.FUNCTION_DECLARATION
-            ),
-        true
-    );
-});
+import { parseSource } from "./support/ProgramReader.js";
 
 test("cada coordinador mantiene un DiagramContext aislado", () => {
     const first = new DiagramVisitor();
@@ -185,8 +114,7 @@ test("raíces y nodos no soportados producen errores estructurados", () => {
             error instanceof
                 DiagramGenerationError &&
             error.code ===
-                "CLRS_UNSUPPORTED_DIAGRAM_NODE" &&
-            error.nodeType === NodeTypes.BLOCK
+                "CLRS_UNSUPPORTED_DIAGRAM_NODE"
     );
 });
 
@@ -201,7 +129,7 @@ test("los errores de expresión también pertenecen a la fase diagram", () => {
                 DiagramGenerationError &&
             error.phase === "diagram" &&
             error.code ===
-                "CLRS_INVALID_DIAGRAM_NODE"
+                "CLRS_UNSUPPORTED_DIAGRAM_NODE"
     );
 });
 

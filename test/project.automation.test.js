@@ -3,12 +3,6 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-import {
-    createCliJavaScriptProjectDescriptor,
-    createPortableJavaScriptProjectDescriptor
-} from "../src/compiler/export/JavaScriptProjectDescriptor.js";
-import { NODE_GTK_RUNTIME_DEPENDENCY } from "../src/standard-library/gui/GuiContract.js";
-
 const at = file => new URL(`../${file}`, import.meta.url);
 const read = file => readFileSync(at(file), "utf8").replaceAll("\r\n", "\n");
 const list = (folder, extension) => readdirSync(at(folder), { recursive: true })
@@ -18,8 +12,6 @@ const list = (folder, extension) => readdirSync(at(folder), { recursive: true })
 const manifest = JSON.parse(read("package.json"));
 const { scripts } = manifest;
 const workflow = read(".github/workflows/integral-corpus.yml");
-// Los trabajos opcionales van después de los que se ejecutan en cada envío.
-const [automatic, optional] = workflow.split(/^(?= {2}gui-native:$)/mu);
 
 /** Órdenes a las que llega un texto como `npm run a && npm run b`, con sus `pre` y `post`. */
 function ordersOf(text) {
@@ -34,24 +26,21 @@ function ordersOf(text) {
 
 const release = ordersOf("npm run release:check");
 
-test("la integración continua comprueba lo mismo que release:check, en los tres sistemas", () => {
-    const steps = [...automatic.matchAll(/^ +run: (?:\$\{\{ env\.DISPLAY_SERVER \}\} )?(.+)$/gmu)]
+test("la integración continua comprueba lo mismo que release:check, en los dos sistemas", () => {
+    const steps = [...workflow.matchAll(/^ +run: (?:\$\{\{ env\.DISPLAY_SERVER \}\} )?(.+)$/gmu)]
         .flatMap(([, orders]) => ordersOf(orders));
 
     assert.ok(release.length >= 8);
     assert.deepEqual(release.filter(order => !steps.includes(order)), []);
     assert.ok(steps.includes("node scripts/package-vsix.mjs") && steps.includes(scripts["release:verify-vsix"]));
 
-    for (const system of ["windows-latest", "ubuntu-latest", "macos-latest"]) {
-        assert.match(automatic, new RegExp(`(?:- |os: )${system}`, "u"), system);
-    }
-    assert.match(automatic, new RegExp(`node: \\[${NODE_GTK_RUNTIME_DEPENDENCY.supportedNodeMajors.join(", ")}\\]`, "u"));
+    assert.deepEqual([...workflow.matchAll(/^ {10}- (.+)$/gmu)].map(([, system]) => system), ["windows-latest", "ubuntu-latest"]);
 });
 
 test("un paso que falla no impide ver el resultado de los demás", () => {
-    const checks = automatic.split(/^ {6}- /mu).filter(step => /npm run (?:check|lint|test|build)/u.test(step));
+    const checks = workflow.split(/^ {6}- /mu).filter(step => /npm run (?:check|lint|test|build)/u.test(step));
 
-    // El primero sólo necesita las dependencias instaladas. Las unitarias siguen aunque no se pueda compilar el SDK.
+    // El primero sólo necesita las dependencias instaladas.
     const conditions = checks.map(step => /^ +if: (.+)$/mu.exec(step)?.[1] ?? "");
     assert.equal(checks.length, 7);
     assert.deepEqual(conditions.map(condition => condition.includes("!cancelled()")),
@@ -68,8 +57,6 @@ test("test:unit ejecuta todas las pruebas, sin una lista que mantener", () => {
 });
 
 test("cada archivo y cada comando que se nombran existen", () => {
-    const exported = [createCliJavaScriptProjectDescriptor, createPortableJavaScriptProjectDescriptor]
-        .flatMap(describe => Object.keys(describe(path.resolve("Programa.clrs")).manifest.scripts));
     const texts = { "package.json": Object.values(scripts).join("\n"), workflow };
 
     for (const file of ["README.md", ...list("docs", ".md")]) {
@@ -83,7 +70,7 @@ test("cada archivo y cada comando que se nombran existen", () => {
         const files = [...text.matchAll(/(?<![\w./-])(?:scripts|test)\/[\w./-]+\.(?:js|mjs)\b/gu)].map(([name]) => name);
 
         return [
-            ...names.filter(name => scripts[name] == null && !exported.includes(name)),
+            ...names.filter(name => scripts[name] == null),
             ...files.filter(name => !existsSync(at(name)))
         ].map(name => `${file}: ${name}`);
     });
@@ -105,11 +92,8 @@ test("los enlaces de la documentación llevan a archivos que existen", () => {
     assert.deepEqual(broken, []);
 });
 
-test("los ensayos con red, GTK, un navegador o binarios reales sólo se ejecutan a petición", () => {
-    assert.doesNotMatch(release.join("\n"), /validate-|scripts\/diagram\/verify-|verify-webview-render/u);
-    assert.doesNotMatch(automatic, /validate-|:native/u);
-    assert.equal([...optional.matchAll(/^ {4}if: github\.event_name == 'workflow_dispatch' && inputs\.\w+$/gmu)].length,
-        [...optional.matchAll(/^ {4}runs-on:/gmu)].length);
+test("los ensayos con un navegador sólo se ejecutan a petición", () => {
+    for (const text of [release.join("\n"), workflow]) { assert.doesNotMatch(text, /scripts\/diagram\/verify-|verify-webview-render|verify-\w+-view/u); }
 });
 
 test("todos los documentos declaran la misma versión", () => {

@@ -13,9 +13,7 @@ import {
 import {
     ComplexityReportBuilder
 } from "../src/complex/report/ComplexityReportBuilder.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("retornar corta el flujo y elimina recurrencias de código muerto", () => {
     const { ast, report } = analyze([

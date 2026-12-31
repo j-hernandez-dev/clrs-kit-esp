@@ -6,13 +6,12 @@ import { createDiagramTypography } from "../../../frontend/src/renderer/DiagramT
 import { createDiagramFigureGeometry } from "../../../frontend/src/scene/DiagramFigureGeometry.js";
 import { intersectFigureOutline } from "../../../frontend/src/scene/DiagramOutline.js";
 import { NODE_SHAPES } from "../../../frontend/src/scene/DiagramScene.js";
-import { readDiagram } from "../../support/DiagramReading.js";
 import { createNativeSvgRenderer } from "../../../frontend/src/renderer/NativeSvgRenderer.js";
 import { createDiagramRenderSession } from "../../../frontend/src/renderer/DiagramRenderJob.js";
 import { createVSCodeTheme } from "../../../frontend/src/themes/presets/VSCodeTheme.js";
+import { createProbeModel } from "./probe-models.js";
+import { LITERAL } from "./probe-programs.js";
 
-const literal = "A & B <img src=x> %%{init: {'securityLevel':'loose'}}%% #60; $$x$$";
-const source = `Nodo\n    clave: Entero32\n    siguiente: Puntero\n\nNodo.Ver()\n    escribir este.clave\n\nCALCULAR(x)\n    si x < 3\n        retornar "${literal}"\n    retornar 0\n\nMostrar(dato)\n    escribir dato\n\nPrincipal()\n    para i = 3 bajahasta 1\n        n = i\n        mientras n > 0\n            n = n - 1\n    Mostrar(CALCULAR(1))`;
 const result = document.createElement("pre");
 result.id = "clrs-render-result";
 document.body.append(result);
@@ -141,7 +140,7 @@ async function checkTypography(container) {
 }
 
 async function run() {
-    const model = readDiagram(source);
+    const model = createProbeModel("figures");
     const theme = createVSCodeTheme();
     const container = document.querySelector("#diagram");
     const typography = await checkTypography(container);
@@ -202,7 +201,7 @@ async function run() {
             }
         }
         const { byId } = await request.measureLabels();
-        if (!Object.values(byId).some(box => box.lines.map(line => line.text).join("").includes(literal))) {
+        if (!Object.values(byId).some(box => box.lines.map(line => line.text).join("").includes(LITERAL))) {
             throw new Error("La escena medida perdió el texto literal.");
         }
     }
@@ -244,7 +243,7 @@ async function run() {
 
     const edges = layout.groups.reduce((sum, group) => sum + group.edges.length, 0);
     const native = await checkNativeSvg(container, model, selected);
-    return { native, typography, labels, literal, paths, edges, scopes: layout.groups.length };
+    return { native, typography, labels, literal: LITERAL, paths, edges, scopes: layout.groups.length };
 }
 
 void run().then(value => { result.dataset.output = encodeURIComponent(JSON.stringify(value)); }, error => {

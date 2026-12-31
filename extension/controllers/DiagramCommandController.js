@@ -36,14 +36,11 @@ export class DiagramCommandController {
         this.executeDocument = options.executeDocument ?? null;
         this.stopDocument = options.stopDocument ?? null;
         this.developerLogger = options.developerLogger ?? console;
-        this.performanceMonitor = options.performanceMonitor == null ? null
-            : requirePort(options.performanceMonitor, "performanceMonitor", ["now", "record"]);
         const readTree = (sourceCode, readOptions) => options.programReader.readTree(sourceCode, readOptions);
 
         this.projection = options.projection ?? new DiagramDocumentProjection({
             documentAnalysisService: options.documentAnalysisService,
-            readTree,
-            performanceMonitor: options.performanceMonitor
+            readTree
         });
         this.initialSourceDelay = options.initialSourceDelay;
 
@@ -53,7 +50,7 @@ export class DiagramCommandController {
 
         const shared = {
             host: this.host, capabilities: this.capabilities, presenter: this.presenter,
-            presentFailure: (error, title) => this.presentFailure(error, title)
+            presentFailure: error => this.presentFailure(error)
         };
 
         this.edits = new DiagramEditRequests({
@@ -79,7 +76,6 @@ export class DiagramCommandController {
         this.revisionRefresh = null;
         // Termina cuando la vista tiene la última revisión que se empezó a leer.
         this.revisionPosted = Promise.resolve();
-        this.webviewOpenedAt = null;
         this.analysisResource = options.documentAnalysisService?.onDidInvalidate?.(keys => {
             if (keys.includes(this.document?.documentUri)) { this.#scheduleIncludeRefresh(); }
         }) ?? null;
@@ -124,7 +120,6 @@ export class DiagramCommandController {
 
         const panel = this.host.createPanel(context, document);
 
-        this.webviewOpenedAt = this.performanceMonitor?.now() ?? null;
         this.panelResources.push(
             panel.onMessage(message => this.handlePanelMessage(message, panel)),
             panel.onDispose(() => {
@@ -292,7 +287,6 @@ export class DiagramCommandController {
     async #handleRequest(message, binding) {
         switch (message.type) {
             case "webview-ready":
-                this.#recordWebviewReady();
                 binding.isConfirmed = true;
                 await this.postInitialState(binding);
 
@@ -463,13 +457,6 @@ export class DiagramCommandController {
         return binding.post({ type: "selection", documentVersion: binding.version, location: binding.document.getSelection() });
     }
 
-    #recordWebviewReady() {
-        if (this.webviewOpenedAt == null) { return; }
-
-        this.performanceMonitor.record("webview.diagram.ready", Math.max(0, this.performanceMonitor.now() - this.webviewOpenedAt));
-        this.webviewOpenedAt = null;
-    }
-
     dispose() {
         this.execution.dispose();
         this.analysisResource?.dispose?.();
@@ -491,7 +478,6 @@ export class DiagramCommandController {
         this.binding = null;
         this.execution.bind(null);
         this.trail.clear();
-        this.webviewOpenedAt = null;
 
         for (const resource of this.panelResources.splice(0)) { resource?.dispose?.(); }
     }
@@ -503,18 +489,18 @@ export class DiagramCommandController {
         }
     }
 
-    async #attempt(action, title = null) {
+    async #attempt(action) {
         try {
             return await action();
         } catch (error) {
-            return this.presentFailure(error, title);
+            return this.presentFailure(error);
         }
     }
 
-    presentFailure(error, fallbackTitle = null) {
+    presentFailure(error) {
         const result = applicationFailure(error);
 
-        this.presenter.present(result, { fallbackTitle });
+        this.presenter.present(result);
 
         return result;
     }

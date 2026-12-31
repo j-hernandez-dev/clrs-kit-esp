@@ -150,7 +150,7 @@ async function exercise(panel, shard) {
         await driver.click(await state(`panel.point("node:function_Principal/body/statement:1")`)).catch(() => {});
         assert.equal(await exported(), clean);
         panel.select(null);
-        panel.trace.cancel(traceId);
+        panel.trace.accept(traceId, { type: "end", status: "cancelled" });
     });
     await check("exporta sólo la función aislada", async () => {
         await redraw(() => choose("Flujo visible", "function_Doble"));

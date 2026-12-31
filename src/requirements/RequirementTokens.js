@@ -14,8 +14,7 @@ const TOKEN_TYPES = Object.freeze({
 export const REQUIREMENT_TOKEN_TYPES = Object.freeze(Object.values(TOKEN_TYPES));
 
 /**
- * Tokens semánticos de los comentarios de requisitos, con la forma de
- * `SemanticTokenService`. El texto libre no tiene token y conserva el color de
+ * Tokens semánticos de los comentarios de requisitos; el texto libre no tiene token y conserva el color de
  * los comentarios, igual que una etiqueta que no se reconoce.
  *
  * @param {string} sourceCode
@@ -23,7 +22,6 @@ export const REQUIREMENT_TOKEN_TYPES = Object.freeze(Object.values(TOKEN_TYPES))
 export function getRequirementTokens(sourceCode) {
     return readRequirementComments(sourceCode).marks.map(({ kind, location }) => Object.freeze({
         type: TOKEN_TYPES[kind],
-        modifiers: Object.freeze([]),
         location
     }));
 }

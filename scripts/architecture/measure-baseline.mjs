@@ -1,5 +1,4 @@
-// Punto de comparación de cada módulo, con un mismo programa. Mide lo que el
-// proyecto hace sin red, navegador ni GTK; no es una prueba y no fija límites.
+// Cuánto tarda cada parte con un mismo programa. No usa red, navegador ni ventanas; no es una prueba y no fija límites.
 import { spawn } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { cpus, release, tmpdir } from "node:os";
@@ -8,24 +7,18 @@ import { performance } from "node:perf_hooks";
 import { gzipSync } from "node:zlib";
 
 import { listFiles, PackageManager } from "@vscode/vsce";
-import { CompilationService } from "../../src/compiler/services/CompilationService.js";
 import { CostAnalysisVisitor } from "../../src/complex/CostAnalysisVisitor.js";
 import { ComplexityReportBuilder } from "../../src/complex/report/ComplexityReportBuilder.js";
 import { presentCostLines } from "../../src/complex/report/CostLinePresentation.js";
-import { LanguageDiagnosticsService } from "../../src/language/diagnostics/LanguageDiagnosticsService.js";
-import { CLRSFormatter } from "../../src/language/formatting/CLRSFormatter.js";
-import { LanguageIntelligenceService } from "../../src/language/intelligence/LanguageIntelligenceService.js";
-import { SemanticTokenService } from "../../src/language/intelligence/SemanticTokenService.js";
-import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { NodeSourceResolver } from "../../src/infrastructure/sources/NodeSourceResolver.js";
-import { RenameService } from "../../src/language/refactoring/RenameService.js";
 import { RequirementProjectService } from "../../src/requirements/RequirementProjectService.js";
 import { createRequirementSpecification } from "../../src/requirements/RequirementSpecification.js";
 import { createSpecificationMarkdown } from "../../src/requirements/SpecificationMarkdown.js";
-import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
-import { compileScenario, scenarioNamed, scenarioProcess, scenarioSource } from "../../test/fixtures/gui/ScenarioRunner.js";
+import { createSemanticModel } from "../../src/semantic/createSemanticModel.js";
+import { SDK } from "../../test/support/InstalledSdk.js";
+import { analyzeFiles, parseSource, programReader } from "../../test/support/ProgramReader.js";
+import { askSdk } from "../../test/support/SdkQuestions.js";
 import { projectCase } from "../diagram/reference.mjs";
-import { programReader } from "../../test/support/ProgramReader.js";
 
 const FUNCTIONS = 100;
 /** El análisis de costo es mucho más lento: se mide con menos funciones. */
@@ -33,7 +26,6 @@ const COST_FUNCTIONS = 20;
 const ROUNDS = Object.freeze({ fast: 15, slow: 5 });
 const WEBVIEW_BUNDLE = /^(?:index|DiagramRoot|ComplexityReportApp|RequirementsApp)-.+\.js$/u;
 const REQUIREMENTS = "test/fixtures/requirements/ordenamiento/principal.clrs";
-const GUI_BINDING = new URL("../../test/fixtures/gui/binding-testing-stub.mjs", import.meta.url).href;
 
 /** Algoritmos del libro; `#` es el número que los hace distintos. */
 const ALGORITHMS = [
@@ -107,7 +99,7 @@ export async function measureBaseline(root) {
                 ...measureCost(),
                 ...measureDiagram(),
                 ...await measureRequirements(root),
-                ...await measureProcesses(root, directory)
+                ...await measureProcesses(directory)
             },
             artifacts: await measureArtifacts(root)
         };
@@ -126,34 +118,33 @@ function sampleProgram(functions) {
 
 function measureLanguage() {
     const source = sampleProgram(FUNCTIONS);
-    const compiler = new CompilationService();
 
     return {
-        "lenguaje: leer": sample(() => parseSource(source)),
-        "lenguaje: analizar": sample(ast => new SemanticAnalyzer().analyze(ast), () => parseSource(source).ast),
-        "lenguaje: diagnósticos completos": sample(service => service.analyze(source), () => new LanguageDiagnosticsService()),
-        "compilador: generar JavaScript": sample(({ ast, semanticModel }) => compiler.generator.generate(ast, { semanticModel }),
-            () => compiler.prepareSource(source, "programa.clrs"))
+        "lenguaje: leer un árbol": sample(() => parseSource(source)),
+        "lenguaje: leer un programa y sus errores": sample(() => analyzeFiles({ "/p/mediciones.clrs": source })),
+        "análisis: a qué se refiere cada nombre": sample(ast => createSemanticModel(ast), () => parseSource(source).ast)
     };
 }
 
+/** Lo que tarda cada ayuda después de escribir una letra. */
 function measureEditor() {
-    const sourceCode = sampleProgram(FUNCTIONS);
-    const line = sourceCode.split("\n").findIndex(text => text.includes("clave = A[j]")) + 1;
-    // Sobre `clave`, recién escrito: los servicios guardan lo que ya calcularon.
-    const edited = () => ({
-        sourceCode, position: { line, column: 10 }, newName: "valor",
-        snapshot: new LanguageDiagnosticsService().analyze(sourceCode)
-    });
-    const intelligence = new LanguageIntelligenceService();
-    const untidy = sourceCode.replaceAll(" = ", "=");
+    // Sin espacios, para que haya algo que ordenar.
+    const sourceCode = sampleProgram(FUNCTIONS).replaceAll(" = ", "=");
+    const uri = "file:///p/editor.clrs";
+    const line = sourceCode.split("\n").findIndex(text => text.includes("clave=A[j]"));
+    let version = 1;
+    const ask = (method, params = {}) => sample(() => askSdk(method, { textDocument: { uri }, position: { line, character: 9 }, ...params }, [
+        ["textDocument/didChange", { textDocument: { uri, version: version += 1 }, contentChanges: [{ text: `${sourceCode}// ${version}\n` }] }]
+    ]));
+
+    askSdk("clrs/words", { text: "" }, [["textDocument/didOpen", { textDocument: { uri, languageId: "clrs-es", version, text: sourceCode } }]]);
 
     return {
-        "editor: autocompletar": sample(request => intelligence.getCompletions(request), edited),
-        "editor: ayuda al señalar": sample(request => intelligence.getHover(request), edited),
-        "editor: colores semánticos": sample(request => new SemanticTokenService().getDocumentTokens(request), edited),
-        "editor: cambiar un nombre": sample(request => new RenameService().planRename(request).edits, edited),
-        "editor: formato": sample(ast => new CLRSFormatter().format(untidy, { ast }), () => parseSource(untidy).ast)
+        "editor: autocompletar": ask("textDocument/completion"),
+        "editor: ayuda al señalar": ask("textDocument/hover"),
+        "editor: colores semánticos": ask("textDocument/semanticTokens/full"),
+        "editor: cambiar un nombre": ask("textDocument/rename", { newName: "valor" }),
+        "editor: formato": ask("textDocument/formatting", { options: { tabSize: 4, insertSpaces: true } })
     };
 }
 
@@ -161,7 +152,7 @@ function measureCost() {
     const analyzed = () => {
         const { ast } = parseSource(sampleProgram(COST_FUNCTIONS));
 
-        new SemanticAnalyzer().analyze(ast);
+        createSemanticModel(ast);
         return ast;
     };
     const report = () => new CostAnalysisVisitor().costAnalysis(analyzed());
@@ -186,7 +177,7 @@ function measureDiagram() {
 async function measureRequirements(root) {
     const sourcePath = path.join(root, REQUIREMENTS).replaceAll("\\", "/");
     const sourceCode = await readFile(sourcePath, "utf8");
-    const service = new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: new NodeSourceResolver() });
+    const service = new RequirementProjectService({ readFunctions: source => programReader.readFunctions(source), sourceResolver: new NodeSourceResolver() });
     const load = async () => createRequirementSpecification(await service.load({ sourceCode, sourcePath }));
     const { specification } = await load();
 
@@ -197,23 +188,17 @@ async function measureRequirements(root) {
 }
 
 /** Procesos completos, desde que se piden hasta que terminan. */
-async function measureProcesses(root, directory) {
-    const cli = path.join(root, "src", "compiler", "CliEntry.js");
+async function measureProcesses(directory) {
     const program = path.join(directory, "hola.clrs");
     const tests = path.join(directory, "cien.prueba.clrs");
-    const window = path.join(directory, "ventana.mjs");
-    const scenario = scenarioNamed("library-inventory");
-    const compiled = compileScenario(await scenarioSource(scenario), GUI_BINDING);
-    const gui = await scenarioProcess(scenario, { ...compiled, entry: window, binding: GUI_BINDING });
 
     await writeFile(program, 'Principal()\n    escribir "hola"\n');
     await writeFile(tests, ['incluir "clrs.lib.tst"', ...Array.from({ length: 100 }, (_, index) =>
         `ProbarCaso${index}()\n    AfirmarIgual(${index}, ${index})`)].join("\n\n") + "\n");
 
     return {
-        "ejecución: programa mínimo": await sampleAsync(() => run([cli, program]), ROUNDS.slow),
-        "pruebas: archivo con 100 pruebas": await sampleAsync(() => run([cli, tests]), ROUNDS.slow),
-        "GUI: todos los componentes, sin GTK": await sampleAsync(() => run(gui.args, gui.env), ROUNDS.slow)
+        "ejecución: programa mínimo": await sampleAsync(() => run(program), ROUNDS.slow),
+        "pruebas: archivo con 100 pruebas": await sampleAsync(() => run("probar", tests), ROUNDS.slow)
     };
 }
 
@@ -228,14 +213,14 @@ async function measureArtifacts(root) {
         bundles: await Promise.all([manifest.main,
             ...views.filter(file => WEBVIEW_BUNDLE.test(path.basename(file))).sort()].map(file => sizeOf(root, file))),
         views: { files: views.length, bytes: sizes.reduce((total, size) => total + size, 0) },
-        guiProgramBytes: Buffer.byteLength(compileScenario(await scenarioSource(scenarioNamed("first-interface")), GUI_BINDING).generatedCode),
+        sdkBytes: (await stat(SDK.command)).size,
         packagedFiles: (await listFiles({ cwd: root, packageManager: PackageManager.None })).length
     };
 }
 
-function run(args, env = process.env) {
+function run(...args) {
     return new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, args, { env, stdio: "ignore", windowsHide: true });
+        const child = spawn(SDK.command, args, { stdio: "ignore", windowsHide: true });
 
         child.once("error", reject);
         child.once("close", code => code === 0 ? resolve() : reject(new Error(`${args.at(-1)} terminó con ${code}.`)));

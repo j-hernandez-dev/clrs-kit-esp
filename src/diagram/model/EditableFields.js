@@ -1,7 +1,5 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
-import { ASTFactory } from "../../ast/utils/ASTFactory.js";
-import { LocationHelper } from "../../ast/utils/LocationHelper.js";
-import { forLoopStep } from "../../ast/statements/ForNode.js";
+import { forLoopStep } from "../../ast/statements/ForLoops.js";
 import { DIAGRAM_EDITABLE_FIGURES, DIAGRAM_STRUCTURAL_FIGURES } from "../editing/DiagramEditSchema.js";
 
 /**
@@ -17,8 +15,10 @@ const forNodes = statement => ({
 });
 
 /** `p.CumplirAnios`, sin sus paréntesis: ocupa el lugar del nombre de una función. */
-const methodName = ({ object, method }) => ASTFactory.fieldAccess(object, method, [],
-    LocationHelper.fromMerge(object.location, method.location));
+const methodName = ({ object, method }) => ({
+    type: NodeTypes.FIELD_ACCESS, object, field: method, indexes: [],
+    location: { ...object.location, endLine: method.location.endLine, endColumn: method.location.endColumn }
+});
 
 const FIELD_NODES = Object.freeze({
     [DIAGRAM_EDITABLE_FIGURES.RETURN]: ({ expression }) => ({ expression: [expression] }),

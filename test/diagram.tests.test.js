@@ -11,9 +11,9 @@ import { ALL_DIAGRAM_SCOPE, findFunctionStart, hidesFunction } from "../frontend
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
 import { createDiagramPlaybackTrace, findDiagramExecutionNode } from "../src/diagram/execution/DiagramExecutionProjection.js";
 import { build } from "../src/diagram/model/DiagramVisitor.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { ExecutionTraceService } from "../src/runtime/ExecutionTraceService.js";
 import { createController, createServices, createSession } from "./support/DiagramHostHarness.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 /**
  * Las pruebas de un archivo en el diagrama: qué lista se muestra, cuál se elige
@@ -262,7 +262,7 @@ async function openDiagram(path = FILE, source = SOURCE) {
     return {
         ...context, session, store,
         sent: type => context.posted.filter(message => message.type === type),
-        start: () => traces.start({ sourcePath: path, documentVersion: session.version }).traceId,
+        start: () => traces.start({ sourcePath: path, documentVersion: session.version }),
         accept: (id, event) => traces.accept(id, event)
     };
 }

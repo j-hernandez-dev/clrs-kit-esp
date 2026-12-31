@@ -573,7 +573,7 @@ El catálogo de referencia mide cuántos algoritmos analiza correctamente el mó
 | Pieza | Responsabilidad |
 |---|---|
 | [`complexity-reference-catalog.js`](../../test/fixtures/complexity-reference-catalog.js) | 83 algoritmos (recorridos, ordenamientos, búsquedas, divide y vencerás, recursión, programación dinámica, grafos) con su Θ conocido de mejor y peor caso, las entradas que realizan cada caso y una nota con el motivo de lo que sigue abierto. |
-| [`EmpiricalComplexityOracle.js`](../../test/support/EmpiricalComplexityOracle.js) | Compila con el generador real. Aísla cada invocación y suma los marcadores de ubicación y el [trabajo adicional de biblioteca](../../test/support/EmpiricalLibraryMeter.js). Agotar el presupuesto no demuestra no terminación. |
+| [`EmpiricalComplexityOracle.js`](../../test/support/EmpiricalComplexityOracle.js) | Ejecuta cada llamada con CLRS VM (`pruebas medir`) y suma sus pasos y el trabajo de las bibliotecas. Agotar el presupuesto no demuestra que no termine. |
 | [`AsymptoticNotation.js`](../../test/support/AsymptoticNotation.js) | Lee las notaciones del analizador y del catálogo. Conserva los decimales literales para el contraste matemático y permite evaluarlas en escala logarítmica para las mediciones. |
 | [`AsymptoticOrderOracle.js`](../../test/support/AsymptoticOrderOracle.js) | Contrasta órdenes sin importar el álgebra del motor, muestrear tamaños ni consultar instantáneas. Distingue equivalencia, inclusión propia, incomparabilidad y falta de prueba. |
 | [`complexity-reference-baseline.json`](../../test/fixtures/complexity-reference-baseline.json) | Resultado registrado del analizador para cada entrada y el tablero resumido. |

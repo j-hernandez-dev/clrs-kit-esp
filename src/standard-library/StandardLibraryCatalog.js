@@ -450,13 +450,6 @@ export const CLRS_STANDARD_LIBRARY =
             )
     });
 
-export const CLRS_STANDARD_LIBRARY_NAMES =
-    Object.freeze(
-        Object.keys(
-            CLRS_STANDARD_LIBRARY
-        )
-    );
-
 export function getStandardLibraryDefinition(
     name
 ) {

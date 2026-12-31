@@ -1,7 +1,6 @@
 import { CostAnalysisVisitor } from "../../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "./ComplexityCoverage.js";
-import { parseSource } from "../../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../../src/semantic/createSemanticModel.js";
 import { tryParseAsymptoticNotation } from "./AsymptoticNotation.js";
 import {
     checkGrowth,
@@ -9,6 +8,7 @@ import {
     measureSteps
 } from "./EmpiricalComplexityOracle.js";
 import { withLibraries } from "./LibraryPrograms.js";
+import { parseSource } from "./ProgramReader.js";
 
 /**
  * Pruebas diferenciales con programas aleatorios.
@@ -321,7 +321,7 @@ export async function checkRandomProgram(program, { budget, sizes = SIZES } = {}
 function analyzeClaims(program) {
     const { ast } = parseSource(withLibraries(program.source));
 
-    new SemanticAnalyzer().analyze(ast);
+    createSemanticModel(ast);
 
     const report = new CostAnalysisVisitor().costAnalysis(ast);
     const claims = [];

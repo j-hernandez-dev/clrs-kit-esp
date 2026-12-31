@@ -4,39 +4,34 @@
 
 ### Cambiar la sintaxis del lenguaje
 
-Revisar, como mínimo:
-
-1. `src/lexer/tokens/`;
-2. reglas de `src/parser/`;
-3. nodos y builders del AST;
-4. semántica;
-5. visitantes JavaScript, costo y diagrama;
-6. TextMate, configuración y snippets;
-7. runtime y DAP si la construcción es ejecutable;
-8. catálogos curriculares y fixtures CLRS;
-9. pruebas de caracterización e integración.
+1. En `sdk/`: la [lectura](../sdk/desarrollo.md#lectura), el significado, la generación y la máquina virtual, el depurador, y el árbol
+   que recibe la extensión (`sdk/clrs/src/tree.rs`).
+2. Las ayudas del editor y el formato, en `sdk/servicio-lenguaje`.
+3. En la extensión: los tipos de nodo (`src/ast/core/`), a qué se refiere cada nombre (`SemanticBinder`), el costo y el diagrama.
+4. La gramática de colores, los fragmentos y `src/language/ReservedWords.js`.
+5. `copilot/clrs.instructions.md`, el README y los programas de ejemplo.
 
 ### Añadir una función a una biblioteca
 
-1. Nombre en `src/standard-library/LibraryNames.js`, que también decide su biblioteca.
-2. Contrato y ayuda en los catálogos de `src/standard-library/`.
-3. Si un parámetro se puede omitir, `isOptional` en su contrato: una llamada que no lo diga necesita todos.
-4. Implementación en `StandardFunctionsSource.js`, con las funciones que usa (`uses`) y sus importaciones, en el runtime GUI o en `src/runtime/memory/`.
-5. Costo en el analizador de complejidad.
-6. TextMate, snippets, `copilot/clrs.instructions.md` y las tablas del README.
-7. Pruebas `test/library.*.test.js`, que comprueban que ningún catálogo quede incompleto.
+1. En `sdk/`: su firma y su ayuda, en `catalogo`, y lo que hace, en `clrs-vm/src/library/`.
+2. Su nombre en `src/standard-library/LibraryNames.js` y sus parámetros en `LibraryFunctions.js`, para el formulario de llamadas del
+   diagrama. Uno que se puede omitir acaba en `?`.
+3. Qué devuelve y cuánto cuesta, en el catálogo de su biblioteca, en `src/standard-library/`.
+4. La gramática de colores, los fragmentos, `copilot/clrs.instructions.md` y las tablas del README.
 
-Los ejemplos de código del README, de las plantillas y de Copilot deben incluir las bibliotecas que usan: `test/library.documentation.test.js` lo comprueba.
+`test/library.functions.test.js` compara todo eso con lo que dice el SDK, y `test/library.*.test.js` y `test/editor.library.names.test.js`
+comprueban que nada quede incompleto. Los ejemplos de código del README, de las plantillas y de Copilot deben incluir las bibliotecas
+que usan: lo mira `test/library.documentation.test.js`.
 
 ### Cambiar la biblioteca de memoria
 
-[Dónde está cada parte](../memory/library-3.0.md#dónde-está-cada-parte) lo dice su documento. Además:
+[Cómo está hecha](../sdk/desarrollo.md#la-memoria) lo dice el SDK. Además:
 
-1. Los archivos de `src/runtime/memory/` y `StructureType.js` se copian como texto en el programa generado: no pueden usar nada de fuera que no reciban.
-2. Una función nueva necesita también su costo (`MemoryCallContracts.js`), lo que sabe de ella el editor (`MemoryFlow.js`) y quién puede ser dueño de lo que da (`OwnerFlow.js`). Si no cambia nada, va en `PURE_MEMORY_FUNCTIONS` para las condiciones del depurador.
-3. Las pruebas comparan programas al azar con un modelo o con su ejecución. Una construcción nueva se añade a sus generadores, en `test/support/`: lo que nunca generan, nunca lo prueban.
-4. `CLRS_MEMORY_SEED` y `CLRS_MEMORY_COUNT` eligen otras semillas, y `node scripts/complexity/differential-random-programs.mjs --family memoria`, otras del análisis de complejidad.
-5. `node scripts/memory/compare-memory-use.mjs` mide si el programa sigue ocupando lo que dice el README.
+1. Una función nueva necesita también su costo (`MemoryCallContracts.js`) y quién puede ser dueño de lo que da (`OwnerFlow.js`, y
+   `owners.rs` en el SDK).
+2. Las pruebas comparan programas al azar con su ejecución. Una construcción nueva se añade a sus generadores, en `test/support/`: lo
+   que nunca generan, nunca lo prueban.
+3. `node scripts/complexity/differential-random-programs.mjs --family memoria` prueba otras semillas del análisis de complejidad.
 
 ### Añadir una capacidad del editor
 

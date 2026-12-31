@@ -1,6 +1,5 @@
 import { ApplicationError } from "../../errors/ApplicationError.js";
 import { DocumentAnalysisSnapshot } from "./DocumentAnalysisSnapshot.js";
-import { sourcePathKey } from "../linking/SourcePaths.js";
 import {
     awaitDocumentAnalysis,
     checkDocumentAnalysisSignal,
@@ -13,25 +12,19 @@ const DEFAULT_MAXIMUM_SNAPSHOTS = 16;
 /**
  * Una revisión activa por URI y una caché LRU de snapshots.
  *
- * Un documento que incluye otros archivos depende de ellos: cuando quien
- * aloja el servicio avisa que uno cambió (`invalidateSource`), se descartan
- * los resultados que lo usaban y se avisa a los oyentes de `onDidInvalidate`.
+ * Un documento que incluye otros archivos depende de ellos: cuando uno cambia, quien aloja el servicio descarta lo que se sabía
+ * de los documentos que lo usan (`invalidateDocuments`) y se avisa a los oyentes de `onDidInvalidate`.
  */
 export class DocumentAnalysisService {
 
     #snapshots = new Map();
     #documents = new Map();
-    #dependencies = new Map();
     #invalidationListeners = new Set();
-    #dependencyListeners = new Set();
     disposed = false;
 
     constructor(options = {}) {
-        this.languageDiagnosticsService = requireMethod(
-            options.languageDiagnosticsService, "languageDiagnosticsService", "analyze");
+        this.programReader = requireMethod(options.programReader, "programReader", "analyze");
         this.analyzeCost = requireFunction(options.analyzeCost, "analyzeCost");
-        this.performanceMonitor = options.performanceMonitor == null ? null
-            : requireMethod(options.performanceMonitor, "performanceMonitor", "measure");
         this.scheduleAnalysis = requireFunction(
             options.scheduleAnalysis ?? scheduleDocumentAnalysis, "scheduleAnalysis");
 
@@ -41,8 +34,8 @@ export class DocumentAnalysisService {
         }
     }
 
-    /** Registra cambios de documento antes de esperar un debounce o iniciar trabajo. */
-    observeDocument(document) {
+    /** Registra la revisión de un documento. Falso si no es la última. */
+    #observe(document) {
         this.#ensureActive();
         if (document?.isClosed === true) { return false; }
 
@@ -64,14 +57,6 @@ export class DocumentAnalysisService {
         }
         this.#cancel(previous);
         return true;
-    }
-
-    analyzeDocument(document) {
-        const { source, entry } = this.#capture(document);
-        const snapshot = this.#match(source) ?? this.#createSynchronousSnapshot(source);
-        this.#checkCurrent(source, entry);
-        this.#store(snapshot);
-        return snapshot;
     }
 
     async analyzeDocumentAsync(document, { signal } = {}) {
@@ -105,37 +90,12 @@ export class DocumentAnalysisService {
     }
 
     /**
-     * Un archivo incluido cambió, apareció o desapareció. Descarta los
-     * resultados que dependían de él y devuelve sus claves.
-     *
-     * @param {string} sourcePath ruta del archivo
-     * @returns {string[]}
-     */
-    invalidateSource(sourcePath) {
-        const changed = sourceIdentity(sourcePath);
-
-        if (changed == null) {
-            return [];
-        }
-
-        const keys = [...this.#dependencies]
-            .filter(([, dependencies]) => dependencies.has(changed))
-            .map(([key]) => key);
-
-        this.invalidateDocuments(keys);
-
-        return keys;
-    }
-
-    /**
      * Lo que se sabía de unos documentos ya no vale, aunque su texto sea el mismo.
      * Sin indicarlos, de todos.
      *
      * @param {readonly string[]} [keys]
      */
     invalidateDocuments(keys = [...this.#documents.keys()]) {
-        // Sus dependencias se conservan hasta que el documento se vuelva a
-        // analizar: un cambio posterior también debe avisar.
         for (const key of keys) {
             this.#snapshots.delete(key);
             this.#cancel(this.#documents.get(key));
@@ -155,72 +115,28 @@ export class DocumentAnalysisService {
         return { dispose: () => this.#invalidationListeners.delete(listener) };
     }
 
-    /** Oyentes del conjunto de archivos de los que dependen los documentos. */
-    onDidChangeDependencies(listener) {
-        this.#dependencyListeners.add(listener);
-        return { dispose: () => this.#dependencyListeners.delete(listener) };
-    }
-
-    /** Rutas de los archivos incluidos por los documentos analizados. */
-    get dependencies() {
-        const all = new Set();
-
-        for (const paths of this.#dependencies.values()) {
-            for (const path of paths.values()) {
-                all.add(path);
-            }
-        }
-
-        return [...all];
-    }
-
-    peek(key) {
-        const identity = String(key);
-        const entry = this.#documents.get(identity);
-        if (entry && !this.#isCurrent(identity, entry)) { return null; }
-        return this.#snapshots.get(identity) ?? null;
-    }
-
-    invalidate(key) {
-        const identity = String(key);
-        const entry = this.#documents.get(identity);
-        this.#documents.delete(identity);
-        const removed = this.#snapshots.delete(identity);
-        this.#cancel(entry);
-        this.#trackDependencies(identity, null);
-        return removed;
-    }
-
     invalidateDocument(document) {
         const key = getDocumentKey(document);
         const entry = this.#documents.get(key);
         if (entry && entry.document !== document) { return false; }
-        return this.invalidate(key);
-    }
 
-    clear() {
-        const entries = [...this.#documents.values()];
-        this.#documents.clear();
-        this.#snapshots.clear();
-        for (const entry of entries) { this.#cancel(entry); }
-        if (this.#dependencies.size > 0) {
-            this.#dependencies.clear();
-            this.#notifyDependencies();
-        }
-    }
+        this.#documents.delete(key);
+        this.#cancel(entry);
 
-    get size() { return this.#snapshots.size; }
+        return this.#snapshots.delete(key);
+    }
 
     dispose() {
         if (this.disposed) { return; }
         this.disposed = true;
-        this.clear();
+        this.#documents.forEach(entry => this.#cancel(entry));
+        this.#documents.clear();
+        this.#snapshots.clear();
         this.#invalidationListeners.clear();
-        this.#dependencyListeners.clear();
     }
 
     #capture(document) {
-        if (!this.observeDocument(document)) { throw documentAnalysisCancelled(); }
+        if (!this.#observe(document)) { throw documentAnalysisCancelled(); }
         const entry = this.#documents.get(getDocumentKey(document));
         const source = createDocumentRequest(document);
         this.#checkCurrent(source, entry);
@@ -256,61 +172,11 @@ export class DocumentAnalysisService {
     }
 
     #store(snapshot) {
-        this.#trackDependencies(snapshot.key, snapshot.dependencies);
         this.#snapshots.delete(snapshot.key);
         if (this.#snapshots.size >= this.maximumSnapshots) {
             this.#snapshots.delete(this.#snapshots.keys().next().value);
         }
         this.#snapshots.set(snapshot.key, snapshot);
-    }
-
-    /**
-     * Las dependencias se recuerdan por documento aunque la caché LRU
-     * descarte su resultado: sus diagnósticos siguen publicados.
-     */
-    #trackDependencies(key, dependencies) {
-        const previous = this.#dependencies.get(key);
-        const next = new Map(
-            (dependencies ?? [])
-                .map(path => [sourceIdentity(path), path])
-                .filter(([identity]) => identity != null)
-        );
-
-        if (next.size === 0) {
-            if (!this.#dependencies.delete(key)) { return; }
-        } else if (previous != null && sameKeys(previous, next)) {
-            return;
-        } else {
-            this.#dependencies.set(key, next);
-        }
-
-        this.#notifyDependencies();
-    }
-
-    #notifyDependencies() {
-        const dependencies = this.dependencies;
-
-        for (const listener of this.#dependencyListeners) {
-            listener(dependencies);
-        }
-    }
-
-    #analyze(source, signal) {
-        const analyze = () => this.languageDiagnosticsService.analyze(source.sourceCode, {
-            signal,
-            uri: source.key,
-            sourcePath: source.sourcePath
-        });
-        return this.performanceMonitor == null ? analyze() : this.performanceMonitor.measure("analysis.document", analyze);
-    }
-
-    #createSynchronousSnapshot(source) {
-        const analysis = this.#analyze(source);
-        if (typeof analysis?.then === "function") {
-            Promise.resolve(analysis).catch(() => {});
-            throw ApplicationError.configuration("languageDiagnosticsService", "a synchronous analyze() result");
-        }
-        return this.#snapshot(source, analysis);
     }
 
     async #analyzeDeferred(source, entry, work) {
@@ -324,7 +190,8 @@ export class DocumentAnalysisService {
             const cached = this.#match(source);
             if (cached) { return cached; }
 
-            const analysis = await awaitDocumentAnalysis(this.#analyze(source, signal), signal);
+            const analysis = await awaitDocumentAnalysis(
+                this.programReader.analyze(source.sourceCode, { signal, uri: source.key }), signal);
             this.#checkCurrent(source, entry);
             checkDocumentAnalysisSignal(signal);
             const snapshot = this.#match(source) ?? this.#snapshot(source, analysis);
@@ -336,12 +203,7 @@ export class DocumentAnalysisService {
     }
 
     #snapshot(source, analysis) {
-        return new DocumentAnalysisSnapshot({
-            ...source,
-            analysis,
-            analyzeCost: this.analyzeCost,
-            performanceMonitor: this.performanceMonitor
-        });
+        return new DocumentAnalysisSnapshot({ ...source, analysis, analyzeCost: this.analyzeCost });
     }
 
     #ensureActive() {
@@ -369,47 +231,8 @@ function createDocumentRequest(document) {
     return {
         key: getDocumentKey(document),
         version: document.version ?? null,
-        sourceCode,
-        sourcePath: getDocumentSourcePath(document) || null
+        sourceCode
     };
-}
-
-/**
- * Ruta en disco de un documento guardado, o null si no la tiene (por
- * ejemplo, un documento nuevo sin guardar).
- */
-export function getDocumentSourcePath(document) {
-    if (typeof document?.sourcePath === "string") {
-        return document.sourcePath;
-    }
-
-    const uri = document?.uri;
-
-    if (uri != null && typeof uri === "object") {
-        return uri.scheme === "file" && typeof uri.fsPath === "string"
-            ? uri.fsPath
-            : null;
-    }
-
-    if (typeof uri === "string" && uri.startsWith("file://")) {
-        try {
-            const pathname = decodeURIComponent(new URL(uri).pathname);
-
-            return /^\/[A-Za-z]:\//u.test(pathname) ? pathname.slice(1) : pathname;
-        } catch {
-            return null;
-        }
-    }
-
-    return null;
-}
-
-function sourceIdentity(path) {
-    return sourcePathKey(path);
-}
-
-function sameKeys(left, right) {
-    return left.size === right.size && [...left.keys()].every(key => right.has(key));
 }
 
 function getDocumentKey(document) {

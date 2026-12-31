@@ -3,7 +3,7 @@ import { VSCodeClrsDocumentResolver } from "../../extension/adapters/VSCodeClrsD
 import { VSCodeDiagramHost } from "../../extension/adapters/VSCodeDiagramHost.js";
 import { WebviewBridge } from "../../frontend/src/extension/Bridge.js";
 import { DiagramModelStore } from "../../frontend/src/state/DiagramModelStore.js";
-import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";
+import { MemorySourceResolver } from "./MemorySourceResolver.js";
 import { createAnalysisService, programReader } from "./ProgramReader.js";
 
 /**
@@ -235,8 +235,8 @@ export function openDiagrammer(editor, options = {}) {
     const trusted = { check: () => null, require() {} };
     const read = () => ({ ...editor.disk, ...Object.fromEntries([...editor.documents].map(([path, { text }]) => [path, text])) });
     const sourceResolver = {
-        canonicalize: path => new MemorySourceResolver(read(), { caseInsensitive: true }).canonicalize(path),
-        read: path => new MemorySourceResolver(read(), { caseInsensitive: true }).read(path)
+        canonicalize: path => new MemorySourceResolver(read()).canonicalize(path),
+        read: path => new MemorySourceResolver(read()).read(path)
     };
     const host = Object.assign(new VSCodeDiagramHost(editor.vscode, () => "", {
         capabilities: trusted, diagramTitlePrefix: "Diagrama", documentResolver: new VSCodeClrsDocumentResolver(editor.vscode, "clrs-es")
@@ -276,7 +276,7 @@ export function openDiagrammer(editor, options = {}) {
         host, capabilities: trusted, sourceResolver, initialSourceDelay: 0,
         presenter: { info: message => infos.push(message), present: ({ errors }) => failures.push(errors[0]) },
         executionTraceService: { getSnapshot: () => null, subscribe: () => ({ dispose() {} }) },
-        documentAnalysisService: createAnalysisService({ sourceResolver }),
+        documentAnalysisService: createAnalysisService({ files: read }),
         programReader,
         executeDocument: async () => ({ ok: true }),
         developerLogger: { error() {} }

@@ -13,11 +13,16 @@ Work on 4.0.0 has started. The plan is in `docs/sdk/plan-4.0.md`.
 - The complexity report knows the cost of `SelectorColor`, `BotonMenu`, `BarraEstado` and `Medidor`, and the snippets and basic colors include them. The snippets of `EstablecerModoTema` and `ObtenerModoTema`, which do not exist in the SDK, are gone.
 - When a program with windows runs with the SDK, each answer to an event follows its own path in the flow diagram, and the dialog that waits for the person is marked, as in 3.0.0.
 - **Debugging and the Pruebas panel use CLRS SDK** instead of Node.js: running, debugging and coverage. The debugger waits without using the processor and answers each step in about a millisecond. A program is debugged in a terminal opened by VS Code. `launch.json` accepts `cwd`.
-- The package no longer includes a JavaScript compiler for the terminal.
+- **Breaking change (4.0.0): Generar código JavaScript is gone**, with its command and its editor button. To deliver a program, `clrs exportar programa.clrs` creates one executable that needs nothing installed.
+- **CLRS Kit no longer needs Node.js or GTK.** The extension had its own JavaScript compiler, which read and ran programs until CLRS SDK replaced it piece by piece. Now that nothing uses it, it is gone, with its runtime, its debugger and its private copy of `node-gtk`. Version 3.0.0 remains on the `3.x` branch.
+- **macOS is no longer supported.** Version 4.0.0 is for Windows and Linux, 64-bit. Version 3.0.0 still works on macOS.
+- Fixed the form that inserts a call in the flow diagram: it offered `EstablecerModoTema` and `ObtenerModoTema`, which do not exist in the SDK, and not `SelectorColor`, `BotonMenu`, `BarraEstado` and `Medidor`.
+- When the flow diagram cannot be updated, the message is only the problem and its line, without a repeated title.
+- The README measures the memory of a program with CLRS SDK: one that does nothing takes 6 MB, where it took 44 with Node.js.
 - A test file that was deleted no longer comes back to the **Pruebas** panel when it is refreshed.
 - After running a program, the terminals of VS Code know the `clrs` command.
 - Added the `sdk/` folder, an independent Rust project for the CLRS SDK.
-- Added thousands of reference programs with the exact results of 3.0.0, and a command that compares any program between 3.0.0 and the SDK.
+- Added thousands of reference programs with the exact results of 3.0.0. The SDK is tested against them.
 - The SDK reads CLRS programs: tokens, indentation, grammar and syntax tree, with the same error messages and positions as 3.0.0. A number that does not fit in 64 bits, such as `1e999`, now gets a clear message instead of an internal error.
 - The SDK links the files of a program and finds the same errors as 3.0.0 before running it: names, scopes, calls, arrays, pointers, structures, methods and the rules of every library. It analyzes 1,000 lines in about 3.5 ms.
 - The SDK compiles programs to CLRS bytecode and runs them on its own virtual machine, CLRS VM, with the same output and errors as 3.0.0. For now it covers the language without libraries. It starts in about 12 ms, runs at a similar speed to 3.0.0 and uses three to ten times less memory. The bytecode is described in `docs/sdk/bytecode.md`.

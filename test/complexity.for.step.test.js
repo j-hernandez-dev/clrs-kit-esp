@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { ComplexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
-import { CompilationService } from "../src/compiler/services/CompilationService.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
+import { parseSource } from "./support/ProgramReader.js";
+import { analyzeCosts } from "./support/ProgramCosts.js";
 
 // Como en CLRS (`by`), el paso es una magnitud que el lenguaje garantiza
 // mayor que cero en cada vuelta. Con esa garantía, un ciclo
@@ -18,7 +18,7 @@ import { withLibraries } from "./support/LibraryPrograms.js";
 function scenario(lines, which) {
     const { ast } = parseSource(withLibraries(lines.join("\n")));
 
-    new SemanticAnalyzer().analyze(ast);
+    createSemanticModel(ast);
 
     const summary = summarizeComplexityCoverage({
         report: new CostAnalysisVisitor().costAnalysis(ast),
@@ -41,7 +41,7 @@ function loop(parameters, header, body = "escribir i") {
 }
 
 function report(lines) {
-    return new ComplexityReportBuilder().build(new CompilationService().analyzeSource(lines.join("\n")));
+    return new ComplexityReportBuilder().build(analyzeCosts(lines.join("\n")));
 }
 
 function strings(value, found = new Set(), seen = new WeakSet()) {

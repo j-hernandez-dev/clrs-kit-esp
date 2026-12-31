@@ -134,7 +134,7 @@ entrada de esa tabla: su nombre, de qué clase debe ser su primer dato y el cód
 camino corto, que da el resultado sin preparar nada cuando los datos son los normales.
 
 - **Matemáticas.** Cada sistema puede dar otra última cifra en `Seno` o `LogaritmoN`. [`math.rs`](../../sdk/clrs-vm/src/math.rs)
-  tiene los mismos cálculos que usaba Node.js, así que el resultado es igual en todos los equipos, hasta la última cifra.
+  tiene los mismos cálculos que la 3.0.0, así que el resultado es igual en todos los equipos, hasta la última cifra.
 - **Orden alfabético.** `Ordenar` usa siempre el del español, aunque el equipo esté en otro idioma. Los datos están en
   `collation.bin`, que se crea con `node scripts/sdk/update-unicode.mjs`. Sólo hay que repetirlo para cambiar a
   otra versión de Unicode.

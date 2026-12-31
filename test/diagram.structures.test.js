@@ -20,7 +20,7 @@ import { getDiagramEdges, getDiagramNodes } from "../src/api/shared/visualizatio
 import { isDiagramModelPacket, restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
 import { applyPlan, createServices, createSession } from "./support/DiagramHostHarness.js";
 import { readDiagram } from "./support/DiagramReading.js";
-import { run } from "./support/MemoryPrograms.js";
+import { runProgram as run } from "./support/SdkPrograms.js";
 import { createMethodProgram, STRUCTURE } from "./support/MethodPrograms.js";
 import { createRandom } from "./support/RandomPrograms.js";
 import { planFromProjection, readProjection } from "./support/ProgramReader.js";

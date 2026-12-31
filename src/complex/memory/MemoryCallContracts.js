@@ -1,4 +1,5 @@
 import { MemoryFunctionName as M } from "../../standard-library/LibraryNames.js";
+import { COUNT_ARGUMENT } from "../../standard-library/memory/MemoryCatalog.js";
 import { StandardLibraryCost } from "../../standard-library/StandardLibraryCatalog.js";
 import { getStandardLibraryContract } from "../../standard-library/StandardLibraryContracts.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
@@ -10,7 +11,6 @@ import { MemoryName } from "./MemoryNames.js";
 
 /** Pueden terminar en el primer elemento: al encontrar una diferencia o el valor, o si el bloque crece donde está. */
 const MAY_END_EARLY = new Set([M.COMPARE, M.FIND, M.RESIZE]);
-const COUNT_PARAMETER = "cantidad";
 const FREE = Cost.constant(0);
 
 /**
@@ -62,9 +62,7 @@ function ofWitness(call, oracle, high) {
 
 /** Con cuántos elementos trabaja, si su costo depende de ello. */
 export function countArgument({ identifier, arguments: values }) {
-    const { cost, parameters } = getStandardLibraryContract(identifier.name) ?? {};
-
-    return cost === StandardLibraryCost.LINEAR_K ? values[parameters.findIndex(({ name }) => name === COUNT_PARAMETER)] : undefined;
+    return values[COUNT_ARGUMENT[identifier.name]];
 }
 
 const exact = cost => ({ low: cost, high: cost });

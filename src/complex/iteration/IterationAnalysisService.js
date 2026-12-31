@@ -12,7 +12,7 @@ import { collectWrittenNames } from "./LoopControlVariables.js";
 import { PointMoment, isUnknownValueName, programPoint } from "../algebra/InternalNameMark.js";
 import { containsUnknown } from "./LoopCostValues.js";
 import { loopExitValue } from "./LoopExitValue.js";
-import { forLoopStep, isDescendingForLoop } from "../../ast/statements/ForNode.js";
+import { forLoopStep, isDescendingForLoop } from "../../ast/statements/ForLoops.js";
 import {
     createAbstractInterval,
     symbolicAbstractValue

@@ -1,6 +1,0 @@
-incluir "clrs.lib.gui"
-
-Principal()
-    EstablecerTema("Adwaita")
-    EstablecerModoTema("oscuro")
-    escribir ObtenerModoTema()

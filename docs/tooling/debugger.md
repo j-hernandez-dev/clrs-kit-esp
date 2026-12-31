@@ -36,9 +36,3 @@ El tipo de depuración contribuido es `clrs`. La configuración inicial equivale
 - Los impactos y los mensajes de registro cuentan todas las veces que se llega a la línea, también si el programa se detiene en ella por otro motivo.
 - Mientras el programa espera un dato con `leer`, una pausa se aplica al recibirlo.
 - Cada marco dice dónde empieza su instrucción, no dónde termina: con el final, VS Code la deja seleccionada en el editor, y las órdenes que trabajan sobre la selección, como abrir el diagrama, sólo tomarían ese trozo.
-
-## El depurador de la 3.0.0
-
-El adaptador en JavaScript está en [`test/reference`](../../test/reference/README.md). Sirve para
-[comparar](../sdk/programas-de-referencia.md#el-depurador) sus sesiones con las de `clrs dap`, y se retira en el
-[bloque 20](../sdk/plan-4.0.md#etapa-4-la-extensión).

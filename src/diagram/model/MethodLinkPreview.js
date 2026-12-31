@@ -1,4 +1,4 @@
-import { isReceiverNameOf, receiverNameOf } from "../../ast/declarations/ReceiverNames.js";
+import { isReceiverNameOf, receiverNameOf } from "../../ast/declarations/Receivers.js";
 
 /**
  * Qué ocurrirá al aceptar los métodos que se eligieron en el formulario de una estructura: cómo

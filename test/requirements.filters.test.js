@@ -6,7 +6,7 @@ import { describeContents } from "../frontend/src/requirements/SpecificationText
 import {
     countFilters, describeSelection, filterSpecification, listFilterGroups, NO_FILTERS, toggleFilter
 } from "../src/api/shared/requirements.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
+import { MemorySourceResolver } from "./support/MemorySourceResolver.js";
 import { RequirementProjectService } from "../src/requirements/RequirementProjectService.js";
 import { createRequirementSpecification } from "../src/requirements/RequirementSpecification.js";
 import { createSpecificationMarkdown } from "../src/requirements/SpecificationMarkdown.js";
@@ -57,7 +57,7 @@ Probar()
 };
 
 const { specification } = createRequirementSpecification(await new RequirementProjectService({
-    readFunctions: programReader.readFunctions, sourceResolver: new MemorySourceResolver(FILES)
+    readFunctions: source => programReader.readFunctions(source), sourceResolver: new MemorySourceResolver(FILES)
 }).load({ sourceCode: FILES["/p/principal.clrs"], documentName: "principal.clrs", sourcePath: "/p/principal.clrs" }));
 
 const filter = change => filterSpecification(specification, { ...NO_FILTERS, ...change });
@@ -124,7 +124,7 @@ test("un valor se marca y se desmarca sin cambiar los demás", () => {
 test("un requisito sale del filtro al cambiar su valor en el código", async () => {
     const files = { ...FILES, "/p/principal.clrs": FILES["/p/principal.clrs"].replace("#prioridad Alta\n#estado Nuevo", "#prioridad Baja\n#estado Nuevo") };
     const { specification: changed } = createRequirementSpecification(await new RequirementProjectService({
-        readFunctions: programReader.readFunctions, sourceResolver: new MemorySourceResolver(files)
+        readFunctions: source => programReader.readFunctions(source), sourceResolver: new MemorySourceResolver(files)
     }).load({ sourceCode: files["/p/principal.clrs"], documentName: "principal.clrs", sourcePath: "/p/principal.clrs" }));
 
     assert.deepEqual(filterSpecification(changed, { ...NO_FILTERS, priority: ["Alta"] }).requirements.map(({ id }) => id), ["RF-003"]);

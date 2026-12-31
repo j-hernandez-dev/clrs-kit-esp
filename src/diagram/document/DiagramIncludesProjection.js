@@ -1,4 +1,4 @@
-import { includePathProblem, isLibraryPath } from "../../ast/core/IncludeNode.js";
+import { includePathProblem, isLibraryPath } from "../../ast/core/IncludePaths.js";
 import { describeParameter } from "../../standard-library/CallArguments.js";
 import { scanIncludeHeader } from "../../language/linking/IncludeHeader.js";
 import { MethodLinking } from "../../language/refactoring/MethodLinking.js";

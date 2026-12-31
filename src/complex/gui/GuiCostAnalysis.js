@@ -1,31 +1,26 @@
 import { NodeTypes as N } from "../../ast/core/NodeTypes.js";
 import { walkAST } from "../../ast/visitors/walkAST.js";
-import { SemanticModel } from "../../semantic/SemanticModel.js";
-import { bindSemanticContext } from "../../semantic/SemanticAnalyzer.js";
-import { DEFAULT_GLOBAL_SYMBOLS } from "../../semantic/StandardSymbols.js";
-import { resolvedGuiDefinition } from "../../semantic/gui/GuiUsageDetector.js";
-import { GUI_FUNCTION_DEFINITIONS } from "../../standard-library/gui/GuiFunctionCatalog.js";
+import { createSemanticModel } from "../../semantic/createSemanticModel.js";
+import { isFromLibrary } from "../../semantic/SemanticSymbol.js";
 import {
-    ADDED_GUI_DEFINITIONS, GUI_COST_ASSUMPTIONS, GUI_COST_COMPONENTS, GUI_VOLUME_MEASURE, guiEventConnectionCost, guiPropertyCost
+    createsGuiComponent, GUI_COST_ASSUMPTIONS, GUI_FUNCTIONS, GUI_VOLUME_MEASURE, guiEventConnectionCost, guiPropertyCosts
 } from "../../standard-library/gui/GuiCostCatalog.js";
 import { decodeLanguageStringLiteral } from "../../language/StringLiteralSemantics.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { GUI_DATA_VALUE } from "./GuiCostMeasures.js";
-import { LIBRARY_MODULE_NAMES, LibraryModule, StandardFunctionName as S, GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
+import { LIBRARY_MODULE_NAMES, StandardFunctionName as S, GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
 import { COST_UNIT } from "../algebra/CostUnit.js";
 
 const C = COST_UNIT;
 const unknown = detail => Cost.unknown("GUI: " + detail);
-const isGuiName = name => Object.hasOwn(GUI_FUNCTION_DEFINITIONS, name) || Object.hasOwn(ADDED_GUI_DEFINITIONS, name);
-const GLOBAL_NAMES = Object.freeze([...DEFAULT_GLOBAL_SYMBOLS, ...Object.keys(ADDED_GUI_DEFINITIONS)]);
+const isGuiName = name => Object.hasOwn(GUI_FUNCTIONS, name);
 
 /** La función gráfica a la que llama un nodo, o null. Una función del programa que se llame igual tiene preferencia. */
 function guiDefinitionOf(node, model) {
-    const definition = resolvedGuiDefinition(node, model);
-    if (definition !== null || node?.type !== N.FUNCTION_CALL || !Object.hasOwn(ADDED_GUI_DEFINITIONS, node.identifier.name)) { return definition; }
-    const symbol = model.getSymbol(node.identifier);
-    return symbol?.library === LibraryModule.GUI && symbol.declarations.length === 0 ? ADDED_GUI_DEFINITIONS[node.identifier.name] : null;
+    return node?.type === N.FUNCTION_CALL && isGuiName(node.identifier.name) && isFromLibrary(model.getSymbol(node.identifier))
+        ? { name: node.identifier.name, ...GUI_FUNCTIONS[node.identifier.name] }
+        : null;
 }
 
 /**
@@ -39,11 +34,7 @@ export function analyzeGuiCosts(ast, linkage = null) {
     let candidate = false;
     walkAST(ast, node => { if (node.type === N.FUNCTION_CALL && isGuiName(node.identifier.name)) { candidate = true; } });
     if (!candidate) { return { get: () => null, isGuiName, assumptions: [], calls: [] }; }
-    // El mismo análisis que la semántica; los diagnósticos siguen siendo
-    // responsabilidad del frontend, no se relanza aquí un error de usuario.
-    const context = bindSemanticContext(ast, GLOBAL_NAMES,
-        linkage == null ? { libraries: LIBRARY_MODULE_NAMES } : { linkage });
-    const model = new SemanticModel(context);
+    const model = createSemanticModel(ast, linkage == null ? { libraries: LIBRARY_MODULE_NAMES } : { linkage });
     const byCall = new WeakMap(), calls = [], owners = new WeakMap();
     const functions = new Map(), forwarding = [];
     walkAST(ast, (node, owner) => {
@@ -157,7 +148,7 @@ function collectLocalComponentTypes(functions, model) {
             walkAST(statement, node => {
                 if (node.type !== N.FUNCTION_CALL) { return; }
                 const definition = guiDefinitionOf(node, model);
-                if (!definition || definition.asynchronous || [G.CLOSE, G.CONNECT].includes(definition.name)) { known.clear(); }
+                if (!definition || definition.waits || [G.CLOSE, G.CONNECT].includes(definition.name)) { known.clear(); }
             });
             walkAST(statement, node => {
                 if (guiDefinitionOf(node, model)?.cost.kind === "property") {
@@ -166,7 +157,7 @@ function collectLocalComponentTypes(functions, model) {
             });
             const definition = guiDefinitionOf(statement, model);
             const id = literalString(statement.arguments?.[0]);
-            if (definition?.kind === "factory" && id != null) { known.set(id, definition.componentType); }
+            if (id != null && createsGuiComponent(definition?.name)) { known.set(id, definition.name); }
         }
     }
     return types;
@@ -209,17 +200,12 @@ function literalOnly(node) {
     return [N.STRING_LITERAL, N.NUMBER_LITERAL, N.SCIENTIFIC_LITERAL, N.BOOLEAN_LITERAL, N.NULL_LITERAL].includes(node?.type);
 }
 
-function resolveProperty(node, write, componentType) {
+function resolveProperty(node, write, component) {
     const name = literalString(node.arguments[1]);
     if (name == null) {
         return { kind: "state", formula: "costo de la propiedad efectiva", detail: "El nombre de propiedad es dinámico; no se supone que su valor sea escalar." };
     }
-    const components = componentType ? [GUI_COST_COMPONENTS[componentType]] : Object.values(GUI_COST_COMPONENTS);
-    const profiles = components.flatMap(component => {
-        const descriptor = Object.hasOwn(component.properties, name) ? component.properties[name] : null;
-        if (!descriptor || !descriptor.access.includes(write ? "W" : "R")) { return []; }
-        return [guiPropertyCost(descriptor, write)];
-    });
+    const profiles = guiPropertyCosts(name, { write, component });
     if (profiles.length && profiles.every(profile => profile.kind === "constant")) { return profiles[0]; }
     if (profiles.length && profiles.every(profile => profile.kind === "volume")) {
         return { kind: "volume", arguments: [2], formula: "c + volumen del valor", detail: "Transfiere el valor recibido." };

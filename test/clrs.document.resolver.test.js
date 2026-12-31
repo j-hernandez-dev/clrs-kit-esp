@@ -92,25 +92,21 @@ test("un archivo con otra extensión se puede ejecutar, pero no lo que muestra e
 function createCommands(editor, resolver) {
     const started = [], failures = [];
     const presenter = { info() {}, present: result => failures.push(...result.errors.map(({ message }) => message)) };
-    const host = new VSCodeCodeHost(editor.vscode, { outputChannelName: "CLRS" }, {
-        documentResolver: resolver
-    });
+    const host = new VSCodeCodeHost(editor.vscode, resolver);
     const debugHost = new VSCodeDebugHost(editor.vscode, resolver);
 
-    host.withExportProgress = run => run();
     debugHost.getWorkspaceFolder = () => undefined;
     debugHost.startDebugging = async (_, { program }) => started.push([program]);
 
     const code = new CodeCommandController({
         capabilities: trustedTestCapabilities, host, presenter,
-        ...createSdkDouble({ run: (_sdk, { filePath, version }) => started.push([filePath, version]) }),
-        generateJavaScriptUseCase: { execute: async () => assert.fail("No hay dónde crear el proyecto.") }
+        ...createSdkDouble({ run: (_sdk, { filePath, version }) => started.push([filePath, version]) })
     });
     const debug = new DebugCommandController({
         capabilities: trustedTestCapabilities, host: debugHost, presenter, debugTests: async () => {}, debugType: "clrs", debugName: "Depurar"
     });
 
-    return { started, failures, run: () => code.runProgram(), debug: () => debug.startDebugging(), generate: () => code.generateJavaScript() };
+    return { started, failures, run: () => code.runProgram(), debug: () => debug.startDebugging() };
 }
 
 for (const command of ["run", "debug"]) {
@@ -135,18 +131,14 @@ for (const command of ["run", "debug"]) {
     });
 }
 
-test("sin un programa se pide abrirlo, y uno nuevo se guarda antes de exportarlo", async () => {
+test("sin un programa se pide abrirlo", async () => {
     const { editor, resolver } = start();
-    const { run, debug, generate, failures } = createCommands(editor, resolver);
+    const { run, debug, failures } = createCommands(editor, resolver);
 
     await run();
     await debug();
-    await generate();
-    editor.showUntitled("Untitled-1", "escribir 3\n");
-    await generate();
-    assert.deepEqual(failures.map(message => /^(?:No hay un programa CLRS abierto|Abre un archivo CLRS|Guarda el programa)/u.exec(message)?.[0]), [
-        "No hay un programa CLRS abierto", "Abre un archivo CLRS", "No hay un programa CLRS abierto", "Guarda el programa"
-    ]);
+    assert.deepEqual(failures.map(message => /^(?:No hay un programa CLRS abierto|Abre un archivo CLRS)/u.exec(message)?.[0]),
+        ["No hay un programa CLRS abierto", "Abre un archivo CLRS"]);
 });
 
 test("los botones del editor pasan su documento a cada orden; la paleta, ninguno", () => {
@@ -163,14 +155,14 @@ test("los botones del editor pasan su documento a cada orden; la paleta, ninguno
     const provider = { refresh() {}, provideCodeLenses() {}, start() {} };
 
     registerCodeCommands({ vscodeApi, lifecycle, viewState: {}, config: {}, codeLensProvider: provider, costDecorator: provider, controller: {
-        runProgram: note("CLRS.runCode"), generateJavaScript: note("CLRS.generateCode"), stopProgram() {}, toggleCost() {}
+        runProgram: note("CLRS.runCode"), stopProgram() {}, toggleCost() {}
     } });
     registerDebugCommands({ vscodeApi, lifecycle, controller: { startDebugging: note("CLRS.debugCode") } });
     registerDiagramCommands({}, { vscodeApi, lifecycle, sdk, controller: { toggleDiagram: note("CLRS.toggleDiagram") } });
     registerRequirementCommands({ vscodeApi, lifecycle, controller: { open: note("CLRS.showRequirements") } });
     registerComplexityReportCommands({}, { vscodeApi, lifecycle, sdk, controller: { openReport: note("CLRS.showComplexityReport") } });
 
-    const actions = ["CLRS.runCode", "CLRS.generateCode", "CLRS.debugCode", "CLRS.toggleDiagram", "CLRS.showRequirements"];
+    const actions = ["CLRS.runCode", "CLRS.debugCode", "CLRS.toggleDiagram", "CLRS.showRequirements"];
     const call = (name, argument) => { handlers.get(name)(argument); return received[name]; };
 
     assert.deepEqual(actions.map(name => call(name, uri)), actions.map(() => uri));

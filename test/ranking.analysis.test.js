@@ -6,8 +6,7 @@ import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { CostExpressionFactory as Cost } from "../src/complex/algebra/CostExpressionFactory.js";
 import { AsymptoticClassifier } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import { formatOrder } from "../src/complex/asymptotic/AsymptoticOrder.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
 import { parseAsymptoticNotation } from "./support/AsymptoticNotation.js";
 import {
     checkGrowth,
@@ -16,6 +15,7 @@ import {
 } from "./support/EmpiricalComplexityOracle.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
 import { exitValueExpression } from "../src/complex/algebra/ExitValue.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const STAIRCASE = [
     "BUSCAR_ESCALERA(M[][], n, x)",
@@ -372,7 +372,7 @@ function exact(notation) {
 function analyze(lines) {
     const { ast } = parseSource(withLibraries(lines.join("\n")));
 
-    new SemanticAnalyzer().analyze(ast);
+    createSemanticModel(ast);
 
     return new CostAnalysisVisitor().costAnalysis(ast);
 }

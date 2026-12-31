@@ -1,54 +1,10 @@
 # Catálogo de API GUI
 
-## Catálogo de API GUI de la biblioteca estándar de CLRS
+Las funciones de `clrs.lib.gui` y lo que admite cada componente: cómo se crea, sus propiedades, sus acciones y sus eventos. Faltan
+aquí los [cuatro componentes](../sdk/componentes-nuevos.md) que añade la 4.0.0.
 
-**Estado:** especificación normativa de API pública  
-**Fecha de referencia:** 2026-09-09  
-**Documento arquitectónico superior:** `architecture.md`  
-**Backend:** GTK 4 mediante `node-gtk`  
-**Versión fijada de `node-gtk`:** `4.1.1`  
-**Versión mínima de GTK:** `4.10`
-
----
-
-> **Convención de los ejemplos.** Un programa usa estas funciones cuando incluye su biblioteca con `incluir "clrs.lib.gui"`. Los ejemplos de este documento omiten esa línea de la cabecera para mostrar sólo la llamada que explican.
-
-## 0. Propósito y autoridad
-
-Este documento es la **fuente de verdad de la API pública GUI de CLRS**.
-
-Define:
-
-- nombres de funciones visibles desde CLRS;
-- firmas de creación;
-- propiedades aceptadas por `Establecer` y `Obtener`;
-- eventos aceptados por `Conectar`;
-- acciones procedurales;
-- configuración global de tema;
-- tipos y dominios de los valores;
-- semántica normalizada entre CLRS y GTK;
-- errores que deben producirse cuando una operación no es válida.
-
-No define:
-
-- el provisionamiento privado de `node-gtk`;
-- la generación del JavaScript temporal;
-- la exportación con npm;
-- detalles de rutas de instalación;
-- cambios en diagramador, pruebas o complejidad.
-
-Esos aspectos pertenecen a los demás documentos de la integración GUI.
-
-### 0.1 Fuentes técnicas externas
-
-Para comprobar equivalencia con GTK se debe priorizar:
-
-1. documentación oficial de GTK 4: <https://docs.gtk.org/gtk4/>;
-2. documentación de `node-gtk`: <https://www.npmjs.com/package/node-gtk>;
-3. repositorio de `node-gtk`: <https://github.com/romgrk/node-gtk>;
-4. documentación técnica vigente de CLRS.
-
-Los nombres JavaScript concretos expuestos por `node-gtk` **no son parte del contrato público de CLRS**. Los mapeos de este documento se expresan preferentemente mediante clases, propiedades, métodos y señales canónicas de GTK.
+Un programa usa estas funciones cuando incluye su biblioteca con `incluir "clrs.lib.gui"`. Los ejemplos omiten esa línea para mostrar
+sólo la llamada que explican.
 
 ---
 
@@ -57,19 +13,19 @@ Los nombres JavaScript concretos expuestos por `node-gtk` **no son parte del con
 La API GUI debe conservar estas reglas:
 
 1. CLRS permanece procedural.
-2. No se agrega un tipo público `Widget`, `Objeto`, `GObject`, `Referencia` ni equivalente.
+2. Un componente no es un valor: no hay un tipo para guardarlo.
 3. Los componentes se identifican mediante cadenas ordinarias elegidas por el programa.
 4. Toda función de creación recibe el identificador como primer argumento.
 5. El identificador no determina el tipo.
 6. El identificador debe ser único dentro de la ejecución GUI.
-7. El objeto GTK nunca se devuelve al programa.
+7. Ninguna función devuelve un componente.
 8. `Establecer`, `Obtener` y `Conectar` validan contra este catálogo.
-9. No existe reflexión libre sobre propiedades o señales GTK.
+9. Una propiedad o un evento que no está en este catálogo es un error.
 10. Los nombres públicos de propiedades y eventos se escriben en español, en minúsculas y con `_`.
-11. Las funciones siguen la convención CLRS: mayúsculas y `_`.
-12. Las diferencias de señales, controladores, gestos, buffers y objetos auxiliares permanecen dentro del runtime.
-13. La apariencia visual general pertenece al sistema de temas de GTK, no a propiedades de estilo individuales expuestas por CLRS.
-14. Si el programa no configura un tema, CLRS no interviene y GTK utiliza su configuración normal.
+11. Las funciones se escriben en español y en PascalCase, como `CampoEntrada`.
+12. Cómo está hecho cada componente por dentro no se ve desde CLRS.
+13. La apariencia la da el [tema](#9-temas), y no cada componente.
+14. Si el programa no elige un tema, se usa el del sistema.
 
 ---
 
@@ -92,7 +48,7 @@ La GUI reutiliza los valores existentes de CLRS.
 
 Una posición sin valor de un arreglo es `Nulo`: sirve donde se admite `Nulo`, como en una celda de `Tabla`. Una función que no devuelve nada da `Nulo`.
 
-Un texto de GTK termina en el carácter nulo. Para no perder lo que sigue, una cadena que lo contenga se rechaza.
+Una cadena que contiene el carácter nulo se rechaza.
 
 Ejemplo:
 
@@ -172,26 +128,6 @@ dato       : valor compatible con la propiedad
 ninguno
 ```
 
-Proceso conceptual:
-
-```text
-programKey
-   ↓
-componente
-   ↓
-registro GUI
-   ↓
-tipo real
-   ↓
-catálogo del tipo
-   ↓
-propiedad
-   ↓
-setter/adaptador GTK
-```
-
-No debe acceder a propiedades GObject arbitrarias mediante el nombre suministrado por el usuario.
-
 ---
 
 ### 4.2 `Obtener`
@@ -213,8 +149,6 @@ propiedad  : Cadena
 **Retorno**
 
 El tipo declarado por la propiedad.
-
-`Obtener` tampoco utiliza reflexión libre sobre GTK.
 
 ---
 
@@ -268,11 +202,8 @@ CambioEntrada(componente, texto)
 Nunca reciben:
 
 ```text
-Gtk.Widget
-Gtk.Button
-GObject
+componentes
 punteros
-objetos JavaScript
 ```
 
 Los demás argumentos dependen del evento. La función puede declarar menos parámetros, si no le interesan todos, pero no más: los que sobran no tendrían ningún valor. Se avisa con `CLRS_GUI_CALLBACK_PARAMETERS`, al escribir si el nombre del evento es una cadena y ningún componente da tantos valores, y si no al conectarla.
@@ -280,8 +211,6 @@ Los demás argumentos dependen del evento. La función puede declarar menos par�
 ### 4.5 Avisos de estado
 
 Un evento que informa de un estado, como `seleccion_cambiada`, `fecha_cambiada` o `cambio`, avisa cuando el estado cambia, lo cambie el usuario o el programa y sea cual sea la operación que lo cambió. Entrega el valor final, una sola vez por operación, y no avisa si queda igual.
-
-GTK no siempre lo dice: no avisa si la fecha pasa a otro mes con el mismo día, ni si al insertar o quitar filas cambia el índice de la elegida. Por eso el runtime repasa los estados del componente al terminar cada operación.
 
 ### 4.6 Orden de las respuestas
 
@@ -300,31 +229,15 @@ Una respuesta con retorno inmediato, como la de `cerrar`, no espera su turno.
 "vertical"
 ```
 
-Mapeo:
-
-```text
-Gtk.Orientation.HORIZONTAL
-Gtk.Orientation.VERTICAL
-```
-
 ---
 
-### 5.2 Alineación de widgets
+### 5.2 Alineación
 
 ```text
 "inicio"
 "centro"
 "fin"
 "rellenar"
-```
-
-Mapeo:
-
-```text
-Gtk.Align.START
-Gtk.Align.CENTER
-Gtk.Align.END
-Gtk.Align.FILL
 ```
 
 ---
@@ -336,15 +249,6 @@ Gtk.Align.FILL
 "derecha"
 "centro"
 "rellenar"
-```
-
-Mapeo:
-
-```text
-Gtk.Justification.LEFT
-Gtk.Justification.RIGHT
-Gtk.Justification.CENTER
-Gtk.Justification.FILL
 ```
 
 ---
@@ -379,8 +283,6 @@ Pango.WrapMode.WORD_CHAR
 "fin"
 ```
 
-Mapeo:
-
 ```text
 Pango.EllipsizeMode.NONE
 Pango.EllipsizeMode.START
@@ -399,15 +301,6 @@ Pango.EllipsizeMode.END
 "abajo"
 ```
 
-Mapeo:
-
-```text
-Gtk.PositionType.LEFT
-Gtk.PositionType.RIGHT
-Gtk.PositionType.TOP
-Gtk.PositionType.BOTTOM
-```
-
 ---
 
 ### 5.7 Selección
@@ -419,17 +312,6 @@ Gtk.PositionType.BOTTOM
 "multiple"
 ```
 
-Para `ListBox`:
-
-```text
-Gtk.SelectionMode.NONE
-Gtk.SelectionMode.SINGLE
-Gtk.SelectionMode.BROWSE
-Gtk.SelectionMode.MULTIPLE
-```
-
-Para `ColumnView`, el runtime debe obtener semántica equivalente mediante el `Gtk.SelectionModel` apropiado.
-
 ---
 
 ### 5.8 Política de desplazamiento
@@ -439,16 +321,6 @@ Para `ColumnView`, el runtime debe obtener semántica equivalente mediante el `G
 "siempre"
 "nunca"
 ```
-
-Mapeo:
-
-```text
-Gtk.PolicyType.AUTOMATIC
-Gtk.PolicyType.ALWAYS
-Gtk.PolicyType.NEVER
-```
-
-La API inicial no expone `GTK_POLICY_EXTERNAL`.
 
 ---
 
@@ -477,49 +349,45 @@ Es la esquina superior del control donde va el distintivo.
 
 ---
 
-## 6. Propiedades comunes a `Gtk.Widget`
+## 6. Propiedades comunes
 
-Los siguientes nombres están disponibles para todos los componentes de este catálogo cuya clase GTK derive de `Gtk.Widget`.
+Las tienen todos los componentes, menos los que no se ven dentro de una ventana.
 
 No se aplican a:
 
 ```text
-AlertDialog
-FileDialog
-Tooltip
+DialogoAlerta
+DialogoArchivo
+AyudaEmergente
 Menu
-ContextMenu
+MenuContextual
 ```
 
-| Propiedad CLRS | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `visible` | Lógico | RW | `GtkWidget:visible` |
-| `habilitado` | Lógico | RW | `GtkWidget:sensitive` |
-| `opacidad` | Número `0..1` | RW | `GtkWidget:opacity` |
-| `ancho_minimo` | Entero `>= -1` | RW | `GtkWidget:width-request` |
-| `alto_minimo` | Entero `>= -1` | RW | `GtkWidget:height-request` |
-| `expandir_horizontal` | Lógico | RW | `GtkWidget:hexpand` |
-| `expandir_vertical` | Lógico | RW | `GtkWidget:vexpand` |
-| `alineacion_horizontal` | Cadena enumerada | RW | `GtkWidget:halign` |
-| `alineacion_vertical` | Cadena enumerada | RW | `GtkWidget:valign` |
-| `margen_superior` | Entero `0..32767` | RW | `GtkWidget:margin-top` |
-| `margen_inferior` | Entero `0..32767` | RW | `GtkWidget:margin-bottom` |
-| `margen_inicio` | Entero `0..32767` | RW | `GtkWidget:margin-start` |
-| `margen_fin` | Entero `0..32767` | RW | `GtkWidget:margin-end` |
-| `enfocable` | Lógico | RW | `GtkWidget:focusable` |
-| `cursor` | Cadena enumerada o Nulo | RW | `GtkWidget.set_cursor_from_name` |
+| Propiedad CLRS | Tipo | Acceso |
+|---|---|---:|
+| `visible` | Lógico | RW |
+| `habilitado` | Lógico | RW |
+| `opacidad` | Número `0..1` | RW |
+| `ancho_minimo` | Entero `>= -1` | RW |
+| `alto_minimo` | Entero `>= -1` | RW |
+| `expandir_horizontal` | Lógico | RW |
+| `expandir_vertical` | Lógico | RW |
+| `alineacion_horizontal` | Cadena enumerada | RW |
+| `alineacion_vertical` | Cadena enumerada | RW |
+| `margen_superior` | Entero `0..32767` | RW |
+| `margen_inferior` | Entero `0..32767` | RW |
+| `margen_inicio` | Entero `0..32767` | RW |
+| `margen_fin` | Entero `0..32767` | RW |
+| `enfocable` | Lógico | RW |
+| `cursor` | Cadena enumerada o Nulo | RW |
 
-`ancho_minimo = -1` y `alto_minimo = -1` restauran el comportamiento natural de GTK.
+`ancho_minimo = -1` y `alto_minimo = -1` devuelven al componente su tamaño natural.
 
-Los márgenes tienen el máximo de GTK, que ignora en silencio un número mayor.
-
-GTK guarda `opacidad` con menos precisión. `Obtener` devuelve el número que escribió el programa mientras GTK conserve ese valor.
-
-`cursor` empieza en `NULO`: el componente usa su cursor propio o hereda el de su contenedor. Asignar `NULO` devuelve ese estado. GTK cambia por su cuenta el cursor de los campos de texto y de las etiquetas seleccionables; el runtime repone el que pidió el programa. En los campos también lo aplica al widget interno que recibe el puntero.
+`cursor` empieza en `NULO`: el componente usa su cursor propio o hereda el de su contenedor. Asignar `NULO` devuelve ese estado.
 
 ---
 
-## 7. Acciones comunes a widgets
+## 7. Acciones comunes
 
 ### 7.1 `Mostrar`
 
@@ -527,19 +395,7 @@ GTK guarda `opacidad` con menos precisión. `Obtener` devuelve el número que es
 Mostrar(componente)
 ```
 
-Para un widget ordinario:
-
-```text
-GtkWidget.show()
-```
-
-Para `Window` y `ApplicationWindow` el runtime debe preferir:
-
-```text
-GtkWindow.present()
-```
-
-porque representa correctamente la presentación de una ventana de nivel superior.
+Una ventana que ya se veía pasa delante de las demás.
 
 ---
 
@@ -547,12 +403,6 @@ porque representa correctamente la presentación de una ventana de nivel superio
 
 ```clrs
 Ocultar(componente)
-```
-
-Mapeo conceptual:
-
-```text
-GtkWidget.hide()
 ```
 
 ---
@@ -569,49 +419,41 @@ resultado = Enfocar(componente)
 Lógico
 ```
 
-Mapeo conceptual:
-
-```text
-GtkWidget.grab_focus()
-```
-
 ---
 
 ## 8. Eventos comunes de entrada
 
-Estos eventos son opcionales para cualquier componente derivado de `Gtk.Widget`.
-
-El runtime crea el controlador o gesto **solamente cuando el programa conecta el evento**.
+Los tienen todos los componentes que se ven.
 
 ### 8.1 Eventos de puntero
 
-| Evento CLRS | Callback | Backend GTK |
-|---|---|---|
-| `puntero_entro` | `funcion(id, x, y)` | `GtkEventControllerMotion::enter` |
-| `puntero_salio` | `funcion(id)` | `GtkEventControllerMotion::leave` |
-| `puntero_movido` | `funcion(id, x, y)` | `GtkEventControllerMotion::motion` |
+| Evento CLRS | Callback |
+|---|---|
+| `puntero_entro` | `funcion(id, x, y)` |
+| `puntero_salio` | `funcion(id)` |
+| `puntero_movido` | `funcion(id, x, y)` |
 
-`x` y `y` son números en coordenadas del widget.
+`x` y `y` son números medidos desde la esquina del componente.
 
 ### 8.2 Gestos de presión
 
-| Evento CLRS | Callback | Backend GTK |
-|---|---|---|
-| `presionado` | `funcion(id, veces, x, y, boton)` | `GtkGestureClick::pressed` |
-| `liberado` | `funcion(id, veces, x, y, boton)` | `GtkGestureClick::released` |
+| Evento CLRS | Callback |
+|---|---|
+| `presionado` | `funcion(id, veces, x, y, boton)` |
+| `liberado` | `funcion(id, veces, x, y, boton)` |
 
 `boton` utiliza la numeración de botones de puntero de GDK.
 
-Estos eventos no reemplazan eventos semánticos como `"clic"` de `Button`.
+Estos eventos no reemplazan eventos semánticos como `"clic"` de `Boton`.
 
 ### 8.3 Teclado
 
-| Evento CLRS | Callback | Backend GTK |
-|---|---|---|
-| `tecla_presionada` | `funcion(id, tecla, codigo, modificadores[])` | `GtkEventControllerKey::key-pressed` |
-| `tecla_liberada` | `funcion(id, tecla, codigo, modificadores[])` | `GtkEventControllerKey::key-released` |
+| Evento CLRS | Callback |
+|---|---|
+| `tecla_presionada` | `funcion(id, tecla, codigo, modificadores[])` |
+| `tecla_liberada` | `funcion(id, tecla, codigo, modificadores[])` |
 
-`tecla` es el nombre normalizado disponible para el keyval cuando GTK puede resolverlo.
+`tecla` es el nombre normalizado disponible de la tecla, si tiene uno.
 
 `codigo` conserva el código físico informado por GDK.
 
@@ -621,410 +463,25 @@ Estos eventos no reemplazan eventos semánticos como `"clic"` de `Button`.
 ["shift", "control"]
 ```
 
-Para `tecla_presionada`, si la función devuelve `VERDAD`, el runtime considera manejado el evento cuando el backend permita detener su propagación.
+Para `tecla_presionada`, si la función devuelve `VERDAD`, la tecla no llega a nadie más.
 
 ---
 
-# 9. Configuración global de tema
+# 9. Temas
 
-La configuración estética general de una aplicación CLRS se delega al sistema de temas de GTK.
-
-La API inicial **no expone** propiedades públicas como:
-
-```text
-color_fondo
-color_texto
-fuente
-borde
-radio_borde
-css
-```
-
-sobre los componentes.
-
-El programador se concentra en:
-
-```text
-estructura
-estado
-eventos
-funcionalidad
-```
-
-mientras GTK determina la presentación visual mediante su sistema de temas.
-
-La configuración de tema es **global para la sesión GUI del programa** y no pertenece a un componente individual.
-
----
-
-## 9.1 Comportamiento predeterminado
-
-Si el programa no llama ninguna función de tema:
+Un tema vale para todas las ventanas del programa. Los componentes no tienen propiedades de color, letra ni borde.
 
 ```clrs
-Principal()
-    VentanaAplicacion(
-        "principal",
-        "Aplicación"
-    )
-
-    Mostrar(
-        "principal"
-    )
+EstablecerTema("oscuro")
+escribir ObtenerTema()
 ```
 
-CLRS no debe establecer manualmente un tema ni una paleta.
-
-GTK utiliza la configuración normal disponible en el entorno.
-
----
-
-## 9.2 `EstablecerTema`
-
-```clrs
-EstablecerTema(nombre)
-```
-
-**Parámetros**
-
-```text
-nombre : Cadena
-```
-
-Ejemplo:
-
-```clrs
-EstablecerTema(
-    "Adwaita"
-)
-```
-
-La función establece el nombre del tema GTK utilizado por la sesión GUI.
-
-Mapeo conceptual:
-
-```text
-Gtk.Settings
-    ↓
-gtk-theme-name
-```
-
-El nombre se trata como un nombre de tema GTK, no como un enum cerrado definido por CLRS.
-
-Por tanto no debe existir una lista fija del lenguaje como:
-
-```text
-"tema_1"
-"tema_2"
-"tema_3"
-```
-
-La disponibilidad real de un tema puede depender de la plataforma y del entorno GTK.
-
-### Retorno
-
-```text
-ninguno
-```
-
-### Validación
-
-Debe rechazarse:
-
-```text
-valor no Cadena
-Cadena vacía
-```
-
-### Semántica
-
-La función afecta a la sesión GUI completa.
-
-No se asocia a:
-
-```text
-Window
-Button
-Entry
-otro componente
-```
-
-El runtime debe aplicar el cambio mediante `Gtk.Settings` y permitir que GTK vuelva a calcular estilos según su mecanismo normal.
-
----
-
-## 9.3 `ObtenerTema`
-
-```clrs
-tema = ObtenerTema()
-```
-
-**Retorno**
-
-```text
-Cadena
-```
-
-Devuelve el nombre de tema GTK que la sesión está utilizando en ese momento.
-
-Mapeo conceptual:
-
-```text
-Gtk.Settings
-    ↓
-gtk-theme-name
-```
-
-Ejemplo:
-
-```clrs
-tema = ObtenerTema()
-
-escribir tema
-```
-
----
-
-## 9.4 `EstablecerModoTema`
-
-```clrs
-EstablecerModoTema(modo)
-```
-
-La API pública normaliza tres valores:
-
-```text
-"sistema"
-"claro"
-"oscuro"
-```
-
-### `"sistema"`
-
-CLRS deja de imponer una preferencia explícita de modo y permite que el entorno GTK determine la variante aplicable.
-
-### `"claro"`
-
-Solicita una presentación clara cuando el backend GTK y el tema seleccionado dispongan de una variante compatible.
-
-### `"oscuro"`
-
-Solicita una presentación oscura cuando el backend GTK y el tema seleccionado dispongan de una variante compatible.
-
-### Retorno
-
-```text
-ninguno
-```
-
-### Importante
-
-`EstablecerModoTema` expresa una **preferencia global de apariencia**, no sustituye al nombre del tema.
-
-Por ejemplo:
-
-```clrs
-EstablecerTema(
-    "Adwaita"
-)
-
-EstablecerModoTema(
-    "oscuro"
-)
-```
-
-representa:
-
-```text
-tema base = Adwaita
-preferencia = oscuro
-```
-
-No debe interpretarse como un segundo nombre de tema independiente.
-
-### Compatibilidad GTK 4.10
-
-El catálogo mantiene GTK 4.10 como mínimo.
-
-La implementación no debe depender obligatoriamente de propiedades de preferencia de color introducidas en versiones posteriores de GTK.
-
-El runtime puede utilizar el mecanismo de variante/tema compatible con la versión efectiva, siempre que preserve la semántica pública:
-
-```text
-"sistema"
-"claro"
-"oscuro"
-```
-
-y no eleve silenciosamente el mínimo GTK.
-
----
-
-## 9.5 `ObtenerModoTema`
-
-Se incorpora también la consulta simétrica:
-
-```clrs
-modo = ObtenerModoTema()
-```
-
-**Retorno**
-
-```text
-Cadena
-```
-
-Valores normalizados:
-
-```text
-"sistema"
-"claro"
-"oscuro"
-```
-
-El resultado representa la preferencia que CLRS mantiene para la sesión GUI, no necesariamente una inspección perfecta de todos los detalles internos del tema GTK.
-
-Si el programa nunca ha establecido una preferencia:
-
-```text
-"sistema"
-```
-
-es el valor inicial.
-
----
-
-## 9.6 Orden de aplicación
-
-Se recomienda configurar el tema antes de crear la interfaz:
-
-```clrs
-Principal()
-    EstablecerTema(
-        "Adwaita"
-    )
-
-    EstablecerModoTema(
-        "oscuro"
-    )
-
-    VentanaAplicacion(
-        "principal",
-        "Aplicación"
-    )
-
-    Boton(
-        "aceptar",
-        "Aceptar"
-    )
-
-    Contener(
-        "principal",
-        "aceptar"
-    )
-
-    Mostrar(
-        "principal"
-    )
-```
-
-No obstante, las funciones deben seguir siendo válidas después de haber creado widgets.
-
-GTK puede volver a aplicar estilos a los componentes existentes.
-
----
-
-## 9.7 Tema inexistente o no cargable
-
-La API debe distinguir entre:
-
-```text
-nombre inválido desde CLRS
-```
-
-y:
-
-```text
-tema solicitado no disponible/cargable por GTK
-```
-
-Cuando el runtime pueda detectar de forma fiable que el tema no existe o no puede cargarse, debe producir un error GUI controlado.
-
-Cuando GTK aplique un fallback propio sin ofrecer una señal fiable de fallo, CLRS no debe inventar una garantía que GTK no proporciona.
-
-La implementación y las pruebas deben documentar el comportamiento real de la versión GTK soportada.
-
----
-
-## 9.8 Tema y JavaScript exportado
-
-Las funciones de tema forman parte del runtime GUI canónico.
-
-Por tanto deben comportarse igual en:
-
-```text
-ejecución administrada por CLRS
-JavaScript exportado
-```
-
-El proyecto exportado no depende de VS Code para decidir el tema.
-
-Ejemplo:
-
-```clrs
-EstablecerTema(
-    "Adwaita"
-)
-```
-
-queda materializado en el comportamiento de `programa.js`.
-
-Si el programa no establece un tema, el JavaScript exportado utiliza la configuración GTK del equipo donde se ejecute.
-
----
-
-## 9.9 Tema y `programKey`
-
-La preferencia de tema pertenece conceptualmente a la sesión GUI del programa.
-
-Debe asociarse al estado privado de la ejecución:
-
-```text
-programKey
-    ↓
-GuiRuntimeSession
-    ├── themeName
-    ├── themeMode
-    ├── application
-    └── components
-```
-
-No se almacena como variable global compartida entre ejecuciones independientes de CLRS.
-
-Si GTK expone ciertas configuraciones por display o proceso, el runtime debe preservar la semántica de aislamiento hasta donde lo permita el backend.
-
----
-
-## 9.10 No exponer CSS en la primera versión
-
-La primera API no incorpora:
-
-```text
-ESTABLECER_CSS
-CARGAR_CSS
-CLASE_CSS
-ESTILO
-COLOR
-FUENTE
-```
-
-Esto es deliberado.
-
-El objetivo de la primera integración es:
-
-> permitir que el estudiante construya estructura y comportamiento mientras GTK conserva la responsabilidad estética mediante temas.
-
-Una futura API de estilos puede añadirse mediante una especificación independiente sin alterar esta frontera.
+| Función | Qué hace |
+|---|---|
+| `EstablecerTema(nombre)` | Elige `"sistema"`, `"claro"` u `"oscuro"`. Se puede llamar en cualquier momento |
+| `ObtenerTema()` | Da el que se eligió. Al empezar, `"sistema"`, que sigue al del equipo |
+
+Cómo se ve cada uno está en la [apariencia](../sdk/apariencia-gui.md#3-temas).
 
 ---
 
@@ -1032,7 +489,7 @@ Una futura API de estilos puede añadirse mediante una especificación independi
 
 ---
 
-## 9.1 `Window`
+## 10.1 `Ventana`
 
 ### Función de creación
 
@@ -1050,31 +507,25 @@ id     : IdentificadorGUI
 titulo : Cadena
 ```
 
-**GTK**
-
-```text
-Gtk.Window
-```
-
 La función crea y registra una ventana general.
 
 ### Propiedades específicas
 
-Además de las propiedades comunes de `Gtk.Widget`:
+Además de las propiedades comunes:
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `titulo` | Cadena | RW | `GtkWindow:title` |
-| `ancho` | Entero `>= -1` | RW | tamaño predeterminado |
-| `alto` | Entero `>= -1` | RW | tamaño predeterminado |
-| `redimensionable` | Lógico | RW | `GtkWindow:resizable` |
-| `modal` | Lógico | RW | `GtkWindow:modal` |
-| `decorada` | Lógico | RW | `GtkWindow:decorated` |
-| `cerrable` | Lógico | RW | `GtkWindow:deletable` |
-| `ocultar_al_cerrar` | Lógico | RW | `GtkWindow:hide-on-close` |
-| `maximizada` | Lógico | R | estado de ventana |
-| `pantalla_completa` | Lógico | R | estado de ventana |
-| `activa` | Lógico | R | `GtkWindow:is-active` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `titulo` | Cadena | RW |
+| `ancho` | Entero `>= -1` | RW |
+| `alto` | Entero `>= -1` | RW |
+| `redimensionable` | Lógico | RW |
+| `modal` | Lógico | RW |
+| `decorada` | Lógico | RW |
+| `cerrable` | Lógico | RW |
+| `ocultar_al_cerrar` | Lógico | RW |
+| `maximizada` | Lógico | R |
+| `pantalla_completa` | Lógico | R |
+| `activa` | Lógico | R |
 
 `ancho` y `alto` corresponden al tamaño predeterminado solicitado, no al tamaño efectivo instantáneo asignado por el compositor.
 
@@ -1093,24 +544,15 @@ Restaurar(ventana)
 
 Mapeos principales:
 
-```text
-Contener            → GtkWindow.set_child()
-Cerrar              → GtkWindow.close()
-Maximizar           → GtkWindow.maximize()
-Minimizar           → GtkWindow.minimize()
-PantallaCompleta   → GtkWindow.fullscreen()
-Restaurar           → unfullscreen + unmaximize + unminimize según estado
-```
-
 Una ventana sólo admite un hijo principal mediante `Contener`.
 
-`Cerrar` funciona igual si la ventana todavía no se ha mostrado: produce `cerrar` y, si nadie lo impide, la cierra. `GtkWindow.close()` no hace nada en ese caso, y el runtime emite la petición por su cuenta.
+`Cerrar` funciona igual si la ventana todavía no se ha mostrado: produce `cerrar` y, si nadie lo impide, la cierra.
 
 ### Eventos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `cerrar` | `funcion(id)` | `GtkWindow::close-request` |
+| Evento | Callback |
+|---|---|
+| `cerrar` | `funcion(id)` |
 
 Si el callback de `cerrar` devuelve:
 
@@ -1121,7 +563,7 @@ FALSO/Nulo → permitir el comportamiento normal
 
 ---
 
-## 9.2 `ApplicationWindow`
+## 10.2 `VentanaAplicacion`
 
 ### Función de creación
 
@@ -1132,33 +574,23 @@ VentanaAplicacion(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.ApplicationWindow
-```
-
-`Gtk.ApplicationWindow` hereda de `Gtk.Window` y se integra con `Gtk.Application`.
-
-El runtime administra internamente la aplicación GTK de la ejecución.
-
 ### Propiedades
 
-Hereda todo el catálogo público de `Window`.
+Hereda todo el catálogo público de `Ventana`.
 
 La API inicial no expone `show-menubar`, acciones `GAction` ni modelos de menú porque dichos conceptos todavía no forman parte del catálogo.
 
 ### Acciones
 
-Las mismas que `Window`.
+Las mismas que `Ventana`.
 
 ### Eventos
 
-Los mismos que `Window`.
+Los mismos que `Ventana`.
 
 ---
 
-## 9.3 `Label`
+## 10.3 `Etiqueta`
 
 ### Función de creación
 
@@ -1169,23 +601,17 @@ Etiqueta(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.Label
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `texto` | Cadena | RW | `GtkLabel:label` / texto literal |
-| `seleccionable` | Lógico | RW | `GtkLabel:selectable` |
-| `ajuste_linea` | Lógico | RW | `GtkLabel:wrap` |
-| `modo_ajuste` | Cadena enumerada | RW | `GtkLabel:wrap-mode` |
-| `justificacion` | Cadena enumerada | RW | `GtkLabel:justify` |
-| `elipsis` | Cadena enumerada | RW | `GtkLabel:ellipsize` |
-| `ancho_caracteres` | Entero `>= -1` | RW | `GtkLabel:width-chars` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `texto` | Cadena | RW |
+| `seleccionable` | Lógico | RW |
+| `ajuste_linea` | Lógico | RW |
+| `modo_ajuste` | Cadena enumerada | RW |
+| `justificacion` | Cadena enumerada | RW |
+| `elipsis` | Cadena enumerada | RW |
+| `ancho_caracteres` | Entero `>= -1` | RW |
 
 La API inicial trata `texto` como texto literal. No interpreta automáticamente Pango markup.
 
@@ -1197,7 +623,7 @@ Los eventos genéricos de entrada continúan disponibles.
 
 ---
 
-## 9.4 `Entry`
+## 10.4 `CampoEntrada`
 
 ### Función de creación
 
@@ -1205,40 +631,32 @@ Los eventos genéricos de entrada continúan disponibles.
 CampoEntrada(id)
 ```
 
-**GTK**
-
-```text
-Gtk.Entry
-```
-
 ### Propiedades específicas
 
-`Gtk.Entry` implementa `Gtk.Editable`; el runtime utiliza esa interfaz para las propiedades de edición.
-
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `texto` | Cadena | RW | `GtkEditable:text` |
-| `marcador` | Cadena o Nulo | RW | `GtkEntry:placeholder-text` |
-| `editable` | Lógico | RW | `GtkEditable:editable` |
-| `longitud_maxima` | Entero `0..65535` | RW | `GtkEntry:max-length` |
-| `ancho_caracteres` | Entero `>= -1` | RW | `GtkEditable:width-chars` |
-| `alineacion_texto` | Número `0..1` | RW | `GtkEditable:xalign` |
-| `marco` | Lógico | RW | `GtkEntry:has-frame` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `texto` | Cadena | RW |
+| `marcador` | Cadena o Nulo | RW |
+| `editable` | Lógico | RW |
+| `longitud_maxima` | Entero `0..65535` | RW |
+| `ancho_caracteres` | Entero `>= -1` | RW |
+| `alineacion_texto` | Número `0..1` | RW |
+| `marco` | Lógico | RW |
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `cambio` | `funcion(id, texto)` | `GtkEditable::changed` |
-| `activar` | `funcion(id, texto)` | `GtkEntry::activate` |
+| Evento | Callback |
+|---|---|
+| `cambio` | `funcion(id, texto)` |
+| `activar` | `funcion(id, texto)` |
 
 `activar` representa normalmente la activación mediante Enter.
 
-`longitud_maxima` cuenta caracteres y descarta los que sobran, al escribir y también al asignar `texto`. Con `0` sólo queda el máximo de GTK, unos 65 500 caracteres. `alineacion_texto` se lee como se escribió, igual que `opacidad`.
+`longitud_maxima` cuenta caracteres y descarta los que sobran, al escribir y también al asignar `texto`. Con `0` no hay límite. `alineacion_texto` se lee como se escribió.
 
 ---
 
-## 9.5 `PasswordEntry`
+## 10.5 `CampoContrasena`
 
 ### Función de creación
 
@@ -1246,36 +664,30 @@ Gtk.Entry
 CampoContrasena(id)
 ```
 
-**GTK**
-
-```text
-Gtk.PasswordEntry
-```
-
-Debe utilizarse `Gtk.PasswordEntry` en lugar de simular una contraseña mediante `Gtk.Entry`, porque GTK incorpora comportamiento específico para secretos.
+Lo que se escribe no se ve, y no se puede copiar.
 
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `texto` | Cadena | RW | `GtkEditable:text` |
-| `marcador` | Cadena o Nulo | RW | `GtkPasswordEntry:placeholder-text` |
-| `editable` | Lógico | RW | `GtkEditable:editable` |
-| `mostrar_revelar` | Lógico | RW | `GtkPasswordEntry:show-peek-icon` |
-| `activar_predeterminado` | Lógico | RW | `GtkPasswordEntry:activates-default` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `texto` | Cadena | RW |
+| `marcador` | Cadena o Nulo | RW |
+| `editable` | Lógico | RW |
+| `mostrar_revelar` | Lógico | RW |
+| `activar_predeterminado` | Lógico | RW |
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `cambio` | `funcion(id, texto)` | `GtkEditable::changed` |
-| `activar` | `funcion(id, texto)` | `GtkPasswordEntry::activate` |
+| Evento | Callback |
+|---|---|
+| `cambio` | `funcion(id, texto)` |
+| `activar` | `funcion(id, texto)` |
 
-El runtime no debe imprimir, registrar ni incluir automáticamente el contenido de una contraseña en diagnósticos técnicos.
+El contenido de una contraseña no aparece en ningún mensaje de error.
 
 ---
 
-## 9.6 `TextView`
+## 10.6 `AreaTexto`
 
 ### Función de creación
 
@@ -1283,39 +695,27 @@ El runtime no debe imprimir, registrar ni incluir automáticamente el contenido 
 AreaTexto(id)
 ```
 
-**GTK**
-
-```text
-Gtk.TextView
-```
-
-El `Gtk.TextBuffer` asociado permanece oculto para CLRS.
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `texto` | Cadena | RW | `GtkTextBuffer` |
-| `editable` | Lógico | RW | `GtkTextView:editable` |
-| `modo_ajuste` | Cadena enumerada | RW | `GtkTextView:wrap-mode` |
-| `monoespaciado` | Lógico | RW | `GtkTextView:monospace` |
-| `acepta_tabulador` | Lógico | RW | `GtkTextView:accepts-tab` |
-| `cursor_visible` | Lógico | RW | `GtkTextView:cursor-visible` |
-| `sobrescritura` | Lógico | RW | `GtkTextView:overwrite` |
-
-Para `modo_ajuste`, `"ninguno"` se traduce a `Gtk.WrapMode.NONE`.
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `texto` | Cadena | RW |
+| `editable` | Lógico | RW |
+| `modo_ajuste` | Cadena enumerada | RW |
+| `monoespaciado` | Lógico | RW |
+| `acepta_tabulador` | Lógico | RW |
+| `cursor_visible` | Lógico | RW |
+| `sobrescritura` | Lógico | RW |
 
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `cambio` | `funcion(id, texto)` | `GtkTextBuffer::changed` |
-
-El evento se conecta al buffer, no a una señal ficticia de `Gtk.TextView`.
+| Evento | Callback |
+|---|---|
+| `cambio` | `funcion(id, texto)` |
 
 ---
 
-## 9.7 `Button`
+## 10.7 `Boton`
 
 ### Función de creación
 
@@ -1326,36 +726,30 @@ Boton(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.Button
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `texto` | Cadena | RW | `GtkButton:label` |
-| `icono` | Cadena o Nulo | RW | `GtkButton:icon-name` |
-| `marco` | Lógico | RW | `GtkButton:has-frame` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `texto` | Cadena | RW |
+| `icono` | Cadena o Nulo | RW |
+| `marco` | Lógico | RW |
 
 `texto` e `icono` representan las formas simples de contenido soportadas por CLRS.
 
-Si se cambia entre texto e icono, el runtime debe mantener un resultado determinista y no exponer el `child` GTK arbitrario. Cada uno sustituye al otro. Asignar `Nulo` a `icono` quita el icono; si no hay ninguno, no cambia nada y el texto se conserva. Lo mismo vale para `ToggleButton` y `LinkButton`.
+El texto y el icono se sustituyen el uno al otro. Asignar `Nulo` a `icono` quita el icono; si no hay ninguno, no cambia nada y el texto se conserva. Lo mismo vale para `BotonAlternable` y `Enlace`.
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `clic` | `funcion(id)` | `GtkButton::clicked` |
-| `activar` | `funcion(id)` | `GtkButton::activate` |
+| Evento | Callback |
+|---|---|
+| `clic` | `funcion(id)` |
+| `activar` | `funcion(id)` |
 
 `clic` es un evento semántico del botón y es distinto de los eventos genéricos `presionado` y `liberado`.
 
 ---
 
-## 9.8 `CheckButton`
+## 10.8 `Casilla`
 
 ### Función de creación
 
@@ -1366,32 +760,26 @@ Casilla(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.CheckButton
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `texto` | Cadena | RW | `GtkCheckButton:label` |
-| `activo` | Lógico | RW | `GtkCheckButton:active` |
-| `indeterminado` | Lógico | RW | `GtkCheckButton:inconsistent` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `texto` | Cadena | RW |
+| `activo` | Lógico | RW |
+| `indeterminado` | Lógico | RW |
 
-Una casilla siempre es independiente. Las opciones excluyentes usan [`RadioButton`](#925-radiobutton).
+Una casilla siempre es independiente. Las opciones excluyentes usan [`BotonRadio`](#1025-botonradio).
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `alternado` | `funcion(id, activo)` | `GtkCheckButton::toggled` |
-| `activar` | `funcion(id)` | `GtkCheckButton::activate` |
+| Evento | Callback |
+|---|---|
+| `alternado` | `funcion(id, activo)` |
+| `activar` | `funcion(id)` |
 
 ---
 
-## 9.9 `ToggleButton`
+## 10.9 `BotonAlternable`
 
 ### Función de creación
 
@@ -1402,33 +790,27 @@ BotonAlternable(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.ToggleButton
-```
-
 ### Propiedades específicas
 
-Hereda las propiedades simples de `Button` y agrega:
+Hereda las propiedades simples de `Boton` y agrega:
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `activo` | Lógico | RW | `GtkToggleButton:active` |
-| `grupo` | IdentificadorGUI o Nulo | RW | `GtkToggleButton:group` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `activo` | Lógico | RW |
+| `grupo` | IdentificadorGUI o Nulo | RW |
 
-`grupo` sólo acepta otro `ToggleButton`.
+`grupo` sólo acepta otro `BotonAlternable`.
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `clic` | `funcion(id)` | heredado de `GtkButton::clicked` |
-| `alternado` | `funcion(id, activo)` | `GtkToggleButton::toggled` |
+| Evento | Callback |
+|---|---|
+| `clic` | `funcion(id)` |
+| `alternado` | `funcion(id, activo)` |
 
 ---
 
-## 9.10 `LinkButton`
+## 10.10 `Enlace`
 
 ### Función de creación
 
@@ -1448,35 +830,29 @@ uri   : Cadena
 texto : Cadena
 ```
 
-**GTK**
-
-```text
-Gtk.LinkButton
-```
-
 ### Propiedades específicas
 
-Hereda las propiedades públicas simples de `Button` y agrega:
+Hereda las propiedades públicas simples de `Boton` y agrega:
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `uri` | Cadena | RW | `GtkLinkButton:uri` |
-| `visitado` | Lógico | RW | `GtkLinkButton:visited` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `uri` | Cadena | RW |
+| `visitado` | Lógico | RW |
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `clic` | `funcion(id)` | heredado de `GtkButton::clicked` |
-| `activar_enlace` | `funcion(id, uri)` | `GtkLinkButton::activate-link` |
+| Evento | Callback |
+|---|---|
+| `clic` | `funcion(id)` |
+| `activar_enlace` | `funcion(id, uri)` |
 
 Si el callback de `activar_enlace` devuelve `VERDAD`, se considera que el programa manejó el enlace y puede impedirse la apertura predeterminada.
 
-Si devuelve `FALSO` o Nulo, se permite el comportamiento predeterminado de GTK.
+Si devuelve `FALSO` o Nulo, se abre la dirección.
 
 ---
 
-## 9.11 `SpinButton`
+## 10.11 `CampoNumerico`
 
 ### Función de creación
 
@@ -1498,42 +874,35 @@ incremento > 0
 
 El argumento `incremento` inicializa la propiedad `paso`. Se llama distinto porque `paso` es una palabra reservada del ciclo `para`; la propiedad conserva su nombre porque se usa como cadena.
 
-**GTK**
-
-```text
-Gtk.SpinButton
-gtk_spin_button_new_with_range()
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `valor` | Número | RW | `GtkSpinButton` |
-| `minimo` | Número | RW | rango |
-| `maximo` | Número | RW | rango |
-| `paso` | Número `> 0` | RW | incremento |
-| `decimales` | Entero `>= 0` | RW | `digits` |
-| `solo_numeros` | Lógico | RW | `numeric` |
-| `ajustar_saltos` | Lógico | RW | `snap-to-ticks` |
-| `ciclico` | Lógico | RW | `wrap` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `valor` | Número | RW |
+| `minimo` | Número | RW |
+| `maximo` | Número | RW |
+| `paso` | Número `> 0` | RW |
+| `decimales` | Entero `>= 0` | RW |
+| `solo_numeros` | Lógico | RW |
+| `ajustar_saltos` | Lógico | RW |
+| `ciclico` | Lógico | RW |
 
-Escribir un `valor` fuera del intervalo `[minimo, maximo]` produce `CLRS_GUI_INVALID_PROPERTY_VALUE` y no cambia el control. `Gtk.SpinButton` lo recortaría sin avisar, por lo que el runtime lo comprueba antes.
+Escribir un `valor` fuera del intervalo `[minimo, maximo]` produce `CLRS_GUI_INVALID_PROPERTY_VALUE` y no cambia el control.
 
 Modificar `minimo` o `maximo` debe conservar el otro límite y volver a configurar el rango. Si el valor actual queda fuera, se ajusta al límite más cercano.
 
-Modificar `paso` conserva un incremento de página interno definido por el runtime.
+`paso` es lo que cambia el valor con cada flecha.
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `valor_cambiado` | `funcion(id, valor)` | `GtkSpinButton::value-changed` |
-| `activar` | `funcion(id, valor)` | `GtkSpinButton::activate` |
+| Evento | Callback |
+|---|---|
+| `valor_cambiado` | `funcion(id, valor)` |
+| `activar` | `funcion(id, valor)` |
 
 ---
 
-## 9.12 `Scale`
+## 10.12 `Deslizador`
 
 ### Función de creación
 
@@ -1549,37 +918,30 @@ Deslizador(
 
 Como en `CampoNumerico`, el argumento `incremento` inicializa la propiedad `paso` y un `valor` fuera del intervalo se rechaza.
 
-**GTK**
-
-```text
-Gtk.Scale
-gtk_scale_new_with_range()
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `orientacion` | Cadena enumerada | RW | `GtkOrientable:orientation` |
-| `valor` | Número | RW | `GtkRange` |
-| `minimo` | Número | RW | rango |
-| `maximo` | Número | RW | rango |
-| `paso` | Número `> 0` | RW | incremento |
-| `decimales` | Entero `>= 0` | RW | `GtkScale:digits` |
-| `mostrar_valor` | Lógico | RW | `GtkScale:draw-value` |
-| `posicion_valor` | Cadena enumerada | RW | `GtkScale:value-pos` |
-| `mostrar_origen` | Lógico | RW | `GtkScale:has-origin` |
-| `invertido` | Lógico | RW | `GtkRange:inverted` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `orientacion` | Cadena enumerada | RW |
+| `valor` | Número | RW |
+| `minimo` | Número | RW |
+| `maximo` | Número | RW |
+| `paso` | Número `> 0` | RW |
+| `decimales` | Entero `>= 0` | RW |
+| `mostrar_valor` | Lógico | RW |
+| `posicion_valor` | Cadena enumerada | RW |
+| `mostrar_origen` | Lógico | RW |
+| `invertido` | Lógico | RW |
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `valor_cambiado` | `funcion(id, valor)` | `GtkRange::value-changed` |
+| Evento | Callback |
+|---|---|
+| `valor_cambiado` | `funcion(id, valor)` |
 
 ---
 
-## 9.13 `ProgressBar`
+## 10.13 `BarraProgreso`
 
 ### Función de creación
 
@@ -1587,33 +949,21 @@ gtk_scale_new_with_range()
 BarraProgreso(id)
 ```
 
-**GTK**
-
-```text
-Gtk.ProgressBar
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `orientacion` | Cadena enumerada | RW | `GtkOrientable:orientation` |
-| `progreso` | Número `0..1` | RW | `GtkProgressBar:fraction` |
-| `texto` | Cadena o Nulo | RW | `GtkProgressBar:text` |
-| `mostrar_texto` | Lógico | RW | `GtkProgressBar:show-text` |
-| `invertido` | Lógico | RW | `GtkProgressBar:inverted` |
-| `paso_pulso` | Número `0..1` | RW | `GtkProgressBar:pulse-step` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `orientacion` | Cadena enumerada | RW |
+| `progreso` | Número `0..1` | RW |
+| `texto` | Cadena o Nulo | RW |
+| `mostrar_texto` | Lógico | RW |
+| `invertido` | Lógico | RW |
+| `paso_pulso` | Número `0..1` | RW |
 
 ### Acción específica
 
 ```clrs
 PulsarProgreso(id)
-```
-
-Mapeo:
-
-```text
-GtkProgressBar.pulse()
 ```
 
 Esta acción permite utilizar el modo de actividad indeterminada de la barra.
@@ -1624,7 +974,7 @@ Ninguno en el catálogo inicial.
 
 ---
 
-## 9.14 `Spinner`
+## 10.14 `IndicadorCarga`
 
 ### Función de creación
 
@@ -1632,19 +982,13 @@ Ninguno en el catálogo inicial.
 IndicadorCarga(id)
 ```
 
-**GTK**
-
-```text
-Gtk.Spinner
-```
-
 La instancia se crea detenida.
 
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `activo` | Lógico | R | `GtkSpinner:spinning` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `activo` | Lógico | R |
 
 El estado se modifica mediante acciones y no mediante `Establecer`.
 
@@ -1655,20 +999,13 @@ Iniciar(id)
 Parar(id)
 ```
 
-Mapeo:
-
-```text
-Iniciar → GtkSpinner.start()
-Parar   → GtkSpinner.stop()
-```
-
 ### Eventos específicos
 
 Ninguno.
 
 ---
 
-## 9.15 `DropDown`
+## 10.15 `ListaDesplegable`
 
 ### Función de creación
 
@@ -1681,24 +1018,15 @@ ListaDesplegable(
 
 Cada opción debe ser una `Cadena`.
 
-**GTK**
-
-```text
-Gtk.DropDown
-gtk_drop_down_new_from_strings()
-```
-
-El runtime administra internamente el modelo de cadenas.
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `opciones` | Arreglo de Cadena | RW | modelo interno |
-| `seleccion` | Entero | RW | `GtkDropDown:selected` |
-| `valor` | Cadena o Nulo | R | item seleccionado |
-| `busqueda` | Lógico | RW | `GtkDropDown:enable-search` |
-| `mostrar_flecha` | Lógico | RW | `GtkDropDown:show-arrow` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `opciones` | Arreglo de Cadena | RW |
+| `seleccion` | Entero | RW |
+| `valor` | Cadena o Nulo | R |
+| `busqueda` | Lógico | RW |
+| `mostrar_flecha` | Lógico | RW |
 
 CLRS normaliza:
 
@@ -1706,16 +1034,16 @@ CLRS normaliza:
 seleccion = -1
 ```
 
-como «sin selección», aunque GTK utilice internamente `GTK_INVALID_LIST_POSITION`.
+como «sin selección».
 
 Si se reemplaza `opciones`, la selección se conserva sólo cuando el índice continúa siendo válido; en caso contrario pasa a `-1`.
 
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `seleccion_cambiada` | `funcion(id, indice, valor)` | `notify::selected` |
-| `activar` | `funcion(id)` | `GtkDropDown::activate` |
+| Evento | Callback |
+|---|---|
+| `seleccion_cambiada` | `funcion(id, indice, valor)` |
+| `activar` | `funcion(id)` |
 
 Cuando no existe selección:
 
@@ -1726,18 +1054,12 @@ valor = Nulo
 
 ---
 
-## 9.16 `Calendar`
+## 10.16 `SelectorFecha`
 
 ### Función de creación
 
 ```clrs
 SelectorFecha(id)
-```
-
-**GTK**
-
-```text
-Gtk.Calendar
 ```
 
 ### Representación de fecha
@@ -1760,18 +1082,14 @@ El mes visible para CLRS siempre utiliza:
 1 .. 12
 ```
 
-aunque APIs históricas de GTK hayan utilizado `0 .. 11` para propiedades individuales.
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `fecha` | `[Entero, Entero, Entero]` | RW | `GtkCalendar` + `GDateTime` |
-| `mostrar_dias_semana` | Lógico | RW | `show-day-names` |
-| `mostrar_encabezado` | Lógico | RW | `show-heading` |
-| `mostrar_numeros_semana` | Lógico | RW | `show-week-numbers` |
-
-La implementación compatible con GTK 4.10 debe preferir las operaciones de fecha disponibles en esa versión y no depender de setters agregados en GTK posteriores.
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `fecha` | `[Entero, Entero, Entero]` | RW |
+| `mostrar_dias_semana` | Lógico | RW |
+| `mostrar_encabezado` | Lógico | RW |
+| `mostrar_numeros_semana` | Lógico | RW |
 
 ### Acciones específicas
 
@@ -1781,29 +1099,19 @@ DesmarcarDia(id, dia)
 LimpiarMarcas(id)
 ```
 
-`dia` debe estar entre `1` y `31`; GTK determina si tiene sentido dentro del mes actual.
+`dia` debe estar entre `1` y `31`.
 
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `fecha_cambiada` | `funcion(id, fecha[])` | síntesis sobre señales de calendario |
-
-El runtime puede sintetizar `fecha_cambiada` a partir de:
-
-```text
-day-selected
-next-month
-next-year
-prev-month
-prev-year
-```
+| Evento | Callback |
+|---|---|
+| `fecha_cambiada` | `funcion(id, fecha[])` |
 
 y siempre entrega la fecha normalizada `[anio, mes, dia]`.
 
 ---
 
-## 9.17 `Image`
+## 10.17 `Imagen`
 
 ### Función de creación
 
@@ -1820,38 +1128,24 @@ Imagen(
 archivo : Cadena
 ```
 
-**GTK**
-
-```text
-Gtk.Image
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `archivo` | Cadena | W | `GtkImage.set_from_file()` |
-| `icono` | Cadena o Nulo | RW | `GtkImage:icon-name` |
-| `tamano_pixel` | Entero `>= -1` | RW | `GtkImage:pixel-size` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `archivo` | Cadena | W |
+| `icono` | Cadena o Nulo | RW |
+| `tamano_pixel` | Entero `>= -1` | RW |
 
 `archivo` e `icono` son fuentes alternativas.
 
 Establecer una nueva fuente reemplaza la anterior. Asignar `Nulo` a `icono` sólo quita un icono: no borra la imagen de un archivo, que se retira con `LimpiarImagen`.
 
-`tamano_pixel = -1` permite que GTK utilice el tamaño natural/configurado.
-
-La API inicial conserva deliberadamente `Gtk.Image`; no sustituye silenciosamente el componente por `Gtk.Picture`.
+`tamano_pixel = -1` deja la imagen con su tamaño.
 
 ### Acciones específicas
 
 ```clrs
 LimpiarImagen(id)
-```
-
-Mapeo:
-
-```text
-GtkImage.clear()
 ```
 
 ### Eventos específicos
@@ -1860,7 +1154,7 @@ Ninguno.
 
 ---
 
-## 9.18 `Box`
+## 10.18 `Caja`
 
 ### Función de creación
 
@@ -1872,19 +1166,13 @@ Caja(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.Box
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `orientacion` | Cadena enumerada | RW | `GtkOrientable:orientation` |
-| `separacion` | Entero `>= 0` | RW | `GtkBox:spacing` |
-| `homogeneo` | Lógico | RW | `GtkBox:homogeneous` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `orientacion` | Cadena enumerada | RW |
+| `separacion` | Entero `>= 0` | RW |
+| `homogeneo` | Lógico | RW |
 
 ### Acciones específicas
 
@@ -1894,15 +1182,7 @@ Preponer(caja, componente)
 Quitar(caja, componente)
 ```
 
-Mapeo:
-
-```text
-Anexar   → GtkBox.append()
-Preponer → GtkBox.prepend()
-Quitar   → GtkBox.remove()
-```
-
-Un componente ya contenido por otro padre debe producir un error controlado o ser retirado de forma explícita antes de anexarse; el runtime no debe reparentarlo silenciosamente.
+Un componente ya contenido por otro padre tiene que retirarse antes de anexarse a otro: si no, es un error.
 
 ### Eventos específicos
 
@@ -1910,7 +1190,7 @@ Ninguno.
 
 ---
 
-## 9.19 `Grid`
+## 10.19 `Cuadricula`
 
 ### Función de creación
 
@@ -1918,20 +1198,14 @@ Ninguno.
 Cuadricula(id)
 ```
 
-**GTK**
-
-```text
-Gtk.Grid
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `separacion_filas` | Entero `0..32767` | RW | `GtkGrid:row-spacing` |
-| `separacion_columnas` | Entero `0..32767` | RW | `GtkGrid:column-spacing` |
-| `filas_homogeneas` | Lógico | RW | `GtkGrid:row-homogeneous` |
-| `columnas_homogeneas` | Lógico | RW | `GtkGrid:column-homogeneous` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `separacion_filas` | Entero `0..32767` | RW |
+| `separacion_columnas` | Entero `0..32767` | RW |
+| `filas_homogeneas` | Lógico | RW |
+| `columnas_homogeneas` | Lógico | RW |
 
 ### Acción `Colocar`
 
@@ -1955,18 +1229,6 @@ ancho   : Entero > 0
 alto    : Entero > 0
 ```
 
-Mapeo:
-
-```text
-GtkGrid.attach(
-    child,
-    columna,
-    fila,
-    ancho,
-    alto
-)
-```
-
 ### Acción `Quitar`
 
 ```clrs
@@ -1976,19 +1238,13 @@ Quitar(
 )
 ```
 
-Mapeo:
-
-```text
-GtkGrid.remove()
-```
-
 ### Eventos específicos
 
 Ninguno.
 
 ---
 
-## 9.20 `ScrolledWindow`
+## 10.20 `ContenedorDesplazable`
 
 ### Función de creación
 
@@ -1996,27 +1252,19 @@ Ninguno.
 ContenedorDesplazable(id)
 ```
 
-**GTK**
-
-```text
-Gtk.ScrolledWindow
-```
-
-GTK inserta internamente un `GtkViewport` cuando el hijo no implementa `GtkScrollable`; CLRS no debe exponer ese detalle.
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `politica_horizontal` | Cadena enumerada | RW | `hscrollbar-policy` |
-| `politica_vertical` | Cadena enumerada | RW | `vscrollbar-policy` |
-| `desplazamiento_cinetico` | Lógico | RW | `kinetic-scrolling` |
-| `desplazamiento_superpuesto` | Lógico | RW | `overlay-scrolling` |
-| `marco` | Lógico | RW | `has-frame` |
-| `ancho_contenido_minimo` | Entero `>= -1` | RW | `min-content-width` |
-| `alto_contenido_minimo` | Entero `>= -1` | RW | `min-content-height` |
-| `ancho_contenido_maximo` | Entero `>= -1` | RW | `max-content-width` |
-| `alto_contenido_maximo` | Entero `>= -1` | RW | `max-content-height` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `politica_horizontal` | Cadena enumerada | RW |
+| `politica_vertical` | Cadena enumerada | RW |
+| `desplazamiento_cinetico` | Lógico | RW |
+| `desplazamiento_superpuesto` | Lógico | RW |
+| `marco` | Lógico | RW |
+| `ancho_contenido_minimo` | Entero `>= -1` | RW |
+| `alto_contenido_minimo` | Entero `>= -1` | RW |
+| `ancho_contenido_maximo` | Entero `>= -1` | RW |
+| `alto_contenido_maximo` | Entero `>= -1` | RW |
 
 ### Acciones específicas
 
@@ -2036,10 +1284,10 @@ Sólo puede existir un hijo principal.
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `borde_alcanzado` | `funcion(id, borde)` | `GtkScrolledWindow::edge-reached` |
-| `borde_excedido` | `funcion(id, borde)` | `GtkScrolledWindow::edge-overshot` |
+| Evento | Callback |
+|---|---|
+| `borde_alcanzado` | `funcion(id, borde)` |
+| `borde_excedido` | `funcion(id, borde)` |
 
 `borde` se normaliza como:
 
@@ -2052,7 +1300,7 @@ Sólo puede existir un hijo principal.
 
 ---
 
-## 9.21 `ListBox`
+## 10.21 `CuadroLista`
 
 ### Función de creación
 
@@ -2062,24 +1310,14 @@ CuadroLista(id)
 
 El nombre `CuadroLista` evita confundir este componente con los arreglos de datos de CLRS.
 
-**GTK**
-
-```text
-Gtk.ListBox
-```
-
-`Gtk.ListBox` puede recibir widgets normales mediante `append`; GTK crea internamente `GtkListBoxRow` cuando es necesario.
-
-CLRS no expone `GtkListBoxRow` como componente separado en el catálogo inicial.
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `modo_seleccion` | Cadena enumerada | RW | `selection-mode` |
-| `activar_un_clic` | Lógico | RW | `activate-on-single-click` |
-| `separadores` | Lógico | RW | `show-separators` |
-| `seleccion` | Número o Arreglo | RW | selección normalizada |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `modo_seleccion` | Cadena enumerada | RW |
+| `activar_un_clic` | Lógico | RW |
+| `separadores` | Lógico | RW |
+| `seleccion` | Número o Arreglo | RW |
 
 Semántica de `seleccion`:
 
@@ -2107,16 +1345,14 @@ Quitar(lista, componente)
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `fila_activada` | `funcion(id, indice)` | `GtkListBox::row-activated` |
-| `seleccion_cambiada` | `funcion(id, seleccion)` | `row-selected` / `selected-rows-changed` |
-
-El runtime convierte `GtkListBoxRow` en el índice lógico visible para CLRS.
+| Evento | Callback |
+|---|---|
+| `fila_activada` | `funcion(id, indice)` |
+| `seleccion_cambiada` | `funcion(id, seleccion)` |
 
 ---
 
-## 9.22 `ColumnView`
+## 10.22 `Tabla`
 
 ### Función de creación
 
@@ -2136,42 +1372,21 @@ Tabla(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.ColumnView
-```
-
-### 9.22.1 Abstracción deliberada
-
-`Gtk.ColumnView` requiere:
-
-- un `Gtk.SelectionModel`;
-- un modelo de elementos;
-- `Gtk.ColumnViewColumn`;
-- factories de celdas.
-
-Estos objetos no se exponen a CLRS.
-
-El runtime debe construirlos internamente y conservar un modelo real compatible con el framework de listas de GTK.
-
-No es válido implementar `Tabla` dibujando una tabla falsa con `Gtk.Grid` mientras el registro declare que el componente es `ColumnView`.
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `columnas` | Arreglo de Cadena | RW | columnas/factories internos |
-| `datos` | Arreglo bidimensional | RW | modelo interno |
-| `modo_seleccion` | Cadena enumerada | RW | `Gtk.SelectionModel` |
-| `seleccion` | Número o Arreglo | RW | modelo de selección |
-| `reordenable` | Lógico | RW | `GtkColumnView:reorderable` |
-| `separadores_filas` | Lógico | RW | `show-row-separators` |
-| `separadores_columnas` | Lógico | RW | `show-column-separators` |
-| `activar_un_clic` | Lógico | RW | `single-click-activate` |
-| `seleccion_arrastre` | Lógico | RW | `enable-rubberband` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `columnas` | Arreglo de Cadena | RW |
+| `datos` | Arreglo bidimensional | RW |
+| `modo_seleccion` | Cadena enumerada | RW |
+| `seleccion` | Número o Arreglo | RW |
+| `reordenable` | Lógico | RW |
+| `separadores_filas` | Lógico | RW |
+| `separadores_columnas` | Lógico | RW |
+| `activar_un_clic` | Lógico | RW |
+| `seleccion_arrastre` | Lógico | RW |
 
-### 9.22.2 Formato de `datos`
+### 10.22.2 Formato de `datos`
 
 ```clrs
 [
@@ -2191,13 +1406,13 @@ Lógico
 Nulo
 ```
 
-El runtime presenta cada valor con el mismo texto que `escribir`: `VERDAD`, `FALSO`, `NULO`, los números y las cadenas sin comillas.
+Cada valor se presenta con el mismo texto que `escribir`: `VERDAD`, `FALSO`, `NULO`, los números y las cadenas sin comillas.
 
-No se exponen widgets de celda individuales.
+Las celdas no son componentes.
 
-### 9.22.3 Selección
+### 10.22.3 Selección
 
-La propiedad `seleccion` sigue el mismo contrato normalizado que `ListBox`.
+La propiedad `seleccion` sigue el mismo contrato normalizado que `CuadroLista`.
 
 ### Acciones específicas
 
@@ -2215,18 +1430,16 @@ QuitarFila(
 LimpiarFilas(vista)
 ```
 
-Las acciones modifican el modelo interno conservando `Gtk.ColumnView` y sus factories.
-
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `fila_activada` | `funcion(id, indice, fila[])` | `GtkColumnView::activate` |
-| `seleccion_cambiada` | `funcion(id, seleccion)` | `Gtk.SelectionModel::selection-changed` |
+| Evento | Callback |
+|---|---|
+| `fila_activada` | `funcion(id, indice, fila[])` |
+| `seleccion_cambiada` | `funcion(id, seleccion)` |
 
 ---
 
-## 9.23 `AlertDialog`
+## 10.23 `DialogoAlerta`
 
 ### Función de creación
 
@@ -2237,15 +1450,7 @@ DialogoAlerta(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.AlertDialog
-```
-
-Disponible desde GTK 4.10.
-
-No deriva de `Gtk.Widget`.
+No es una parte de una ventana.
 
 Por ello no admite:
 
@@ -2253,22 +1458,22 @@ Por ello no admite:
 visible
 márgenes
 alineación
-Mostrar(widget)
-Ocultar(widget)
+Mostrar(componente)
+Ocultar(componente)
 eventos genéricos de puntero
 eventos genéricos de teclado
 ```
 
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `mensaje` | Cadena | RW | `message` |
-| `detalle` | Cadena o Nulo | RW | `detail` |
-| `botones` | Arreglo de Cadena | RW | `buttons` |
-| `boton_cancelar` | Entero | RW | `cancel-button` |
-| `boton_predeterminado` | Entero | RW | `default-button` |
-| `modal` | Lógico | RW | `modal` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `mensaje` | Cadena | RW |
+| `detalle` | Cadena o Nulo | RW |
+| `botones` | Arreglo de Cadena | RW |
+| `boton_cancelar` | Entero | RW |
+| `boton_predeterminado` | Entero | RW |
+| `modal` | Lógico | RW |
 
 `boton_cancelar` y `boton_predeterminado` utilizan índices base cero.
 
@@ -2288,15 +1493,9 @@ MostrarAlerta(
 `ventana` acepta:
 
 ```text
-IdentificadorGUI de Window
-IdentificadorGUI de ApplicationWindow
+IdentificadorGUI de Ventana
+IdentificadorGUI de VentanaAplicacion
 Nulo
-```
-
-Mapeo:
-
-```text
-GtkAlertDialog.show()
 ```
 
 No espera una respuesta.
@@ -2314,13 +1513,6 @@ respuesta = ElegirAlerta(
 
 ```text
 Entero
-```
-
-Mapeo:
-
-```text
-GtkAlertDialog.choose()
-GtkAlertDialog.choose_finish()
 ```
 
 El resultado es el índice del botón elegido.
@@ -2341,7 +1533,7 @@ La respuesta se obtiene mediante la acción asincrónica `ElegirAlerta`.
 
 ---
 
-## 9.24 `FileDialog`
+## 10.24 `DialogoArchivo`
 
 ### Función de creación
 
@@ -2349,30 +1541,22 @@ La respuesta se obtiene mediante la acción asincrónica `ElegirAlerta`.
 DialogoArchivo(id)
 ```
 
-**GTK**
-
-```text
-Gtk.FileDialog
-```
-
-Disponible desde GTK 4.10.
-
-Es un objeto GObject asincrónico y no un widget.
+No es una parte de una ventana, y el programa espera su respuesta.
 
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `titulo` | Cadena o Nulo | RW | `title` |
-| `etiqueta_aceptar` | Cadena o Nulo | RW | `accept-label` |
-| `modal` | Lógico | RW | `modal` |
-| `archivo_inicial` | Cadena o Nulo | RW | `initial-file` |
-| `carpeta_inicial` | Cadena o Nulo | RW | `initial-folder` |
-| `nombre_inicial` | Cadena o Nulo | RW | `initial-name` |
-| `filtros` | Arreglo | RW | `GtkFileFilter` + lista interna |
-| `filtro_predeterminado` | Entero | RW | `default-filter` normalizado |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `titulo` | Cadena o Nulo | RW |
+| `etiqueta_aceptar` | Cadena o Nulo | RW |
+| `modal` | Lógico | RW |
+| `archivo_inicial` | Cadena o Nulo | RW |
+| `carpeta_inicial` | Cadena o Nulo | RW |
+| `nombre_inicial` | Cadena o Nulo | RW |
+| `filtros` | Arreglo | RW |
+| `filtro_predeterminado` | Entero | RW |
 
-### 9.24.1 Formato de filtros
+### 10.24.1 Formato de filtros
 
 CLRS utiliza:
 
@@ -2395,21 +1579,19 @@ Cada filtro se representa como:
 [nombre, patrones[]]
 ```
 
-El runtime crea los `Gtk.FileFilter` correspondientes.
-
 `filtro_predeterminado` utiliza un índice base cero.
 
 `-1` significa «sin filtro predeterminado explícito».
 
 Los filtros sólo se usan al elegir archivos: Windows no los admite al elegir carpetas.
 
-### 9.24.2 Rutas locales
+### 10.24.2 Rutas locales
 
 La API pública de archivos de CLRS trabaja con rutas.
 
-Por ello, `FileDialog` devuelve cadenas de rutas locales y no objetos `Gio.File`.
+Por ello, `DialogoArchivo` devuelve cadenas.
 
-Si GTK devuelve un recurso que no puede representarse como ruta local, el runtime debe producir un error controlado de recurso no local en lugar de exponer el objeto GIO.
+Un lugar que no es una carpeta del equipo, como una cámara, da el error `CLRS_GUI_FILE_NOT_LOCAL`.
 
 ### Acciones
 
@@ -2524,7 +1706,7 @@ Las operaciones se expresan mediante las acciones asincrónicas del diálogo.
 
 ---
 
-## 9.25 `RadioButton`
+## 10.25 `BotonRadio`
 
 ### Función de creación
 
@@ -2538,35 +1720,29 @@ BotonRadio(
 
 `grupo` es una cadena no vacía que comparten las opciones excluyentes. No es el identificador de un componente y sólo vale dentro de la ejecución.
 
-**GTK**
-
-```text
-Gtk.CheckButton
-```
-
-GTK dibuja como casilla un `Gtk.CheckButton` sin grupo. El runtime conserva por cada grupo un botón interno, que no se muestra ni se registra, y une a él todas las opciones. Así una opción sola también se dibuja como radio y ninguna depende de cuál se creó primero.
+Cada grupo es del programa: una opción sola también se dibuja como radio, y ninguna depende de cuál se creó primero.
 
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `texto` | Cadena | RW | `GtkCheckButton:label` |
-| `activo` | Lógico | RW | `GtkCheckButton:active` |
-| `grupo` | Cadena no vacía | R | grupo interno |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `texto` | Cadena | RW |
+| `activo` | Lógico | RW |
+| `grupo` | Cadena no vacía | R |
 
 `activo` empieza en `FALSO`. Activar una opción desactiva la anterior de su grupo. Asignar `FALSO` a la opción activa deja el grupo sin selección; pulsarla otra vez no.
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `alternado` | `funcion(id, activo)` | `GtkCheckButton::toggled` |
+| Evento | Callback |
+|---|---|
+| `alternado` | `funcion(id, activo)` |
 
 Al cambiar de opción se avisa una vez a cada control que cambió: primero al que se desactiva y después al que se activa. Cuando se ejecuta el primer callback, el grupo ya tiene su estado final.
 
 ---
 
-## 9.26 `Switch`
+## 10.26 `Interruptor`
 
 ### Función de creación
 
@@ -2574,31 +1750,25 @@ Al cambiar de opción se avisa una vez a cada control que cambió: primero al qu
 Interruptor(id)
 ```
 
-**GTK**
-
-```text
-Gtk.Switch
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `activo` | Lógico | RW | `GtkSwitch:active` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `activo` | Lógico | RW |
 
-`activo` empieza en `FALSO`. El estado de transición de `Gtk.Switch` no se expone.
+`activo` empieza en `FALSO`.
 
 Un interruptor tiene un tamaño fijo y rellenar el espacio lo deforma. Por eso empieza con `alineacion_horizontal` en `"inicio"` y `alineacion_vertical` en `"centro"`, no en `"rellenar"` como los demás componentes.
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `alternado` | `funcion(id, activo)` | `notify::active` |
+| Evento | Callback |
+|---|---|
+| `alternado` | `funcion(id, activo)` |
 
 ---
 
-## 9.27 `Group`
+## 10.27 `Grupo`
 
 ### Función de creación
 
@@ -2609,17 +1779,11 @@ Grupo(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.Frame
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `titulo` | Cadena | RW | `GtkFrame:label` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `titulo` | Cadena | RW |
 
 Un `titulo` vacío quita la leyenda y conserva el marco; se lee como `""`.
 
@@ -2633,7 +1797,7 @@ Ninguno.
 
 ---
 
-## 9.28 `Expander`
+## 10.28 `Expandible`
 
 ### Función de creación
 
@@ -2644,20 +1808,14 @@ Expandible(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.Expander
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `titulo` | Cadena | RW | `GtkExpander:label` |
-| `expandido` | Lógico | RW | `GtkExpander:expanded` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `titulo` | Cadena | RW |
+| `expandido` | Lógico | RW |
 
-`expandido` empieza en `FALSO`. Cerrar la sección conserva el hijo y su estado. Mientras está cerrada, GTK retira el hijo del árbol visible y `Enfocar` sobre él devuelve `FALSO`; para CLRS sigue siendo hijo del `Expandible`.
+`expandido` empieza en `FALSO`. Cerrar la sección conserva el hijo y su estado. Mientras está cerrada, `Enfocar` sobre él devuelve `FALSO`; para CLRS sigue siendo hijo del `Expandible`.
 
 ### Acciones específicas
 
@@ -2665,13 +1823,13 @@ Gtk.Expander
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `alternado` | `funcion(id, expandido)` | `notify::expanded` |
+| Evento | Callback |
+|---|---|
+| `alternado` | `funcion(id, expandido)` |
 
 ---
 
-## 9.29 `Separator`
+## 10.29 `Separador`
 
 ### Función de creación
 
@@ -2682,17 +1840,11 @@ Separador(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.Separator
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `orientacion` | Cadena enumerada | RW | `GtkOrientable:orientation` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `orientacion` | Cadena enumerada | RW |
 
 `orientacion` es la de la línea visible: dentro de una `Caja` vertical se usa `"horizontal"`. No recibe el foco ni cambia el tamaño de lo que separa.
 
@@ -2702,7 +1854,7 @@ Ninguno.
 
 ---
 
-## 9.30 `Heading`
+## 10.30 `Encabezado`
 
 ### Función de creación
 
@@ -2713,18 +1865,12 @@ Encabezado(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.Label
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `texto` | Cadena | RW | `GtkLabel:label` |
-| `nivel` | Entero `1..3` | RW | estilo interno y `GtkAccessible:level` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `texto` | Cadena | RW |
+| `nivel` | Entero `1..3` | RW |
 
 `nivel` empieza en `1`, el más grande. El tamaño lo define un estilo interno, así que la jerarquía es la misma con cualquier tema. El componente se anuncia como encabezado de ese nivel a las tecnologías de apoyo. El texto es literal, sin marcas, y se parte en varias líneas si no cabe.
 
@@ -2734,7 +1880,7 @@ Ninguno.
 
 ---
 
-## 9.31 `Tooltip`
+## 10.31 `AyudaEmergente`
 
 ### Función de creación
 
@@ -2746,25 +1892,19 @@ AyudaEmergente(
 )
 ```
 
-No es un widget: usa la ayuda del propio destino. No admite propiedades ni eventos comunes, `Mostrar` ni `Anexar`.
+No es un componente visual: usa la ayuda del propio destino. No admite propiedades ni eventos comunes, `Mostrar` ni `Anexar`.
 
 `destino` es cualquier componente visual o una ventana. Un diálogo u otra ayuda produce `CLRS_GUI_WRONG_COMPONENT_TYPE`, y una segunda ayuda para el mismo destino, `CLRS_GUI_TARGET_CONFLICT`.
 
-**GTK**
-
-```text
-Gtk.Widget
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `destino` | Cadena, ID de un componente | R | relación interna |
-| `texto` | Cadena | RW | `GtkWidget:tooltip-text` |
-| `habilitado` | Lógico | RW | `GtkWidget:has-tooltip` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `destino` | Cadena, ID de un componente | R |
+| `texto` | Cadena | RW |
+| `habilitado` | Lógico | RW |
 
-`habilitado` empieza en `VERDAD`. Un texto vacío o `habilitado` en `FALSO` suspenden la ayuda, y el destino no muestra ninguna; en un `Enlace` tampoco la que GTK pone por defecto con su dirección. GTK decide cuándo aparece y cuándo desaparece. El texto es literal, sin marcas.
+`habilitado` empieza en `VERDAD`. Un texto vacío o `habilitado` en `FALSO` suspenden la ayuda, y el destino no muestra ninguna. El texto es literal, sin marcas.
 
 La ayuda dura lo mismo que su destino: no hay una acción para retirarla, y al cerrarse el destino su identificador deja de existir.
 
@@ -2774,7 +1914,7 @@ Ninguno.
 
 ---
 
-## 9.32 `Badge`
+## 10.32 `Insignia`
 
 ### Función de creación
 
@@ -2785,18 +1925,12 @@ Insignia(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.Overlay
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `texto` | Cadena | RW | `GtkLabel:label` de la pieza interna |
-| `posicion` | Cadena enumerada | RW | `GtkWidget:halign` de la pieza interna |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `texto` | Cadena | RW |
+| `posicion` | Cadena enumerada | RW |
 
 Sin hijo, el distintivo va centrado como una etiqueta y `posicion` no tiene efecto. Con un hijo se superpone a su esquina superior. El componente reserva un margen de ese lado para no tapar el contenido, y lo conserva cuando `texto` queda vacío, de modo que el hijo no se mueve.
 
@@ -2812,7 +1946,7 @@ Ninguno.
 
 ---
 
-## 9.33 `TimePicker`
+## 10.33 `SelectorHora`
 
 ### Función de creación
 
@@ -2820,19 +1954,13 @@ Ninguno.
 SelectorHora(id)
 ```
 
-**GTK**
-
-```text
-Gtk.Box
-```
-
 Contiene un campo numérico interno por cada parte de la hora, con dos cifras y valores cíclicos. Ninguno se registra ni avisa por su cuenta.
 
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `valor` | `[Entero, Entero]` o `[Entero, Entero, Entero]` | RW | `GtkSpinButton:value` de las piezas internas |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `valor` | `[Entero, Entero]` o `[Entero, Entero, Entero]` | RW |
 
 `valor` es `[hora, minuto]` o `[hora, minuto, segundo]`, con la hora entre `0` y `23` y los demás entre `0` y `59`. Empieza en `[0, 0]`. La longitud escrita decide si se muestran los segundos, y la lectura conserva esa forma. Un valor fuera del dominio se rechaza completo.
 
@@ -2840,15 +1968,15 @@ Contiene un campo numérico interno por cada parte de la hora, con dos cifras y 
 
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `valor_cambiado` | `funcion(id, valor[])` | piezas internas |
+| Evento | Callback |
+|---|---|
+| `valor_cambiado` | `funcion(id, valor[])` |
 
 Entrega la hora completa. Una asignación que cambia varias partes es un solo evento, y añadir o quitar los segundos también es un cambio.
 
 ---
 
-## 9.34 `ComboBox`
+## 10.34 `CuadroCombinado`
 
 ### Función de creación
 
@@ -2861,22 +1989,14 @@ CuadroCombinado(
 
 Cada opción debe ser una `Cadena`. `opciones` puede estar vacío y tener textos repetidos.
 
-**GTK**
-
-```text
-Gtk.Box
-```
-
-Contiene un `Gtk.Entry`, un botón y una lista en un `Gtk.Popover`. No usa `Gtk.ComboBoxText`, obsoleto desde GTK 4.10.
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `opciones` | Arreglo de Cadena | RW | modelo interno |
-| `texto` | Cadena | RW | `GtkEditable:text` |
-| `marcador` | Cadena o Nulo | RW | `GtkEntry:placeholder-text` |
-| `seleccion` | Entero | RW | modelo interno |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `opciones` | Arreglo de Cadena | RW |
+| `texto` | Cadena | RW |
+| `marcador` | Cadena o Nulo | RW |
+| `seleccion` | Entero | RW |
 
 `texto` empieza en `""` y `seleccion`, en `-1`. Las dos se mantienen de acuerdo:
 
@@ -2892,17 +2012,17 @@ Escribir muestra las opciones que contienen el texto, sin distinguir mayúsculas
 
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `cambio` | `funcion(id, texto)` | campo interno |
-| `seleccion_cambiada` | `funcion(id, indice, valor)` | modelo interno |
-| `activar` | `funcion(id, texto)` | `GtkEntry::activate` o elegir una opción |
+| Evento | Callback |
+|---|---|
+| `cambio` | `funcion(id, texto)` |
+| `seleccion_cambiada` | `funcion(id, indice, valor)` |
+| `activar` | `funcion(id, texto)` |
 
 Ocurren en ese orden, sin importar cuál se conectó primero. Los dos primeros sólo avisan si el texto o el índice cambiaron; `valor` es `Nulo` con `indice = -1`. Una asignación nunca produce `activar`.
 
 ---
 
-## 9.35 `Tabs`
+## 10.35 `Pestanas`
 
 ### Función de creación
 
@@ -2910,20 +2030,14 @@ Ocurren en ese orden, sin importar cuál se conectó primero. Los dos primeros s
 Pestanas(id)
 ```
 
-**GTK**
-
-```text
-Gtk.Notebook
-```
-
 Cada página va dentro de una pieza interna, para que ocultar el contenido no oculte su pestaña.
 
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `cantidad` | Entero | R | número de páginas |
-| `seleccion` | Entero | RW | `GtkNotebook:page` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `cantidad` | Entero | R |
+| `seleccion` | Entero | RW |
 
 Con páginas siempre hay una elegida; `seleccion` es `-1` sólo cuando no hay ninguna. Asignar `-1` con páginas, o un índice fuera de ellas, produce `CLRS_GUI_INVALID_PROPERTY_VALUE`. Si los títulos no caben, las pestañas se desplazan.
 
@@ -2935,15 +2049,15 @@ Con páginas siempre hay una elegida; `seleccion` es `-1` sólo cuando no hay ni
 
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `seleccion_cambiada` | `funcion(id, indice)` | cambio de índice o de página |
+| Evento | Callback |
+|---|---|
+| `seleccion_cambiada` | `funcion(id, indice)` |
 
 También avisa si otra página ocupa el lugar de la elegida con el mismo índice.
 
 ---
 
-## 9.36 `Accordion`
+## 10.36 `Acordeon`
 
 ### Función de creación
 
@@ -2951,20 +2065,14 @@ También avisa si otra página ocupa el lugar de la elegida con el mismo índice
 Acordeon(id)
 ```
 
-**GTK**
-
-```text
-Gtk.Box
-```
-
-Contiene un `Gtk.Expander` interno por sección. El propio componente cierra la sección anterior al abrir otra.
+Al abrir una sección se cierra la anterior.
 
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `cantidad` | Entero | R | número de secciones |
-| `seleccion` | Entero | RW | modelo interno |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `cantidad` | Entero | R |
+| `seleccion` | Entero | RW |
 
 `seleccion` es el índice de la única sección abierta, o `-1` si todas están cerradas. Empieza en `-1`. Un índice fuera de las secciones produce `CLRS_GUI_INVALID_PROPERTY_VALUE`.
 
@@ -2976,15 +2084,15 @@ Si el foco está dentro de la sección que se cierra, pasa a la cabecera de la q
 
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `seleccion_cambiada` | `funcion(id, indice)` | modelo interno |
+| Evento | Callback |
+|---|---|
+| `seleccion_cambiada` | `funcion(id, indice)` |
 
 Cambiar de sección es un solo evento, y cerrar la abierta entrega `-1`.
 
 ---
 
-## 9.37 `Dialog`
+## 10.37 `Dialogo`
 
 ### Función de creación
 
@@ -2998,24 +2106,16 @@ Dialogo(
 
 `padre` es una `Ventana`, una `VentanaAplicacion`, otro `Dialogo` o `NULO`. No cambia después de crearlo.
 
-**GTK**
-
-```text
-Gtk.Window
-```
-
-No usa `Gtk.Dialog`, obsoleto desde GTK 4.10.
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `titulo` | Cadena | RW | `GtkWindow:title` |
-| `ancho` | Entero | RW | `GtkWindow:default-width` |
-| `alto` | Entero | RW | `GtkWindow:default-height` |
-| `redimensionable` | Lógico | RW | `GtkWindow:resizable` |
-| `modal` | Lógico | RW | `GtkWindow:modal` |
-| `padre` | Cadena, ID de una ventana, o Nulo | R | `GtkWindow:transient-for` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `titulo` | Cadena | RW |
+| `ancho` | Entero | RW |
+| `alto` | Entero | RW |
+| `redimensionable` | Lógico | RW |
+| `modal` | Lógico | RW |
+| `padre` | Cadena, ID de una ventana, o Nulo | R |
 
 `modal` empieza en `VERDAD`. Las demás propiedades de ventana no existen en un diálogo.
 
@@ -3033,15 +2133,15 @@ No usa `Gtk.Dialog`, obsoleto desde GTK 4.10.
 
 ### Eventos específicos
 
-| Evento | Callback | GTK |
-|---|---|---|
-| `cerrar` | `funcion(id)` | `GtkWindow::close-request` |
+| Evento | Callback |
+|---|---|
+| `cerrar` | `funcion(id)` |
 
 Requiere respuesta inmediata: `VERDAD` lo deja abierto.
 
 ---
 
-## 9.38 `Menu`
+## 10.38 `Menu`
 
 ### Función de creación
 
@@ -3053,21 +2153,15 @@ Menu(
 )
 ```
 
-No es un widget: no admite propiedades ni eventos comunes, `Mostrar` ni un lugar en `Caja`. Sólo se ve dentro de una `BarraMenu`.
-
-**GTK**
-
-```text
-Gio.Menu
-```
+No es un componente visual: no admite propiedades ni eventos comunes, `Mostrar` ni un lugar en `Caja`. Sólo se ve dentro de una `BarraMenu`.
 
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `titulo` | Cadena | RW | rótulo del submenú |
-| `opciones` | Arreglo de cadenas no vacías | RW | `GMenu` |
-| `habilitado` | Lógico | RW | `GSimpleAction:enabled` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `titulo` | Cadena | RW |
+| `opciones` | Arreglo de cadenas no vacías | RW |
+| `habilitado` | Lógico | RW |
 
 `habilitado` empieza en `VERDAD`. Con `habilitado` en `FALSO` o sin opciones, el título aparece atenuado y no se puede elegir nada. Es un menú plano: no hay submenús, separadores ni atajos. Los textos son literales, sin marcas, y un guion bajo se muestra tal cual.
 
@@ -3075,15 +2169,15 @@ Asignar `opciones` sustituye las anteriores, aunque el menú esté abierto, y no
 
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `opcion_activada` | `funcion(id, indice, texto)` | acción interna |
+| Evento | Callback |
+|---|---|
+| `opcion_activada` | `funcion(id, indice, texto)` |
 
 Ocurre una vez por cada opción que elige el usuario, con el puntero o el teclado. `indice` distingue opciones con el mismo texto. Cerrar el menú sin elegir no lo produce.
 
 ---
 
-## 9.39 `MenuBar`
+## 10.39 `BarraMenu`
 
 ### Función de creación
 
@@ -3091,17 +2185,11 @@ Ocurre una vez por cada opción que elige el usuario, con el puntero o el teclad
 BarraMenu(id)
 ```
 
-**GTK**
-
-```text
-Gtk.PopoverMenuBar
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `cantidad` | Entero | R | número de menús |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `cantidad` | Entero | R |
 
 `Enfocar` lleva el foco al primer título que se puede abrir. `enfocable` en `FALSO` lo impide para todos los títulos.
 
@@ -3115,7 +2203,7 @@ Ninguno. `opcion_activada` se conecta a cada menú.
 
 ---
 
-## 9.40 `ContextMenu`
+## 10.40 `MenuContextual`
 
 ### Función de creación
 
@@ -3127,21 +2215,15 @@ MenuContextual(
 )
 ```
 
-No es un widget. `destino` es cualquier componente visual o una ventana, con las mismas reglas que en `AyudaEmergente`: un solo menú contextual por destino, y dura lo mismo que él.
-
-**GTK**
-
-```text
-Gtk.PopoverMenu
-```
+No es un componente visual. `destino` es cualquier componente visual o una ventana, con las mismas reglas que en `AyudaEmergente`: un solo menú contextual por destino, y dura lo mismo que él.
 
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `destino` | Cadena, ID de un componente | R | relación interna |
-| `opciones` | Arreglo de cadenas no vacías | RW | `GMenu` |
-| `habilitado` | Lógico | RW | `GSimpleAction:enabled` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `destino` | Cadena, ID de un componente | R |
+| `opciones` | Arreglo de cadenas no vacías | RW |
+| `habilitado` | Lógico | RW |
 
 `opciones` y `habilitado` tienen las mismas reglas que en `Menu`. Sin opciones o con `habilitado` en `FALSO`, no se abre.
 
@@ -3155,15 +2237,15 @@ Gtk.PopoverMenu
 
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `opcion_activada` | `funcion(id, indice, texto)` | acción interna |
+| Evento | Callback |
+|---|---|
+| `opcion_activada` | `funcion(id, indice, texto)` |
 
 `id` es el del menú contextual, no el de su destino.
 
 ---
 
-## 9.41 `Breadcrumbs`
+## 10.41 `MigasPan`
 
 ### Función de creación
 
@@ -3174,34 +2256,28 @@ MigasPan(
 )
 ```
 
-**GTK**
-
-```text
-Gtk.Box
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Backend |
-|---|---|---:|---|
-| `ruta` | Arreglo de cadenas no vacías | RW | botones y etiqueta internos |
-| `actual` | Cadena o Nulo | R | último elemento de `ruta` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `ruta` | Arreglo de cadenas no vacías | RW |
+| `actual` | Cadena o Nulo | R |
 
-`ruta` va de la raíz al lugar actual y puede estar vacía; entonces `actual` es `NULO`. Los textos son literales. Es una ruta lógica: el runtime no la relaciona con archivos. Asignarla no produce eventos. Si el foco estaba en un elemento, se conserva en la ruta nueva mientras quede alguno que se pueda elegir.
+`ruta` va de la raíz al lugar actual y puede estar vacía; entonces `actual` es `NULO`. Los textos son literales. Es una ruta lógica: no se relaciona con archivos. Asignarla no produce eventos. Si el foco estaba en un elemento, se conserva en la ruta nueva mientras quede alguno que se pueda elegir.
 
 `Enfocar` lleva el foco al primer elemento que se puede elegir y devuelve `FALSO` si no hay ninguno. `enfocable` en `FALSO` lo impide para todos.
 
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `elemento_activado` | `funcion(id, indice, texto)` | botones internos |
+| Evento | Callback |
+|---|---|
+| `elemento_activado` | `funcion(id, indice, texto)` |
 
 Ocurre al elegir cualquier elemento anterior al último, que es informativo. `indice` distingue elementos con el mismo texto. El componente no cambia `ruta` por su cuenta.
 
 ---
 
-## 9.42 `Toolbar`
+## 10.42 `BarraHerramientas`
 
 ### Función de creación
 
@@ -3209,24 +2285,18 @@ Ocurre al elegir cualquier elemento anterior al último, que es informativo. `in
 BarraHerramientas(id)
 ```
 
-**GTK**
-
-```text
-Gtk.Box
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | GTK |
-|---|---|---:|---|
-| `orientacion` | Cadena enumerada | RW | `GtkOrientable:orientation` |
-| `separacion` | Entero `>= 0` | RW | `GtkBox:spacing` |
+| Propiedad | Tipo | Acceso |
+|---|---|---:|
+| `orientacion` | Cadena enumerada | RW |
+| `separacion` | Entero `>= 0` | RW |
 
 Empieza `horizontal` y con una separación de `4`. Cambiar `orientacion` no cambia la de los separadores que contiene.
 
 ### Acciones específicas
 
-`Anexar`, `Preponer` y `Quitar`, sólo con `Button`, `ToggleButton`, `LinkButton` y `Separator`; cualquier otro produce `CLRS_GUI_WRONG_COMPONENT_TYPE`. El orden de los hijos es también el del tabulador.
+`Anexar`, `Preponer` y `Quitar`, sólo con `Boton`, `BotonAlternable`, `Enlace` y `Separador`; cualquier otro produce `CLRS_GUI_WRONG_COMPONENT_TYPE`. El orden de los hijos es también el del tabulador.
 
 ### Eventos específicos
 
@@ -3234,7 +2304,7 @@ Ninguno. Los eventos se conectan a cada hijo.
 
 ---
 
-## 9.43 `Scrollbar`
+## 10.43 `BarraDesplazamiento`
 
 ### Función de creación
 
@@ -3247,23 +2317,16 @@ BarraDesplazamiento(
 
 Es un control autónomo que maneja un número. Para desplazar un componente se usa `ContenedorDesplazable`.
 
-**GTK**
-
-```text
-Gtk.Scrollbar
-Gtk.Adjustment
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Valor inicial | GTK |
-|---|---|---:|---|---|
-| `orientacion` | Cadena enumerada | RW | argumento | `GtkOrientable:orientation` |
-| `minimo` | Número | RW | `0` | `GtkAdjustment:lower` |
-| `maximo` | Número | RW | `100` | `GtkAdjustment:upper` menos la página |
-| `valor` | Número | RW | `0` | `GtkAdjustment:value` |
-| `paso` | Número `> 0` | RW | `1` | `GtkAdjustment:step-increment` |
-| `pagina` | Número `> 0` | RW | `10` | `GtkAdjustment:page-size` y `page-increment` |
+| Propiedad | Tipo | Acceso | Valor inicial |
+|---|---|---:|---|
+| `orientacion` | Cadena enumerada | RW | argumento |
+| `minimo` | Número | RW | `0` |
+| `maximo` | Número | RW | `100` |
+| `valor` | Número | RW | `0` |
+| `paso` | Número `> 0` | RW | `1` |
+| `pagina` | Número `> 0` | RW | `10` |
 
 `maximo` es el último valor alcanzable. Un `minimo` mayor que `maximo` y un `valor` fuera del intervalo se rechazan sin cambiar nada. Un cambio de límites válido lleva `valor` al límite más cercano si quedó fuera. Arrastrar y usar la rueda puede dar valores con decimales.
 
@@ -3271,15 +2334,15 @@ Se puede enfocar desde el principio. Las flechas avanzan un `paso`; `RePág` y `
 
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `valor_cambiado` | `funcion(id, valor)` | `GtkAdjustment::value-changed` |
+| Evento | Callback |
+|---|---|
+| `valor_cambiado` | `funcion(id, valor)` |
 
 Ocurre sólo si cambió el valor, también cuando lo ajusta un cambio de límites.
 
 ---
 
-## 9.44 `Tree`
+## 10.44 `ListaJerarquica`
 
 ### Función de creación
 
@@ -3287,26 +2350,17 @@ Ocurre sólo si cambió el valor, también cuando lo ajusta un cambio de límite
 ListaJerarquica(id)
 ```
 
-**GTK**
-
-```text
-Gtk.ListView
-Gtk.TreeListModel
-Gtk.SingleSelection
-Gtk.TreeExpander
-```
-
 ### Propiedades específicas
 
-| Propiedad | Tipo | Acceso | Valor inicial | Backend |
-|---|---|---:|---|---|
-| `datos` | Arreglo de `[clave, padre, texto]` | RW | `[]` | modelo propio y `GtkTreeListModel` |
-| `seleccion` | Cadena no vacía o Nulo | RW | `NULO` | `GtkSingleSelection:selected` |
-| `expandidos` | Arreglo de cadenas no vacías | RW | `[]` | `GtkTreeListRow:expanded` |
+| Propiedad | Tipo | Acceso | Valor inicial |
+|---|---|---:|---|
+| `datos` | Arreglo de `[clave, padre, texto]` | RW | `[]` |
+| `seleccion` | Cadena no vacía o Nulo | RW | `NULO` |
+| `expandidos` | Arreglo de cadenas no vacías | RW | `[]` |
 
 En `datos`, `clave` es una cadena no vacía y única; `padre`, `NULO` o la clave de un elemento anterior, lo que impide los ciclos; `texto`, una cadena literal que puede repetirse. Puede haber varias raíces. Los elementos con el mismo padre conservan su orden.
 
-`expandidos` contiene claves de ramas, es decir, de elementos con hijos, sin repetir. Se lee en el orden de `datos` e incluye las ramas abiertas que están dentro de otra plegada: GTK las olvida y el modelo propio las recuerda.
+`expandidos` contiene claves de ramas, es decir, de elementos con hijos, sin repetir. Se lee en el orden de `datos` e incluye las ramas abiertas que están dentro de otra plegada.
 
 Un valor inválido se rechaza completo con `CLRS_GUI_INVALID_PROPERTY_VALUE` y no cambia nada: una clave vacía, repetida o inexistente, un padre posterior o una clave de `expandidos` que no es de una rama.
 
@@ -3318,70 +2372,70 @@ El elemento elegido nunca queda dentro de una rama plegada:
 
 ### Teclado y foco
 
-Las flechas de arriba y abajo recorren las filas visibles. La derecha abre una rama o va a su primer hijo; la izquierda la pliega o va a la rama que contiene el elemento. `Entrar` activa el elemento. `Ctrl` + clic sobre el elegido quita la selección. El tabulador sale de la lista en GTK 4.12 o posterior; en GTK 4.10 recorre sus filas.
+Las flechas de arriba y abajo recorren las filas visibles. La derecha abre una rama o va a su primer hijo; la izquierda la pliega o va a la rama que contiene el elemento. `Entrar` activa el elemento. `Ctrl` + clic sobre el elegido quita la selección. El tabulador sale de la lista.
 
 `Enfocar` lleva el foco al elemento elegido o, si no hay ninguno, al primero. Si la fila con el foco desaparece, el foco pasa a la rama que la oculta, a la selección o al primer elemento, por ese orden.
 
 ### Eventos específicos
 
-| Evento | Callback | Backend |
-|---|---|---|
-| `expansion_cambiada` | `funcion(id, expandidos)` | `GtkTreeListModel::items-changed` y modelo propio |
-| `seleccion_cambiada` | `funcion(id, clave)` | `GtkSingleSelection::selection-changed` y modelo propio |
-| `elemento_activado` | `funcion(id, clave, texto)` | `GtkListView::activate` |
+| Evento | Callback |
+|---|---|
+| `expansion_cambiada` | `funcion(id, expandidos)` |
+| `seleccion_cambiada` | `funcion(id, clave)` |
+| `elemento_activado` | `funcion(id, clave, texto)` |
 
 Los dos primeros ocurren sólo si cambió su valor, una vez por cambio y con el estado ya definitivo; si cambian ambos, primero `expansion_cambiada`. `clave` es `NULO` si se quitó la selección. `elemento_activado` sólo lo produce el usuario, en ramas y en elementos sin hijos.
 
 ---
 
-# 11. Tabla resumida de factories
+# 11. Tabla resumida de componentes
 
-| CLRS | Componente | GTK |
-|---|---|---|
-| `Ventana(id, titulo)` | Window | `Gtk.Window` |
-| `VentanaAplicacion(id, titulo)` | ApplicationWindow | `Gtk.ApplicationWindow` |
-| `Etiqueta(id, texto)` | Label | `Gtk.Label` |
-| `CampoEntrada(id)` | Entry | `Gtk.Entry` |
-| `CampoContrasena(id)` | PasswordEntry | `Gtk.PasswordEntry` |
-| `AreaTexto(id)` | TextView | `Gtk.TextView` |
-| `Boton(id, texto)` | Button | `Gtk.Button` |
-| `Casilla(id, texto)` | CheckButton | `Gtk.CheckButton` |
-| `BotonAlternable(id, texto)` | ToggleButton | `Gtk.ToggleButton` |
-| `Enlace(id, uri, texto)` | LinkButton | `Gtk.LinkButton` |
-| `CampoNumerico(id, minimo, maximo, incremento)` | SpinButton | `Gtk.SpinButton` |
-| `Deslizador(id, orientacion, minimo, maximo, incremento)` | Scale | `Gtk.Scale` |
-| `BarraProgreso(id)` | ProgressBar | `Gtk.ProgressBar` |
-| `IndicadorCarga(id)` | Spinner | `Gtk.Spinner` |
-| `ListaDesplegable(id, opciones[])` | DropDown | `Gtk.DropDown` |
-| `SelectorFecha(id)` | Calendar | `Gtk.Calendar` |
-| `Imagen(id, archivo)` | Image | `Gtk.Image` |
-| `Caja(id, orientacion, separacion)` | Box | `Gtk.Box` |
-| `Cuadricula(id)` | Grid | `Gtk.Grid` |
-| `ContenedorDesplazable(id)` | ScrolledWindow | `Gtk.ScrolledWindow` |
-| `CuadroLista(id)` | ListBox | `Gtk.ListBox` |
-| `Tabla(id, columnas[])` | ColumnView | `Gtk.ColumnView` |
-| `DialogoAlerta(id, mensaje)` | AlertDialog | `Gtk.AlertDialog` |
-| `DialogoArchivo(id)` | FileDialog | `Gtk.FileDialog` |
-| `BotonRadio(id, texto, grupo)` | RadioButton | `Gtk.CheckButton` |
-| `Interruptor(id)` | Switch | `Gtk.Switch` |
-| `Grupo(id, titulo)` | Group | `Gtk.Frame` |
-| `Expandible(id, titulo)` | Expander | `Gtk.Expander` |
-| `Separador(id, orientacion)` | Separator | `Gtk.Separator` |
-| `Encabezado(id, texto)` | Heading | `Gtk.Label` |
-| `AyudaEmergente(id, destino, texto)` | Tooltip | `Gtk.Widget` |
-| `Insignia(id, texto)` | Badge | `Gtk.Overlay` |
-| `SelectorHora(id)` | TimePicker | `Gtk.Box` |
-| `CuadroCombinado(id, opciones[])` | ComboBox | `Gtk.Box` |
-| `Pestanas(id)` | Tabs | `Gtk.Notebook` |
-| `Acordeon(id)` | Accordion | `Gtk.Box` |
-| `Dialogo(id, titulo, padre)` | Dialog | `Gtk.Window` |
-| `Menu(id, titulo, opciones[])` | Menu | `Gio.Menu` |
-| `BarraMenu(id)` | MenuBar | `Gtk.PopoverMenuBar` |
-| `MenuContextual(id, destino, opciones[])` | ContextMenu | `Gtk.PopoverMenu` |
-| `MigasPan(id, ruta[])` | Breadcrumbs | `Gtk.Box` |
-| `BarraHerramientas(id)` | Toolbar | `Gtk.Box` |
-| `BarraDesplazamiento(id, orientacion)` | Scrollbar | `Gtk.Scrollbar` |
-| `ListaJerarquica(id)` | Tree | `Gtk.ListView` |
+| Función |
+|---|
+| `Ventana(id, titulo)` |
+| `VentanaAplicacion(id, titulo)` |
+| `Etiqueta(id, texto)` |
+| `CampoEntrada(id)` |
+| `CampoContrasena(id)` |
+| `AreaTexto(id)` |
+| `Boton(id, texto)` |
+| `Casilla(id, texto)` |
+| `BotonAlternable(id, texto)` |
+| `Enlace(id, uri, texto)` |
+| `CampoNumerico(id, minimo, maximo, incremento)` |
+| `Deslizador(id, orientacion, minimo, maximo, incremento)` |
+| `BarraProgreso(id)` |
+| `IndicadorCarga(id)` |
+| `ListaDesplegable(id, opciones[])` |
+| `SelectorFecha(id)` |
+| `Imagen(id, archivo)` |
+| `Caja(id, orientacion, separacion)` |
+| `Cuadricula(id)` |
+| `ContenedorDesplazable(id)` |
+| `CuadroLista(id)` |
+| `Tabla(id, columnas[])` |
+| `DialogoAlerta(id, mensaje)` |
+| `DialogoArchivo(id)` |
+| `BotonRadio(id, texto, grupo)` |
+| `Interruptor(id)` |
+| `Grupo(id, titulo)` |
+| `Expandible(id, titulo)` |
+| `Separador(id, orientacion)` |
+| `Encabezado(id, texto)` |
+| `AyudaEmergente(id, destino, texto)` |
+| `Insignia(id, texto)` |
+| `SelectorHora(id)` |
+| `CuadroCombinado(id, opciones[])` |
+| `Pestanas(id)` |
+| `Acordeon(id)` |
+| `Dialogo(id, titulo, padre)` |
+| `Menu(id, titulo, opciones[])` |
+| `BarraMenu(id)` |
+| `MenuContextual(id, destino, opciones[])` |
+| `MigasPan(id, ruta[])` |
+| `BarraHerramientas(id)` |
+| `BarraDesplazamiento(id, orientacion)` |
+| `ListaJerarquica(id)` |
 
 ---
 
@@ -3389,58 +2443,54 @@ Los dos primeros ocurren sólo si cambió su valor, una vez por cambio y con el 
 
 | Acción | Componentes principales |
 |---|---|
-| `Mostrar` | todos los widgets |
-| `Ocultar` | todos los widgets |
-| `Enfocar` | todos los widgets |
-| `Contener` | Window, ApplicationWindow, Dialog, ScrolledWindow, Group, Expander, Badge |
-| `Quitar` | Window, ApplicationWindow, Dialog, Box, Grid, ScrolledWindow, ListBox, Group, Expander, Badge, Tabs, Accordion, MenuBar, Toolbar |
-| `Anexar` | Box, ListBox, MenuBar, Toolbar |
-| `Preponer` | Box, ListBox, MenuBar, Toolbar |
-| `Colocar` | Grid |
-| `AgregarSeccion` | Tabs, Accordion |
-| `Cerrar` | Window, ApplicationWindow, Dialog |
-| `Maximizar` | Window, ApplicationWindow |
-| `Minimizar` | Window, ApplicationWindow |
-| `PantallaCompleta` | Window, ApplicationWindow |
-| `Restaurar` | Window, ApplicationWindow |
-| `PulsarProgreso` | ProgressBar |
-| `Iniciar` | Spinner |
-| `Parar` | Spinner |
-| `MarcarDia` | Calendar |
-| `DesmarcarDia` | Calendar |
-| `LimpiarMarcas` | Calendar |
-| `LimpiarImagen` | Image |
-| `AnexarFila` | ColumnView |
-| `QuitarFila` | ColumnView |
-| `LimpiarFilas` | ColumnView |
-| `MostrarAlerta` | AlertDialog |
-| `ElegirAlerta` | AlertDialog |
-| `AbrirArchivo` | FileDialog |
-| `AbrirArchivos` | FileDialog |
-| `GuardarArchivo` | FileDialog |
-| `ElegirCarpeta` | FileDialog |
-| `ElegirCarpetas` | FileDialog |
-
-La coincidencia de un nombre como `Parar` en más de un tipo no implica reflexión. El runtime resuelve primero el tipo registrado y después consulta el catálogo de acciones permitido para ese tipo.
+| `Mostrar` | todos los componentes visuales |
+| `Ocultar` | todos los componentes visuales |
+| `Enfocar` | todos los componentes visuales |
+| `Contener` | Ventana, VentanaAplicacion, Dialogo, ContenedorDesplazable, Grupo, Expandible, Insignia |
+| `Quitar` | Ventana, VentanaAplicacion, Dialogo, Caja, Cuadricula, ContenedorDesplazable, CuadroLista, Grupo, Expandible, Insignia, Pestanas, Acordeon, BarraMenu, BarraHerramientas |
+| `Anexar` | Caja, CuadroLista, BarraMenu, BarraHerramientas |
+| `Preponer` | Caja, CuadroLista, BarraMenu, BarraHerramientas |
+| `Colocar` | Cuadricula |
+| `AgregarSeccion` | Pestanas, Acordeon |
+| `Cerrar` | Ventana, VentanaAplicacion, Dialogo |
+| `Maximizar` | Ventana, VentanaAplicacion |
+| `Minimizar` | Ventana, VentanaAplicacion |
+| `PantallaCompleta` | Ventana, VentanaAplicacion |
+| `Restaurar` | Ventana, VentanaAplicacion |
+| `PulsarProgreso` | BarraProgreso |
+| `Iniciar` | IndicadorCarga |
+| `Parar` | IndicadorCarga |
+| `MarcarDia` | SelectorFecha |
+| `DesmarcarDia` | SelectorFecha |
+| `LimpiarMarcas` | SelectorFecha |
+| `LimpiarImagen` | Imagen |
+| `AnexarFila` | Tabla |
+| `QuitarFila` | Tabla |
+| `LimpiarFilas` | Tabla |
+| `MostrarAlerta` | DialogoAlerta |
+| `ElegirAlerta` | DialogoAlerta |
+| `AbrirArchivo` | DialogoArchivo |
+| `AbrirArchivos` | DialogoArchivo |
+| `GuardarArchivo` | DialogoArchivo |
+| `ElegirCarpeta` | DialogoArchivo |
+| `ElegirCarpetas` | DialogoArchivo |
 
 Las funciones globales de tema quedan fuera de esta tabla porque no operan sobre un componente:
 
 | Función global | Propósito |
 |---|---|
-| `EstablecerTema(nombre)` | Seleccionar el nombre del tema GTK de la sesión |
-| `ObtenerTema()` | Consultar el nombre de tema vigente |
-| `EstablecerModoTema(modo)` | Establecer `"sistema"`, `"claro"` u `"oscuro"` |
-| `ObtenerModoTema()` | Consultar la preferencia normalizada de modo |
+| `EstablecerTema(nombre)` | Elegir `"sistema"`, `"claro"` u `"oscuro"` |
+| `ObtenerTema()` | Consultar cuál se eligió |
 
 ---
 
 # 13. Reglas de contención
 
-La API debe validar la jerarquía de widgets.
+Lo que no se cumple es un error, y nada cambia.
 
-### 12.1 Un solo padre GTK
+### 13.1 Un solo padre
 
-Un widget no puede pertenecer simultáneamente a dos padres.
+Un componente no puede pertenecer simultáneamente a dos padres.
 
 Esto debe rechazarse:
 
@@ -3468,58 +2518,53 @@ Anexar("b", "x")
 
 La segunda operación no debe reparentar silenciosamente `x`.
 
-### 12.2 Contenedores de un hijo
+### 13.2 Contenedores de un hijo
 
 ```text
-Window
-ApplicationWindow
-Dialog
-ScrolledWindow
-Group
-Expander
-Badge
+Ventana
+VentanaAplicacion
+Dialogo
+ContenedorDesplazable
+Grupo
+Expandible
+Insignia
 ```
 
 admiten un único hijo mediante `Contener`.
 
 Si ya existe un hijo, otro `Contener` debe fallar hasta que se retire explícitamente con `Quitar`.
 
-### 12.3 Contenedores múltiples
+### 13.3 Contenedores múltiples
 
 ```text
-Box
-Grid
-ListBox
-Tabs
-Accordion
-MenuBar
-Toolbar
+Caja
+Cuadricula
+CuadroLista
+Pestanas
+Acordeon
+BarraMenu
+BarraHerramientas
 ```
 
-admiten múltiples hijos según las reglas de sus acciones. `MenuBar` sólo admite `Menu`, y `Toolbar`, sólo `Button`, `ToggleButton`, `LinkButton` y `Separator`.
+admiten múltiples hijos según las reglas de sus acciones. `BarraMenu` sólo admite `Menu`, y `BarraHerramientas`, sólo `Boton`, `BotonAlternable`, `Enlace` y `Separador`.
 
-### 12.4 Componentes no contenibles
+### 13.4 Componentes no contenibles
 
 ```text
-AlertDialog
-FileDialog
-Tooltip
+DialogoAlerta
+DialogoArchivo
+AyudaEmergente
 Menu
-ContextMenu
+MenuContextual
 ```
 
-no son widgets y no pueden utilizarse como hijos, salvo un `Menu` en una `MenuBar`. Tampoco las ventanas, incluido `Dialog`.
+no son componentes visuales y no pueden utilizarse como hijos, salvo un `Menu` en una `BarraMenu`. Tampoco las ventanas, incluido `Dialogo`.
 
 ---
 
 # 14. Reglas de identidad y referencias entre componentes
 
-Cuando una propiedad o acción recibe otro `IdentificadorGUI`, el runtime debe validar:
-
-1. existencia;
-2. pertenencia a la misma `programKey`;
-3. tipo esperado;
-4. estado válido del componente.
+Cuando una propiedad o una acción recibe otro identificador, ese componente tiene que existir, ser del tipo que se espera y no haberse cerrado.
 
 Ejemplo:
 
@@ -3541,167 +2586,13 @@ Establecer(
 )
 ```
 
-debe fallar porque `"b"` no es `ToggleButton`.
+debe fallar porque `"b"` no es `BotonAlternable`.
 
 ---
 
-# 15. Propiedades sintéticas
+# 15. Identificadores
 
-Algunas propiedades CLRS no corresponden a una única propiedad GObject.
-
-Ejemplos:
-
-```text
-SpinButton.minimo
-SpinButton.maximo
-SpinButton.paso
-
-Scale.minimo
-Scale.maximo
-Scale.paso
-
-Calendar.fecha
-
-ListBox.seleccion
-ColumnView.datos
-ColumnView.seleccion
-
-Tree.datos
-Tree.seleccion
-Tree.expandidos
-```
-
-Estas propiedades son igualmente parte oficial de la API.
-
-El catálogo puede implementar una propiedad mediante:
-
-- uno o varios métodos;
-- un objeto auxiliar;
-- un modelo;
-- un buffer;
-- metadatos privados del runtime.
-
-El usuario no debe poder distinguir estas diferencias mediante la API pública.
-
----
-
-# 16. Eventos sintéticos
-
-También son válidos eventos CLRS que normalizan varios mecanismos GTK.
-
-Ejemplos:
-
-```text
-Calendar.fecha_cambiada
-DropDown.seleccion_cambiada
-TextView.cambio
-ColumnView.seleccion_cambiada
-```
-
-El catálogo interno debe declarar el mecanismo real, por ejemplo:
-
-```js
-{
-    evento: "cambio",
-    backend: "buffer-signal",
-    signal: "changed"
-}
-```
-
-o:
-
-```js
-{
-    evento: "tecla_presionada",
-    backend: "event-controller-key"
-}
-```
-
-No debe asumirse que todo evento se implementa mediante:
-
-```js
-widget.on("nombre", ...)
-```
-
----
-
-# 17. Catálogo interno recomendado
-
-La estructura exacta es interna, pero debe permitir expresar capacidades compartidas y específicas.
-
-Ejemplo conceptual:
-
-```js
-const propiedadesWidget = {
-    visible: {
-        read: true,
-        write: true,
-        // ...
-    },
-
-    habilitado: {
-        read: true,
-        write: true,
-        // ...
-    }
-};
-
-const catalogo = {
-    Button: {
-        widget: true,
-
-        propiedades: {
-            ...propiedadesWidget,
-
-            texto: {
-                read: true,
-                write: true
-            },
-
-            marco: {
-                read: true,
-                write: true
-            }
-        },
-
-        eventos: {
-            clic: {
-                backend: "signal",
-                signal: "clicked"
-            }
-        },
-
-        acciones: [
-            "Mostrar",
-            "Ocultar",
-            "Enfocar"
-        ]
-    }
-};
-```
-
-El catálogo canónico no debe duplicarse entre:
-
-```text
-semántica
-hover
-runtime
-documentación
-```
-
-Cuando sea posible, estas superficies deben derivarse de los mismos descriptores fuente o de proyecciones generadas.
-
----
-
-# 18. Validación de identificadores
-
-Toda factory debe validar:
-
-```text
-tipo = Cadena
-identificador no vacío
-identificador no registrado previamente
-```
+Un identificador es una cadena que no está vacía y que no usa otro componente.
 
 No se exige ninguna nomenclatura.
 
@@ -3734,15 +2625,9 @@ window-
 
 ---
 
-# 19. Errores normativos
+# 16. Errores
 
-Se recomienda utilizar códigos estables bajo el prefijo:
-
-```text
-CLRS_GUI_
-```
-
-Como mínimo deben existir equivalentes a:
+En el SDK están en [`problem.rs`](../../sdk/clrs-vm/src/gui/problem.rs).
 
 | Código | Situación |
 |---|---|
@@ -3756,33 +2641,16 @@ Como mínimo deben existir equivalentes a:
 | `CLRS_GUI_INVALID_PROPERTY_VALUE` | dato fuera del dominio permitido |
 | `CLRS_GUI_EVENT_NOT_FOUND` | evento no catalogado |
 | `CLRS_GUI_ACTION_NOT_SUPPORTED` | acción incompatible |
-| `CLRS_GUI_PARENT_CONFLICT` | widget ya contenido por otro padre |
+| `CLRS_GUI_PARENT_CONFLICT` | componente ya contenido por otro padre |
 | `CLRS_GUI_TARGET_CONFLICT` | el destino ya tiene un componente de ese tipo, por ejemplo una ayuda o un menú contextual |
 | `CLRS_GUI_CHILD_NOT_FOUND` | intento de retirar un hijo que no pertenece al contenedor |
 | `CLRS_GUI_INVALID_CALLBACK` | tercer argumento de `Conectar` no es función válida |
-| `CLRS_GUI_FILE_NOT_LOCAL` | `Gio.File` sin ruta local representable |
-| `CLRS_GUI_DIALOG_RESOURCES_UNAVAILABLE` | faltan los recursos de configuración GTK necesarios para abrir el selector de archivos |
-| `CLRS_GUI_INVALID_THEME_NAME` | nombre de tema no válido |
-| `CLRS_GUI_THEME_UNAVAILABLE` | tema solicitado no disponible/cargable cuando el backend puede detectarlo |
-| `CLRS_GUI_INVALID_THEME_MODE` | modo distinto de `"sistema"`, `"claro"` u `"oscuro"` |
-
-Los mensajes públicos deben estar en español.
-
-Ejemplo:
-
-```text
-La propiedad "progreso" no está disponible para Button.
-```
-
-No:
-
-```text
-TypeError: widget.setFraction is not a function
-```
+| `CLRS_GUI_FILE_NOT_LOCAL` | lugar que no es una carpeta del equipo |
+| `CLRS_GUI_INVALID_THEME` | tema distinto de `"sistema"`, `"claro"` u `"oscuro"` |
 
 ---
 
-# 20. Ejemplo mínimo completo
+# 17. Ejemplo mínimo completo
 
 ```clrs
 AlPresionar(componente)
@@ -3796,7 +2664,6 @@ AlPresionar(componente)
         "texto",
         "Hola, " + nombre
     )
-
 
 Principal()
     EstablecerTema(
@@ -3915,11 +2782,9 @@ Principal()
     )
 ```
 
-El programa no manipula ningún objeto GTK.
-
 ---
 
-# 21. Ejemplo de diálogo
+# 18. Ejemplo de diálogo
 
 ```clrs
 Principal()
@@ -3961,243 +2826,3 @@ Principal()
         "principal"
     )
 ```
-
-`AbrirArchivo` devuelve una ruta; no un `Gio.File`.
-
----
-
-# 22. Compatibilidad mínima con GTK 4.10
-
-La API pública inicial debe poder implementarse sobre GTK 4.10.
-
-Por esta razón:
-
-- no se deben convertir APIs agregadas después de GTK 4.10 en requisitos involuntarios;
-- `AlertDialog` y `FileDialog` establecen el mínimo 4.10;
-- cuando GTK haya agregado métodos más modernos posteriormente, el runtime puede utilizarlos condicionalmente, pero debe conservar una ruta compatible con el mínimo declarado;
-- una futura elevación del mínimo GTK debe actualizar explícitamente `architecture.md` y este catálogo.
-
-Un ejemplo relevante es `Calendar`: el contrato CLRS usa una propiedad sintética `fecha`, de modo que el runtime puede utilizar la API disponible en la versión efectiva sin filtrar diferencias históricas de mes, `GDateTime` o setters agregados posteriormente.
-
----
-
-# 23. Funciones que no deben existir como escape a GTK
-
-La primera implementación no debe agregar funciones públicas como:
-
-```text
-GTK_SET
-GTK_GET
-GTK_SIGNAL
-GTK_CALL
-OBTENER_OBJETO
-OBJETO_GTK
-EJECUTAR_METODO
-ESTABLECER_CSS
-CARGAR_CSS
-```
-
-Tampoco debe aceptar:
-
-```clrs
-Establecer(
-    "boton",
-    "has-frame",
-    VERDAD
-)
-```
-
-si el catálogo público declara:
-
-```text
-"marco"
-```
-
-La finalidad del catálogo es mantener una frontera semántica propia de CLRS.
-
----
-
-# 24. Cambios futuros del catálogo
-
-Una nueva propiedad, evento, acción o componente debe cumplir:
-
-```text
-1. tener utilidad clara para el modelo procedural de CLRS;
-2. disponer de mapeo estable a GTK;
-3. declarar tipos y errores;
-4. no exponer objetos GTK;
-5. indicar si exige elevar la versión mínima de GTK;
-6. incorporarse al catálogo canónico utilizado por runtime e inteligencia del lenguaje;
-7. contar con pruebas positivas y negativas.
-```
-
-No se debe agregar automáticamente cada miembro que aparezca en una nueva versión de GTK.
-
-El catálogo es deliberadamente **curado**, no un mirror completo de GObject Introspection.
-
----
-
-# 25. Invariantes de este catálogo
-
-La implementación debe conservar:
-
-1. `Establecer`, `Obtener` y `Conectar` sólo aceptan nombres declarados.
-2. El componente real se resuelve antes que la propiedad/evento/acción.
-3. Un identificador GUI nunca implica un tipo.
-4. Las propiedades comunes sólo se heredan por recursos que sean `Gtk.Widget`.
-5. `AlertDialog` y `FileDialog` no reciben capacidades de `Widget`.
-6. `TextView.texto` se implementa mediante su buffer.
-7. `DropDown.seleccion_cambiada` no se finge como una señal inexistente.
-8. Los eventos genéricos de entrada utilizan controladores/gestos de GTK 4.
-9. `ColumnView` utiliza internamente el framework de modelos/factories de GTK.
-11. Las fechas de `Calendar` se normalizan a `[anio, mes, dia]` con mes `1..12`.
-12. Los índices visibles para CLRS son base cero salvo los conceptos naturalmente humanos como día y mes.
-13. La cancelación normal de `FileDialog` no se presenta como error.
-14. Ninguna función de selección de `FileDialog` lee o escribe archivos automáticamente.
-15. Los callbacks reciben identificadores CLRS, nunca instancias GTK.
-16. Si el programa no configura tema, CLRS no impone uno.
-17. El tema es configuración global de la sesión GUI, no propiedad de un widget.
-18. La primera API no expone CSS ni propiedades estéticas arbitrarias.
-19. La implementación de `"claro"`/`"oscuro"` debe conservar compatibilidad con GTK 4.10.
-
----
-
-# 26. Criterios mínimos de pruebas
-
-El catálogo debe contar con pruebas que demuestren como mínimo:
-
-```text
-Factory:
-- crea el tipo correcto
-- rechaza ID duplicado
-- rechaza ID no cadena
-
-Propiedad:
-- Establecer válido modifica estado
-- Obtener válido recupera estado
-- propiedad inexistente falla
-- propiedad de otro tipo falla
-- lectura/escritura inválida falla
-- enum inválido falla
-
-Evento:
-- Conectar ejecuta callback CLRS
-- callback recibe ID original
-- datos se normalizan
-- evento inexistente falla
-
-Contención:
-- Anexar válido funciona
-- segundo padre falla
-- Quitar valida pertenencia
-
-Diálogos:
-- cancelación se normaliza
-- elección devuelve índice/ruta
-- no se filtran GObject/Gio.File
-
-ColumnView:
-- utiliza modelo real
-- datos y columnas permanecen sincronizados
-- selección se normaliza
-
-Calendar:
-- mes CLRS 1..12
-- fecha se conserva sobre GTK mínimo soportado
-
-Tema:
-- sin funciones de tema → GTK conserva configuración normal
-- EstablecerTema actualiza configuración global
-- ObtenerTema devuelve el valor vigente
-- modo inválido falla
-- "sistema"/"claro"/"oscuro" se normalizan
-- widgets ya creados reaccionan al cambio cuando GTK lo soporte
-- ejecución administrada y exportada conservan la misma semántica
-```
-
----
-
-# 27. Referencias oficiales GTK
-
-Documentación general:
-
-- <https://docs.gtk.org/gtk4/class.Widget.html>
-- <https://docs.gtk.org/gtk4/iface.Editable.html>
-- <https://docs.gtk.org/gtk4/class.EventControllerKey.html>
-- <https://docs.gtk.org/gtk4/class.EventControllerMotion.html>
-- <https://docs.gtk.org/gtk4/class.GestureClick.html>
-- Gtk.Settings: <https://docs.gtk.org/gtk4/class.Settings.html>
-- `gtk-theme-name`: <https://docs.gtk.org/gtk4/property.Settings.gtk-theme-name.html>
-
-Componentes:
-
-- Window: <https://docs.gtk.org/gtk4/class.Window.html>
-- ApplicationWindow: <https://docs.gtk.org/gtk4/class.ApplicationWindow.html>
-- Label: <https://docs.gtk.org/gtk4/class.Label.html>
-- Entry: <https://docs.gtk.org/gtk4/class.Entry.html>
-- PasswordEntry: <https://docs.gtk.org/gtk4/class.PasswordEntry.html>
-- TextView: <https://docs.gtk.org/gtk4/class.TextView.html>
-- TextBuffer: <https://docs.gtk.org/gtk4/class.TextBuffer.html>
-- Button: <https://docs.gtk.org/gtk4/class.Button.html>
-- CheckButton: <https://docs.gtk.org/gtk4/class.CheckButton.html>
-- ToggleButton: <https://docs.gtk.org/gtk4/class.ToggleButton.html>
-- LinkButton: <https://docs.gtk.org/gtk4/class.LinkButton.html>
-- SpinButton: <https://docs.gtk.org/gtk4/class.SpinButton.html>
-- Scale: <https://docs.gtk.org/gtk4/class.Scale.html>
-- Range: <https://docs.gtk.org/gtk4/class.Range.html>
-- ProgressBar: <https://docs.gtk.org/gtk4/class.ProgressBar.html>
-- Spinner: <https://docs.gtk.org/gtk4/class.Spinner.html>
-- DropDown: <https://docs.gtk.org/gtk4/class.DropDown.html>
-- Calendar: <https://docs.gtk.org/gtk4/class.Calendar.html>
-- Image: <https://docs.gtk.org/gtk4/class.Image.html>
-- Box: <https://docs.gtk.org/gtk4/class.Box.html>
-- Grid: <https://docs.gtk.org/gtk4/class.Grid.html>
-- ScrolledWindow: <https://docs.gtk.org/gtk4/class.ScrolledWindow.html>
-- ListBox: <https://docs.gtk.org/gtk4/class.ListBox.html>
-- ColumnView: <https://docs.gtk.org/gtk4/class.ColumnView.html>
-- AlertDialog: <https://docs.gtk.org/gtk4/class.AlertDialog.html>
-- FileDialog: <https://docs.gtk.org/gtk4/class.FileDialog.html>
-
----
-
-# 28. Resumen normativo
-
-La API pública queda organizada así:
-
-```text
-CREAR
-    ↓
-factory específica
-    ↓
-registro por identificador
-
-CONFIGURAR
-    ↓
-Establecer / Obtener
-    ↓
-catálogo tipado
-
-REACCIONAR
-    ↓
-Conectar
-    ↓
-señal / buffer / controller / gesture / notify
-
-COMPONER
-    ↓
-Anexar / Contener / Colocar / Quitar
-
-ACTUAR
-    ↓
-Mostrar / Cerrar / Iniciar / etc.
-
-CONFIGURAR APARIENCIA GLOBAL
-    ↓
-EstablecerTema / EstablecerModoTema
-    ↓
-sistema de temas GTK
-```
-
-La regla central de este documento es:
-
-> **Toda capacidad GUI visible en CLRS debe estar declarada explícitamente en el catálogo y traducirse a GTK sin exponer el modelo de objetos GTK al programa; la apariencia general se delega al sistema de temas GTK y sólo se controla mediante configuración global explícita.**

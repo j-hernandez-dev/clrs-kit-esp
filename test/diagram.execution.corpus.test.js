@@ -9,8 +9,8 @@ import { DIAGRAM_NODE_ROLES, getDiagramEdges } from "../src/diagram/model/Diagra
 import { getDiagramNodes } from "../src/diagram/model/DiagramLocations.js";
 import { createDiagramModelPacket, isDiagramModelPacket, restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
 import { build } from "../src/diagram/model/DiagramVisitor.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 /**
  * Recorridos exactos: un programa, lo que cuenta su ejecución (`runtime`) y los
@@ -23,7 +23,7 @@ for (const { id, name, source, runtime, expected, status = "correct", absentLine
     test(`recorrido visual ${id}: ${name}`, () => {
         const { ast } = parseSource(source.join("\n"));
 
-        new SemanticAnalyzer().analyze(ast);
+        createSemanticModel(ast);
 
         const original = build(ast);
         const packet = JSON.parse(JSON.stringify(createDiagramModelPacket(original)));

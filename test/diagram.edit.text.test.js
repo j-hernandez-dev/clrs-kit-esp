@@ -11,11 +11,10 @@ import {
     createDiagramNodeDeleteIntent, createDiagramNodeEditIntent, createDiagramNodeEditorDraft, updateDiagramNodeEditorDraft
 } from "../frontend/src/editor/DiagramNodeEditorModel.js";
 import { getDiagramEntities } from "../src/diagram/model/DiagramEditableIdentity.js";
-import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
 import { createTargetLocator } from "../src/requirements/LinkTargets.js";
 import { applyIntent, openDiagram } from "./support/DiagramEditContrast.js";
 import { createExampleInsertionIntent } from "./support/DiagramExamples.js";
-import { planFromProjection, programReader } from "./support/ProgramReader.js";
+import { analyzeFiles, planFromProjection, programReader } from "./support/ProgramReader.js";
 
 /** Qué escribe en el código cada edición del diagrama. */
 
@@ -58,7 +57,7 @@ function createFunction(source, identifier = "Nueva") {
     return applyIntent(source, openDiagram(source).capture, intent);
 }
 
-const errorsOf = source => new LanguageDiagnosticsService().analyze(source).diagnostics.map(({ message }) => message);
+const errorsOf = source => analyzeFiles({ "/p/programa.clrs": source }).diagnostics.map(({ message }) => message);
 
 // Editar -------------------------------------------------------------------------------------
 

@@ -3,8 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { CLRSRequirementIntelligenceProvider } from "../extension/providers/RequirementIntelligenceProvider.js";
-import { LanguageIntelligenceService } from "../src/language/intelligence/LanguageIntelligenceService.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
+import { MemorySourceResolver } from "./support/MemorySourceResolver.js";
 import { readRequirementComments } from "../src/requirements/RequirementCommentReader.js";
 import { RequirementIntelligenceService } from "../src/requirements/RequirementIntelligenceService.js";
 import { REQUIREMENT_LABELS } from "../src/requirements/RequirementLabels.js";
@@ -29,7 +28,7 @@ function createRequest(marked, files = PROJECT) {
 
     return {
         service: new RequirementIntelligenceService({
-            projectService: new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: resolver })
+            projectService: new RequirementProjectService({ readFunctions: source => programReader.readFunctions(source), sourceResolver: resolver })
         }),
         document: { sourceCode, documentName: "nuevo.clrs", sourcePath: "/p/nuevo.clrs" },
         offset,
@@ -185,17 +184,6 @@ test("fuera de los comentarios de bloque, o al sangrar, no se ofrece nada", asyn
 
     assert.deepEqual(await labelsOf("/*\n    |\n*/", { isExplicit: false }), []);
     assert.deepEqual(await labelsOf("/* #implementa | */", { isExplicit: false }), ["RF-004", "RNF-001"]);
-});
-
-test("dentro de un comentario no se sugiere código", () => {
-    const labels = (sourceCode, line, column) => new LanguageIntelligenceService()
-        .getCompletions({ sourceCode, position: { line, column } }).length;
-
-    assert.equal(labels("/* a */\nx = 1\n", 1, 4), 0);
-    assert.equal(labels("x = 1 // nota\n", 1, 10), 0);
-    assert.equal(labels("/* sin cerrar\nx", 2, 2), 0);
-    assert.ok(labels("/* a */\nx = 1\n", 2, 1) > 0);
-    assert.ok(labels("/* a */ \n", 1, 9) > 0);
 });
 
 test("al pasar el cursor se explica la etiqueta o se resume el requisito", async () => {

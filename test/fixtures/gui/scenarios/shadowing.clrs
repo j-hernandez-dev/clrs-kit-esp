@@ -1,5 +1,0 @@
-Boton(texto)
-    retornar texto
-Principal()
-    // Ventana("v", "Esto es un comentario")
-    escribir Boton("sin GTK")

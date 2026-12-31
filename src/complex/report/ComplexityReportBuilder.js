@@ -61,7 +61,6 @@ export class ComplexityReportBuilder {
                 version: document.version ?? null
             }),
             status: combineStatuses(functions.map(item => item.status)),
-            generatedAt: new Date().toISOString(),
             // Una función del usuario que oculta otra de la biblioteca se
             // muestra con el nombre que escribió, sin la marca interna.
             functions: stripInternalMarks(functions)

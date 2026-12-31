@@ -34,7 +34,7 @@ La misma especificación canónica se copia sin duplicarla a:
    contrario.
 
 Las rutas se resuelven con las APIs portables de Node.js, por lo que el mismo
-contrato funciona en Windows, Linux y macOS. El frontmatter de la especificación
+contrato funciona en Windows y en Linux. El frontmatter de la especificación
 incluye `applyTo: "**/*.clrs"`; así Copilot CLI sólo la aplica al trabajar con
 archivos CLRS, nunca a `.js`, `.ts`, `.py`, `.cs`, `.java` u otros archivos.
 
@@ -48,7 +48,7 @@ actualizarlo o conservarlo. Sólo administra el archivo
 
 Al cambiar la sintaxis o las APIs públicas de CLRS se actualiza únicamente
 `copilot/clrs.instructions.md`. Las pruebas verifican su alcance, la
-contribución declarativa, los ejemplos analizados por el frontend, la inclusión
+contribución declarativa, los ejemplos, que lee CLRS SDK, la inclusión
 en el paquete y los flujos de instalación de CLI. Los programas de pruebas y de
 memoria además se ejecutan, y los errores de memoria que cita tienen que ser los
 que da el programa.

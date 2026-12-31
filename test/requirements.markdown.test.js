@@ -8,7 +8,7 @@ import { programReader } from "./support/ProgramReader.js";
 
 async function exportSource(sourceCode) {
     return createSpecificationMarkdown(createRequirementSpecification(
-        await loadRequirementProject({ readFunctions: programReader.readFunctions, sourceCode, documentName: "orden.clrs" })
+        await loadRequirementProject({ readFunctions: source => programReader.readFunctions(source), sourceCode, documentName: "orden.clrs" })
     ).specification);
 }
 

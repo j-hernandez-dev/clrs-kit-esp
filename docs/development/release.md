@@ -8,7 +8,7 @@ Esto es para la extensión. CLRS SDK se publica aparte: [cómo se crea y se publ
 npm run build
 ```
 
-esbuild escribe los dos archivos de `extension-dist/` y Vite, la carpeta `frontend/dist/`. Los
+esbuild escribe `extension-dist/extension.js` y Vite, la carpeta `frontend/dist/`. Los
 nombres de los archivos del frontend llevan un resumen de su contenido, así que cambian con él.
 
 ## Qué se publica
@@ -22,8 +22,8 @@ npm run package:list
 ```
 
 `test/platform.regression.test.js` comprueba que esté todo lo que usa el manifiesto, incluidas
-las ilustraciones del inicio guiado, y nada más. La documentación de `docs/`, las pruebas y el
-GTK privado de `.runtime/` no se publican.
+las ilustraciones del inicio guiado, y nada más. La documentación de `docs/`, las pruebas y
+CLRS SDK no se publican.
 
 ## Comprobar antes de publicar
 
@@ -31,7 +31,7 @@ GTK privado de `.runtime/` no se publican.
 npm run release:check
 ```
 
-Compara los [contratos públicos](../architecture/baseline-3.0.0.md#contratos-públicos) y las
+Compara los [contratos públicos](../architecture/baseline-4.0.0.md#contratos-públicos) y las
 versiones, y ejecuta `npm run test:all`: arquitectura, estilo, pruebas unitarias, builds y
 pruebas dentro de VS Code. La [integración continua](testing.md#integración-continua) hace lo
 mismo en cada sistema.
@@ -44,9 +44,8 @@ npm run package:vsix
 
 1. Antes de empaquetar se ejecuta `release:check`.
 2. `scripts/package-vsix.mjs` crea `dist/clrs-kit-esp-<version>.vsix` con la copia local de `vsce`.
-3. Después se instala en un perfil desechable. Se comprueban su manifiesto y sus archivos, se
-   ejecutan un programa y sus pruebas con el CLI empaquetado, y se abren un documento y su
-   diagrama en VS Code.
+3. Después se instala en un perfil desechable. Se comprueban su manifiesto y sus archivos, y
+   se abren un documento y su diagrama en VS Code.
 
 El tercer paso se puede repetir solo, sobre un VSIX que ya existe:
 
@@ -63,8 +62,7 @@ instalado en Windows o la descarga de `@vscode/test-electron`.
    tabla de [docs/README.md](../README.md). `test/project.automation.test.js` exige que coincidan.
 2. En `CHANGELOG.md`, convierte `Unreleased` en la versión, con su fecha.
 3. Si cambió un contrato público a propósito, regístralo con `npm run write:release-contracts`.
-4. Ejecuta `npm run package:vsix` y, si cambió la GUI o la exportación, los
-   [ensayos nativos](testing.md#npm-pkg-y-gtk-reales) de las plataformas disponibles.
+4. Ejecuta `npm run package:vsix`.
 5. Haz el commit, etiquétalo y adjunta el VSIX al GitHub Release, fuera del historial del código.
 
 Subirlo al Marketplace es un paso aparte, que da quien mantiene el proyecto. Sólo se declara

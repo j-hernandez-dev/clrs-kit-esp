@@ -2,8 +2,6 @@ import { createExampleInsertionIntent } from "./support/DiagramExamples.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
-import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
 import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { DiagramModelProjector } from "../src/diagram/model/DiagramModelProjector.js";
@@ -14,7 +12,7 @@ import { DiagramGenerationError } from "../src/errors/DiagramGenerationError.js"
 import { DiagramModelStore } from "../frontend/src/state/DiagramModelStore.js";
 import { createDiagramNodeEditorDraft, updateDiagramNodeEditorDraft, createDiagramNodeEditIntent } from "../frontend/src/editor/DiagramNodeEditorModel.js";
 import { createDiagramInsertionDraft } from "../frontend/src/editor/DiagramInsertionEditorModel.js";
-import { planFromProjection, readProjection, readTree } from "./support/ProgramReader.js";
+import { parseSource, planFromProjection, programReader, readProjection, readTree } from "./support/ProgramReader.js";
 
 function documentSession(sourceCode, { version = 4, origin = { startLine: 1, startColumn: 1 }, wholeDocument = true } = {}) {
     const document = { uri: "file:///programa.clrs", version, getText: () => sourceCode };
@@ -36,10 +34,9 @@ function updateBoolean(model, value = "FALSO") {
 
 test("una revisión completa reutiliza el AST documental y sólo analiza el texto candidato al editar", async () => {
     const document = documentSession("Principal()\n    activo = VERDAD\n    escribir activo");
-    const language = new LanguageDiagnosticsService();
     const calls = { analysis: 0, models: 0 };
     const documentAnalysisService = new DocumentAnalysisService({
-        languageDiagnosticsService: { async analyze(source) { calls.analysis += 1; return language.analyze(source); } },
+        programReader: { async analyze(source, options) { calls.analysis += 1; return programReader.analyze(source, options); } },
         analyzeCost() { assert.fail("El diagramador no calcula costo."); }
     });
     const snapshot = await documentAnalysisService.analyzeDocumentAsync(document.document);
@@ -93,8 +90,7 @@ test("el fragmento comparte su AST entre proyección y edición sin confundir su
 });
 
 test("el modelo conserva un AST utilizable con un error semántico y el visor rechaza modelos atrasados", async () => {
-    const language = new LanguageDiagnosticsService();
-    const analysis = new DocumentAnalysisService({ languageDiagnosticsService: language, analyzeCost() {} });
+    const analysis = new DocumentAnalysisService({ programReader, analyzeCost() {} });
     const doc = documentSession('escribir ausente');
     const service = new DiagramDocumentProjection({ documentAnalysisService: analysis });
     const first = await service.read(doc);

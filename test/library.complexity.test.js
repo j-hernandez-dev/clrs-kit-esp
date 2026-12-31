@@ -1,21 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { INTERNAL_NAME_MARK } from "../src/complex/algebra/InternalNameMark.js";
 import { isolateFunctionNames } from "../src/complex/FunctionNameIsolation.js";
 import { complexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
-import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
-import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
 import { complexityAuditControls } from "./fixtures/complexity-audit-controls.js";
 import { complexityReferenceCatalog } from "./fixtures/complexity-reference-catalog.js";
 import { complexityTransferCatalog } from "./fixtures/complexity-transfer-catalog.js";
 import { complexityVariantsCatalog } from "./fixtures/complexity-variants-catalog.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
+import { analyzeCosts } from "./support/ProgramCosts.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 /**
  * El costo de una función de biblioteca se aplica donde el nombre es el de la
@@ -32,27 +29,11 @@ const traversal = (name, measure = "Longitud") =>
 const copies = name =>
     `${name}(A[], n)\n    para i = 1 hasta n\n        B = Copiar(A)\n`;
 
-/** El informe de costo, por el editor y por el caso de uso: son el mismo. */
+/** El costo de un programa y su informe. */
 function costOf(source, files = {}) {
-    const sourceResolver = new MemorySourceResolver(files);
-    const compilation = new CompilationService({ sourceResolver });
-    const snapshot = new DocumentAnalysisService({
-        languageDiagnosticsService: new LanguageDiagnosticsService({ sourceResolver }),
-        analyzeCost: (ast, { semanticModel }) => compilation.analyzeCostAST(ast, semanticModel)
-    }).analyzeDocument({ uri: MAIN, version: 1, getText: () => source, sourcePath: MAIN });
+    const cost = analyzeCosts({ [MAIN]: source, ...files });
 
-    assert.deepEqual(snapshot.diagnostics, []);
-
-    const { ok, value, errors } = snapshot.getCostAnalysisResult();
-    assert.equal(ok, true, String(errors[0]));
-
-    const report = complexityReportBuilder.build(value);
-    assert.deepEqual(
-        orders(complexityReportBuilder.build(compilation.analyzeSource(source, MAIN))),
-        orders(report)
-    );
-
-    return { cost: value, report };
+    return { cost, report: complexityReportBuilder.build(cost) };
 }
 
 const orders = ({ functions }) =>
@@ -137,9 +118,7 @@ test("los programas de los catálogos se analizan igual con el modelo semántico
 
     for (const { id, source } of programs) {
         const { ast } = parseSource(withLibraries(source));
-        const { model, errors } = new SemanticAnalyzer().collect(ast);
-
-        assert.deepEqual(errors, [], id);
+        const model = createSemanticModel(ast);
         const byName = isolateFunctionNames(ast);
 
         if (byName === ast) {

@@ -13,10 +13,8 @@ import {
 import {
     ComplexityReportBuilder
 } from "../src/complex/report/ComplexityReportBuilder.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
 import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("resuelve el mejor caso sobre la misma escala y no sobre el caso base", () => {
     const node = analyze([

@@ -58,14 +58,6 @@ export class ComplexityReportController {
         this.developerLogger =
             options.developerLogger ??
             console;
-        this.performanceMonitor =
-            options.performanceMonitor == null
-                ? null
-                : requirePort(
-                    options.performanceMonitor,
-                    "performanceMonitor",
-                    ["now", "record"]
-                );
         this.panel = null;
         this.document = null;
         this.resources = [];
@@ -73,7 +65,6 @@ export class ComplexityReportController {
         this.pendingAnalysis = null;
         this.selectedFunctionId = null;
         this.publishedReport = null;
-        this.webviewOpenedAt = null;
         // El informe también presenta las funciones de los archivos incluidos.
         this.invalidations = this.documentAnalysisService.onDidInvalidate?.(uris => {
             if (uris.includes(this.document?.documentUri)) { this.scheduleUpdate(); }
@@ -130,9 +121,6 @@ export class ComplexityReportController {
 
         this.panel = panel;
         this.document = document;
-        this.webviewOpenedAt =
-            this.performanceMonitor?.now() ??
-            null;
         this.resources.push(
             panel.onMessage(message =>
                 this.handlePanelMessage(
@@ -261,7 +249,6 @@ export class ComplexityReportController {
             return applicationSuccess({ ignored: true, reason: "stale-panel" });
         }
         if (message?.type === "ready") {
-            this.recordWebviewReady();
             this.postReport();
             return applicationSuccess({
                 ready: true
@@ -346,27 +333,6 @@ export class ComplexityReportController {
         }
     }
 
-    recordWebviewReady() {
-        if (
-            this.performanceMonitor == null ||
-            this.webviewOpenedAt == null
-        ) {
-            return false;
-        }
-
-        const duration = Math.max(
-            0,
-            this.performanceMonitor.now() -
-                this.webviewOpenedAt
-        );
-
-        this.webviewOpenedAt = null;
-        return this.performanceMonitor.record(
-            "webview.complexity-report.ready",
-            duration
-        );
-    }
-
     dispose() {
         this.invalidations?.dispose();
         this.disposePanel();
@@ -377,7 +343,6 @@ export class ComplexityReportController {
 
         this.panel = null;
         this.document = null;
-        this.webviewOpenedAt = null;
         this.disposeResources();
         panel?.dispose?.();
     }

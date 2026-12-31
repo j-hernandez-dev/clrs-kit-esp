@@ -1,15 +1,13 @@
 import { NodeTypes as N } from "../../ast/core/NodeTypes.js";
-import { RECEIVER_NAME } from "../../ast/declarations/MethodHeaderNode.js";
-import { isReceiverNameOf, receiverNameOf } from "../../ast/declarations/ReceiverNames.js";
-import { unwrapGroup } from "../../ast/expressions/GroupExpressionNode.js";
+import { isReceiverNameOf, receiverNameOf, RECEIVER_NAME } from "../../ast/declarations/Receivers.js";
+import { unwrapGroup } from "../../ast/expressions/unwrapGroup.js";
 import { walkAST } from "../../ast/visitors/walkAST.js";
-import { scanTokens } from "../../lexer/Lexer.js";
-import { Identifier } from "../../lexer/tokens/Index.js";
 import { isStructure, SemanticSymbolKind } from "../../semantic/SemanticSymbol.js";
 import {
     ENTRY_FUNCTION_NAME, LibraryModule, MemoryFunctionName as M, MemoryTypeName
 } from "../../standard-library/LibraryNames.js";
 import { SourceText } from "../CommentLines.js";
+import { isReservedWord } from "../ReservedWords.js";
 import { maskComments } from "../SourceComments.js";
 
 /**
@@ -209,7 +207,7 @@ export class MethodLinking {
     /** El parámetro que ocupa el lugar de `este`: `persona`, con un número si ese nombre ya se usa. */
     #newReceiver({ declaration: { method }, names }) {
         const base = receiverNameOf(method.structure.name);
-        const isFree = name => !names.has(name) && !this.#structures.has(name) && scanTokens(name).tokens[0].tokenType === Identifier;
+        const isFree = name => !names.has(name) && !this.#structures.has(name) && !isReservedWord(name);
 
         for (let number = 1; ; number += 1) {
             const name = number === 1 ? base : `${base}${number}`;

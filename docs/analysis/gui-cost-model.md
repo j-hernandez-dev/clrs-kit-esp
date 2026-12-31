@@ -3,24 +3,21 @@
 ## Alcance
 
 `src/standard-library/gui/GuiCostCatalog.js` es la autoridad del costo directo
-de las funciones y las propiedades de los componentes públicos.
-`GuiFunctionCatalog.js` y la ayuda del editor proyectan ese contrato. Cada
-propiedad declara su perfil de costo en `GuiComponentCatalog.js`; sin perfil, el
-costo se deduce de su dominio. No se
-agregan funciones CLRS, capacidades de runtime ni dependencias nativas.
+de las funciones y las propiedades de los componentes públicos. Cada propiedad es de una
+clase, que dice lo que cuesta leerla y escribirla. La ayuda del editor, que da CLRS SDK,
+explica los mismos costos: lo exige `test/library.functions.test.js`.
 
 El análisis usa la resolución semántica existente, no coincidencias de texto:
 una función de usuario homónima conserva su propio costo. El resultado se
 integra en el álgebra, las funciones de costo, mejor/peor caso, recurrencias y
 el informe actuales. El sidecar `report.guiCostModel` no es enumerable; el
-contrato JSON histórico no cambia. El JavaScript generado no incluye el
-analizador ni los metadatos de costos del catálogo.
+contrato JSON histórico no cambia.
 
 ## Unidades y supuestos
 
 - Se analiza trabajo directo con argumentos válidos, no tiempo de reloj.
-- `c` agrupa operaciones acotadas. Accesos al registro y operaciones nativas
-  elementales se modelan como unitarios; anexar al modelo usa costo amortizado.
+- `c` agrupa operaciones acotadas. Accesos al registro y operaciones
+  elementales de las ventanas se modelan como unitarios; anexar al modelo usa costo amortizado.
 - `volumen GUI(x)` cuenta los caracteres y valores/celdas recorridos, incluyendo
   dimensiones interiores. No se sustituye el volumen de una matriz o colección
   de textos por la sola longitud de su arreglo exterior.
@@ -112,11 +109,11 @@ la longitud exterior cuando se conoce. `volumen GUI` se reduce a `v` y `Longitud
 volumen desconocido no recibe un alias de tamaño conocido.
 Las recurrencias reutilizan los mecanismos existentes de composición y tamaños.
 
-No se reconstruye el heap GTK ni el historial completo de modelos, callbacks,
+No se reconstruye el estado de las ventanas ni el historial completo de modelos, callbacks,
 jerarquías, archivos o selecciones del usuario. Cuando ese estado es necesario
 pero no se puede demostrar su tamaño, se conserva **O(?)** con la operación,
 el modelo y la causa en español. Se reutiliza `CLRS_ASYMPTOTIC_UNKNOWN_COST`;
-no se presenta como una función estándar faltante ni como un error de GTK.
+no se presenta como una función estándar faltante.
 Las mutaciones/alias se tratan conservadoramente, por función, sin prometer un
 análisis general de alias o una cota de eventos. Esto puede perder precisión
 incluso en casos que una persona podría resolver manualmente.
@@ -127,6 +124,6 @@ incluso en casos que una persona podría resolver manualmente.
 node --test "test/gui.cost*.test.js"
 ```
 
-Cubre todos los descriptores, factories y propiedades, constantes y volúmenes, modelos dinámicos,
+Cubre las funciones que crean componentes, constantes y volúmenes, modelos dinámicos,
 nombres homónimos, ramas, ciclos, recurrencias, mutaciones, eventos y callbacks separados. Es un
-análisis estático: no necesita GTK ni mide su velocidad.
+análisis estático: no abre ventanas ni mide su velocidad.

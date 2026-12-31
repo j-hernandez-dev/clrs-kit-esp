@@ -15,7 +15,7 @@ exports.run = async () => {
     await vscode.window.showTextDocument(document);
     assert.equal(document.languageId, "clrs-es");
     const commands = await vscode.commands.getCommands();
-    for (const command of ["CLRS.runCode", "CLRS.generateCode", "CLRS.debugCode", "CLRS.toggleDiagram"]) {
+    for (const command of ["CLRS.runCode", "CLRS.debugCode", "CLRS.toggleDiagram"]) {
         assert.ok(commands.includes(command), `Falta el comando registrado ${command}.`);
     }
     const { languageReady } = await extension.activate();

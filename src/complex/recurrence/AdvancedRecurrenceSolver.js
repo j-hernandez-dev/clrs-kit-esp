@@ -52,9 +52,7 @@ export class AdvancedRecurrenceSolver {
                         ? Object.freeze({
                             kind: "decrement",
                             amount: 1,
-                            offset: -1,
-                            advancedUpperBound:
-                                true
+                            offset: -1
                         })
                         : term.relation
             }));

@@ -1,19 +1,15 @@
 // Ensayo optativo: reproducción de trazas reales en el panel compilado. Lo que se ve en cada paso debe ser lo que dice la secuencia, y
 // recorrerla nunca debe volver a dibujar el diagrama.
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { describeExecutionStep } from "../../frontend/src/execution/ExecutionTraceState.js";
 import { focusDiagram } from "../../frontend/src/navigation/DiagramNavigation.js";
 import { readDiagram } from "../../test/support/DiagramReading.js";
+import { followProgram } from "../../test/support/SdkPrograms.js";
 import {
     createDiagramPlaybackTrace, findDiagramExecutionNode, isEditableDiagramEntity, projectDiagramExecutionEdges
 } from "../../src/api/shared/visualization.js";
-import { ProgramCompilationService } from "../../src/compiler/services/ProgramCompilationService.js";
 import { ExecutionTraceService } from "../../src/runtime/ExecutionTraceService.js";
 import { reportPanels, runPanels } from "./panel-session.mjs";
 
@@ -51,30 +47,15 @@ const model = readDiagram(SOURCE);
 const STATUS = { running: "Ejecutando", correct: "Correcto", error: "Error", cancelled: "Interrumpido" };
 const FORWARD = ["Paso siguiente", "Último paso"], BACKWARD = ["Primer paso", "Paso anterior"];
 
-/** Eventos de una ejecución real del programa con esa entrada. */
-async function execute(input) {
-    const temp = await realpath(os.tmpdir());
-    const folder = await mkdtemp(path.join(temp, "clrs-playback-"));
-    try {
-        const artifact = await new ProgramCompilationService().compileSource(SOURCE, path.join(folder, "programa.clrs"));
-        const program = path.join(folder, "programa.mjs"), trace = path.join(folder, "traza.jsonl");
-        await writeFile(program, artifact.generatedCode);
-        await new Promise(resolve => {
-            execFile(process.execPath, [program], { env: { ...process.env, CLRS_TRACE_FILE: trace }, timeout: 30_000 }, resolve).stdin.end(input);
-        });
-        return (await readFile(trace, "utf8")).split("\n").filter(Boolean).map(line => JSON.parse(line)).filter(({ type }) => type !== "coverage");
-    } finally {
-        if (path.dirname(folder) === temp) { await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 }); }
-    }
-}
-const [correct, failed] = await Promise.all([execute("1\n"), execute("9\n")]);
+// Dos ejecuciones reales: la segunda falla.
+const [correct, failed] = await Promise.all(["1\n", "9\n"].map(input => followProgram(SOURCE, { input })));
 assert.equal(correct.at(-1).status, "correct");
 assert.equal(failed.at(-1).status, "error");
 
 /** Lo que debe verse en cada paso, calculado sin el panel. */
 function expect(events, diagram = model, { status } = {}) {
     const service = new ExecutionTraceService();
-    const { traceId } = service.start({ sourcePath: "programa.clrs" });
+    const traceId = service.start({ sourcePath: "programa.clrs" });
     for (const event of events) { service.accept(traceId, event); }
     const trace = service.getSnapshot();
     const playback = createDiagramPlaybackTrace(diagram, { ...trace, status: status ?? trace.status });
@@ -92,7 +73,7 @@ function expect(events, diagram = model, { status } = {}) {
                 description: describeExecutionStep(live ?? step, nodes[index]),
                 active: activeNode ? [identify(activeNode)] : [], visited: visitedNodeIds.map(id => identity.get(id)).sort(),
                 error: last && activeNode && playback.lastStepFailed ? [identify(activeNode)] : [],
-                waiting: activeNode && ["wait", "paused"].includes(live?.flow.kind) ? [identify(activeNode)] : [],
+                waiting: activeNode && live?.flow.kind === "wait" ? [identify(activeNode)] : [],
                 edges: visited.length, enabled: [...index > 0 ? BACKWARD : [], ...last ? [] : FORWARD]
             }
         };
@@ -110,7 +91,7 @@ async function exercise(panel, shard) {
     const choose = (label, value) => state(`panel.choose(${JSON.stringify(label)}, ${JSON.stringify(value)})`);
     const speed = value => choose("Velocidad de reproducción", String(value));
     const view = async () => { const { pulses, playing, ...rest } = await state("panel.playback()"); return rest; };
-    const start = () => { current = trace.start({ sourcePath: "programa.clrs", documentVersion: session.version }).traceId; };
+    const start = () => { current = trace.start({ sourcePath: "programa.clrs", documentVersion: session.version }); };
     const feed = events => { for (const event of events) { trace.accept(current, event); } };
     // El Host agrupa los pasos cada 40 ms.
     async function shows(expected, message = "") {
@@ -392,8 +373,7 @@ async function exercise(panel, shard) {
         feed(correct.slice(0, 9));
         await shows(expect(correct.slice(0, 9), model, { status: "running" }).at(-1).view);
         await run("Detener ejecución de código CLRS");
-        trace.requestCancellation(current);
-        trace.cancel(current);
+        trace.accept(current, { type: "end", status: "cancelled" });
         const cancelled = expect(correct.slice(0, 9), model, { status: "cancelled" });
         await shows(cancelled.at(-1).view, "La historia interrumpida se puede revisar");
         await goTo(2, cancelled);

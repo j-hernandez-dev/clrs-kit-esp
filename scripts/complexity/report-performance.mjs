@@ -6,10 +6,10 @@ import { complexityReferenceCatalog } from "../../test/fixtures/complexity-refer
 import { complexityTransferCatalog } from "../../test/fixtures/complexity-transfer-catalog.js";
 import { summarizePerformance } from "../../test/support/ComplexityQualityMetrics.js";
 import { withLibraries } from "../../test/support/LibraryPrograms.js";
-import { parseSource } from "../../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../../src/semantic/createSemanticModel.js";
 import { CostAnalysisVisitor } from "../../src/complex/CostAnalysisVisitor.js";
 import { complexityReportBuilder } from "../../src/complex/report/ComplexityReportBuilder.js";
+import { parseSource } from "../../test/support/ProgramReader.js";
 
 const { values } = parseArgs({ options: { json: { type: "boolean" } } });
 const catalog = [...complexityReferenceCatalog, ...complexityTransferCatalog];
@@ -28,7 +28,7 @@ const rounds = 3;
 for (let round = 0; round <= rounds; round++) {
     for (const { id, source } of cases) {
         const { ast } = parseSource(source);
-        new SemanticAnalyzer().analyze(ast);
+        createSemanticModel(ast);
         const start = performance.now();
         const cost = new CostAnalysisVisitor().costAnalysis(ast);
         const ready = performance.now();

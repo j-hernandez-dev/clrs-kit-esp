@@ -37,9 +37,7 @@ fn check(text: &str, compare: impl Fn(&str) -> Result<(), String> + Sync) -> Vec
 
 #[test]
 fn components_answer_as_with_gtk() {
-    let problems = check(include_str!("../ventanas/operaciones.jsonl"), |line| {
-        compare(line).map(drop)
-    });
+    let problems = check(include_str!("../ventanas/operaciones.jsonl"), compare);
 
     assert!(problems.is_empty(), "{}", problems.join("\n\n"));
 }

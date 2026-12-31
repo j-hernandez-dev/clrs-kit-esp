@@ -370,7 +370,7 @@ grafo, su significado, su legibilidad ni el resultado de cada acción.
 
 | ID | Criterio |
 |---|---|
-| SES-01 | `CLRS.toggleDiagram` abre el diagrama desde editor, paleta e inicio contextual. Conserva apertura, revelado, ocultación, movimiento y cierre; una vista oculta no pierde su vínculo. `CLRS.generateCodeDiagram` es un registro vacío de compatibilidad, no otra vía de exportación. |
+| SES-01 | `CLRS.toggleDiagram` abre el diagrama desde editor, paleta e inicio contextual. Conserva apertura, revelado, ocultación, movimiento y cierre; una vista oculta no pierde su vínculo. |
 | SES-02 | Documento completo o fragmento: respetar URI, versión, rango, primera columna y origen de línea; otro editor activo no redirige Ir, Guardar, ejecutar ni editar. Usar el diagrama de un archivo cerrado lo vuelve a abrir; si cambió en el disco, se ve lo que tiene. Verificar Guardar como y fuente no disponible. |
 | SES-03 | `idle` vacío permite primera inserción; `ready` muestra el modelo; carga, error y recuperación no confunden revisiones. Una fuente inválida puede conservar el último dibujo válido del mismo vínculo, nunca autorizar una edición obsoleta ni mostrarlo como resultado de otro archivo. |
 | SES-04 | Respetar `webview-ready` → `diagram-document` → `document-ready` con `bindingId`. Ignorar respuestas desfasadas, eventos de otro modo y resultados tras desmontaje. Al sustituir la vista liberar listeners, temporizadores, animaciones y visor. |

@@ -9,7 +9,7 @@ import { VSCodeDiagramHost } from "../extension/adapters/VSCodeDiagramHost.js";
 import { describeCall, getCallSuggestions, listCallableFunctions } from "../frontend/src/editor/DiagramCallCatalog.js";
 import { createIncludesPanelState, describeInclude, receiveIncludes } from "../frontend/src/includes/DiagramIncludesModel.js";
 import { GuiFunctionName, LIBRARY_MODULE_NAMES, libraryModuleOf, StandardFunctionName } from "../src/standard-library/LibraryNames.js";
-import { LIBRARY_MODULE_HELP } from "../src/standard-library/StandardLibraryHelpCatalog.js";
+import { LIBRARY_MODULE_HELP } from "../src/standard-library/LibraryDescriptions.js";
 import { createController, createServices, createSession } from "./support/DiagramHostHarness.js";
 import { readProjection } from "./support/ProgramReader.js";
 

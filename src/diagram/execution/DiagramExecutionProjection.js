@@ -10,12 +10,7 @@ import {
 } from "../model/DiagramEditableIdentity.js";
 import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
 
-const STATE_FLOW_KINDS = new Set([
-    "wait",
-    "resume",
-    "idle",
-    "paused"
-]);
+const STATE_FLOW_KINDS = new Set(["wait", "idle"]);
 
 const PASS_THROUGH_NODE_TYPES = new Set([
     "merge",
@@ -120,22 +115,12 @@ export function createDiagramPlaybackTrace(
     return result;
 }
 
-function getLargestFrameId(steps, from) {
-    let largest = 0;
-    for (let i = from; i < steps.length; i += 1) {
-        const id = steps[i]?.flow?.frameId;
-        if (Number.isSafeInteger(id) && id > largest) { largest = id; }
-    }
-    return largest;
-}
-
 /** Secuencia visual de una traza, que puede crecer con cada lote de pasos. */
 function createSequence(diagram, initialTrace) {
     const model = executionIndex(diagram);
     const { traceId, isTest = false } = initialTrace ?? {};
     let rawSteps = initialTrace?.steps ?? [];
     let consumed = 0;
-    let invented = false;
     const visualSteps = [];
     const lastByContextAndScope = new Map();
     const lastByScope = new Map();
@@ -145,13 +130,9 @@ function createSequence(diagram, initialTrace) {
     // Último nodo global de cada contexto. Los archivos incluidos se ejecutan
     // antes que este: mientras no haya ninguno, llama el código de otro archivo.
     const globalNodeByContext = new Map();
-    let nextSyntheticFrameId = getLargestFrameId(rawSteps, 0) + 1;
     let activeContextId = 0;
     let lastGlobalNodeId = null;
     let presentationState = null;
-    // Paso que precede a una pausa del depurador. Al continuar, la traza lo
-    // repite para recuperar su estado, no porque vuelva a ejecutarse.
-    let stepBeforePause = null;
 
     const setLastNode = (
         contextId,
@@ -449,14 +430,7 @@ function createSequence(diagram, initialTrace) {
 
         visualSteps[stepIndex] = {
             ...lastStep,
-            flow: { ...rawStep.flow },
-            presentation: {
-                ...lastStep.presentation,
-                stateOriginIndex:
-                    Number.isInteger(rawStep.index)
-                        ? rawStep.index
-                        : null
-            }
+            flow: { ...rawStep.flow }
         };
     };
 
@@ -515,14 +489,11 @@ function createSequence(diagram, initialTrace) {
     function continues(trace) {
         const steps = trace?.steps ?? [];
         return trace?.traceId === traceId && trace.status !== "error" && trace.status !== "cancelled" &&
-            steps.length >= consumed && steps[consumed - 1] === rawSteps[consumed - 1] &&
-            // Un marco sin identificador recibió uno que ahora está ocupado.
-            !(invented && getLargestFrameId(steps, consumed) > 0);
+            steps.length >= consumed && steps[consumed - 1] === rawSteps[consumed - 1];
     }
 
     function advance(trace) {
         rawSteps = trace?.steps ?? [];
-        if (!invented) { nextSyntheticFrameId = Math.max(nextSyntheticFrameId, getLargestFrameId(rawSteps, consumed) + 1); }
         // Al fallar o interrumpirse, los marcos abiertos se deshacen uno tras otro
         // sin llegar a su Fin. Esos retornos son siempre los últimos de la traza:
         // los anteriores pertenecen a funciones que sí terminaron.
@@ -534,18 +505,6 @@ function createSequence(diagram, initialTrace) {
             const rawIndex = consumed, rawStep = rawSteps[consumed];
             const flowKind = rawStep?.flow?.kind;
             const included = isIncludedFileStep(rawStep);
-
-            if (flowKind === "paused") {
-                stepBeforePause = rawSteps[rawIndex - 1] ?? null;
-            } else if (stepBeforePause) {
-                const repeated = !STATE_FLOW_KINDS.has(flowKind) &&
-                    isSameRawStep(stepBeforePause, rawStep);
-                stepBeforePause = null;
-                if (repeated) {
-                    presentationState = null;
-                    continue;
-                }
-            }
 
             if (STATE_FLOW_KINDS.has(flowKind)) {
                 const stateNode = included
@@ -609,9 +568,7 @@ function createSequence(diagram, initialTrace) {
                     ...(included
                         ? { included, callingNodeId }
                         : {}),
-                    id:
-                        rawStep.flow.frameId ??
-                        inventFrameId(),
+                    id: rawStep.flow.frameId,
                     parentFrameId:
                         rawStep.flow.parentFrameId ??
                         parentFrame?.id ??
@@ -805,11 +762,6 @@ function createSequence(diagram, initialTrace) {
         return conclude(trace);
     }
 
-    function inventFrameId() {
-        invented = true;
-        return nextSyntheticFrameId++;
-    }
-
     function conclude(trace) {
         const lastFrameId = visualSteps.at(-1)?.presentation.frameId;
 
@@ -930,12 +882,7 @@ export function projectDiagramExecutionEdges(
         visitedNodeIds: [...visitedNodeIds],
         activePath,
         activeNode,
-        sequenceActiveNode,
         activeTargetId:
-            isIdle
-                ? null
-                : activeNode?.id ?? null,
-        activeFocusId:
             isIdle
                 ? null
                 : activeNode?.id ?? null
@@ -969,13 +916,6 @@ function getRawTimes(steps) {
         times[i] = kind === "entry" ? -1 : originIndex ?? next - 0.5;
     }
     return times;
-}
-
-function isSameRawStep(first, second) {
-    return first?.flow?.kind === second?.flow?.kind &&
-        first?.flow?.frameId === second?.flow?.frameId &&
-        first?.flow?.contextId === second?.flow?.contextId &&
-        JSON.stringify(first?.location) === JSON.stringify(second?.location);
 }
 
 function isIncludedFileStep(step) {

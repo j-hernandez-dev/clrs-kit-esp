@@ -300,7 +300,7 @@ test("un clrs que no se puede abrir lo dice", async () => {
 test("los pasos del SDK llegan al diagrama como los de siempre", () => {
     const service = new ExecutionTraceService();
     const main = path.resolve("/p/a.clrs"), library = path.resolve("/p/lib/util.clrs");
-    const { traceId } = service.start({ sourcePath: main, documentVersion: 3 });
+    const traceId = service.start({ sourcePath: main, documentVersion: 3 });
     const trace = new SdkTrace(event => service.accept(traceId, event));
 
     trace.start({ files: [main, library] });
@@ -323,7 +323,7 @@ test("cada respuesta a un evento sigue su propio camino en el diagrama, y se ve 
         "", "Principal()", "    Ventana(\"v\", \"V\")", "    Mostrar(\"v\")"
     ].join("\n"));
     const service = new ExecutionTraceService();
-    const { traceId } = service.start({ sourcePath: path.resolve("/p/a.clrs"), documentVersion: 1 });
+    const traceId = service.start({ sourcePath: path.resolve("/p/a.clrs"), documentVersion: 1 });
     const trace = new SdkTrace(event => service.accept(traceId, event));
     const at = (line, column = 5) => [0, line, column, line, 40];
     const add = (places, ...steps) => {

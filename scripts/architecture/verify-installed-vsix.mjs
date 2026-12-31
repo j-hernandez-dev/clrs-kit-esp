@@ -62,7 +62,7 @@ try {
     await writeFile(program, 'Principal()\n    escribir "CLRS_VSIX_SMOKE_OK"\n');
     const probe = path.join(root, "test", "extension-installed");
     const marker = path.join(profile.root, "checked.json");
-    const host = await run(executable, [
+    await run(executable, [
         program, "--skip-welcome", "--skip-release-notes", "--skip-add-to-recently-opened",
         "--disable-updates", "--disable-workspace-trust", "--no-sandbox", "--disable-gpu-sandbox",
         ...profileArgs, "--extensionDevelopmentPath=" + probe,
@@ -81,10 +81,9 @@ try {
     });
     const result = JSON.parse(await readFile(marker, "utf8"));
     assert.deepEqual(result, { version: manifest.version, language: "clrs-es", commands: true, diagram: true });
-    const activationMs = Number(host.stdout.match(/CLRS Kit activated successfully \(([\d.]+) ms\)/u)?.[1]);
     console.log(JSON.stringify({
         extension: id, version: manifest.version, archive: path.basename(archive), sha256: archiveHash,
-        platform: process.platform, arch: process.arch, activationMs: Number.isFinite(activationMs) ? activationMs : null,
+        platform: process.platform, arch: process.arch,
         installed: true, editor: result
     }));
 } finally {

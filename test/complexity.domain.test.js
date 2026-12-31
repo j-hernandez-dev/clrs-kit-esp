@@ -29,9 +29,7 @@ import {
 import {
     ComplexityReportBuilder
 } from "../src/complex/report/ComplexityReportBuilder.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const N = Cost.symbol("n");
 const M = Cost.symbol("m");

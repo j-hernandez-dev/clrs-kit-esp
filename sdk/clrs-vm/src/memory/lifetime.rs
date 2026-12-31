@@ -66,6 +66,7 @@ impl Memory {
     /// Sus bytes siguen ocupados: los deja libres quien lo llama.
     fn end_block(&mut self, block: BlockRef, ending: Ending) {
         self.in_use -= self.blocks.size_of(block);
+        self.work += 1;
         self.blocks.end(block, ending);
     }
 
@@ -150,6 +151,7 @@ impl Memory {
             origin.alignment = (request.alignment as u32).max(UNIT);
         }
         if request.is_zeroed {
+            self.work += u64::from(count);
             self.clear_rest(address + size, address + round_up(size));
         }
         Ok(Some(self.add_block(origin, address, count)))
@@ -402,6 +404,7 @@ impl Memory {
         let next = self.add_block(origin, address, count);
 
         if !stays {
+            self.work += u64::from(count.min(record.count));
             self.bytes
                 .copy(address, previous, size.min(previous_size), UNIT);
             self.end_block(block, ending);

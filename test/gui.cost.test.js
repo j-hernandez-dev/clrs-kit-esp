@@ -1,38 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { ComplexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { formatOrder } from "../src/complex/asymptotic/AsymptoticOrder.js";
-import { GUI_FUNCTION_DEFINITIONS } from "../src/standard-library/gui/GuiFunctionCatalog.js";
-import { GUI_COMPONENTS } from "../src/standard-library/gui/GuiComponentCatalog.js";
 import { analyzeGuiCosts } from "../src/complex/gui/GuiCostAnalysis.js";
 import { CostExpressionFactory as Cost } from "../src/complex/algebra/CostExpressionFactory.js";
 import { AsymptoticClassifier } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import { AsymptoticSizeNormalizer } from "../src/complex/asymptotic/AsymptoticSizeNormalizer.js";
-import { guiPropertyCost, GUI_VOLUME_MEASURE } from "../src/standard-library/gui/GuiCostCatalog.js";
+import { createsGuiComponent, GUI_FUNCTIONS, GUI_VOLUME_MEASURE } from "../src/standard-library/gui/GuiCostCatalog.js";
 import { GUI_DATA_VALUE } from "../src/complex/gui/GuiCostMeasures.js";
 import { simplifyCostExpression } from "../src/complex/algebra/CostExpressionSimplifier.js";
-import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const analyze = source => new CostAnalysisVisitor().costAnalysis(parseSource(source).ast);
 const notation = (report, index = 0) => formatOrder(report.statementsCost[index].scenarioAsymptoticAnalysis.worst.order);
 const single = (body, params = "") => analyze(`PRUEBA(${params})\n${body.split("\n").map(line => "    " + line).join("\n")}`);
 
-test("GUI costos: un modelo canónico por función y ninguna dependencia nativa", () => {
-    for (const definition of Object.values(GUI_FUNCTION_DEFINITIONS)) {
-        assert.equal(definition.costStatus, "modeled");
-        assert.ok(Object.isFrozen(definition.cost));
-        assert.ok(definition.cost.formula && definition.cost.detail);
-    }
-    const volumeFactories = new Set(["Ventana", "VentanaAplicacion", "Etiqueta", "Boton", "Casilla", "BotonRadio",
-        "BotonAlternable", "Enlace", "ListaDesplegable", "Tabla", "DialogoAlerta",
-        "Grupo", "Expandible", "Encabezado", "AyudaEmergente", "Insignia", "CuadroCombinado", "Dialogo", "Menu", "MenuContextual", "MigasPan"]);
-    for (const component of Object.values(GUI_COMPONENTS)) {
-        const name = component.factory.name;
-        assert.equal(GUI_FUNCTION_DEFINITIONS[name].cost.kind,
-            name === "Imagen" ? "external" : volumeFactories.has(name) ? "volume" : "constant", name);
-    }
+test("GUI costos: cada función que crea un componente cuesta según lo que recibe", () => {
+    const costs = kind => Object.entries(GUI_FUNCTIONS).filter(([name, { cost }]) => createsGuiComponent(name) && cost.kind === kind).map(([name]) => name);
+
+    assert.deepEqual(costs("volume").sort(), ["Ventana", "VentanaAplicacion", "Etiqueta", "Boton", "Casilla", "BotonRadio", "BotonAlternable", "Enlace",
+        "ListaDesplegable", "Tabla", "DialogoAlerta", "Grupo", "Expandible", "Encabezado", "AyudaEmergente", "Insignia", "CuadroCombinado", "Dialogo", "Menu",
+        "MenuContextual", "MigasPan", "BotonMenu"].sort());
+    assert.deepEqual(costs("external"), ["Imagen"]);
 });
 
 test("GUI costos: constantes, contenido literal y volumen de parámetros", () => {
@@ -187,16 +177,7 @@ test("GUI costos: invalida alias, escrituras, lecturas, ramas y mutación entre 
     assert.equal(notation(indirect, 1), "O(?)");
 });
 
-test("GUI costos: modelos para cada propiedad y resolución local del tipo real", () => {
-    for (const component of Object.values(GUI_COMPONENTS)) {
-        for (const [name, descriptor] of Object.entries(component.properties)) {
-            for (const write of [false, true]) {
-                if (!descriptor.access.includes(write ? "W" : "R")) { continue; }
-                const cost = guiPropertyCost(descriptor, write);
-                assert.ok(cost.kind && cost.formula && cost.detail, `${component.type}.${name}`);
-            }
-        }
-    }
+test("GUI costos: una propiedad cuesta según el componente que la tiene", () => {
     assert.equal(notation(single('CampoEntrada("e")\nEstablecer("e", "texto", texto)', "texto")), "O(n)");
     assert.equal(notation(single('Ventana("v", "Título")\nEstablecer("v", "modal", Verdadero)')), "O(1)");
     assert.equal(notation(single('DialogoArchivo("v")\nEstablecer("v", "modal", Verdadero)')), "O(?)");
@@ -208,7 +189,7 @@ test("GUI costos: modelos para cada propiedad y resolución local del tipo real"
     }
 });
 
-test("GUI costos: los componentes que añade CLRS SDK cuestan como los demás", () => {
+test("GUI costos: un color, un botón de menú, una barra de estado y un medidor", () => {
     for (const body of [
         'SelectorColor("c")\nEstablecer("c", "color", color)\nescribir Obtener("c", "color")', 'BarraEstado("e")\nEstablecer("e", "visible", FALSO)',
         'Medidor("m", 0, 100)\nEstablecer("m", "bajo", 60)\nescribir Obtener("m", "nivel")', 'BotonMenu("b", "Ver", ["Uno"])\nEstablecer("b", "marco", FALSO)'
@@ -236,15 +217,9 @@ test("GUI costos: registrar eventos de cambio considera su instantánea inicial"
     assert.doesNotMatch(JSON.stringify(report.statementsCost[1].costExpression), /TEVENTO/);
 });
 
-test("GUI costos: temas, ayuda y retorno GUI opaco mantienen el contrato", () => {
+test("GUI costos: elegir o consultar el tema es constante", () => {
     assert.equal(notation(single('EstablecerTema(nombre)', "nombre")), "O(1)");
-    assert.equal(notation(single('EstablecerModoTema("oscuro")')), "O(1)");
     assert.equal(notation(single('ObtenerTema()')), "O(1)");
-    for (const definition of Object.values(GUI_FUNCTION_DEFINITIONS)) {
-        assert.equal(definition.symbolicEffect.kind, "opaque");
-    }
-    const runtime = getGuiRuntimeFactorySource();
-    assert.doesNotMatch(runtime, /analyzeGuiCosts|GuiCostAnalysis|volumen GUI|costStatus|"cost"|api-catalog|createGuiMediaAdapter|gui\.video|GStreamer/);
 });
 
 test("GUI costos: costo de argumentos anidados y regresión de programas sin GUI", () => {

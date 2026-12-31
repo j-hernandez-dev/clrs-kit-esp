@@ -4,9 +4,7 @@ import assert from "node:assert/strict";
 import {
     build
 } from "../src/diagram/model/DiagramVisitor.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const simpleSource = [
     "dato = -1e2",

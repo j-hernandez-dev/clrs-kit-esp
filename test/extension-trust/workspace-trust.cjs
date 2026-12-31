@@ -27,9 +27,7 @@ exports.run = async function () {
     assert.equal(document.isDirty, true);
     const terminals = vscode.window.terminals.length;
 
-    for (const command of [
-        "CLRS.runCode", "CLRS.debugCode", "CLRS.generateCode"
-    ]) {
+    for (const command of ["CLRS.runCode", "CLRS.debugCode"]) {
         assertDenied(await vscode.commands.executeCommand(command), command);
     }
     for (const command of ["CLRS.createExampleProject", "CLRS.createGuiProject", "CLRS.installCopilotCliSupport"]) {

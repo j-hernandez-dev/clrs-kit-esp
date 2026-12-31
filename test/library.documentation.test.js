@@ -1,13 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-import { CompilationService } from "../src/compiler/services/CompilationService.js";
-import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
-import { parseSource, tokenizeSource } from "../src/language/LanguageFrontend.js";
 import { LIBRARY_MODULE_NAMES, libraryModuleOf } from "../src/standard-library/LibraryNames.js";
 import { CLRS_CLI_PROGRAM_SOURCE, CLRS_GUI_PROGRAM_SOURCE } from "../extension/getting-started/CLRSExampleProject.js";
+import { analyzeFiles, parseSource } from "./support/ProgramReader.js";
+import { runProgram } from "./support/SdkPrograms.js";
 
 /**
  * Los ejemplos que alguien puede copiar (README, plantillas, instrucciones de
@@ -25,12 +23,14 @@ function examples(text, language) {
     return [...text.matchAll(new RegExp(`\`\`\`${language}\\n([\\s\\S]*?)\\n\`\`\``, "gu"))].map(match => match[1]);
 }
 
+const TEXTS_AND_COMMENTS = /"(?:\\.|[^"\\])*"|\/\/.*|\/\*[\s\S]*?\*\//gu;
+
 /** Bibliotecas que incluye un ejemplo y bibliotecas de las funciones que usa. */
 function librariesOf(source) {
     return {
         included: parseSource(source).ast.includes.map(node => node.path.value).filter(path => path.startsWith("clrs.lib.")),
         used: LIBRARY_MODULE_NAMES.filter(library =>
-            tokenizeSource(source).some(token => libraryModuleOf(token.image) === library))
+            source.replace(TEXTS_AND_COMMENTS, "").split(/[^\p{L}\p{N}_]+/u).some(word => libraryModuleOf(word) === library))
     };
 }
 
@@ -41,19 +41,6 @@ function isProgram(source) {
     } catch {
         return false; // Listas de operadores y salidas de ejemplo.
     }
-}
-
-function run(source) {
-    const service = new CompilationService();
-    const { ast, semanticModel, sources } = service.prepareSource(source, "/p/main.clrs");
-    const { generatedCode } = service.createArtifact(ast, "/p/main.clrs", { semanticModel, sources });
-    const execution = spawnSync(process.execPath, ["--input-type=module"], {
-        // Solo corta un proceso colgado: con la suite en paralelo Node tarda en arrancar.
-        input: generatedCode, encoding: "utf8", timeout: 60000, windowsHide: true
-    });
-
-    assert.equal(execution.status, 0, execution.stderr);
-    return execution.stdout.trim().split(/\r?\n/u);
 }
 
 test("cada ejemplo publicado incluye las bibliotecas que usa", () => {
@@ -77,7 +64,7 @@ test("cada ejemplo publicado incluye las bibliotecas que usa", () => {
     assert.ok(withLibrary >= 12, `solo ${withLibrary} ejemplos usan bibliotecas`);
 });
 
-test("el README explica las bibliotecas con un ejemplo que funciona y el mensaje real", () => {
+test("el README explica las bibliotecas con un ejemplo que funciona y el mensaje real", async () => {
     const section = /\n## \*\*Inclusión de bibliotecas\*\*\n([\s\S]*?)\n<a id=/u.exec(README)?.[1];
 
     assert.ok(section, "el README describe la inclusión de bibliotecas");
@@ -87,10 +74,9 @@ test("el README explica las bibliotecas con un ejemplo que funciona y el mensaje
     }
 
     const [example] = examples(section, "clrs-es");
-    assert.deepEqual(run(example), ["Elementos: 3", "Suma: 27"]);
+    assert.deepEqual((await runProgram(example)).output, ["Elementos: 3", "Suma: 27"]);
 
-    const { diagnostics } = new LanguageDiagnosticsService()
-        .analyze(example.replace("incluir \"clrs.lib.std\"\n", ""), { sourcePath: "/p/main.clrs" });
+    const { diagnostics } = analyzeFiles({ "/p/main.clrs": example.replace("incluir \"clrs.lib.std\"\n", "") });
     assert.equal(diagnostics[0].message, examples(section, "text")[0]);
 });
 

@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
 import { parseAsymptoticNotation } from "./support/AsymptoticNotation.js";
 import {
     checkGrowth,
@@ -12,6 +11,7 @@ import {
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const RECURSIVE_SEARCH = [
     "BUSCA(A[], x, p, r)",
@@ -154,7 +154,7 @@ test("el oráculo empírico confirma la búsqueda binaria recursiva", async () =
 function analyze(lines) {
     const { ast } = parseSource(withLibraries(lines.join("\n")));
 
-    new SemanticAnalyzer().analyze(ast);
+    createSemanticModel(ast);
 
     return new CostAnalysisVisitor().costAnalysis(ast);
 }

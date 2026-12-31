@@ -20,9 +20,7 @@ import {
 import {
     IterationAnalysisService
 } from "../src/complex/iteration/IterationAnalysisService.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("los ciclos para ascendentes y descendentes obtienen límites simbólicos", () => {
     const ast =

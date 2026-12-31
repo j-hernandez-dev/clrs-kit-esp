@@ -6,11 +6,11 @@ import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { ComplexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
 import { complexityReferenceCatalog } from "./fixtures/complexity-reference-catalog.js";
 import { complexityVariantsCatalog } from "./fixtures/complexity-variants-catalog.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const INSERTION = [
     "incluir \"clrs.lib.std\"",
@@ -455,7 +455,7 @@ function byLine(lines) {
 function analyze(lines) {
     const { ast } = parseSource(withLibraries(lines.join("\n")));
 
-    new SemanticAnalyzer().analyze(ast);
+    createSemanticModel(ast);
 
     return new CostAnalysisVisitor().costAnalysis(ast);
 }

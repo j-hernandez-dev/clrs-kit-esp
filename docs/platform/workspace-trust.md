@@ -16,7 +16,7 @@ la acción sensible se rechaza con `CLRS_WORKSPACE_TRUST_REQUIRED`.
 | Plantillas sin guardar y lista de pruebas | Disponibles. Detectar y presentar una prueba no ejecuta código CLRS. |
 | Ejecución y depuración | Requieren confianza. Se verifica antes de guardar el programa, iniciar la terminal o abrir la sesión. F5 y `launch.json` pasan por el proveedor de configuración. Detener y cancelar siguen disponibles. |
 | Perfiles Ejecutar, Cobertura y Depurar de Testing | Requieren confianza. Un perfil restringido marca los casos seleccionados con un mensaje y no inicia el ejecutor. La confianza se comprueba otra vez justo antes de ejecutar. |
-| Crear proyectos CLI/GUI, exportar JavaScript, SVG o PDF e instalar instrucciones de Copilot CLI | Requieren confianza antes de abrir diálogos de destino, iniciar la generación, escribir archivos o tocar la configuración personal. La confirmación para instalar instrucciones sigue siendo independiente de la confianza. |
+| Crear proyectos CLI/GUI, exportar SVG o PDF e instalar instrucciones de Copilot CLI | Requieren confianza antes de abrir diálogos de destino, escribir archivos o tocar la configuración personal. La confirmación para instalar instrucciones sigue siendo independiente de la confianza. |
 
 Las restricciones de la paleta y los menús sólo sirven para comunicar la
 disponibilidad. El control efectivo lo realiza el Host con
@@ -33,24 +33,13 @@ frente a otras extensiones. Las instrucciones estáticas de CLRS para Copilot
 Chat siguen siendo pasivas; esta política no controla a Copilot ni a otras
 herramientas.
 
-El CLI invocado desde una terminal y el JavaScript o los ejecutables ya
-exportados se ejecutan bajo la autoridad de quien los inicia. No consultan la
+`clrs`, invocado desde una terminal, y los ejecutables que exporta se ejecutan bajo la autoridad de quien los inicia. No consultan la
 confianza del editor. Un programa que se ejecuta en un espacio confiable conserva
 los permisos de la cuenta. Los límites de las pruebas no restringen
 por sí mismos los accesos del programa al sistema de archivos o a la red.
 Tampoco revocan retroactivamente una operación que ya comenzó. Para ejecutar
 código no confiable se necesita un aislamiento externo que limite los permisos,
 los archivos accesibles, la red, los procesos y los recursos.
-
-### Compatibilidad de globales
-
-[StandardSymbols.js](../../src/semantic/StandardSymbols.js) sigue siendo el
-inventario canónico de globales JavaScript y Node admitidos por el analizador.
-La [captura de contratos](../architecture/baselines/3.0.0.contracts.json) fija el inventario completo y el corpus real del
-CLI comprueba el uso de `Number`, `process`, `Buffer` y `globalThis`.
-Se conservan estos nombres y el resto del inventario en esta fase. Quitar
-nombres como `process` o `Function` de una lista podría romper programas
-compatibles sin crear un límite de permisos confiable.
 
 ## Reproducción
 

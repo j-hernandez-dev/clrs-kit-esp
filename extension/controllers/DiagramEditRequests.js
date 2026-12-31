@@ -64,7 +64,7 @@ export class DiagramEditRequests {
             type: "diagram-edit-result", requestId, ok: false, code: error?.code ?? null, error: describeFailure(error)
         });
 
-        return this.presentFailure(error, "Edición del diagrama");
+        return this.presentFailure(error);
     }
 
     async #apply(binding, expectedDocumentVersion, intent) {

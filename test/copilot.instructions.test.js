@@ -9,13 +9,11 @@ import {
 } from "node:url";
 
 import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
-import {
     CLRS_INSTALL_COPILOT_CLI_COMMAND
 } from "../extension/commands/CopilotCommands.js";
 import { readRequirementComments } from "../src/requirements/RequirementCommentReader.js";
 import { REQUIREMENT_LABELS } from "../src/requirements/RequirementLabels.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const projectRoot = path.resolve(
     fileURLToPath(

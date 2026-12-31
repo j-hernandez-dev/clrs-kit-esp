@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { Octagon } from "../src/complex/abstract-domain/Octagon.js";
 import { SymbolicValueResolver } from "../src/complex/iteration/SymbolicValueResolver.js";
 import { FactContext, joinContexts, mayGrowArray } from "../src/complex/scenario/FactContext.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import { toAffine } from "../src/complex/scenario/AffineReading.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 function expression(text) {
     const { ast } = parseSource("F(A[])\n    t = " + text);

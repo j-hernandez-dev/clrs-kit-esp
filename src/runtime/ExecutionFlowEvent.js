@@ -1,8 +1,7 @@
 // @ts-check
 
 // Metadatos mínimos de ejecución, sin referencias nativas ni bindings del usuario.
-const KINDS = /** @type {const} */ (["statement", "enter", "return", "wait", "resume", "idle", "paused"]);
-const WAIT_REASONS = /** @type {const} */ (["dialog", "windows", "pending"]);
+const KINDS = /** @type {const} */ (["statement", "enter", "return", "wait", "idle"]);
 
 /**
  * @typedef {{
@@ -10,7 +9,6 @@ const WAIT_REASONS = /** @type {const} */ (["dialog", "windows", "pending"]);
  *   contextId: number,
  *   frameId?: number,
  *   parentFrameId?: number,
- *   reason?: (typeof WAIT_REASONS)[number],
  *   functionName?: string
  * }} ExecutionFlow
  */
@@ -22,12 +20,11 @@ export function normalizeExecutionFlow(value) {
     const { kind, contextId } = event;
     if (!includes(KINDS, kind) || !positiveInteger(contextId)) { return null; }
 
-    const { frameId, parentFrameId, reason, functionName } = event;
+    const { frameId, parentFrameId, functionName } = event;
     return {
         kind, contextId,
         ...(positiveInteger(frameId) ? { frameId } : {}),
         ...(positiveInteger(parentFrameId) ? { parentFrameId } : {}),
-        ...(includes(WAIT_REASONS, reason) ? { reason } : {}),
         ...(typeof functionName === "string" && /^[A-Za-z_][A-Za-z0-9_]{0,199}$/.test(functionName)
             ? { functionName } : {})
     };

@@ -23,10 +23,8 @@ import {
 import {
     RecurrenceInputAnalysisService
 } from "../src/complex/recurrence/RecurrenceInputAnalysisService.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
 import { isUnknownValueName } from "../src/complex/algebra/InternalNameMark.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("el dominio conserva tamaños estructurales, intervalos y enteros", () => {
     const ast = parse([

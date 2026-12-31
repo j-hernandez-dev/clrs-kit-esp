@@ -1,14 +1,12 @@
-import nodeTest from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 
 import { DebugConnection } from "../extension/sdk/DebugConnection.js";
 import { runSdkTests } from "../extension/testing/SdkTestRun.js";
 import { TestWorkspace } from "../extension/testing/TestWorkspace.js";
-import { WITHOUT_SDK } from "./support/InstalledSdk.js";
 import { draw, find, list, openPanel as open, ROOT, settle, states } from "./support/TestPanelHarness.js";
 
-const test = (name, ...rest) => nodeTest(name, { skip: WITHOUT_SDK, ...(rest.length > 1 ? rest[0] : {}) }, rest.at(-1));
 
 /**
  * El panel de pruebas de VS Code: el árbol se lee sin ejecutar nada, y al

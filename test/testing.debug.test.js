@@ -1,12 +1,9 @@
-import nodeTest from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 
-import { readTestSteps } from "../src/testing/index.js";
-import { WITHOUT_SDK } from "./support/InstalledSdk.js";
+import { readTestSteps } from "../src/testing/TestSteps.js";
 import { find, list, openPanel, ROOT, states } from "./support/TestPanelHarness.js";
-
-const test = (name, ...rest) => nodeTest(name, { skip: WITHOUT_SDK, ...(rest.length > 1 ? rest[0] : {}) }, rest.at(-1));
 
 /**
  * Depurar desde el panel de pruebas: una sesión para lo elegido, con pausas y

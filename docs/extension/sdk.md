@@ -10,7 +10,6 @@ descarga. De él salen casi todas las funciones que tratan con el lenguaje:
 | Depurar | `clrs dap`, con quien habla el propio VS Code |
 | El panel **Pruebas**: cuáles hay, ejecutarlas, depurarlas y su cobertura | `clrs lsp` y `clrs dap` |
 | Costo, informe de complejidad, diagramas y requisitos | La extensión, con [lo que lee `clrs lsp`](#los-diagramas-los-informes-y-los-requisitos) |
-| **Generar código JavaScript** | El compilador en JavaScript, hasta el [bloque 20](../sdk/plan-4.0.md#etapa-4-la-extensión) |
 
 Sin el SDK quedan los colores básicos, los fragmentos y los requisitos, que no dicen de qué función es cada enlace.
 
@@ -114,9 +113,8 @@ documento ── clrs/program ── árboles, errores y qué ve cada archivo �
   enlace; si no hay SDK, no se dice.
 - **El PDF de un informe** pide también los colores del código de la función.
 
-Los resultados son los mismos que con el compilador en JavaScript. Lo comprueba
-[`sdk.programs.test.js`](../../test/sdk.programs.test.js) y, con tantos programas como se quiera,
-[`compare-views.mjs`](../sdk/programas-de-referencia.md#los-diagramas-y-los-informes).
+Los resultados son los mismos que en la 3.0.0:
+[se compararon](../sdk/programas-de-referencia.md#los-diagramas-y-los-informes) antes de retirar su compilador.
 
 ## Depurar
 
@@ -142,14 +140,14 @@ VS Code y [`clrs dap`](../sdk/depurador.md), que le pide una terminal para el pr
 
 ## Comprobarlo
 
-Las pruebas del panel, las de las ayudas y todas las que se hacen dentro de VS Code usan un SDK de verdad: el de la carpeta que diga
-`CLRS_SDK` o, si no, el compilado en `sdk/target`. Sin ninguno se saltan. Lo que no depende de él, como qué se hace si falta o se
+Casi todas las pruebas usan un SDK de verdad: el de la carpeta que diga `CLRS_SDK` o, si no, el compilado en `sdk/target`. Sin
+ninguno fallan, y dicen cómo compilarlo. Lo que no depende de él, como qué se hace si falta o se
 cierra, está en [`sdk.connection.test.js`](../../test/sdk.connection.test.js) y en
 [`language.server.test.js`](../../test/language.server.test.js), que imitan sus respuestas:
 
 ```powershell
 cd sdk
-cargo build --package clrs
+cargo build --package clrs --package pruebas
 cd ..
 npm run test:extension
 ```

@@ -1,104 +1,32 @@
 import { ASTVisitorError } from "./ASTVisitorError.js";
 
-/**
- * Visitor base para consumidores del AST.
- *
- * Los handlers se ejecutan con la instancia concreta como `this`, por lo que
- * los visitors derivados pueden registrar directamente sus métodos.
- */
+/** Recorre un árbol: en cada nodo llama al método que se registró para su tipo. */
 export class ASTVisitor {
+    #handlers = new Map();
 
-    constructor() {
-        this.handlers = Object.create(null);
-    }
-
-    /**
-     * Registra handlers indexados por NodeTypes.
-     *
-     * @param {Record<string, Function>} handlers
-     * @returns {this}
-     */
+    /** @param {Record<string, (node: any, context?: any) => any>} handlers el método de cada tipo de nodo */
     registerHandlers(handlers) {
-        for (const [nodeType, handler] of Object.entries(handlers)) {
-            if (typeof handler !== "function") {
-                throw ASTVisitorError.invalidHandler(nodeType);
-            }
-
-            this.handlers[nodeType] = handler;
-        }
-
-        return this;
+        for (const [type, handler] of Object.entries(handlers)) { this.#handlers.set(type, handler); }
     }
 
-    /**
-     * Indica si existe un handler para el tipo recibido.
-     *
-     * @param {string|{type?: string}} nodeOrType
-     * @returns {boolean}
-     */
-    supports(nodeOrType) {
-        const nodeType =
-            typeof nodeOrType === "string"
-                ? nodeOrType
-                : nodeOrType?.type;
-
-        return (
-            typeof nodeType === "string" &&
-            typeof this.handlers[nodeType] === "function"
-        );
-    }
-
-    /**
-     * Despacha un nodo hacia su handler.
-     *
-     * @param {import("../core/ASTTypes.js").ASTNode} node
-     * @param {any} [context]
-     * @returns {any}
-     */
+    /** @param {any} node */
     visit(node, context = undefined) {
-        if (
-            !node ||
-            typeof node !== "object" ||
-            Array.isArray(node) ||
-            typeof node.type !== "string" ||
-            node.type.length === 0
-        ) {
-            throw ASTVisitorError.invalidNode(node);
-        }
+        const handler = this.#handlers.get(node?.type);
 
-        const handler = this.handlers[node.type];
-
-        if (!handler) {
-            return this.visitUnsupported(node, context);
-        }
-
-        return handler.call(this, node, context);
+        return handler === undefined ? this.visitUnsupported(node) : handler.call(this, node, context);
     }
 
-    /**
-     * Visita una secuencia conservando orden y cardinalidad.
-     *
-     * @param {import("../core/ASTTypes.js").ASTNode[]} nodes
-     * @param {any} [context]
-     * @returns {any[]}
-     */
+    /** @param {readonly any[]} nodes */
     visitMany(nodes, context = undefined) {
-        if (!Array.isArray(nodes)) {
-            throw ASTVisitorError.invalidNodeList();
-        }
-
-        return nodes.map(node =>
-            this.visit(node, context)
-        );
+        return nodes.map(node => this.visit(node, context));
     }
 
     /**
-     * Punto de extensión para visitors que permitan nodos desconocidos.
+     * Lo que hace con un nodo sin método.
      *
-     * @param {import("../core/ASTTypes.js").ASTNode} node
      * @returns {never}
      */
     visitUnsupported(node) {
-        throw ASTVisitorError.unsupportedNode(node);
+        throw new ASTVisitorError(node);
     }
 }

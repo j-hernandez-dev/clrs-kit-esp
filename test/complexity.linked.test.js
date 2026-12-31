@@ -1,15 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
-import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
-import { CompilationService } from "../src/compiler/services/CompilationService.js";
+import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { ComplexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
 import { CLRSCodeLensProvider } from "../extension/providers/CodeLensProvider.js";
 import { ComplexityReportDocumentSession } from "../extension/adapters/VSCodeComplexityReportHost.js";
+import { createAnalysisService } from "./support/ProgramReader.js";
 
 /**
  * Bloque 9 de `incluir`: el costo se analiza sobre el programa enlazado, el
@@ -32,14 +30,9 @@ const MAIN = [
     "escribir Doble([1, 2], 2)"
 ].join("\n");
 
-const compilation = new CompilationService();
-
 function analyze(text = MAIN, files = { "/p/lib.clrs": LIB }) {
-    const service = new DocumentAnalysisService({
-        languageDiagnosticsService: new LanguageDiagnosticsService({
-            sourceResolver: new MemorySourceResolver(files)
-        }),
-        analyzeCost: (ast, snapshot) => compilation.analyzeCostAST(ast, snapshot.semanticModel)
+    const service = createAnalysisService({
+        files, analyzeCost: (ast, { semanticModel }) => new CostAnalysisVisitor().costAnalysis(ast, { semanticModel })
     });
     const snapshot = service.analyzeDocument({ uri: "file:///p/main.clrs", version: 1, getText: () => text });
 
@@ -76,7 +69,7 @@ test("el costo se propaga desde las funciones de un archivo incluido", () => {
 
 test("sin el archivo incluido, Doble no conocería el costo de Suma", () => {
     // El mismo documento, analizado sin enlazar: Suma es desconocida.
-    const plain = compilation.analyzeCostAST(analyze().ast);
+    const plain = new CostAnalysisVisitor().costAnalysis(analyze().ast);
 
     assert.notEqual(plain, null);
     assert.equal(

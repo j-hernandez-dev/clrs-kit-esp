@@ -372,8 +372,8 @@ No inventes variantes traducidas como `LENGTH`, `RANDOM`, `PUSH` o `THROW`.
 ## Biblioteca gráfica pública
 
 Requiere `incluir "clrs.lib.gui"`. La GUI es procedural. Cada factory
-registra un componente bajo un identificador de cadena único y no expone
-objetos GTK. Existen exactamente estas 44 factories:
+registra un componente bajo un identificador de cadena único y no devuelve
+nada. Existen exactamente estas 48 factories:
 
 - Ventanas y texto: `Ventana(id, titulo)`,
   `VentanaAplicacion(id, titulo)`, `Etiqueta(id, texto)`, `CampoEntrada(id)`,
@@ -386,14 +386,15 @@ objetos GTK. Existen exactamente estas 44 factories:
   `BarraProgreso(id)`, `IndicadorCarga(id)`,
   `ListaDesplegable(id, opciones)`, `CuadroCombinado(id, opciones)`,
   `SelectorFecha(id)`, `SelectorHora(id)`, `Imagen(id, archivo)`,
-  `Separador(id, orientacion)`, `Insignia(id, texto)`,
+  `SelectorColor(id)`, `Separador(id, orientacion)`, `Insignia(id, texto)`,
+  `Medidor(id, minimo, maximo)`, `BarraEstado(id)`,
   `AyudaEmergente(id, destino, texto)`.
 - Contenedores y datos: `Caja(id, orientacion, separacion)`,
   `Cuadricula(id)`, `ContenedorDesplazable(id)`, `CuadroLista(id)`,
   `Tabla(id, columnas)`, `Grupo(id, titulo)`, `Expandible(id, titulo)`,
   `Pestanas(id)`, `Acordeon(id)`, `ListaJerarquica(id)`.
 - Menús: `Menu(id, titulo, opciones)`, `BarraMenu(id)`,
-  `MenuContextual(id, destino, opciones)`.
+  `MenuContextual(id, destino, opciones)`, `BotonMenu(id, texto, opciones)`.
 - Navegación: `MigasPan(id, ruta)`, `BarraHerramientas(id)`,
   `BarraDesplazamiento(id, orientacion)`.
 - Diálogos: `Dialogo(id, titulo, padre)`, `DialogoAlerta(id, mensaje)`,
@@ -456,14 +457,16 @@ tiene `texto`.
 `cursor` admite `"normal"`, `"puntero"`, `"texto"`, `"espera"`, `"cruz"`,
 `"mover"`, `"prohibido"` o `NULO`.
 
-Temas: `EstablecerTema(nombre)`, `ObtenerTema()`,
-`EstablecerModoTema(modo)` y `ObtenerModoTema()`. Los modos son
-`"sistema"`, `"claro"` y `"oscuro"`.
+Temas: `EstablecerTema(nombre)` y `ObtenerTema()`. El nombre es `"sistema"`,
+`"claro"` u `"oscuro"`. `EstablecerModoTema` y `ObtenerModoTema` no existen.
+`color` de `SelectorColor` es un texto `"#RRGGBB"`, y su evento, `color_cambiado`,
+`Funcion(id, color)`. A la derecha de `BarraEstado` se anexan `Etiqueta`,
+`BarraProgreso`, `IndicadorCarga`, `Medidor` y `Separador`. `Medidor` tiene además
+`valor`, `bajo`, `alto`, `optimo` y `nivel`, de sólo lectura.
 
 Eventos catalogados incluyen `clic`, `activar`, `cambio`, `alternado`,
 `cerrar`, `valor_cambiado`, `seleccion_cambiada`, `fecha_cambiada`,
-`fila_activada`, `opcion_activada`, `elemento_activado`, `expansion_cambiada`, eventos de puntero y teclado. No inventes señales GTK ni
-accedas a propiedades nativas: usa sólo nombres públicos de CLRS mediante
+`fila_activada`, `opcion_activada`, `elemento_activado`, `expansion_cambiada`, eventos de puntero y teclado. No inventes otros: usa sólo nombres públicos de CLRS mediante
 `Establecer`, `Obtener` y `Conectar`.
 
 Ejemplo GUI válido:
@@ -770,7 +773,7 @@ var              let               const
 
 Tampoco uses `import`, `require` ni `#include` (para usar una biblioteca u
 otro archivo existe `incluir`), clases, tipos, promesas, `async`/`await`, APIs
-de Node.js ni nombres `Gtk.*` dentro del código CLRS.
+de Node.js ni bibliotecas gráficas de otros lenguajes dentro del código CLRS.
 
 ## Ejemplo completo válido
 

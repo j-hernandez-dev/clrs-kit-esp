@@ -93,6 +93,7 @@ impl<'a> Machine<'a> {
             return Ok(());
         };
 
+        follower.work = self.heap.work();
         follower.arrive(step.place);
         if step.can_stop && follower.debugger.is_some() {
             let halted = Halted {
@@ -115,6 +116,7 @@ impl<'a> Machine<'a> {
         if let Some(follower) = &mut self.follower
             && let Some(outline) = &source.outline
         {
+            follower.work = self.heap.work();
             follower.enter(function, source.name, outline.place, depth);
         }
     }
@@ -124,6 +126,7 @@ impl<'a> Machine<'a> {
         let program = self.program;
 
         if let Some(follower) = &mut self.follower {
+            follower.work = self.heap.work();
             follower.leave(|function| program.functions[function].name);
         }
     }
@@ -157,6 +160,7 @@ impl<'a> Machine<'a> {
                     place: activity.place,
                     activity: activity.id,
                     kind: StepKind::Dialog(native_at(self.library[usize::from(function.0)]).name),
+                    work: follower.work,
                 });
             }
         } else if is_main_done {
@@ -164,6 +168,7 @@ impl<'a> Machine<'a> {
                 place: None,
                 activity: 0,
                 kind: StepKind::Idle,
+                work: follower.work,
             });
         }
     }

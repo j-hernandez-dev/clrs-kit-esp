@@ -1,0 +1,680 @@
+{
+  "schemaVersion": 3,
+  "extension": {
+    "id": "j-hernandez-dev.clrs-kit-esp",
+    "engine": "^1.125.0",
+    "main": "./extension-dist/extension.js",
+    "activationEvents": [
+      "workspaceContains:**/*.prueba.clrs",
+      "onDebug:clrs"
+    ],
+    "languages": [
+      {
+        "id": "clrs-es",
+        "aliases": [
+          "CLRS Español",
+          "clrs-es"
+        ],
+        "extensions": [
+          ".clrs"
+        ],
+        "configuration": "./extension/language-config/language-configuration.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "CLRS.runCode",
+        "title": "Ejecutar código CLRS"
+      },
+      {
+        "command": "CLRS.stopCode",
+        "title": "Detener ejecución de código CLRS"
+      },
+      {
+        "command": "CLRS.toggleCost",
+        "title": "Mostrar/ocultar costo algorítmico"
+      },
+      {
+        "command": "CLRS.toggleInlayHints",
+        "title": "Mostrar/ocultar indicaciones (Inlay Hints)"
+      },
+      {
+        "command": "CLRS.showComplexityReport",
+        "title": "Mostrar complejidad algorítmica"
+      },
+      {
+        "command": "CLRS.showRequirements",
+        "title": "Mostrar especificación de requisitos"
+      },
+      {
+        "command": "CLRS.toggleDiagram",
+        "title": "Mostrar diagrama de flujo"
+      },
+      {
+        "command": "CLRS.debugCode",
+        "title": "Depurar código CLRS"
+      },
+      {
+        "command": "CLRS.formatDocument",
+        "title": "Formatear documento CLRS"
+      },
+      {
+        "command": "CLRS.openWalkthrough",
+        "title": "Abrir inicio guiado CLRS"
+      },
+      {
+        "command": "CLRS.createFirstProgram",
+        "title": "Crear programa CLRS"
+      },
+      {
+        "command": "CLRS.createTestFile",
+        "title": "Crear archivo de pruebas CLRS"
+      },
+      {
+        "command": "CLRS.createExampleProject",
+        "title": "Crear proyecto CLRS de CLI"
+      },
+      {
+        "command": "CLRS.createGuiProject",
+        "title": "Crear proyecto CLRS de GUI"
+      },
+      {
+        "command": "CLRS.openContextualStart",
+        "title": "Abrir inicio contextual de CLRS"
+      },
+      {
+        "command": "CLRS.installCopilotCliSupport",
+        "title": "Instalar soporte para Copilot CLI"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "CLRS.formatDocument",
+          "group": "1_modification@100",
+          "when": "editorLangId == clrs-es"
+        }
+      ],
+      "editor/title": [
+        {
+          "submenu": "clrs.editor.create",
+          "group": "navigation@0",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "submenu": "clrs.editor.execute",
+          "group": "navigation@1",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "command": "CLRS.debugCode",
+          "group": "navigation@2",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "command": "CLRS.toggleDiagram",
+          "group": "navigation@3",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "command": "CLRS.showComplexityReport",
+          "group": "navigation@4",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "command": "CLRS.showRequirements",
+          "group": "navigation@5",
+          "when": "resourceLangId == clrs-es"
+        }
+      ],
+      "clrs.editor.create": [
+        {
+          "command": "CLRS.createExampleProject",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.createGuiProject",
+          "group": "navigation@2"
+        },
+        {
+          "command": "CLRS.createFirstProgram",
+          "group": "navigation@3"
+        },
+        {
+          "command": "CLRS.createTestFile",
+          "group": "navigation@4"
+        }
+      ],
+      "clrs.editor.execute": [
+        {
+          "command": "CLRS.runCode",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.stopCode",
+          "group": "navigation@2"
+        }
+      ]
+    },
+    "grammars": [
+      {
+        "language": "clrs-es",
+        "scopeName": "source.clrs-es",
+        "path": "./extension/syntaxes/clrs.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-core.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-math.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-file.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-string.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-array.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-type.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-error.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-gui.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-requirements.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-testing.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-memory.code-snippets"
+      }
+    ],
+    "settings": [
+      {
+        "id": "clrs.sdk.carpeta",
+        "type": "string",
+        "default": "",
+        "scope": "machine"
+      }
+    ],
+    "configurationDefaults": {
+      "[clrs-es]": {
+        "editor.detectIndentation": false,
+        "editor.defaultFormatter": "j-hernandez-dev.clrs-kit-esp",
+        "editor.insertSpaces": true,
+        "editor.tabSize": 4,
+        "editor.semanticHighlighting.enabled": true,
+        "editor.inlayHints.enabled": "on"
+      }
+    },
+    "walkthroughs": [
+      {
+        "id": "clrsGettingStarted",
+        "steps": [
+          {
+            "id": "createProgram",
+            "completionEvents": [
+              "onCommand:CLRS.createFirstProgram",
+              "onCommand:CLRS.openContextualStart"
+            ]
+          },
+          {
+            "id": "runProgram",
+            "completionEvents": [
+              "onCommand:CLRS.runCode"
+            ]
+          },
+          {
+            "id": "openDiagram",
+            "completionEvents": [
+              "onCommand:CLRS.toggleDiagram"
+            ]
+          },
+          {
+            "id": "debugProgram",
+            "completionEvents": [
+              "onCommand:CLRS.debugCode"
+            ]
+          },
+          {
+            "id": "createTests",
+            "completionEvents": [
+              "onCommand:CLRS.createTestFile"
+            ]
+          }
+        ]
+      }
+    ],
+    "chatInstructions": [
+      {
+        "path": "./copilot/clrs.instructions.md",
+        "when": "editorLangId == clrs-es"
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "clrs-es"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "clrs",
+        "languages": [
+          "clrs-es"
+        ],
+        "initialConfigurations": [
+          {
+            "type": "clrs",
+            "request": "launch",
+            "name": "Depurar programa CLRS",
+            "program": "${file}",
+            "stopOnEntry": true
+          }
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Archivo CLRS que se iniciará en la sesión de depuración.",
+                "default": "${file}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Detiene la ejecución en el primer punto ejecutable.",
+                "default": true
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Carpeta de la que parten los archivos que usa el programa. Si falta, la que está abierta en VS Code."
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "minimumSdk": "4.0.0-beta.1",
+  "libraries": {
+    "clrs.lib.std": [
+      "ACadena",
+      "AGrados",
+      "ALogico",
+      "AMayusculas",
+      "AMinusculas",
+      "ANumero",
+      "ARadianes",
+      "Absoluto",
+      "Agregar",
+      "Aleatorio",
+      "Arcocoseno",
+      "Arcoseno",
+      "CaracterEn",
+      "Contiene",
+      "Copiar",
+      "Coseno",
+      "CrearArchivo",
+      "Dividir",
+      "E",
+      "Eliminar",
+      "EliminarArchivo",
+      "EmpiezaCon",
+      "EsCadena",
+      "EsCadenaNumerica",
+      "EsLogico",
+      "EsNumero",
+      "EsVacia",
+      "EscribirArchivo",
+      "ExisteArchivo",
+      "Exponencial",
+      "IndiceDe",
+      "Insertar",
+      "Invertir",
+      "LanzarError",
+      "LeerArchivo",
+      "Logaritmo10",
+      "Logaritmo2",
+      "LogaritmoN",
+      "Longitud",
+      "Maximo",
+      "Mediana",
+      "Minimo",
+      "Ordenar",
+      "PI",
+      "PesoArchivo",
+      "Piso",
+      "Promedio",
+      "RaizCuadrada",
+      "RaizCubica",
+      "Recortar",
+      "Redondear",
+      "Reemplazar",
+      "Seno",
+      "Subcadena",
+      "Suma",
+      "Tangente",
+      "TerminaCon",
+      "Unir",
+      "Varianza"
+    ],
+    "clrs.lib.gui": [
+      "AbrirArchivo",
+      "AbrirArchivos",
+      "Acordeon",
+      "AgregarSeccion",
+      "Anexar",
+      "AnexarFila",
+      "AreaTexto",
+      "AyudaEmergente",
+      "BarraDesplazamiento",
+      "BarraEstado",
+      "BarraHerramientas",
+      "BarraMenu",
+      "BarraProgreso",
+      "Boton",
+      "BotonAlternable",
+      "BotonMenu",
+      "BotonRadio",
+      "Caja",
+      "CampoContrasena",
+      "CampoEntrada",
+      "CampoNumerico",
+      "Casilla",
+      "Cerrar",
+      "Colocar",
+      "Conectar",
+      "ContenedorDesplazable",
+      "Contener",
+      "Cuadricula",
+      "CuadroCombinado",
+      "CuadroLista",
+      "Deslizador",
+      "DesmarcarDia",
+      "Dialogo",
+      "DialogoAlerta",
+      "DialogoArchivo",
+      "ElegirAlerta",
+      "ElegirCarpeta",
+      "ElegirCarpetas",
+      "Encabezado",
+      "Enfocar",
+      "Enlace",
+      "Establecer",
+      "EstablecerTema",
+      "Etiqueta",
+      "Expandible",
+      "Grupo",
+      "GuardarArchivo",
+      "Imagen",
+      "IndicadorCarga",
+      "Iniciar",
+      "Insignia",
+      "Interruptor",
+      "LimpiarFilas",
+      "LimpiarImagen",
+      "LimpiarMarcas",
+      "ListaDesplegable",
+      "ListaJerarquica",
+      "MarcarDia",
+      "Maximizar",
+      "Medidor",
+      "Menu",
+      "MenuContextual",
+      "MigasPan",
+      "Minimizar",
+      "Mostrar",
+      "MostrarAlerta",
+      "Obtener",
+      "ObtenerTema",
+      "Ocultar",
+      "PantallaCompleta",
+      "Parar",
+      "Pestanas",
+      "Preponer",
+      "PulsarProgreso",
+      "Quitar",
+      "QuitarFila",
+      "Restaurar",
+      "SelectorColor",
+      "SelectorFecha",
+      "SelectorHora",
+      "Separador",
+      "Tabla",
+      "Ventana",
+      "VentanaAplicacion"
+    ],
+    "clrs.lib.tst": [
+      "AfirmarAproximado",
+      "AfirmarContiene",
+      "AfirmarDistinto",
+      "AfirmarError",
+      "AfirmarFalso",
+      "AfirmarIgual",
+      "AfirmarVerdadero",
+      "FallarPrueba",
+      "ObtenerSalida",
+      "OmitirPrueba",
+      "PrepararEntrada"
+    ],
+    "clrs.lib.mem": [
+      "Alineacion",
+      "BuscarEnMemoria",
+      "Clonar",
+      "CompararMemoria",
+      "Compartir",
+      "ContarReferencias",
+      "CopiarMemoria",
+      "Desplazamiento",
+      "Direccion",
+      "EstaVigente",
+      "FinalizarPrestamo",
+      "Liberar",
+      "MemoriaEnUso",
+      "MoverMemoria",
+      "PicoMemoria",
+      "Prestar",
+      "PrestarMutable",
+      "Redimensionar",
+      "ReferenciaDebil",
+      "RellenarMemoria",
+      "Reservar",
+      "ReservarAlineado",
+      "ReservarCompartido",
+      "ReservarConPropiedad",
+      "ReservarEnCero",
+      "Tamano",
+      "Transferir"
+    ]
+  },
+  "memoryTypes": [
+    "Entero8",
+    "Entero16",
+    "Entero32",
+    "Natural8",
+    "Natural16",
+    "Natural32",
+    "Real32",
+    "Real64",
+    "Logico",
+    "Caracter",
+    "Puntero"
+  ],
+  "diagramEditing": {
+    "operations": [
+      "update-node",
+      "delete-node",
+      "insert-node",
+      "create-function",
+      "create-structure"
+    ],
+    "fieldsByFigure": {
+      "return": [
+        {
+          "name": "expression",
+          "required": true
+        }
+      ],
+      "assignment": [
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "expression",
+          "required": true
+        }
+      ],
+      "read": [
+        {
+          "name": "variables",
+          "required": true
+        }
+      ],
+      "write": [
+        {
+          "name": "expressions",
+          "required": true
+        }
+      ],
+      "if": [
+        {
+          "name": "condition",
+          "required": true
+        }
+      ],
+      "while": [
+        {
+          "name": "condition",
+          "required": true
+        }
+      ],
+      "for-to": [
+        {
+          "name": "variable",
+          "required": true
+        },
+        {
+          "name": "initialValue",
+          "required": true
+        },
+        {
+          "name": "finalValue",
+          "required": true
+        },
+        {
+          "name": "step",
+          "required": false
+        }
+      ],
+      "for-downto": [
+        {
+          "name": "variable",
+          "required": true
+        },
+        {
+          "name": "initialValue",
+          "required": true
+        },
+        {
+          "name": "finalValue",
+          "required": true
+        },
+        {
+          "name": "step",
+          "required": false
+        }
+      ],
+      "function-call": [
+        {
+          "name": "identifier",
+          "required": true
+        },
+        {
+          "name": "arguments",
+          "required": false
+        }
+      ],
+      "function-declaration": [
+        {
+          "name": "identifier",
+          "required": true
+        },
+        {
+          "name": "parameters",
+          "required": false
+        }
+      ],
+      "structure-declaration": [
+        {
+          "name": "identifier",
+          "required": true
+        },
+        {
+          "name": "fields",
+          "required": true,
+          "hasLines": true
+        },
+        {
+          "name": "methods",
+          "required": false,
+          "hasLines": true
+        }
+      ]
+    }
+  },
+  "testing": {
+    "suffix": ".prueba.clrs",
+    "testPrefix": "Probar"
+  },
+  "requirements": {
+    "labels": {
+      "id": "header",
+      "requisito": "header",
+      "descripcion": "header",
+      "titulo": "table",
+      "cabecera": "table",
+      "version": "row",
+      "estado": "row",
+      "responsable": "row",
+      "prioridad": "row",
+      "riesgo": "row",
+      "dificultad": "row",
+      "justificacion": "row",
+      "precondiciones": "row",
+      "entradas": "row",
+      "salidas": "row",
+      "postcondiciones": "row",
+      "fuente": "row",
+      "dependencias": "row",
+      "metodo": "row",
+      "criterio": "row",
+      "extra": "row",
+      "proyecto": "project",
+      "implementa": "link",
+      "verifica": "link"
+    }
+  }
+}

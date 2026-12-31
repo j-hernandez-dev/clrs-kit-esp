@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { RequirementChangeMonitor } from "../extension/adapters/RequirementChangeMonitor.js";
 import { CLRSRequirementDiagnosticsProvider } from "../extension/providers/RequirementDiagnosticsProvider.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
+import { MemorySourceResolver } from "./support/MemorySourceResolver.js";
 import { RequirementProjectService } from "../src/requirements/RequirementProjectService.js";
 import { programReader } from "./support/ProgramReader.js";
 
@@ -78,12 +78,12 @@ function createEditor(open, disk = {}) {
         read: path => memory().read(path),
         listDirectory: directory => memory().listDirectory(directory)
     };
-    const memory = () => new MemorySourceResolver(new Map([
+    const memory = () => new MemorySourceResolver(Object.fromEntries([
         ...files,
         ...documents.filter(({ uri }) => uri.scheme === "file").map(({ uri, text }) => [uri.fsPath, text])
     ]));
     const errors = [];
-    const projectService = new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: resolver });
+    const projectService = new RequirementProjectService({ readFunctions: source => programReader.readFunctions(source), sourceResolver: resolver });
     const monitor = new RequirementChangeMonitor({ vscodeApi: vscode, languageId: "clrs-es" });
     const provider = new CLRSRequirementDiagnosticsProvider({
         vscodeApi: vscode, projectService, changeMonitor: monitor, languageId: "clrs-es", debounceMs: 0,

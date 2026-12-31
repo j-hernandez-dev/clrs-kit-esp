@@ -19,12 +19,10 @@ import {
     CostAnalysisVisitor
 } from "../src/complex/CostAnalysisVisitor.js";
 import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
-import {
     getRecurrenceCallMetadata,
     withRecurrenceCallMetadata
 } from "../src/complex/algebra/RecurrenceCallMetadata.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("la sustitución de parámetros es simultánea y evita capturas", () => {
     const expression =

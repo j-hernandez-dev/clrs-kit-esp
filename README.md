@@ -12,9 +12,9 @@
 
 ## **Requisito**
 
-Es necesario tener Node.js instalado en el sistema. CLRS Kit Español lo utiliza como entorno de ejecución (Runtime) para correr el código JavaScript generado durante el proceso de transpilación.
+Los programas los lee y los ejecuta **CLRS SDK**, que se instala aparte, para Windows 10 u 11 y para Linux, de 64 bits. No necesita nada más: ni Node.js ni bibliotecas gráficas.
 
-[![Runtime - Node.js](https://img.shields.io/badge/runtime-Node.js-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/es/)
+Si falta, la extensión lo dice la primera vez que abres un programa y ofrece descargarlo. Si ya lo tienes en otra carpeta, indícala en el ajuste `clrs.sdk.carpeta`. Mientras tanto quedan los colores básicos, los fragmentos y los requisitos.
 
 ## **Comenzar a programar**
 
@@ -175,7 +175,7 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 
 | Paleta de comandos | Descripción |
 |--------------------|-------------|
-| Ejecutar código CLRS | Transpila el código a JavaScript y lo ejecuta inmediatamente. |
+| Ejecutar código CLRS | Ejecuta el programa en una terminal. |
 | Detener ejecución de código CLRS | Detiene el programa en ejecución. |
 | Mostrar/ocultar costo algorítmico | Muestra u oculta los costos algorítmicos del código activo. Están ocultos al abrir VS Code. |
 | Mostrar/ocultar indicaciones (Inlay Hints) | Muestra u oculta los nombres de los parámetros junto a los argumentos de cada llamada. Están visibles al abrir VS Code. |
@@ -183,7 +183,6 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 | Mostrar especificación de requisitos | Abre los requisitos escritos en los comentarios del proyecto, con sus tablas y enlaces al código. |
 | Mostrar diagrama de flujo | Abre visualizador de diagrama de flujo del código activo. |
 | Depurar código CLRS | Inicia la sesión DAP del código activo. |
-| Generar código JavaScript | Genera un proyecto JavaScript ejecutable y compilable, con perfil CLI o GUI según el programa. |
 | Formatear documento CLRS | Normaliza la indentación y los espacios del documento activo. |
 | Abrir inicio guiado CLRS | Abre el recorrido nativo por las herramientas principales. |
 | Abrir inicio contextual de CLRS | Sugiere las siguientes acciones según los archivos y el editor actual. |
@@ -205,7 +204,6 @@ Con un archivo `.clrs` abierto, la barra superior del editor muestra las accione
 | **Diagrama de flujo** | Abre el diagrama. |
 | **Complejidad algorítmica** | Abre el informe de complejidad. |
 | **Requisitos** | Abre la especificación de requisitos del proyecto. |
-| **Generar código JavaScript** | Genera el proyecto JavaScript. |
 
 Los demás comandos se usan desde la paleta. El inicio guiado también aparece en los tutoriales de VS Code.
 
@@ -217,14 +215,13 @@ Los demás comandos se usan desde la paleta. El inicio guiado también aparece e
 
 ## **Lenguaje de programación**
 - Analizador lexicográfico, analizador sintáctico y analizador semántico.
-- Transpilador de CLRS a JavaScript.
-- Generación de proyecto transpilado a JavaScript.
-- Proyectos generados preparados para construir ejecutables distribuibles.
+- Compilador y máquina virtual propios.
+- Ejecutables que funcionan en un equipo sin nada instalado.
 - Programas de varios archivos y bibliotecas mediante `incluir`.
-- Lanzador de programas CLRS mediante Node.js integrado con VS Code.
+- Ejecución desde VS Code y desde la terminal, con el comando `clrs`.
 - Reporte de errores de sintaxis, semántica y ejecución.
 - Biblioteca estándar para manejo de operaciones matemáticas, cadenas, arreglos y archivos.
-- Biblioteca de interfaces gráficas con 44 componentes, propiedades, eventos y configuración de tema.
+- Biblioteca de interfaces gráficas con 48 componentes, propiedades, eventos y temas.
 - [Biblioteca de memoria](#biblioteca-memoria) con bloques, punteros, estructuras con métodos, propiedad y préstamos.
 - Corpus de pruebas de todo el lenguaje.
 ## **Herramientas de edición integradas a VS Code**
@@ -835,8 +832,6 @@ Principal()
 * La línea va en la **cabecera** del archivo, antes de cualquier otra instrucción. Un programa que usa varias bibliotecas escribe una línea para cada una.
 * Todas las funciones integradas necesitan su biblioteca, también `Longitud`. `leer` y `escribir` son parte del lenguaje y no necesitan ninguna.
 * Funciona igual en un documento sin guardar.
-* El código JavaScript generado contiene sólo las funciones que el programa usa.
-* Un programa que incluye `"clrs.lib.gui"` es un programa gráfico, aunque no llame a ninguna de sus funciones: al ejecutarlo se prepara GTK.
 
 Si falta la biblioteca de una función, el editor lo indica:
 
@@ -936,7 +931,7 @@ Si un error ocurre al ejecutar un archivo incluido, el mensaje indica cuál:
 * **Ir a la definición**, las referencias y la jerarquía de llamadas pasan de un archivo a otro.
 * **Cambiar el nombre** de una función o variable sólo se permite desde el archivo donde se declaró, y sólo modifica ese archivo. Después hay que actualizar los archivos que la usan.
 * El depurador entra en las funciones de los archivos incluidos y se detiene en los puntos de interrupción que tengan.
-* **Generar código JavaScript** reúne todo el programa en un solo archivo JavaScript.
+* **`clrs exportar`** reúne todo el programa en un solo ejecutable.
 * Si un archivo no tiene `Principal` ni llamadas globales a funciones propias, el editor supone que otros archivos lo incluyen y no avisa que sus funciones no se usan.
 
 Para el costo y la complejidad, consulta [Llamadas entre funciones](#llamadas-entre-funciones) e [Informe de complejidad](#informe-complejidad). Para el diagrama, [Inclusiones en el diagrama](#diagrama-inclusiones).
@@ -1968,22 +1963,10 @@ Devolver `VERDAD` detiene la acción predeterminada; `FALSO` o `NULO` permiten c
 
 | Función CLRS | Descripción | Retorno |
 |--------------|-------------|---------|
-| `EstablecerTema(nombre)` | Selecciona un tema GTK disponible. | - |
-| `ObtenerTema()` | Consulta el nombre del tema vigente. | Cadena |
-| `EstablecerModoTema(modo)` | Selecciona `"sistema"`, `"claro"` u `"oscuro"`. | - |
-| `ObtenerModoTema()` | Consulta el modo de apariencia vigente. | Cadena |
+| `EstablecerTema(nombre)` | Elige `"sistema"`, `"claro"` u `"oscuro"` para todas las ventanas. | - |
+| `ObtenerTema()` | Consulta cuál se eligió. | Cadena |
 
-Si el programa no configura un tema, se conserva la apariencia normal de GTK. La biblioteca no expone CSS ni estilos arbitrarios.
-
-### **Tema incluido en Windows**
-
-La distribución GTK utilizada por CLRS en Windows incluye **Adwaita** como tema base.
-
-| Tema | Modo claro | Modo oscuro |
-|------|------------|-------------|
-| `Adwaita` | `EstablecerModoTema("claro")` | `EstablecerModoTema("oscuro")` |
-
-GTK también puede utilizar otros temas instalados en el sistema. Esto se aplica tanto a Windows como a otros sistemas operativos. La disponibilidad de cada tema y de sus variantes clara u oscura depende del propio tema y del entorno donde se ejecute el programa.
+Si el programa no elige un tema, se usa el del sistema.
 
 ## **Ejemplo funcional de código**
 
@@ -2020,33 +2003,15 @@ Principal()
 
 ## **Ejecución y exportación**
 
-La GUI requiere Node.js 22, 24 o 26 y GTK 4.10 o superior. Al ejecutar por primera vez un programa gráfico, CLRS prepara automáticamente una instalación privada de `node-gtk@4.1.1`.
+Un programa con ventanas se ejecuta como cualquier otro: las dibuja CLRS SDK.
 
-En Windows, la distribución compatible de `node-gtk` incluye los recursos de GTK. En Linux y macOS, GTK debe estar disponible en el sistema; CLRS comprueba su disponibilidad, pero no instala paquetes del sistema. Los programas que no incluyen `"clrs.lib.gui"` no utilizan GTK.
-
-**En macOS con Apple Silicon** las interfaces gráficas pueden no abrirse: en nuestras pruebas, `node-gtk` 4.1.1 no se pudo cargar. Los programas de consola y todas las herramientas de la extensión sí funcionan.
-
-**Generar código JavaScript** crea el proyecto en `app/<nombre-del-programa>/`, junto al programa, que debe estar guardado. Los proyectos CLI incluyen `<programa>.js`, `package.json` y `package-lock.json`; los proyectos GUI añaden `prepare-packable.cjs` y `bootstrap.cjs`. Los nombres se normalizan automáticamente.
-
-Para preparar y ejecutar el proyecto:
+Para entregar un programa, de consola o con ventanas, se crea un ejecutable desde la terminal de VS Code:
 
 ```powershell
-npm ci
-npm start
+clrs exportar programa.clrs
 ```
 
-Para construir un ejecutable:
-
-```text
-Windows:      npm run build:win
-Linux/macOS:  npm run build:unix
-```
-
-Si vuelves a generar el código, el proyecto anterior se conserva en `app/`, en una carpeta que empieza por `.<programa>.backup-`, sin `node_modules`. Cierra antes las terminales abiertas en el proyecto. Los archivos `.prueba.clrs` no se exportan.
-
-La distribución se genera en `dist/`. Los proyectos exportados funcionan sin VS Code ni la extensión, y los ejecutables CLI ya construidos no requieren Node.js. Los recursos externos, como imágenes, deben distribuirse junto con el programa cuando éste los utilice.
-
-La validación nativa se realizó en Windows x64 con Node 24 y GTK 4.22.4. Las demás configuraciones cuentan con pruebas automatizadas de compatibilidad y regresión, pero no están certificadas nativamente.
+El ejecutable queda junto al programa y funciona en un equipo del mismo sistema sin instalar nada: ni CLRS SDK ni VS Code. Ocupa unos 2 MB o, con ventanas, unos 17. Los archivos que use, como las imágenes, se entregan con él. Los `.prueba.clrs` no se exportan.
 
 ---
 
@@ -2773,7 +2738,7 @@ El ciclo pasa de un nodo a otro con «x.siguiente», y el programa no dice cuán
 
 ## **Cómo funciona por dentro**
 
-La biblioteca es un **asignador de memoria dinámica con comprobación en tiempo de ejecución**, como `malloc` y `free` de C, pero hecho en JavaScript sobre `ArrayBuffer` y revisando cada acceso:
+La biblioteca es un **asignador de memoria dinámica con comprobación en tiempo de ejecución**, como `malloc` y `free` de C, pero revisando cada acceso:
 
 * **Al reservar**, busca el primer hueco donde cabe el bloque y apunta en una ficha dónde está, cuánto mide y quién es su dueño.
 * **Al leer o escribir**, comprueba que el bloque siga existiendo, que el elemento esté dentro y que el valor sirva.
@@ -2787,18 +2752,18 @@ En un arreglo normal cada número gasta 8 bytes, y cada fila o cada nodo es otro
 
 | Programa | Con arreglos | Con la biblioteca | Después de liberar |
 | -------- | -----------: | ----------------: | -----------------: |
-| 5 000 000 de números pequeños, en `Natural8` | 261 MB | 57 MB | 54 MB |
-| 1 000 000 de registros con tres campos | 196 MB | 61 MB | 54 MB |
-| Ocho fases, cada una con 3 000 000 de números | 306 MB | 63 MB | 55 MB |
-| Una lista enlazada de 1 000 000 de nodos | 172 MB | 96 MB | 55 MB |
-| Un árbol de búsqueda con 200 000 claves | 92 MB | 66 MB | 58 MB |
+| 5 000 000 de números pequeños, en `Natural8` | 71 MB | 12 MB | 11 MB |
+| 1 000 000 de registros con tres campos | 109 MB | 15 MB | 11 MB |
+| Ocho fases, cada una con 3 000 000 de números | 62 MB | 19 MB | 11 MB |
+| Una lista enlazada de 1 000 000 de nodos | 76 MB | 58 MB | 46 MB |
+| Un árbol de búsqueda con 200 000 claves | 20 MB | 22 MB | 18 MB |
 
-Es lo que ocupa el programa entero, y uno que no hace nada ya necesita 44 MB. Para aprovecharlo:
+Es lo que ocupa el programa entero, y uno que no hace nada ya necesita 6 MB. Para aprovecharlo:
 
 * **Elige el tipo más pequeño que sirva.** Un `Natural8` ocupa 1 byte. Un `Real64` ocupa 8, igual que en un arreglo normal.
 * **Libera en cuanto no lo necesites.** La siguiente reserva usa el mismo sitio: por eso las ocho fases ocupan lo que una.
-* **Mejor un bloque con mil elementos que mil bloques con uno.** Cada bloque ocupa un múltiplo de 16 y gasta otros 24 bytes, que permiten explicar cualquier error.
-* **Guarda muchos punteros en un bloque de `Puntero`,** donde cada uno ocupa 8 bytes. En un arreglo normal gasta unos 90.
+* **Mejor un bloque con mil elementos que mil bloques con uno.** Cada bloque ocupa un múltiplo de 16 y lleva además una ficha, que permite explicar cualquier error: por eso la lista y el árbol ganan menos.
+* **Guarda muchos punteros en un bloque de `Puntero`,** donde cada uno ocupa 8 bytes.
 
 Cada acceso se comprueba, así que un programa que usa mucho la memoria puede tardar más que con arreglos. Con pocos datos no se nota ninguna de las dos cosas.
 

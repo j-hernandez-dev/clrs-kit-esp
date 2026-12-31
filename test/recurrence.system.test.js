@@ -4,9 +4,7 @@ import assert from "node:assert/strict";
 import {
     CostAnalysisVisitor
 } from "../src/complex/CostAnalysisVisitor.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("resuelve un sistema aditivo mediante su raíz espectral", () => {
     const report = analyze([

@@ -12,7 +12,7 @@ import {
 import {
     ComplexAnalysisError
 } from "../src/errors/ComplexAnalysisError.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const location = Object.freeze({
     startLine: 1,
@@ -43,90 +43,21 @@ class LabelVisitor extends ASTVisitor {
     }
 }
 
-test("ASTVisitor despacha handlers y conserva contexto y orden", () => {
-    const visitor = new LabelVisitor();
-    const nodes = [
-        identifier("dato"),
-        numberLiteral(4)
-    ];
-    const context = {
-        prefix: "$",
-        multiplier: 3
-    };
-
-    assert.equal(visitor.supports(NodeTypes.IDENTIFIER), true);
-    assert.equal(visitor.supports(nodes[0]), true);
-    assert.equal(visitor.supports(NodeTypes.BLOCK), false);
-    assert.deepEqual(
-        visitor.visitMany(nodes, context),
-        ["$dato", 12]
-    );
+test("cada nodo va a su método, con el contexto y en su orden", () => {
+    assert.deepEqual(new LabelVisitor().visitMany([identifier("dato"), numberLiteral(4)], { prefix: "$", multiplier: 3 }), ["$dato", 12]);
 });
 
-test("un nodo no soportado produce un ASTVisitorError estructurado", () => {
-    const visitor = new LabelVisitor();
-    const node = {
-        type: NodeTypes.BLOCK,
-        statements: [],
-        location
-    };
+test("un nodo sin método es un error de la extensión que dice dónde está", () => {
+    const block = { type: NodeTypes.BLOCK, statements: [], location };
 
-    assert.throws(
-        () => visitor.visit(node),
-        error => {
-            assert.ok(error instanceof ASTVisitorError);
-            assert.equal(error.phase, "ast-visitor");
-            assert.equal(error.code, "CLRS_UNSUPPORTED_AST_NODE");
-            assert.equal(error.nodeType, NodeTypes.BLOCK);
-            assert.deepEqual(error.location, location);
-            assert.equal(
-                error.diagnostics[0].code,
-                "CLRS_UNSUPPORTED_AST_NODE"
-            );
-            assert.deepEqual(error.toJSON(), {
-                name: "ASTVisitorError",
-                message: "The AST visitor does not support node Block.",
-                phase: "ast-visitor",
-                code: "CLRS_UNSUPPORTED_AST_NODE",
-                location,
-                diagnostics: error.diagnostics,
-                nodeType: NodeTypes.BLOCK
-            });
-
-            return true;
-        }
-    );
+    for (const visitor of [new LabelVisitor(), new CostAnalysisVisitor()]) {
+        assert.throws(() => visitor.visit(block), error => error instanceof ASTVisitorError && error.code === "CLRS_UNSUPPORTED_AST_NODE" &&
+            error.audience === "developer" && error.location === location && /block/iu.test(error.message));
+    }
+    assert.throws(() => new LabelVisitor().visit(null), ASTVisitorError);
 });
 
-test("nodos, listas y handlers inválidos tienen códigos específicos", () => {
-    const visitor = new LabelVisitor();
-
-    assert.throws(
-        () => visitor.visit(null),
-        error =>
-            error instanceof ASTVisitorError &&
-            error.code === "CLRS_INVALID_AST_VISITOR_NODE"
-    );
-
-    assert.throws(
-        () => visitor.visitMany(null),
-        error =>
-            error instanceof ASTVisitorError &&
-            error.code === "CLRS_AST_VISITOR_LIST_REQUIRED"
-    );
-
-    assert.throws(
-        () => visitor.registerHandlers({
-            Invalido: null
-        }),
-        error =>
-            error instanceof ASTVisitorError &&
-            error.code === "CLRS_INVALID_AST_VISITOR_HANDLER" &&
-            error.nodeType === "Invalido"
-    );
-});
-
-test("CostAnalysisVisitor usa ASTVisitor sin cambiar el informe", () => {
+test("el análisis de costo da el informe de cada función", () => {
     const { ast } = parseSource([
         "Principal()",
         "    dato = 1",
@@ -135,9 +66,6 @@ test("CostAnalysisVisitor usa ASTVisitor sin cambiar el informe", () => {
     const visitor = new CostAnalysisVisitor();
     const report = visitor.costAnalysis(ast);
 
-    assert.ok(visitor instanceof ASTVisitor);
-    assert.equal(visitor.supports(NodeTypes.ASSIGNMENT), true);
-    assert.equal(visitor.supports(NodeTypes.BLOCK), false);
     assert.equal(report.statementsCost.length, 1);
     assert.equal(
         report.statementsCost[0].expression,
@@ -161,23 +89,7 @@ test("CostAnalysisVisitor usa ASTVisitor sin cambiar el informe", () => {
     );
 });
 
-test("CostAnalysisVisitor propaga errores de visitor para nodos no soportados", () => {
-    const visitor = new CostAnalysisVisitor();
-
-    assert.throws(
-        () => visitor.visit({
-            type: NodeTypes.BLOCK,
-            statements: [],
-            location
-        }),
-        error =>
-            error instanceof ASTVisitorError &&
-            error.code === "CLRS_UNSUPPORTED_AST_NODE" &&
-            error.nodeType === NodeTypes.BLOCK
-    );
-});
-
-test("costAnalysis conserva la validación histórica de la raíz", () => {
+test("el análisis de costo necesita un programa completo", () => {
     const visitor = new CostAnalysisVisitor();
 
     assert.throws(

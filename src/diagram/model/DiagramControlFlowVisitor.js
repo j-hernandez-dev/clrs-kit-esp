@@ -10,7 +10,7 @@ import {
     DIAGRAM_NODE_ROLES
 } from "./DiagramEditableIdentity.js";
 import { describeFields } from "./EditableFields.js";
-import { isDescendingForLoop } from "../../ast/statements/ForNode.js";
+import { isDescendingForLoop } from "../../ast/statements/ForLoops.js";
 import {
     blockFallsThrough,
     isTerminal

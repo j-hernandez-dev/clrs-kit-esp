@@ -3,16 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { RunTestsUseCase } from "../src/application/usecases/RunTestsUseCase.js";
-import { GuiRuntimePreparation } from "../src/compiler/gui/GuiRuntimePreparation.js";
-import { CompilationService } from "../src/compiler/services/CompilationService.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
-import { TestExecutor, TestSessionProcess } from "../src/testing/index.js";
 import { createTestFile } from "../extension/commands/CreateTestFile.js";
 import {
     CLRS_CLI_PROJECT, CLRS_GUI_PROJECT, CLRS_STANDALONE_TEST_SOURCE, createTestSource
 } from "../extension/getting-started/CLRSExampleProject.js";
 import { createWorkspaceCapabilities } from "../extension/security/WorkspaceCapabilities.js";
+import { runTests } from "./support/SdkPrograms.js";
 
 /**
  * Los puntos de partida para escribir pruebas: el comando que crea el archivo,
@@ -22,27 +18,13 @@ import { createWorkspaceCapabilities } from "../extension/security/WorkspaceCapa
 
 const read = name => readFileSync(new URL(`../${name}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
 
-const runtimePreparation = new GuiRuntimePreparation({ dependencyManager: { async ensure() {
-    return {
-        entryUrl: new URL("./fixtures/gui/binding-testing-stub.mjs", import.meta.url).href,
-        nodeExecutable: process.execPath, version: "4.1.1", gtkVersion: "4.10"
-    };
-} } });
-
-/** Ejecuta un archivo de pruebas como la terminal: `[«título · caso», estado]` de cada resultado. */
+/** `[«título · caso», estado]` de cada resultado de un archivo de pruebas. */
 async function run(sourceCode, files = {}) {
-    const compilationService = new CompilationService({ sourceResolver: new MemorySourceResolver(files), runtimePreparation });
-    const { ok, value, errors } = await new RunTestsUseCase({
-        compilationService,
-        testExecutor: new TestExecutor({
-            generator: compilationService.generator, runtimePreparation,
-            sessionProcess: new TestSessionProcess({ limits: { stepMs: 30000 } })
-        })
-    }).execute({ sourceCode, sourcePath: "/p/programa.prueba.clrs", workingDirectory: null });
+    const { problems, results } = await runTests(sourceCode, { files });
 
-    assert.ok(ok, errors?.map(error => [error.publicMessage, ...error.diagnostics?.map(({ message }) => message) ?? []].join("\n")).join("\n"));
+    assert.deepEqual(problems, null);
 
-    return value.results.map(({ title, caseName, status }) => [caseName == null ? title : `${title} · ${caseName}`, status]);
+    return results.map(({ title, caseName, status }) => [caseName == null ? title : `${title} · ${caseName}`, status]);
 }
 
 // Comando ----------------------------------------------------------------------------------
@@ -97,7 +79,7 @@ test("el comando crea las pruebas junto al programa activo, y pasan tal como est
     assert.deepEqual([status, created, messages], ["created", "/p/lib/orden.prueba.clrs", []]);
     assert.equal(shown[0].uri.path, created);
     assert.match(contents.get(created), /^incluir "clrs\.lib\.tst"\nincluir "\.\/orden\.clrs"\n/u);
-    assert.deepEqual(await run(createTestSource("programa.clrs"), { "/p/programa.clrs": source }), [["Ejemplo", "passed"]]);
+    assert.deepEqual(await run(createTestSource("programa.clrs"), { "programa.clrs": source }), [["Ejemplo", "passed"]]);
 });
 
 test("el comando nunca reemplaza unas pruebas ni escribe sin confianza", async () => {
@@ -146,9 +128,9 @@ test("los proyectos de ejemplo tienen un programa y unas pruebas que pasan", asy
         const [source, tests] = project.files;
 
         assert.deepEqual([source.relativePath, tests.relativePath], ["programa.clrs", "programa.prueba.clrs"]);
-        assert.deepEqual(await run(tests.content, { "/p/programa.clrs": source.content }), [[title, "passed"]]);
+        assert.deepEqual(await run(tests.content, { "programa.clrs": source.content }), [[title, "passed"]]);
         // Y comprueban algo: con otro saludo, fallan.
-        const [[, status]] = await run(tests.content, { "/p/programa.clrs": source.content.replaceAll("¡Hola", "¡Adiós") });
+        const [[, status]] = await run(tests.content, { "programa.clrs": source.content.replaceAll("¡Hola", "¡Adiós") });
         assert.equal(status, "failed");
     }
 });
@@ -165,7 +147,7 @@ function expand({ body }, values = {}) {
 test("los fragmentos escriben pruebas que se ejecutan", async () => {
     const snippets = JSON.parse(read("extension/snippets/clrs-testing.code-snippets"));
     const manifest = JSON.parse(read("package.json"));
-    const files = { "/p/programa.clrs": "Doble(n)\n    retornar n * 2\n" };
+    const files = { "programa.clrs": "Doble(n)\n    retornar n * 2\n" };
 
     assert.ok(manifest.contributes.snippets.some(item => item.path === "./extension/snippets/clrs-testing.code-snippets"));
     assert.deepEqual(Object.values(snippets).map(({ prefix }) => prefix), ["prueba", "pruebacasos", "archivopruebas"]);
@@ -187,7 +169,7 @@ const examplesOf = (text, start, end, language) => [...text.slice(text.indexOf(s
 
 test("los ejemplos de la guía y de Copilot se ejecutan", async () => {
     const files = {
-        "/p/orden.clrs": "incluir \"clrs.lib.std\"\nOrdenarPorInsercion(A)\n    para i = 1 hasta Longitud(A) - 1\n        clave = A[i]\n        j = i - 1\n" +
+        "orden.clrs": "incluir \"clrs.lib.std\"\nOrdenarPorInsercion(A)\n    para i = 1 hasta Longitud(A) - 1\n        clave = A[i]\n        j = i - 1\n" +
             "        mientras j >= 0 y A[j] > clave\n            A[j + 1] = A[j]\n            j = j - 1\n        A[j + 1] = clave\n    retornar A\n"
     };
     const guide = examplesOf(read("README.md"), "<a id=\"biblioteca-pruebas\"></a>", "<a id=\"biblioteca-memoria\"></a>", "clrs-es");
@@ -197,7 +179,7 @@ test("los ejemplos de la guía y de Copilot se ejecutan", async () => {
     assert.equal(programs.length, 1);
     assert.ok(tests.length >= 4, `sólo ${tests.length} ejemplos`);
     for (const code of [...tests, ...examplesOf(read("copilot/clrs.instructions.md"), "## Biblioteca de pruebas", "## Biblioteca de memoria", "clrs")]) {
-        const results = await run(code, { ...files, "/p/suma.clrs": programs[0] });
+        const results = await run(code, { ...files, "suma.clrs": programs[0] });
 
         assert.ok(results.length > 0 && results.every(([, status]) => status === "passed"), `${JSON.stringify(results)}\n${code}`);
     }

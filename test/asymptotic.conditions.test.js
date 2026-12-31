@@ -16,12 +16,10 @@ import {
     AsymptoticClassifier
 } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import {
-    CompilationService
-} from "../src/compiler/services/CompilationService.js";
-import {
     ComplexityReportBuilder
 } from "../src/complex/report/ComplexityReportBuilder.js";
 import { analyzeAsymptoticConditions } from "../src/complex/asymptotic/ConditionAnalysis.js";
+import { analyzeCosts } from "./support/ProgramCosts.js";
 
 const N = Cost.symbol("n");
 
@@ -124,8 +122,7 @@ test("preserva cocientes y potencias inversas como órdenes condicionados", () =
 test("el informe muestra órdenes condicionados sin convertirlos en O(?)", () => {
     // La alternativa m + k no es un monomio: conservar la región explícita.
     const costReport =
-        new CompilationService()
-            .analyzeSource([
+        analyzeCosts([
                 "incluir \"clrs.lib.std\"",
                 "MINIMO(n, m, k)",
                 "    c = 0",
@@ -192,8 +189,7 @@ test("un costo que depende de una variable local sin valor conocido no tiene ord
         const report =
             new ComplexityReportBuilder()
                 .build(
-                    new CompilationService()
-                        .analyzeSource(lines.join("\n"))
+                    analyzeCosts(lines.join("\n"))
                 );
         const scenario = report.functions.at(-1).worst;
 
@@ -207,7 +203,7 @@ test("un costo que depende de una variable local sin valor conocido no tiene ord
 
     // Una variable local con valor conocido sí se resuelve.
     const resolved = new ComplexityReportBuilder().build(
-        new CompilationService().analyzeSource([
+        analyzeCosts([
             "H(n)",
             "    x = n - 1",
             "    para i = 1 hasta x",
@@ -243,8 +239,7 @@ test("las condiciones de dominio sobre las medidas de entrada valen a escala", (
         const report =
             new ComplexityReportBuilder()
                 .build(
-                    new CompilationService()
-                        .analyzeSource(lines.join("\n"))
+                    analyzeCosts(lines.join("\n"))
                 );
         const worst = report.functions[0].worst;
 

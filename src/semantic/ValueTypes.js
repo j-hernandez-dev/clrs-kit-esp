@@ -25,16 +25,6 @@ const RETURN_TYPES = new Map([
 /** Qué se lee de un campo de cada tipo; los demás guardan números. */
 const FIELD_TYPES = new Map([[T.BOOLEAN, BOOLEAN], [T.CHARACTER, STRING], [T.POINTER, POINTER | NULL]]);
 const COMPARISONS = new Set(["==", "!=", "<", ">", "<=", ">="]);
-const KIND_NAMES = [
-    [NUMBER, "un número"], [STRING, "una cadena"], [BOOLEAN, "un valor lógico"], [NULL, "NULO"], [ARRAY, "un arreglo"], [FUNCTION, "una función"]
-];
-
-/** Las clases de un conjunto, como «un número o una cadena». */
-export function describeKinds(type) {
-    const names = KIND_NAMES.filter(([bit]) => (type & bit) !== 0).map(([, name]) => name);
-
-    return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} o ${names.at(-1)}`;
-}
 
 /**
  * Qué clases de valor puede tener cada expresión de un programa.
@@ -44,18 +34,6 @@ export function describeKinds(type) {
  * un parámetro, es `UNKNOWN`.
  */
 export class ValueTypes {
-    /** Los usos de `nombre[índice]` del programa, cada uno con el nodo que lo contiene. */
-    accesses = [];
-    /** Los usos de `*`, igual. */
-    dereferences = [];
-    /** Los usos de `nodo.campo`, igual. */
-    fieldAccesses = [];
-    /** Las funciones que declara el programa, también los métodos. */
-    functions = [];
-    /** Las llamadas del programa. */
-    calls = [];
-    /** Las llamadas a métodos, cada una con el nodo que la contiene. */
-    methodCalls = [];
     /** Lo que se asigna a cada nombre, lo que devuelve cada función y lo que guarda cada arreglo. */
     #values = new Map();
     #returns = new Map();
@@ -164,26 +142,8 @@ export class ValueTypes {
             case N.RETURN_STATEMENT:
                 add(this.#returns, this.getSymbol(owner?.identifier), node.expression);
                 break;
-            case N.ACCESS:
-                this.accesses.push({ node, parent });
-                break;
-            case N.DEREFERENCE:
-                this.dereferences.push({ node, parent });
-                break;
-            case N.FIELD_ACCESS:
-                this.fieldAccesses.push({ node, parent });
-                break;
             case N.STRUCTURE_FIELD:
                 this.#fields.set(node.field.name, (this.#fields.get(node.field.name) ?? 0) | (FIELD_TYPES.get(node.valueType.name) ?? NUMBER));
-                break;
-            case N.FUNCTION_DECLARATION:
-                this.functions.push(node);
-                break;
-            case N.FUNCTION_CALL:
-                this.calls.push(node);
-                break;
-            case N.METHOD_CALL:
-                this.methodCalls.push({ node, parent });
                 break;
             case N.METHOD_HEADER:
                 add(this.#methods, node.name.name, this.getSymbol(node.name));
@@ -284,14 +244,14 @@ export class ValueTypes {
             return POINTER;
         }
 
-        // Una estructura no es un valor: ver `checkLibraryTypes`.
+        // Una estructura no es un valor.
         if (symbol == null || this.#late.has(node) || symbol.hasKind(Kind.PARAMETER) || symbol.hasKind(Kind.STRUCTURE)) {
             return UNKNOWN;
         }
 
         if (symbol.hasKind(Kind.BUILTIN)) {
-            // Un tipo no es un valor: ver `checkLibraryTypes`.
-            return symbol.library == null || isLibraryType(symbol.name) ? UNKNOWN : FUNCTION;
+            // Un tipo tampoco.
+            return isLibraryType(symbol.name) ? UNKNOWN : FUNCTION;
         }
 
         if (symbol.hasKind(Kind.FUNCTION)) {

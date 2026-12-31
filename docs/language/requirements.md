@@ -65,7 +65,7 @@ Una marca abarca su línea y todas las que tienen **más sangría** debajo; se
 cierra en la primera línea con la misma o menos. No hay marca de cierre.
 
 - La sangría se mide en columnas del archivo, con tabulaciones de cuatro, como
-  en el lexer.
+  la del código.
 - El contenido escrito junto a `/*` está a la altura del comentario; una
   etiqueta seguida de otra marca está al nivel de ésta.
 - Dentro de una fila todo es texto, también `#`. Si una línea empieza con una

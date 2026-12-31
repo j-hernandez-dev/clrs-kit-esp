@@ -81,6 +81,9 @@ pub struct TraceStep {
     pub activity: u32,
     /// Qué ocurre.
     pub kind: StepKind,
+    /// Cuánto han trabajado hasta aquí las bibliotecas: los elementos que recorrieron, las comparaciones al ordenar y los
+    /// bloques que terminaron.
+    pub work: u64,
 }
 
 /// Qué ocurre en un paso.
@@ -222,6 +225,8 @@ pub(crate) struct Follower<'a> {
     last_frame: u32,
     /// Por dónde va el programa principal.
     pub main_place: Option<Place>,
+    /// Lo que han trabajado las bibliotecas.
+    pub work: u64,
     pub debugger: Option<Debugger<'a>>,
 }
 
@@ -243,6 +248,7 @@ impl<'a> Follower<'a> {
             last_activity: 0,
             last_frame: 0,
             main_place: None,
+            work: 0,
             debugger,
         }
     }
@@ -286,6 +292,7 @@ impl<'a> Follower<'a> {
             place: Some(place),
             activity: self.activity.id,
             kind: StepKind::Statement,
+            work: self.work,
         });
     }
 
@@ -327,6 +334,7 @@ impl<'a> Follower<'a> {
                 frame: frame.id,
                 parent: frame.parent,
             }),
+            work: self.work,
         });
     }
 
@@ -349,6 +357,7 @@ impl<'a> Follower<'a> {
                 frame: frame.id,
                 parent: frame.parent,
             }),
+            work: self.work,
         });
     }
 }

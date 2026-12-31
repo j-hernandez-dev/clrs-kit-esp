@@ -19,9 +19,7 @@ import {
 import {
     TerminationAnalysisStatus
 } from "../src/complex/iteration/TerminationAnalysis.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("publica una función de ranking para ciclos demostrables", () => {
     const ast = parse([

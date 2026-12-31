@@ -13,18 +13,16 @@ export function createVisualizationCapability(host, {
     sdk, documentAnalysisService, programReader, clrsDocumentResolver, coverageStore, resultStore, executionTraceService,
     executeDocument, stopDocument, sourceResolver
 }, options = {}) {
-    const { vscode, context, config, capabilities, presenter, performanceMonitor, developerLogger, product } = host;
+    const { vscode, context, config, capabilities, presenter, developerLogger, product } = host;
     const lifecycle = host.createScope();
     const own = resource => trackDisposable(lifecycle, resource);
-    const loadHtml = (webview, extensionUri, mode) => loadWebviewHtml(webview, extensionUri, vscode, { mode, performanceMonitor });
+    const loadHtml = (webview, extensionUri, mode) => loadWebviewHtml(webview, extensionUri, vscode, { mode });
     const hostOptions = { ...config, capabilities, documentResolver: clrsDocumentResolver };
     const hosts = {
         diagram: new VSCodeDiagramHost(vscode, options.loadWebviewHtml ?? loadHtml, hostOptions),
         complexityReport: new VSCodeComplexityReportHost(vscode, options.loadComplexityReportHtml ?? loadHtml, hostOptions)
     };
-    const shared = {
-        capabilities, presenter, documentAnalysisService, programReader, sourceResolver, developerLogger, performanceMonitor
-    };
+    const shared = { capabilities, presenter, documentAnalysisService, programReader, sourceResolver, developerLogger };
     const controllers = {
         diagram: own(new DiagramCommandController({
             ...shared,

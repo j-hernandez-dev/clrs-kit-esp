@@ -17,10 +17,8 @@ import {
 import {
     CostAnalysisVisitor
 } from "../src/complex/CostAnalysisVisitor.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
 import { COST_UNIT } from "../src/complex/algebra/CostUnit.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const C = COST_UNIT;
 const N = Cost.symbol("n");

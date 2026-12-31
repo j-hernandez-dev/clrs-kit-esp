@@ -12,7 +12,8 @@ import { TestResultStore } from "../../extension/testing/TestResultStore.js";
 import { TestRunController } from "../../extension/testing/TestRunController.js";
 import { TestTree } from "../../extension/testing/TestTree.js";
 import { TestWorkspace } from "../../extension/testing/TestWorkspace.js";
-import { openLanguageServer, SDK } from "./InstalledSdk.js";
+import { SDK } from "./InstalledSdk.js";
+import { openLanguageServer } from "./OpenLanguageServer.js";
 
 /**
  * El panel de pruebas con un VS Code de mentira y CLRS SDK de verdad, que lee, ejecuta y depura.

@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { findCommentRanges } from "../src/language/SourceComments.js";
-import { tokenizeSource } from "../src/language/LanguageFrontend.js";
 import { ENTRY_FUNCTION_NAME, isLibraryType, libraryModuleOf } from "../src/standard-library/LibraryNames.js";
 import { createFormattedProgram } from "./support/FormattedPrograms.js";
 import { readScopes } from "./support/GrammarScopes.js";
+import { programReader } from "./support/ProgramReader.js";
 import { createRandom, pick } from "./support/RandomPrograms.js";
 
-/** El editor colorea cada pieza como la lee el lenguaje, esté donde esté. */
+/** El editor colorea cada pieza como la lee CLRS, esté donde esté. */
 
 const KEYWORDS = /^(?:si|sino|mientras|para|hasta|bajahasta|paso|incluir|retornar|escribir|leer)$/u;
+const NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
+const TOKENS = /\/\*[\s\S]*?\*\/|\/\/.*|"(?:\\.|[^"\\\n])*"|\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|[\p{L}_][\p{L}\p{N}_]*|[=!<>]=|\S/gu;
 const PIECES = [
     "si", "sino", "sino si", "mientras", "para", "hasta", "bajahasta", "paso", "retornar", "escribir", "leer", "y", "o", "no", "VERDAD", "FALSO", "NULO",
     "a", "yo", "no_es", "total_2", "Longitud", "Principal", "Doble", "AfirmarIgual", "Reservar", "Entero32", ".clave", ".y", ".Longitud", "0", "12", "3.14", "1e5", "2.5E-3", "7e+2",
@@ -22,16 +24,16 @@ const PIECES = [
  * El nombre que corresponde a una pieza; `next` es la siguiente, para distinguir una llamada.
  * `endsArgument`: después hay una coma o un paréntesis que cierra. `isField`: antes hay un punto.
  */
-function expectedScope({ image, tokenType: { name } }, next, { endsArgument, isField }) {
+function expectedScope({ image }, next, { endsArgument, isField }) {
     if (isField) { return next?.image === "(" ? "entity.name.function.member." : "variable.other.property."; }
     if (image === ".") { return "punctuation.accessor."; }
     if (KEYWORDS.test(image)) { return "keyword.control."; }
     if (/^(?:y|o|no)$/u.test(image)) { return "keyword.operator.logical."; }
     if (/^(?:VERDAD|FALSO)$/u.test(image)) { return "constant.language.boolean."; }
     if (image === "NULO") { return "constant.language.null."; }
-    if (name === "StringLiteral") { return "string.quoted.double."; }
-    if (name === "NumberLiteral" || name === "ScientificLiteral") { return "constant.numeric."; }
-    if (name === "Identifier") {
+    if (image.startsWith("\"")) { return "string.quoted.double."; }
+    if (/^\d/u.test(image)) { return "constant.numeric."; }
+    if (NAME.test(image)) {
         // Un tipo sólo se escribe como argumento.
         if (isLibraryType(image) && endsArgument) { return "support.type."; }
         if (next?.image !== "(") { return "variable.other."; }
@@ -71,12 +73,14 @@ function assertColors(source, tokens) {
     }
 }
 
-/** Las piezas que se ven; no los cambios de sangría. */
-const readTokens = source => tokenizeSource(source, { isFragment: true }).filter(({ image }) => image.trim() && !/^<[A-Z]+>$/u.test(image));
+/** Las palabras que distingue el SDK. */
+const WORDS = { number: /^\d/u, string: /^"/u, keyword: NAME, function: NAME };
+
+/** Las piezas de un programa, sin sus comentarios. */
+const readTokens = source => [...source.matchAll(TOKENS)].map(({ 0: image, index }) => ({ image, startOffset: index }))
+    .filter(({ image }) => !/^\/[/*]/u.test(image));
 
 test("el editor colorea cada pieza como la lee el lenguaje", () => {
-    let read = 0;
-
     for (let seed = 1; seed <= 1500; seed += 1) {
         const random = createRandom(seed);
         let source = "";
@@ -85,21 +89,27 @@ test("el editor colorea cada pieza como la lee el lenguaje", () => {
             source += pick(random, PIECES) + pick(random, [" ", " ", "  ", "\n"]);
         }
 
-        let tokens;
-
-        // Unas pocas mezclas no se pueden leer, como código después de un comentario de varias líneas.
-        try { tokens = readTokens(source); } catch { continue; }
-        assertColors(source, tokens);
-        read += 1;
+        assertColors(source, readTokens(source));
     }
-    assert.ok(read > 1000, `sólo se leyeron ${read} mezclas`);
 });
 
-test("también en programas completos, con toda clase de formato", () => {
+test("también en programas completos, con toda clase de formato, y el SDK ve las mismas palabras", async () => {
     for (let seed = 1; seed <= 150; seed += 1) {
         const source = createFormattedProgram(seed).replaceAll("\r\n", "\n");
+        const tokens = readTokens(source);
+        const starts = [0, ...[...source.matchAll(/\n/gu)].map(({ index }) => index + 1)];
+        const words = await programReader.readWords(source);
 
-        assertColors(source, readTokens(source));
+        const placed = new Map(tokens.map(({ image, startOffset }) => [startOffset, image]));
+
+        assertColors(source, tokens);
+        for (const [line, column, length, kind] of words) {
+            const image = placed.get(starts[line - 1] + column - 1);
+
+            assert.equal(image?.length, length, source);
+            assert.match(image, WORDS[kind], source);
+        }
+        assert.deepEqual(words.filter(([, , , kind]) => kind === "number").length, tokens.filter(({ image }) => /^\d/u.test(image)).length, source);
     }
 });
 

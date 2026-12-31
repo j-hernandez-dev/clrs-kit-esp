@@ -6,7 +6,7 @@ import test from "node:test";
 
 import { VSCodeSourceResolver } from "../extension/adapters/VSCodeSourceResolver.js";
 import { NodeSourceResolver } from "../src/infrastructure/sources/NodeSourceResolver.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
+import { MemorySourceResolver } from "./support/MemorySourceResolver.js";
 import { loadRequirementProject } from "../src/requirements/RequirementProjectLoader.js";
 import { RequirementProjectService } from "../src/requirements/RequirementProjectService.js";
 import { programReader } from "./support/ProgramReader.js";
@@ -20,7 +20,7 @@ function load(files, document = "principal.clrs", options = {}) {
     const sources = Object.fromEntries(Object.entries(files).map(([name, text]) => [`/p/${name}`, text]));
 
     return loadRequirementProject({
-        readFunctions: programReader.readFunctions,
+        readFunctions: source => programReader.readFunctions(source),
         sourceCode: files[document],
         documentName: document,
         sourcePath: `/p/${document}`,
@@ -123,14 +123,14 @@ test("sin #proyecto se siguen las inclusiones del documento", async () => {
 
 test("un documento sin guardar se lee solo", async () => {
     const source = project("Borrador") + requirement("RF-001") + `/* #implementa RF-001 */\n${sort}`;
-    const result = await loadRequirementProject({ readFunctions: programReader.readFunctions, sourceCode: source, documentName: "Untitled-1" });
+    const result = await loadRequirementProject({ readFunctions: source => programReader.readFunctions(source), sourceCode: source, documentName: "Untitled-1" });
 
     assert.deepEqual([result.title, result.isDeclared, idsOf(result), warningsOf(result)], ["Borrador", false, ["RF-001"], []]);
     assert.equal(result.requirements[0].fileName, "Untitled-1");
     assert.equal("sourceId" in result.requirements[0].location, false);
     assert.deepEqual(linksOf(result.requirements[0].implementations), [["Untitled-1", "Ordenar", "Ordenar(A)", 8]]);
 
-    const untitled = await loadRequirementProject({ readFunctions: programReader.readFunctions, sourceCode: requirement("RF-001"), documentName: "Untitled-2" });
+    const untitled = await loadRequirementProject({ readFunctions: source => programReader.readFunctions(source), sourceCode: requirement("RF-001"), documentName: "Untitled-2" });
     assert.equal(untitled.title, "Untitled-2");
 });
 
@@ -277,7 +277,7 @@ test("en el disco, el editor usa sus documentos abiertos y no sigue enlaces simb
     });
     const sourcePath = path.join(root, "proyecto", "principal.clrs");
     const result = await loadRequirementProject({
-        readFunctions: programReader.readFunctions,
+        readFunctions: source => programReader.readFunctions(source),
         sourceCode: project("Disco"), documentName: "principal.clrs", sourcePath, resolver
     });
 
@@ -326,7 +326,7 @@ test("del disco sólo se vuelve a leer lo que cambió, y manda lo que hay en el 
     const disk = new NodeSourceResolver();
     const documents = [];
     const resolver = new VSCodeSourceResolver({ vscodeApi: { workspace: { textDocuments: documents } }, diskResolver: disk });
-    const service = new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: {
+    const service = new RequirementProjectService({ readFunctions: source => programReader.readFunctions(source), sourceResolver: {
         canonicalize: name => resolver.canonicalize(name), read: name => resolver.read(name), listDirectory: name => resolver.listDirectory(name),
         async readIfChanged(name, stamp) {
             const read = await resolver.readIfChanged(name, stamp);

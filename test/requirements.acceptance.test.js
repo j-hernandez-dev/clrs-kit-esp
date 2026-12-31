@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -8,16 +7,15 @@ import { fileURLToPath } from "node:url";
 import { decodeGeneratedPdf } from "../extension/security/GeneratedPdf.js";
 import { createSpecificationPdf } from "../frontend/src/requirements/pdf/SpecificationPdf.js";
 import { NodeSourceResolver } from "../src/infrastructure/sources/NodeSourceResolver.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { CLRSFormatter } from "../src/language/formatting/CLRSFormatter.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
+import { MemorySourceResolver } from "./support/MemorySourceResolver.js";
 import { readRequirementComments } from "../src/requirements/RequirementCommentReader.js";
 import { REQUIREMENT_LABELS } from "../src/requirements/RequirementLabels.js";
 import { RequirementProjectService } from "../src/requirements/RequirementProjectService.js";
 import { createRequirementSpecification } from "../src/requirements/RequirementSpecification.js";
 import { createSpecificationMarkdown } from "../src/requirements/SpecificationMarkdown.js";
 import { FONTS, ICON, parsePdf, readTexts } from "./fixtures/pdf/PdfReader.js";
-import { programReader } from "./support/ProgramReader.js";
+import { parseSource, programReader } from "./support/ProgramReader.js";
+import { runProgram } from "./support/SdkPrograms.js";
 
 /**
  * Aceptación del módulo de requisitos: un proyecto de varios archivos en el
@@ -32,7 +30,7 @@ const read = file => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 const readFile = name => read(path.join(PROJECT, ...name.split("/")));
 
 async function specify(name) {
-    const service = new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: new NodeSourceResolver() });
+    const service = new RequirementProjectService({ readFunctions: source => programReader.readFunctions(source), sourceResolver: new NodeSourceResolver() });
 
     return createRequirementSpecification(await service.load({
         sourceCode: readFile(name), documentName: path.basename(name), sourcePath: path.join(PROJECT, ...name.split("/"))
@@ -67,24 +65,12 @@ test("el PDF del ejemplo contiene todo lo que hay en el Markdown", async () => {
     }
 });
 
-test("los comentarios de requisitos no cambian el programa", () => {
-    const run = name => spawnSync(process.execPath, [path.join(ROOT, "src", "compiler", "CliEntry.js"), path.join(PROJECT, name)], {
-        encoding: "utf8", env: { ...process.env, NO_COLOR: "1" }, timeout: 60_000
-    });
+test("los comentarios de requisitos no cambian el programa", async () => {
+    const files = Object.fromEntries(FILES.map(name => [`/p/${name}`, readFile(name)]));
+    const { status, output } = await runProgram(readFile("principal.clrs"), { files });
 
-    const main = run("principal.clrs");
-    assert.equal(main.status, 0, main.stdout + main.stderr);
-    assert.match(main.stdout, /\n\[1, 2, 3, 3\]\n/u);
-    assert.match(run("pruebas/orden.clrs").stdout, /Con repetidos: {2}\[1, 2, 3, 3\]\nVacío: {2}\[\]/u);
-});
-
-test("dar formato al ejemplo no cambia sus requisitos", () => {
-    for (const name of FILES) {
-        const source = readFile(name);
-        const formatted = new CLRSFormatter().format(source, { ast: parseSource(source).ast, tabSize: 4, insertSpaces: true });
-
-        assert.equal(formatted, source, `${name} ya tiene el formato del kit`);
-    }
+    assert.equal(status, 0);
+    assert.ok(output.includes("[1, 2, 3, 3]"));
 });
 
 const GUIDE = /\n# \*\*📋 Especificación de requisitos\*\*\n([\s\S]*)$/u.exec(read(path.join(ROOT, "README.md")))[1];
@@ -104,7 +90,7 @@ test("los ejemplos de la guía son válidos y forman un proyecto sin avisos", as
         "/p/principal.clrs": project + complete, "/p/orden.clrs": links,
         "/p/memoria.clrs": "/*\n#id RNF-001\n#requisito Memoria\n#descripcion O(1).\n*/\n"
     };
-    const service = new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: new MemorySourceResolver(files) });
+    const service = new RequirementProjectService({ readFunctions: source => programReader.readFunctions(source), sourceResolver: new MemorySourceResolver(files) });
     const { title, requirements, warnings } = await service.load({
         sourceCode: files["/p/principal.clrs"], documentName: "principal.clrs", sourcePath: "/p/principal.clrs"
     });

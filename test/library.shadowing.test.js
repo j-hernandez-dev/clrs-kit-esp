@@ -1,17 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { complexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
 import { isolateFunctionNames } from "../src/complex/FunctionNameIsolation.js";
 import { INTERNAL_NAME_MARK } from "../src/complex/algebra/InternalNameMark.js";
-import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
-import { LanguageDiagnosticSeverity, LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
-import { SemanticCallDiagnosticCode, SemanticCallDiagnosticsService } from "../src/language/diagnostics/SemanticCallDiagnosticsService.js";
-import { LanguageIntelligenceService } from "../src/language/intelligence/LanguageIntelligenceService.js";
-import { SemanticTokenModifier, SemanticTokenService } from "../src/language/intelligence/SemanticTokenService.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 function costReport(lines) {
     return new CostAnalysisVisitor().costAnalysis(parseSource(lines.join("\n")).ast);
@@ -21,18 +16,6 @@ function orders(lines) {
     const { functions } = complexityReportBuilder.build(costReport(lines));
     return Object.fromEntries(functions.map(item =>
         [item.name, [item.best.conclusion?.notation, item.worst.conclusion?.notation]]));
-}
-
-function snapshot(lines) {
-    return new DocumentAnalysisService({
-        languageDiagnosticsService: new LanguageDiagnosticsService(),
-        analyzeCost() { return null; }
-    }).analyzeDocument({
-        uri: { toString: () => "file:///ocultamiento.clrs" },
-        version: 1,
-        languageId: "clrs-es",
-        getText: () => lines.join("\n")
-    });
 }
 
 const LOOP = [
@@ -88,59 +71,4 @@ test("sin colisiones el análisis usa el mismo programa", () => {
     assert.equal(shadowed.statements[1].identifier.name, "Longitud", "El AST del documento no cambia.");
     assert.equal(copy.statements[1].identifier.name, INTERNAL_NAME_MARK + "Longitud");
     assert.deepEqual(copy.statements[1].location, shadowed.statements[1].location);
-});
-
-test("una función que oculta otra de la biblioteca recibe una advertencia", () => {
-    const diagnostics = new SemanticCallDiagnosticsService().diagnose(snapshot([
-        "incluir \"clrs.lib.std\"",
-        "incluir \"clrs.lib.gui\"",
-        "Suma(A[])",
-        "    retornar 0",
-        "Mostrar(texto)",
-        "    escribir texto",
-        "SUMA(A[])",
-        "    retornar 1",
-        "Principal()",
-        "    escribir Suma([1]), SUMA([2]), Longitud([3])",
-        "    Mostrar(\"hola\")"
-    ])).filter(item => item.code === SemanticCallDiagnosticCode.LIBRARY_FUNCTION_SHADOWED);
-
-    assert.deepEqual(diagnostics.map(item => [item.data.functionName, item.data.library, item.location.startLine]), [
-        ["Suma", "clrs.lib.std", 3],
-        ["Mostrar", "clrs.lib.gui", 5]
-    ]);
-    assert.ok(diagnostics.every(item => item.severity === LanguageDiagnosticSeverity.WARNING));
-    assert.equal(diagnostics[0].message,
-        "La función «Suma» oculta la función del mismo nombre de «clrs.lib.std». " +
-        "En este archivo y en los que lo incluyan, las llamadas a «Suma» usan tu función.");
-    assert.match(diagnostics[1].message, /de «clrs\.lib\.gui»\./u);
-});
-
-test("las ayudas del editor describen la función del usuario", () => {
-    const lines = [
-        "incluir \"clrs.lib.std\"",
-        "Maximo(a, b, c)",
-        "    retornar a + b + c",
-        "Principal()",
-        "    x = Maximo(1, 2, 3) + Minimo(4, 5)"
-    ];
-    const sourceCode = lines.join("\n");
-    const analysis = snapshot(lines);
-    const service = new LanguageIntelligenceService();
-    const hints = service.getInlayHints({
-        sourceCode, snapshot: analysis, range: { start: { line: 5, column: 1 }, end: { line: 5, column: 80 } }
-    });
-
-    assert.deepEqual(hints.map(hint => [hint.functionName, hint.label]),
-        [["Maximo", "a:"], ["Maximo", "b:"], ["Maximo", "c:"], ["Minimo", "a:"], ["Minimo", "b:"]]);
-    assert.equal(service.getSignatureHelp({
-        sourceCode: sourceCode + "\n    y = Maximo(1, ",
-        snapshot: analysis,
-        position: { line: 6, column: 19 }
-    }).label, "Maximo(a, b, c)");
-
-    const tokens = new SemanticTokenService().getDocumentTokens({ sourceCode, snapshot: analysis })
-        .filter(token => token.location.startLine === 5 && /^(Maximo|Minimo)$/u.test(token.name));
-    assert.deepEqual(tokens.map(token => [token.name, token.modifiers.includes(SemanticTokenModifier.DEFAULT_LIBRARY)]),
-        [["Maximo", false], ["Minimo", true]]);
 });

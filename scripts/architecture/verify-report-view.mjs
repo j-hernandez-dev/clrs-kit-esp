@@ -3,9 +3,8 @@
 import assert from "node:assert/strict";
 import { createViewDriver, withView } from "./view-session.mjs";
 import { ComplexityReportController } from "../../extension/controllers/ComplexityReportController.js";
-import { complexityReportBuilder } from "../../src/api/host/analysis.js";
+import { complexityReportBuilder, CostAnalysisVisitor } from "../../src/api/host/analysis.js";
 import { createVisualizationMessage, decodeVisualizationMessage, WebviewDirection, WebviewMode } from "../../src/api/shared/webview.js";
-import { CompilationService } from "../../src/compiler/services/CompilationService.js";
 import { trustedTestCapabilities } from "../../test/support/trusted-workspace.js";
 import { parsePdf, readTexts } from "../../test/fixtures/pdf/PdfReader.js";
 import { createAnalysisService, programReader } from "../../test/support/ProgramReader.js";
@@ -187,9 +186,10 @@ process.exitCode = problems.length > 0 ? 1 : 0;
 /** El controlador de la extensión con un documento en memoria. */
 function createHost() {
     let library = PARTITION;
-    const compilation = new CompilationService();
-    const sourceResolver = { canonicalize: path => path === LIBRARY ? path : null, read: () => library };
-    const analysis = createAnalysisService({ sourceResolver, analyzeCost: ast => compilation.analyzeCostAST(ast) });
+    const sourceResolver = { read: () => library };
+    const analysis = createAnalysisService({
+        files: () => ({ [LIBRARY]: library }), analyzeCost: (ast, { semanticModel }) => new CostAnalysisVisitor().costAnalysis(ast, { semanticModel })
+    });
     const document = { uri: `file://${MAIN}`, version: 1, getText: () => SOURCE };
     const posted = [];
     const revealed = [];
@@ -226,7 +226,7 @@ function createHost() {
         receive: message => controller.handlePanelMessage(message, panel),
         include(text) {
             library = text;
-            analysis.invalidateSource(LIBRARY);
+            analysis.invalidateDocuments();
         }
     };
 }

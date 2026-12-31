@@ -10,7 +10,7 @@ export const STRING_LITERAL_PATTERN =
 export const UNTERMINATED_STRING_PATTERN =
     /"[^\r\n]*/;
 
-export const LANGUAGE_ESCAPE_CHARACTERS =
+const LANGUAGE_ESCAPE_CHARACTERS =
     new Set([
         "n",
         "t",

@@ -1,9 +1,0 @@
-incluir "clrs.lib.std"
-incluir "clrs.lib.gui"
-
-Principal()
-    DialogoArchivo("f")
-    ruta = AbrirArchivo("f", NULO)
-    escribir ruta == NULO
-    rutas = AbrirArchivos("f", NULO)
-    escribir Longitud(rutas)

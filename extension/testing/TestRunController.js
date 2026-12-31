@@ -3,11 +3,11 @@ import path from "node:path";
 import { requireFunction, requireObject, requirePort } from "../../src/api/shared/application.js";
 import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
 import { NO_TESTS_MESSAGE } from "../../src/api/shared/standard-library.js";
-import { TerminalUI, TestResultsPresenter } from "../../src/api/host/execution.js";
 import { createVSCodeLocation } from "../adapters/VSCodeLocations.js";
 import { SdkProblem } from "../sdk/SdkLocator.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 import { joinComparedValues } from "./TestMessages.js";
+import { TestReport } from "./TestReport.js";
 import { TEST_CONTROLLER_LABEL } from "./TestTree.js";
 
 const RUN_PROFILE_LABEL = "Ejecutar";
@@ -228,11 +228,8 @@ class FileReport {
         this.tree = tree;
         this.run = run;
         this.file = file;
-        this.presenter = new TestResultsPresenter({
-            logger: { log: text => run.appendOutput(toTerminal(`${text}\n`), undefined, this.#item ?? undefined) },
-            terminalUI: new TerminalUI({ stream: {}, ansiEnabled: true, liveUpdatesEnabled: false })
-        });
-        this.presenter.begin(path.basename(file.uri.fsPath));
+        this.report = new TestReport(path.basename(file.uri.fsPath),
+            text => run.appendOutput(toTerminal(`${text}\n`), undefined, this.#item ?? undefined));
     }
 
     /** Lo que midió cada prueba, si se midió. */
@@ -254,7 +251,7 @@ class FileReport {
             result = { ...result, location: this.#locateTest(item) };
         }
         this.#item = item;
-        this.presenter.result(result);
+        this.report.add(result);
         this.#item = null;
         if (item == null) { return result; }
         this.#measurements.push({ item, counts: result.coverage });
@@ -277,7 +274,7 @@ class FileReport {
     }
 
     end(outcome, tests) {
-        this.presenter.end(outcome);
+        this.report.end(outcome);
 
         for (const [name, items] of this.#cases) {
             const wasComplete = tests == null || tests.get(name) === null;

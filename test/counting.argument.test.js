@@ -4,12 +4,12 @@ import assert from "node:assert/strict";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { analyzeCountingBound } from "../src/complex/iteration/CountingArgument.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
 import {
     compileMeasuredFunction,
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 // Argumento de conteo: un límite que sólo crece al marcar por primera vez
 // una casilla de un arreglo de marcas (la cola de una búsqueda en anchura).
@@ -151,7 +151,7 @@ function parse(lines) {
     if (!parsed.has(source)) {
         const { ast } = parseSource(source);
 
-        new SemanticAnalyzer().analyze(ast);
+        createSemanticModel(ast);
         parsed.set(source, ast);
     }
 

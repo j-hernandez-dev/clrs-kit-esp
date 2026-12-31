@@ -1,6 +1,4 @@
-import { NodeTypes } from "../ast/core/NodeTypes.js";
-import { CoverageKind } from "../runtime/CoveragePoint.js";
-import { isCasesFunction, isTestFile, isTestFunction } from "../standard-library/testing/TestConventions.js";
+import { CoverageKind } from "../runtime/CoverageKind.js";
 
 /**
  * La cobertura de un archivo.
@@ -62,38 +60,6 @@ export function mergeTestCoverage(left, right) {
         testCount: left.testCount + right.testCount,
         evidenceTestCount: left.evidenceTestCount + right.evidenceTestCount
     });
-}
-
-/**
- * Qué código se mide al ejecutar un archivo de pruebas: el de los archivos que
- * incluye, que es lo que se prueba, y no el de las pruebas.
- *
- * Si no incluye ninguno, las funciones que se prueban están en el mismo
- * archivo: se mide ese, sin las pruebas ni sus datos.
- *
- * @param {{ rootAST: any, sources?: { rootId: string, ids: readonly string[] }|null }} program
- * @returns {(location: any) => boolean}
- */
-export function createCoverageFilter({ rootAST, sources = null }) {
-    const included = new Set((sources?.ids ?? []).filter(id => id !== sources.rootId && !isTestFile(id)));
-
-    if (included.size > 0) {
-        return location => included.has(location?.sourceId);
-    }
-
-    const tests = (rootAST?.statements ?? []).filter(node =>
-        node.type === NodeTypes.FUNCTION_DECLARATION &&
-        (isTestFunction(node.identifier.name) || isCasesFunction(node.identifier.name)));
-
-    return location =>
-        location != null &&
-        (location.sourceId == null || location.sourceId === sources?.rootId) &&
-        !tests.some(node => startsInside(location, node.location));
-}
-
-function startsInside({ startLine: line, startColumn: column }, { startLine, startColumn, endLine, endColumn }) {
-    return (line > startLine || (line === startLine && column >= startColumn)) &&
-        (line < endLine || (line === endLine && column <= endColumn));
 }
 
 /**

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import nodeTest from "node:test";
+import test from "node:test";
 
 import { LanguageFeatures } from "../extension/language/LanguageFeatures.js";
 import { LanguageServer } from "../extension/language/LanguageServer.js";
 import { LanguageConnection, LanguageRequestError } from "../extension/sdk/LanguageConnection.js";
-import { SDK, WITHOUT_SDK } from "./support/InstalledSdk.js";
+import { SDK } from "./support/InstalledSdk.js";
 import { INSTALLED_SDK } from "./support/SdkDouble.js";
 
 /**
@@ -12,8 +12,6 @@ import { INSTALLED_SDK } from "./support/SdkDouble.js";
  * VS Code lo que contesta. Lo que contesta en sí se comprueba en `sdk/`.
  */
 
-const test = nodeTest;
-const withSdk = (name, run) => nodeTest(name, { skip: WITHOUT_SDK }, run);
 const settle = () => new Promise(resolve => { setImmediate(() => setImmediate(resolve)); });
 
 /** Una clase de VS Code reducida a guardar lo que recibe. */
@@ -381,7 +379,7 @@ async function openReal(t, documents) {
     return { vscode, server, errors };
 }
 
-withSdk("cada ayuda llega con la forma que espera VS Code", async t => {
+test("cada ayuda llega con la forma que espera VS Code", async t => {
     const document = new TextDocument("a.clrs", PROGRAM);
     const { vscode, server, errors } = await openReal(t, [document]);
     const at = (line, character) => ({ line, character });
@@ -429,7 +427,7 @@ withSdk("cada ayuda llega con la forma que espera VS Code", async t => {
     assert.deepEqual([errors, server.capabilities.experimental.requests.includes("clrs/tests")], [[], true]);
 });
 
-withSdk("los avisos traen sus correcciones, y el formato, sus cambios", async t => {
+test("los avisos traen sus correcciones, y el formato, sus cambios", async t => {
     const document = new TextDocument("a.clrs", "Principal()\n  x=Longitud([1])\n  escribir x\n");
     const { vscode, server } = await openReal(t, [document]);
     const published = Promise.withResolvers();

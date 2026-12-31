@@ -10,10 +10,10 @@ import {
 import { AsymptoticClassifier } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import { formatOrder, orderKey } from "../src/complex/asymptotic/AsymptoticOrder.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
 import { COST_UNIT } from "../src/complex/algebra/CostUnit.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const n = Cost.symbol("n");
 const m = Cost.symbol("m");
@@ -375,7 +375,7 @@ function containsGroup(node) {
 function analyze(lines) {
     const { ast } = parseSource(withLibraries(lines.join("\n")));
 
-    new SemanticAnalyzer().analyze(ast);
+    createSemanticModel(ast);
 
     return new CostAnalysisVisitor().costAnalysis(ast);
 }

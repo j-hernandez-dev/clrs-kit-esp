@@ -1,24 +1,11 @@
+import { GUI_FUNCTIONS } from "./gui/GuiCostCatalog.js";
+import { MEMORY_FUNCTIONS } from "./memory/MemoryCatalog.js";
 import { CLRS_STANDARD_LIBRARY } from "./StandardLibraryCatalog.js";
-import { GUI_FUNCTION_DEFINITIONS } from "./gui/GuiFunctionCatalog.js";
-import { TESTING_FUNCTION_DEFINITIONS } from "./testing/TestingFunctionCatalog.js";
-import { MEMORY_FUNCTION_DEFINITIONS } from "./memory/MemoryCatalog.js";
-import { getGuiOwnEntry } from "./gui/GuiContract.js";
+import { TESTING_FUNCTIONS } from "./testing/TestingFunctionCatalog.js";
 
-/**
- * Catálogo declarativo de contratos de todas las bibliotecas. La presencia de un
- * contrato no indica que las dependencias necesarias para ejecutarlo estén instaladas.
- */
-export const CLRS_STANDARD_LIBRARY_CONTRACTS = Object.freeze({
-    ...CLRS_STANDARD_LIBRARY,
-    ...GUI_FUNCTION_DEFINITIONS,
-    ...TESTING_FUNCTION_DEFINITIONS,
-    ...MEMORY_FUNCTION_DEFINITIONS
-});
+const CONTRACTS = new Map([CLRS_STANDARD_LIBRARY, GUI_FUNCTIONS, TESTING_FUNCTIONS, MEMORY_FUNCTIONS].flatMap(Object.entries));
 
-export const CLRS_STANDARD_LIBRARY_CONTRACT_NAMES = Object.freeze(
-    Object.keys(CLRS_STANDARD_LIBRARY_CONTRACTS)
-);
-
+/** Qué devuelve y cuánto trabaja una función de una biblioteca, o null si el nombre no es de ninguna. */
 export function getStandardLibraryContract(name) {
-    return getGuiOwnEntry(CLRS_STANDARD_LIBRARY_CONTRACTS, name);
+    return CONTRACTS.get(name) ?? null;
 }

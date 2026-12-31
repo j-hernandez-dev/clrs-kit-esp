@@ -1,6 +1,4 @@
-import {
-    formatDiagnostic
-} from "../../../src/api/shared/diagnostics.js";
+import { formatDiagnostic } from "../../../src/api/shared/diagnostics.js";
 
 export default function DiagramDiagnostics({
     status,
@@ -39,10 +37,7 @@ export default function DiagramDiagnostics({
                             <pre
                                 key={`${error.code}-${index}`}
                             >
-                                {formatDiagnostic(
-                                    error,
-                                    "Error de diagrama"
-                                )}
+                                {formatDiagnostic(error)}
                             </pre>
                         )
                     )}
@@ -60,9 +55,7 @@ export default function DiagramDiagnostics({
                             <pre
                                 key={`${diagnostic.code}-${index}`}
                             >
-                                {formatDiagnostic(
-                                    diagnostic
-                                )}
+                                {formatDiagnostic(diagnostic)}
                             </pre>
                         )
                     )}

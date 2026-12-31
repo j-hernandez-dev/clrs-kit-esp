@@ -3,15 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
-    applicationSuccess
-} from "../src/application/ApplicationResult.js";
-import {
-    createCliApplication
-} from "../src/application/composition/createCliApplication.js";
-import {
-    RunProgramUseCase
-} from "../src/application/usecases/RunProgramUseCase.js";
-import {
     ApplicationError
 } from "../src/errors/ApplicationError.js";
 import {
@@ -56,76 +47,6 @@ test("sin confianza se pueden ver las ayudas, pero no ejecutar ni depurar", asyn
     assert.equal((await run()).errors[0].code, "CLRS_NO_ACTIVE_DOCUMENT");
     assert.equal(await debug(), undefined);
     assert.match(fixture.errors.at(-1), /no está CLRS SDK/u);
-});
-
-test("la raíz CLI comparte dependencias y aplica su configuración", async () => {
-    const requests = [];
-    const compilationService = {
-        async tryRunSource(
-            sourceCode,
-            sourcePath
-        ) {
-            requests.push({
-                sourceCode,
-                sourcePath
-            });
-
-            return applicationSuccess({
-                executed: true
-            });
-        },
-        async tryPrepareTestProgram(sourceCode, sourcePath) {
-            return applicationSuccess({ sourceCode, sourcePath, rootAST: { statements: [] }, ast: { statements: [] } });
-        }
-    };
-    const application =
-        createCliApplication({
-            compilationService,
-            sourceFileReader: {
-                async read() {
-                    return "escribir 1";
-                }
-            },
-            resolvePath:
-                fileName =>
-                    `/resolved/${fileName}`,
-            logger: silentLogger(),
-            config: {
-                successExitCode: 7,
-                failureExitCode: 9
-            }
-        });
-
-    const execution =
-        await application.execute([
-            "programa.clrs"
-        ]);
-
-    assert.equal(execution.exitCode, 7);
-    assert.equal(
-        application
-            .runProgramUseCase
-            .compilationService,
-        compilationService
-    );
-    assert.deepEqual(
-        requests,
-        [{
-            sourceCode: "escribir 1",
-            sourcePath:
-                "/resolved/programa.clrs"
-        }]
-    );
-    assert.equal(
-        Object.isFrozen(
-            application.config
-        ),
-        true
-    );
-
-    // Un archivo de pruebas usa los mismos códigos: sin ninguna prueba, el de fallo.
-    assert.equal((await application.execute(["programa.prueba.clrs"])).exitCode, 9);
-    assert.equal(requests.length, 1);
 });
 
 test("la raíz de VS Code registra, comparte y libera toda la aplicación", async () => {
@@ -275,18 +196,6 @@ test("la vista del diagrama se cierra una sola vez y nunca analiza el programa",
 
 test("una composición incompleta falla con error estructurado", () => {
     assert.throws(
-        () => new RunProgramUseCase(),
-        error =>
-            error instanceof
-                ApplicationError &&
-            error.code ===
-                "CLRS_APPLICATION_CONFIGURATION_ERROR" &&
-            error.diagnostics[0]
-                .dependency ===
-                "compilationService"
-    );
-
-    assert.throws(
         () =>
             createExtensionApplication({
                 vscodeApi: {},
@@ -355,34 +264,8 @@ function createFakeVSCode() {
 
     class DebugAdapterExecutable {}
 
-    class SemanticTokensLegend {
-
-        constructor(
-            tokenTypes,
-            tokenModifiers
-        ) {
-            this.tokenTypes = tokenTypes;
-            this.tokenModifiers =
-                tokenModifiers;
-        }
-    }
-
-    class SemanticTokensBuilder {
-
-        constructor() {
-            this.entries = [];
-        }
-
-        push(...entry) {
-            this.entries.push(entry);
-        }
-
-        build() {
-            return {
-                entries: this.entries
-            };
-        }
-    }
+    class SemanticTokensLegend {}
+    class SemanticTokensBuilder {}
 
     class TestMessage {
 

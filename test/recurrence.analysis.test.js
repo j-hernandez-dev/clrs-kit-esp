@@ -10,9 +10,7 @@ import {
 import {
     CostAnalysisVisitor
 } from "../src/complex/CostAnalysisVisitor.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("resuelve recurrencias aditivas mediante sustitución", () => {
     const linear =

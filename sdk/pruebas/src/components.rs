@@ -21,7 +21,7 @@ struct Connected {
 }
 
 /// Compara una sesión. Da cuántas operaciones tenía, o la primera distinta.
-pub fn compare(line: &str) -> Result<usize, String> {
+pub fn compare(line: &str) -> Result<(), String> {
     let session = parse(line)?;
     let operations = items(&session);
     let mut model = Model::new(None, TODAY, true);
@@ -56,7 +56,7 @@ pub fn compare(line: &str) -> Result<usize, String> {
             ));
         }
     }
-    Ok(operations.len())
+    Ok(())
 }
 
 fn perform(

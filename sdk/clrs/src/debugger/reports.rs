@@ -276,6 +276,7 @@ mod tests {
                     place,
                     activity,
                     kind,
+                    work: 0,
                 },
             );
         }

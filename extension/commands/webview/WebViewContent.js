@@ -15,38 +15,11 @@ export function loadWebviewHtml(
     vscodeApi,
     options = {}
 ) {
-    const build = () =>
-        buildWebviewHtml(
-            webview,
-            extensionUri,
-            vscodeApi,
-            options
-        );
-    const monitor =
-        options.performanceMonitor;
-
-    return typeof monitor?.measure ===
-        "function"
-        ? monitor.measure(
-            `webview.html.${options.mode ?? "diagram"}`,
-            build
-        )
-        : build();
-}
-
-function buildWebviewHtml(
-    webview,
-    extensionUri,
-    vscodeApi,
-    options
-) {
-    const vscode = vscodeApi;
-
     //--------------------------------------------------
     // Ruta del build
     //--------------------------------------------------
 
-    const distPath = vscode.Uri.joinPath(
+    const distPath = vscodeApi.Uri.joinPath(
         extensionUri,
         "frontend",
         "dist"
@@ -56,7 +29,7 @@ function buildWebviewHtml(
     // Leer index.html
     //--------------------------------------------------
 
-    const indexPath = vscode.Uri.joinPath(
+    const indexPath = vscodeApi.Uri.joinPath(
         distPath,
         "index.html"
     );
@@ -80,7 +53,7 @@ function buildWebviewHtml(
 
             const uri = webview.asWebviewUri(
 
-                vscode.Uri.joinPath(
+                vscodeApi.Uri.joinPath(
 
                     distPath,
 

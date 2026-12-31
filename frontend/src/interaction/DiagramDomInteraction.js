@@ -382,7 +382,7 @@ export function highlightDiagramExecution({
         ? presentationState.flow
         : steps[lastIndex]?.flow;
     const isError = lastStepFailed && isLast;
-    const isWaiting = !isError && ["wait", "paused"].includes(activeFlow?.kind);
+    const isWaiting = !isError && activeFlow?.kind === "wait";
 
     const visited = new Set(executionProjection.visitedNodeIds);
     const nodes = new Map([...visited].map(id =>

@@ -83,6 +83,8 @@ fn total(context: &mut Context<'_, '_>, array: ArrayRef) -> Answer {
     let mut total = 0.0;
     let mut others = Vec::new();
 
+    context.count_work(context.heap.array(array).len());
+
     for item in context.heap.array(array).values() {
         match item.as_number() {
             Some(number) if others.is_empty() => total += number,
@@ -119,9 +121,11 @@ fn average(total: f64, count: usize) -> f64 {
 
 pub(super) fn median(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let items = context.items(list(arguments))?;
+    let mut work = items.len();
 
     // Con uno solo no hay nada que comparar.
     if let [item] = items.as_slice() {
+        context.count_work(work);
         return Ok(item.or_null().value());
     }
 
@@ -133,11 +137,16 @@ pub(super) fn median(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Ans
     // Lo que no es un número no va antes ni después de nada.
     if items.iter().any(|(number, _)| number.is_nan()) {
         sort(&mut items, |left, right| {
+            work += 1;
             left.0.partial_cmp(&right.0).unwrap_or(Ordering::Equal)
         });
     } else {
-        items.sort_by(|left, right| left.0.partial_cmp(&right.0).unwrap_or(Ordering::Equal));
+        items.sort_by(|left, right| {
+            work += 1;
+            left.0.partial_cmp(&right.0).unwrap_or(Ordering::Equal)
+        });
     }
+    context.count_work(work);
 
     let middle = items.len() / 2;
 
@@ -160,6 +169,8 @@ pub(super) fn variance(context: &mut Context<'_, '_>, arguments: &[Packed]) -> A
     let items = context.items(list(arguments))?;
     let count = items.len();
     let mut total = 0.0;
+
+    context.count_work(count);
 
     for item in items {
         let distance = context.number(item)? - mean;

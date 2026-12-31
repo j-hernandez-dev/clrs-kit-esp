@@ -222,27 +222,23 @@ las instantáneas.
 ## Oráculo empírico · bloque 4
 
 El [banco de medición](../../test/support/EmpiricalComplexityOracle.js)
-compila con el generador real y crea un entorno nuevo para cada invocación.
-No modifica el código instalado de la extensión. Las entradas y el estado
+ejecuta con CLRS VM, y desde cero, cada invocación. Las entradas y el estado
 global se reconstruyen por muestra. Se acota también la inicialización,
 pero su costo no se atribuye a la función.
 
 ### Unidades y límites
 
-- `locationSteps`: marcadores de instrucciones, condiciones e incrementos,
-  incluidos los de las funciones llamadas. El contador se inyecta en el
-  generador; una cadena que contenga el nombre del marcador no se reescribe.
-- `librarySteps`: [trabajo adicional de biblioteca](../../test/support/EmpiricalLibraryMeter.js)
-  de las operaciones efectivamente invocadas. Se cuenta una unidad por
+- `steps`: los pasos de la llamada: instrucciones, condiciones e incrementos, incluidos los
+  de las funciones que llama.
+- `work`: lo que trabajan las bibliotecas. Lo cuenta CLRS VM mientras ejecuta: una unidad por
   elemento de entrada para `Suma`, `Copiar`, `Invertir`, `Unir`, `Mediana` y `Ordenar`;
-  las dos ordenaciones suman también las comparaciones reales del motor JS.
+  las dos ordenaciones suman también sus comparaciones.
   `Contiene` e `IndiceDe` cuentan las posiciones consultadas; `Insertar` y `Eliminar`,
   las desplazadas. En cadenas se usa la longitud de la entrada para
   conversiones de mayúsculas/minúsculas, recorte, sustitución, división y comprobación
   numérica; la del patrón para prefijo/sufijo y la del resultado para
-  `Subcadena`. Son unidades de trabajo CLRS, no instrucciones de la CPU ni
-  tiempos de V8. Las primitivas constantes como `Longitud` no añaden recorridos.
-- `steps` es la suma. El presupuesto predeterminado es de 3 000 000 por
+  `Subcadena`. Son unidades de trabajo CLRS, no instrucciones de la CPU. Las primitivas constantes como `Longitud` no añaden recorridos.
+- El costo es la suma. El presupuesto predeterminado es de 3 000 000 por
   invocación. Sólo `returned` permite medir. `exhausted` y `error` no
   demuestran no terminación ni refutan por sí mismos una cota. Es un banco
   para casos locales controlados, no un entorno de ejecución arbitraria.
@@ -654,7 +650,7 @@ las combinaciones de múltiples autorreferencias opcionales.
 ### Contraste con el bloque 8
 
 Las [pruebas de evaluación](../../test/complexity.evaluation.test.js) incluyen
-un programa transpilado que registra el orden y número de llamadas mediante
+un programa que registra el orden y número de llamadas mediante
 escrituras en un arreglo. Ambos controles de cortocircuito pasan de la
 afirmación incorrecta Θ(n) a Θ(1) en los dos escenarios. No se suman al
 catálogo: se mantienen 72/83 referencias y 24/30 variantes con Θ en ambos
@@ -1554,7 +1550,7 @@ alcanza dentro del exterior, `F(0, m)` no paga m.
 Sin prueba completa se conserva el análisis ordinario. No se extrapola
 a una profundidad arbitraria de ciclos, a funciones de potencial elegidas
 por el usuario, a costos ocultos en llamadas desconocidas ni al tiempo
-real de ejecución de JavaScript.
+real de ejecución.
 
 ### Validación
 
@@ -2010,7 +2006,7 @@ variantes con Θ en ambos escenarios.
 
 ## Reproducción y cambios
 
-Desde la raíz, sin VS Code, GTK ni servicios de IA:
+Desde la raíz, con CLRS SDK compilado:
 
 ```sh
 npm run test:complexity

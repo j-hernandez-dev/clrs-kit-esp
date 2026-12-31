@@ -6,10 +6,12 @@ import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { describeMemory } from "../src/complex/memory/MemoryProgram.js";
 import { complexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
 import { MemoryFunctionName } from "../src/standard-library/LibraryNames.js";
+import { walkAST } from "../src/ast/visitors/walkAST.js";
 import { analyzeSource, withoutCodes } from "./support/ComplexityConclusions.js";
+import { main } from "./support/MemoryPrograms.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 /**
  * El costo de los programas con `clrs.lib.mem`: lo que se afirma, lo que no y por qué. Que lo afirmado se cumpla al
@@ -39,7 +41,7 @@ const conclusions = source => Object.fromEntries(Object.entries(analyzeSource(HE
 const analyze = source => {
     const { ast } = parseSource(source);
 
-    return new CostAnalysisVisitor().costAnalysis(ast, { semanticModel: new SemanticAnalyzer().analyze(ast) });
+    return new CostAnalysisVisitor().costAnalysis(ast, { semanticModel: createSemanticModel(ast) });
 };
 
 /** Los motivos por los que no se conoce el costo de una función. */
@@ -642,4 +644,51 @@ test("un programa sin la biblioteca se analiza igual, y uno con ella no necesita
     const [{ worst }] = complexityReportBuilder.build(new CostAnalysisVisitor().costAnalysis(ast)).functions;
 
     assert.equal(worst.conclusion.notation, "Θ(v.cantidad)");
+});
+
+test("la complejidad sólo depende de los campos que influyen en ella", () => {
+    const source = `incluir "clrs.lib.mem"\nNodo\n    clave: Entero32\n    siguiente: Puntero\nF(x)\n    mientras x != NULO\n        x = x.siguiente\nG(x, A)\n    leer x.clave\n    para i = 1 hasta A[0]\n        escribir i\nH(n)\n    para i = 1 hasta n\n        escribir i\nK(x, n)\n    x.clave = 5\n    para i = 1 hasta n\n        escribir i\n`;
+    const { functions } = complexityReportBuilder.build(new CostAnalysisVisitor().costAnalysis(parseSource(source).ast));
+
+    assert.deepEqual(functions.map(({ name, best, worst }) => [name, best.conclusion?.notation, worst.conclusion?.notation]), [
+        ["F", "No determinado", "No determinado"], ["G", "Θ(1)", "No determinado"],
+        ["H", "Θ(n)", "Θ(n)"], ["K", "Θ(n)", "Θ(n)"]
+    ]);
+
+    // Lo que se calcula para llegar al campo también cuenta, una vez.
+    const program = describeMemory(parseSource(`incluir "clrs.lib.mem"\nNodo\n    a: Puntero\n    b: Entero32\nF(n)\n    retornar n\nG(n)\n    retornar n\nz = F(1).a[G(2)].b`).ast);
+    const calls = [];
+
+    walkAST(program.statements.at(-1), ({ type, identifier }) => { if (type === "FunctionCall") { calls.push(identifier.name); } });
+    assert.deepEqual(calls, ["F", "G"]);
+});
+
+test("la complejidad no afirma nada de un ciclo cuyo límite cambia con un puntero", () => {
+    const orders = source => complexityReportBuilder.build(new CostAnalysisVisitor().costAnalysis(parseSource(`incluir "clrs.lib.mem"\n${source}`).ast))
+        .functions.map(({ name, best, worst }) => [name, best.conclusion?.notation, worst.conclusion?.notation]);
+
+    assert.deepEqual(orders("F(p, n)\n    *p = 5\n    para i = 1 hasta n\n        escribir i\n" +
+        // `q` es otro nombre del bloque de `A`: escribir en él cambia el límite del ciclo.
+        "G(A, n)\n    A[1] = 5\n    q = A + 1\n    q[0] = n\n    para i = 1 hasta A[1]\n        escribir i\n" +
+        "H(n)\n    para i = 1 hasta n - 1\n        escribir i\n"), [
+        ["F", "Θ(n)", "Θ(n)"],
+        ["G", "No determinado", "No determinado"],
+        ["H", "Θ(n)", "Θ(n)"]
+    ]);
+});
+
+test("la complejidad no afirma nada de una función que libera una lista que recibe", () => {
+    const source = `incluir "clrs.lib.mem"\nNodo\n    clave: Entero32\n    siguiente: Puntero\nCrear(n)\n    x = ReservarConPropiedad(Nodo)\n    x.clave = n\n    x.siguiente = NULO\n    retornar x\nConsumir(x)\n    escribir 1\nContar(n)\n    para i = 1 hasta n\n        escribir i\n` +
+        main("a = Crear(1)", "a.siguiente = Crear(2)", "Consumir(Transferir(a))", "Contar(5)");
+
+    for (const text of [source, source.replaceAll("ReservarConPropiedad", "ReservarCompartido")]) {
+        const { ast } = parseSource(text);
+        const costs = new CostAnalysisVisitor().costAnalysis(ast, { semanticModel: createSemanticModel(ast) });
+        const { functions } = complexityReportBuilder.build(costs);
+        const find = name => functions.find(item => item.name === name);
+
+        assert.equal(find("Consumir").worst.conclusion.notation, "No determinado");
+        assert.match(find("Consumir").worst.reasons[0].message, /Al terminar, «x» libera su bloque y todo lo que posee/u);
+        assert.equal(find("Contar").worst.conclusion.notation, "Θ(n)");
+    }
 });

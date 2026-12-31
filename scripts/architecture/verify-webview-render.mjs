@@ -8,12 +8,18 @@ import { build } from "esbuild";
 import { createWebviewContentSecurityPolicy } from "../../extension/commands/webview/WebViewContent.js";
 import { assertStandaloneDiagramSvg } from "../../extension/security/StandaloneDiagramSvg.js";
 import { NODE_SHAPES } from "../../frontend/src/scene/DiagramScene.js";
+import { PROGRAMS } from "../../test/fixtures/webview/probe-programs.js";
+import { parseSource } from "../../test/support/ProgramReader.js";
+
+// El navegador no tiene CLRS SDK: recibe los árboles ya leídos, como una vista.
+const trees = Object.fromEntries(Object.entries(PROGRAMS).map(([name, source]) => [name, parseSource(source).ast]));
 
 await withChromium(process.argv[2], async scratch => {
     await build({
         entryPoints: [fileURLToPath(new URL("../../test/fixtures/webview/render-probe.js", import.meta.url))],
         outfile: path.join(scratch, "render-probe.js"),
-        bundle: true, platform: "browser", format: "iife", minify: true, logLevel: "error"
+        bundle: true, platform: "browser", format: "iife", minify: true, logLevel: "error",
+        define: { PROBE_TREES: JSON.stringify(trees) }
     });
     const policy = createWebviewContentSecurityPolicy({ cspSource: "file:" }, { mode: "diagram" });
     const page = path.join(scratch, "index.html");

@@ -1,9 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { createIncludeSpecifier, resolveIncludedSource, scanIncludeHeader } from "../src/language/linking/IncludeHeader.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
+import { MemorySourceResolver } from "./support/MemorySourceResolver.js";
 import { NodeSourceResolver } from "../src/infrastructure/sources/NodeSourceResolver.js";
 import { planIncludeAddition, planIncludeRemoval } from "../src/diagram/editing/DiagramIncludeEdits.js";
 import { createVisualizationMessage } from "../src/api/shared/webview.js";
@@ -13,8 +12,7 @@ import { WebviewBridge } from "../frontend/src/extension/Bridge.js";
 import { DiagramModelStore } from "../frontend/src/state/DiagramModelStore.js";
 import { countArguments, describeCall, getCallSuggestions } from "../frontend/src/editor/DiagramCallCatalog.js";
 import { applyPlan, createController, createServices, createSession, settle } from "./support/DiagramHostHarness.js";
-import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
-import { createAnalysisService, planFromProjection, readProjection } from "./support/ProgramReader.js";
+import { createAnalysisService, parseSource, planFromProjection, programReader, readProjection } from "./support/ProgramReader.js";
 
 /**
  * Bloque 10 de `incluir`: el diagramador conoce los archivos incluidos y sus
@@ -98,8 +96,8 @@ test("quitar exige que la posición siga teniendo la ruta mostrada", () => {
 test("la ruta que se escribe siempre es relativa y vuelve al mismo archivo", () => {
     const resolver = new MemorySourceResolver({
         "C:/curso/tema/main.clrs": "", "C:/curso/tema/lib/util.clrs": "", "C:/curso/comun/mat.clrs": "", "C:/raiz.clrs": ""
-    }, { caseInsensitive: true });
-    const from = "c:\\Curso\\Tema\\main.clrs";
+    });
+    const from = "c:\\curso\\tema\\main.clrs";
 
     for (const [picked, expected] of [
         ["c:\\curso\\tema\\lib\\util.clrs", "./lib/util.clrs"],
@@ -233,7 +231,7 @@ test("agregar un archivo escribe su ruta relativa y actualiza la lista", async (
     assert.ok(context.last("diagram-includes").functions.some(item => item.name === "Comun" && item.file === "../comun.clrs"));
 
     // El mismo archivo, ya incluido con otra escritura de la ruta.
-    picked = "C:\\P\\LIB\\util.clrs";
+    picked = "C:/p/../p/lib/util.clrs";
     await context.send({ type: "include-add", documentVersion: session.version });
     assert.match(context.failures.at(-1).message, /ya está incluido/u);
 
@@ -365,8 +363,8 @@ test("un cambio en un archivo incluido actualiza el diagrama del documento", asy
 
     await context.send({ type: "webview-ready" });
     services.files["C:/p/lib/util.clrs"] = "Triple(x)\n    retornar x * 3";
-    services.documentAnalysisService.invalidateSource("C:/p/lib/util.clrs");
-    services.documentAnalysisService.invalidateSource("C:/p/otro.clrs");
+    services.documentAnalysisService.invalidateDocuments([session.documentUri]);
+    services.documentAnalysisService.invalidateDocuments(["file:///C:/p/otro.clrs"]);
 
     const refresh = context.scheduled.filter(entry => entry.delay > 0);
 
@@ -377,16 +375,15 @@ test("un cambio en un archivo incluido actualiza el diagrama del documento", asy
     assert.equal(context.last("diagram-model").projection.semanticDiagnostics.length, 1);
 
     context.controller.dispose();
-    assert.deepEqual(services.documentAnalysisService.invalidateSource("C:/p/lib/util.clrs").length, 1);
+    services.documentAnalysisService.invalidateDocuments([session.documentUri]);
     assert.equal(context.scheduled.length, 2, "Cerrado, ya no programa actualizaciones.");
 });
 
 test("sin CLRS SDK el panel dice qué falta, y se dibuja solo en cuanto lo hay", async () => {
     const problem = Object.assign(new Error("interno"), { code: "CLRS_SDK_NOT_FOUND", publicMessage: "Falta CLRS SDK." });
-    const language = new LanguageDiagnosticsService();
     let isMissing = true;
-    const documentAnalysisService = createAnalysisService({ languageDiagnosticsService: {
-        async analyze(source) { if (isMissing) { throw problem; } return language.analyze(source); }
+    const documentAnalysisService = createAnalysisService({ programReader: {
+        async analyze(source, options) { if (isMissing) { throw problem; } return programReader.analyze(source, options); }
     } });
     const context = createController(createSession("C:/p/main.clrs", "escribir 1\n"), { ...createServices({}), documentAnalysisService },
         { controller: { developerLogger: { error() {} } } });

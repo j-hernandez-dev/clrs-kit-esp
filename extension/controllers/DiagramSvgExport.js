@@ -4,7 +4,6 @@ import { assertStandaloneDiagramSvg } from "../security/StandaloneDiagramSvg.js"
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 
 const TIMEOUT_MS = 30_000;
-const TITLE = "Error al exportar";
 const FAILURES = Object.freeze({
     "too-large": "El diagrama es demasiado grande para un solo archivo. Elige una función en «Flujo visible» y expórtala por separado."
 });
@@ -44,7 +43,7 @@ export class DiagramSvgExport {
                 type: "export-svg", requestId: ticket.requestId, documentVersion: ticket.documentVersion
             }) !== false;
         } catch (error) {
-            return this.presentFailure(error, TITLE);
+            return this.presentFailure(error);
         } finally {
             if (!posted && this.#ticket === ticket) { this.#ticket = null; }
         }
@@ -67,7 +66,7 @@ export class DiagramSvgExport {
 
         if (type === "svg-error") {
             return this.presentFailure(ApplicationError.invalidRequest(
-                FAILURES[reason] ?? "No hay un diagrama renderizado para la revisión actual."), TITLE);
+                FAILURES[reason] ?? "No hay un diagrama renderizado para la revisión actual."));
         }
 
         try {
@@ -81,7 +80,7 @@ export class DiagramSvgExport {
 
             return applicationSuccess({ saved });
         } catch (error) {
-            return this.presentFailure(error, TITLE);
+            return this.presentFailure(error);
         } finally {
             this.#isSaving = false;
         }

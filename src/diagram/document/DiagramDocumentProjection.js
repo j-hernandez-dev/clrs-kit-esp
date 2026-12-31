@@ -1,4 +1,3 @@
-import { createLanguageDiagnostics } from "../../language/diagnostics/LanguageDiagnostic.js";
 import { documentAnalysisCancelled } from "../../language/analysis/DocumentAnalysisCancellation.js";
 import { DiagramModelProjector } from "../model/DiagramModelProjector.js";
 import { freezeDeep } from "../model/DiagramImmutability.js";
@@ -17,14 +16,13 @@ export class DiagramDocumentProjection {
      * @param {{
      *   documentAnalysisService?: import("../../language/analysis/DocumentAnalysisService.js").DocumentAnalysisService|null,
      *   readTree: (sourceCode: string, options: { isFragment: boolean }) => Promise<{ ast: any|null, problems: readonly any[] }>,
-     *   modelProjector?: DiagramModelProjector, performanceMonitor?: any
+     *   modelProjector?: DiagramModelProjector
      * }} options `readTree` lee unas líneas, que no son un programa completo.
      */
-    constructor({ documentAnalysisService = null, readTree, modelProjector = new DiagramModelProjector(), performanceMonitor = null }) {
+    constructor({ documentAnalysisService = null, readTree, modelProjector = new DiagramModelProjector() }) {
         this.documentAnalysisService = documentAnalysisService;
         this.modelProjector = modelProjector;
         this.readTree = readTree;
-        this.performanceMonitor = performanceMonitor;
     }
 
     /** Falla si mientras se lee el documento cambia: su revisión ya no es ésta. */
@@ -46,8 +44,7 @@ export class DiagramDocumentProjection {
 
         if (known !== null) { return known; }
 
-        const reading = snapshot ??
-            await this.#measure("diagram.fragment.syntax", () => this.readTree(sourceCode, { isFragment: !wholeDocument }));
+        const reading = snapshot ?? await this.readTree(sourceCode, { isFragment: !wholeDocument });
 
         requireCurrent();
 
@@ -81,11 +78,10 @@ export class DiagramDocumentProjection {
         let errors = syntaxErrors;
         if (ast != null || empty) {
             try {
-                const build = () => freezeDeep(this.modelProjector.build(ast, { sourceCode, sourceOrigin, empty }));
-                model = this.#measure("diagram.model", build);
+                model = freezeDeep(this.modelProjector.build(ast, { sourceCode, sourceOrigin, empty }));
                 errors = [];
             } catch (error) {
-                errors = createLanguageDiagnostics(error);
+                errors = [{ code: error.code, message: error.publicMessage, location: error.location }];
             }
         }
         if (model != null) { this.#drawn.set(session, { sourceCode, sourceOrigin }); }
@@ -115,11 +111,6 @@ export class DiagramDocumentProjection {
         return known !== undefined && known.snapshot === snapshot && known.rawDocument === rawDocument &&
             known.documentVersion === documentVersion && known.wholeDocument === wholeDocument &&
             known.sourceCode === sourceCode && equalOrigin(known.sourceOrigin, sourceOrigin) ? known : null;
-    }
-
-    #measure(stage, operation) {
-        return typeof this.performanceMonitor?.measure === "function"
-            ? this.performanceMonitor.measure(stage, operation) : operation();
     }
 }
 

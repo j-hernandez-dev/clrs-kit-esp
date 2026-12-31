@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseSource, tryParseSource } from "../src/language/LanguageFrontend.js";
 import { walkStatements } from "../src/diagram/model/ProgramPaths.js";
 import { applyIntent, findEditProblem, listEdits, openDiagram } from "./support/DiagramEditContrast.js";
 import { createFormattedProgram } from "./support/FormattedPrograms.js";
 import { createRandom, pick } from "./support/RandomPrograms.js";
+import { parseSource, readTree } from "./support/ProgramReader.js";
 
 /**
  * Todas las ediciones posibles de programas al azar. Para explorar más semillas:
@@ -73,12 +73,12 @@ test("desde el diagrama de una parte se edita igual, y el archivo entero sigue s
         const [before, fragment, after] = [lines.slice(0, startLine - 1), lines.slice(startLine - 1, endLine), lines.slice(endLine)].map(part => part.join(""));
 
         // Quien elige las líneas puede dejar fuera el final de un comentario.
-        if (!tryParseSource(fragment, { isFragment: true }).ok) { continue; }
+        if (readTree(fragment, { isFragment: true }).ast == null) { continue; }
 
         drawn += 1;
         contrast(fragment, openDiagram(fragment, { origin: { startLine, startColumn: 1 }, surroundings: { before, after } }), {
             isFragment: true,
-            check: (result, context) => assert.equal(tryParseSource(before + result + after).ok, true, `Rompe el archivo: ${context()}`)
+            check: (result, context) => assert.notEqual(readTree(before + result + after).ast, null, `Rompe el archivo: ${context()}`)
         });
     }
 

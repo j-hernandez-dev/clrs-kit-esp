@@ -3,11 +3,10 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { readRequirementComments } from "../src/requirements/RequirementCommentReader.js";
 import { parseRequirementId, REQUIREMENT_LABELS, suggestLabel } from "../src/requirements/RequirementLabels.js";
 import { getRequirementTokens, REQUIREMENT_TOKEN_TYPES } from "../src/requirements/RequirementTokens.js";
-import { SemanticTokenService } from "../src/language/intelligence/SemanticTokenService.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const HEADER = "#id RF-001\n#requisito Ordenar\n#descripcion Ordena A.\n";
 
@@ -473,13 +472,6 @@ test("lo que no se reconoce conserva el color del comentario", () => {
     assert.deepEqual(tokensOf(comment("#id RF-1\n#requisito Uno\n#descripcion Dos\n#costo Bajo\n#proyecto No\n#nada a, b")), [
         ["keyword", "#id"], ["keyword", "#requisito"], ["keyword", "#descripcion"]
     ]);
-});
-
-test("los tokens del código no entran en los comentarios, tampoco si el programa tiene errores", () => {
-    const source = `${comment(`${HEADER}#fuente Sumar(a)`)}Sumar(a)\n    retornar a +\n`;
-    const code = new SemanticTokenService().getDocumentTokens({ sourceCode: source });
-
-    assert.deepEqual(code.map(({ name, location }) => [name, location.startLine]), [["Sumar", 7], ["a", 7], ["a", 8]]);
 });
 
 test("los identificadores tienen un prefijo conocido y tres dígitos", () => {

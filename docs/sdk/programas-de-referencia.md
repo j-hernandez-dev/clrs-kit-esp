@@ -1,7 +1,11 @@
 # Programas de referencia
 
-El SDK debe hacer lo mismo que la 3.0.0. Para comprobarlo hay miles de programas guardados con lo que la
-3.0.0 hace con ellos, y un comando que compara cualquier otro.
+El SDK debe hacer lo mismo que la 3.0.0. Para comprobarlo hay miles de programas guardados con lo que la 3.0.0 hizo con ellos.
+
+Mientras se hacía el SDK, la 3.0.0 estaba en el repositorio y se podía comparar cualquier otro programa. Su compilador ya no está:
+queda en la rama [`3.x`](https://github.com/j-hernandez-dev/clrs-kit-esp/tree/3.x) y en la
+[etiqueta de la 3.0.0](https://github.com/j-hernandez-dev/clrs-kit-esp/tree/v3.0.0), y una comparación nueva partiría de ahí. Los resultados
+guardados no cambian, porque la 3.0.0 tampoco.
 
 ## Qué se compara
 
@@ -29,7 +33,7 @@ llevan una sesión de depuración, y `tests`, en los archivos `.prueba.clrs`.
 - Una sesión de depuración, `debug`, dice si se detiene al empezar, qué puntos de interrupción tiene y qué orden recibe cada vez
   que se detiene: `stepIn`, `stepOver`, `stepOut`, `continue` o `terminate`. Cuando se acaban, sigue hasta el final. De cada
   parada se comparan todas las variables, todas las llamadas y toda la memoria.
-- Las ventanas se comparan aparte, con los programas de [aceptación](../gui/acceptance.md).
+- Las ventanas se comparan [aparte](#los-programas-con-ventanas).
 
 ## Los casos guardados
 
@@ -79,7 +83,7 @@ grabaron con la 3.0.0 y GTK 4.22 en Windows, sin que nadie usara las ventanas:
 | Archivo | Qué guarda |
 | --- | --- |
 | `operaciones.jsonl` | 16 sesiones con operaciones al azar sobre los 44 componentes. De cada una, lo que da y de qué avisa |
-| `programas.jsonl` | 158 programas, con lo que escriben y cómo terminan: la [matriz mínima](../gui/acceptance.md#2-matriz-mínima) y 120 con eventos al azar |
+| `programas.jsonl` | 158 programas, con lo que escriben y cómo terminan: uno por cada componente, evento y combinación básica, y 120 con eventos al azar |
 
 Son una selección. Para el bloque 11 se compararon 270,000 operaciones y 380 programas, y sólo quedan estas diferencias, a
 propósito:
@@ -93,27 +97,15 @@ propósito:
 Cada bloque del plan añade su parte a `evaluate`, en [`lib.rs`](../../sdk/pruebas/src/lib.rs), y anota en
 `FINISHED` los resultados y grupos que termina.
 
-## Comparar cualquier programa
+## Lo que se comparó con más programas
 
-Desde la carpeta del repositorio, con Node.js y Rust:
+Las diferencias que siguen son las únicas que se encontraron, y todas son a propósito. Se usaron programas al azar de nueve
+familias (formato, bloques, biblioteca, memoria, propiedad, métodos, punteros, pruebas y programas rotos), y los guardados con
+cambios.
 
-```powershell
-node scripts/sdk/compare.mjs programa.clrs
-```
-
-```powershell
-node scripts/sdk/compare.mjs --random todas --count 200 --seed 1
-```
-
-El primero compara un programa y los archivos que incluye; `--input` indica un archivo con lo que lee. El
-segundo usa programas al azar, de nueve familias: `formato`, `bloques`, `biblioteca`, `memoria`, `propiedad`,
-`metodos`, `punteros`, `pruebas` y `errores`. La última rompe programas de las demás para comparar los mensajes.
-
-Si algo cambia, muestra el resultado, el lugar exacto dentro de él y la línea del programa.
-
-Además de esas familias, los bloques 4 y 5 se comprobaron con cerca de un millón de programas: los 23,000 recogidos,
+La lectura y los errores se compararon con cerca de un millón de programas: los 23,000 recogidos,
 tal cual y con cambios al azar en sus símbolos, sus caracteres, su sangría, sus nombres y sus líneas, y todas las
-funciones gráficas con datos de cualquier clase. Sólo quedan estas diferencias, a propósito:
+funciones gráficas con datos de cualquier clase:
 
 | Caso | 3.0.0 | SDK |
 | --- | --- | --- |
@@ -169,7 +161,7 @@ línea, cuentas, mensajes, y condiciones con toda clase de operaciones. No hay n
 ## El editor
 
 Lo que contesta [`clrs lsp`](editores.md) se compara con lo que veía el editor de la 3.0.0: los proveedores de la propia
-extensión, con un VS Code simulado. Están en [`test/reference`](../../test/reference/README.md). [`preguntas.jsonl`](../../sdk/pruebas/editor/) guarda 330 programas y más de 10,000
+extensión, con un VS Code simulado. [`preguntas.jsonl`](../../sdk/pruebas/editor/) guarda 330 programas y más de 10,000
 preguntas, con la huella de cada respuesta. Entre los programas de referencia y otros al azar, enteros y a medio escribir, se
 compararon además más de un millón de respuestas. Sólo quedan estas diferencias, a propósito:
 
@@ -183,32 +175,21 @@ compararon además más de un millón de respuestas. Sólo quedan estas diferenc
 | Un emoji en un comentario anterior a unas `@etiquetas` | Podía avisar de que no eran de ninguna prueba | No se confunde |
 | Nombres de JavaScript, como `console` | Se explicaban, tenían color y no dejaban llamar igual a otra cosa | Son como cualquier otro nombre |
 
-Las guarda `scripts/sdk/update-editor.mjs`, y `test/sdk.editor.test.js` comprueba que la 3.0.0 sigue respondiendo lo mismo.
-
 ## Los diagramas y los informes
 
-La extensión los hace con el árbol que da `clrs lsp`. Se comparan con los que hace si el programa lo lee el compilador en JavaScript:
-los errores, el diagrama, las inclusiones, el informe de complejidad, el costo de cada línea, las funciones de los requisitos y los
+La extensión los hace con el árbol que da `clrs lsp`. Se compararon con los que hacía cuando los programas los leía el compilador en
+JavaScript: los errores, el diagrama, las inclusiones, el informe de complejidad, el costo de cada línea, las funciones de los requisitos y los
 colores del código.
 
-```powershell
-node scripts/sdk/compare-views.mjs --count 1000
-```
-
-```powershell
-node scripts/sdk/compare-views.mjs --count 1000 --random todas
-```
-
-Se compararon más de 14,000 programas, entre los de referencia y otros al azar, y no hay ninguna diferencia. También dice cuánto tarda
-cada uno en leerlos. Unos pocos de cada grupo se comprueban con las demás pruebas, en `test/sdk.programs.test.js`.
+Se compararon más de 14,000 programas, entre los de referencia y otros al azar, y no hay ninguna diferencia.
 
 ## El depurador
 
-De [`clrs dap`](depurador.md) se compara toda la conversación con el editor: dónde queda cada punto de interrupción, cada parada
-con sus llamadas y sus variables, los mensajes y cómo termina. La 3.0.0 contesta con el adaptador de la propia extensión. En
+De [`clrs dap`](depurador.md) se comparó toda la conversación con el editor: dónde queda cada punto de interrupción, cada parada
+con sus llamadas y sus variables, los mensajes y cómo termina. La 3.0.0 contestaba con el adaptador de la propia extensión. En
 unas 3,600 sesiones al azar, con más de 10,000 paradas, no hay más diferencias que las de arriba.
 
-Un programa con ventanas no se puede comparar así. Sus ensayos se repiten aparte, y hay dos diferencias, a propósito:
+Un programa con ventanas no se podía comparar así. Sus ensayos se repiten aparte, y hay dos diferencias, a propósito:
 
 | Caso | 3.0.0 | SDK |
 | --- | --- | --- |
@@ -222,14 +203,3 @@ Hay además tres en lo que se lee en la consola de depuración:
 | Lo que escribe una prueba | Llevaba un enlace a la primera línea del archivo | No lo lleva |
 | El resultado de cada prueba | Sólo se veía en el panel | Se ve también ahí |
 | Un editor que no abre terminales | No se podía | El programa escribe y lee en la consola |
-
-## Volver a calcular los resultados
-
-La 3.0.0 está congelada, así que no deberían cambiar. Sólo hace falta al guardar un resultado nuevo:
-
-```powershell
-node scripts/sdk/update-references.mjs --check
-```
-
-Con `--check` dice cuáles cambiarían, sin escribir nada. `test/sdk.references.test.js` repite una parte en cada
-ejecución de las pruebas del kit.

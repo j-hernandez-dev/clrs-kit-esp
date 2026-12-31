@@ -1,71 +1,94 @@
-import { createLanguageDiagnostics } from "../../src/language/diagnostics/LanguageDiagnostic.js";
-import { LanguageDiagnosticsService } from "../../src/language/diagnostics/LanguageDiagnosticsService.js";
-import { NameKind, SourceReading } from "../../src/language/intelligence/SourceReading.js";
-import { tokenizeSource, tryParseSource } from "../../src/language/LanguageFrontend.js";
+import { SdkProgramReader } from "../../extension/language/SdkProgramReader.js";
 import { DocumentAnalysisService } from "../../src/language/analysis/DocumentAnalysisService.js";
+import { DocumentAnalysisSnapshot } from "../../src/language/analysis/DocumentAnalysisSnapshot.js";
+import { ProgramAnalysis } from "../../src/language/analysis/ProgramAnalysis.js";
 import { DiagramDocumentProjection } from "../../src/diagram/document/DiagramDocumentProjection.js";
 import { DiagramSourceEditService } from "../../src/diagram/editing/DiagramSourceEditService.js";
 import { DiagramModelProjector } from "../../src/diagram/model/DiagramModelProjector.js";
-import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../../src/semantic/createSemanticModel.js";
+import { askSdk } from "./SdkQuestions.js";
 
-/** El árbol de un texto o por qué no se puede leer, con el compilador en JavaScript. */
-export function readTree(sourceCode, options) {
-    const { value, errors } = tryParseSource(sourceCode, options);
-
-    return { ast: value?.ast ?? null, problems: errors.flatMap(createLanguageDiagnostics) };
+/** Un programa que no se puede leer. */
+export class UnreadableProgram extends Error {
+    constructor(problems) {
+        super(problems.map(({ message }) => message).join("\n"));
+        this.name = "UnreadableProgram";
+        this.problems = problems;
+    }
 }
+
+/** El árbol de un texto o por qué no se puede leer. */
+export function readTree(sourceCode, { isFragment = false } = {}) {
+    const { tree, problems } = askSdk("clrs/tree", { text: sourceCode, isFragment });
+
+    return { ast: tree, problems };
+}
+
+/** El árbol de un programa que se puede leer. Falla con `UnreadableProgram`. */
+export function parseSource(sourceCode, options) {
+    const { ast, problems } = readTree(sourceCode, options);
+
+    if (ast == null) { throw new UnreadableProgram(problems); }
+
+    return { ast };
+}
+
+/** Lo que usa la extensión para leer programas, con el SDK de las pruebas. */
+export const programReader = new SdkProgramReader(/** @type {any} */ ({
+    async whenSettled() {},
+    async request(method, params) { return askSdk(method, params); }
+}));
+
+const uriOf = path => `file://${/^[A-Za-z]:/u.test(path) ? "/" : ""}${path}`;
 
 /**
- * Lo que la extensión pregunta a CLRS SDK para sus diagramas, requisitos e informes, contestado con el compilador en JavaScript.
- * Que el SDK contesta lo mismo se comprueba en `sdk.programs.test.js`.
+ * Lo que dice el SDK de un programa de varios archivos.
+ *
+ * @param {Record<string, string>} files su texto por su ruta; el primero es el documento
  */
-export const programReader = Object.freeze({
-    async readTree(sourceCode, options) {
-        return readTree(sourceCode, options);
-    },
+export function analyzeFiles(files) {
+    const [[main, text]] = Object.entries(files);
 
-    async readFunctions(sourceCode) {
-        const reading = new SourceReading(sourceCode);
+    return analyzeText(text, uriOf(main), files);
+}
 
-        return sourceCode.split("\n").map((_, index) => {
-            const declared = reading.functionAt(index + 1);
-            const name = declared?.kind === NameKind.METHOD ? `${declared.owner.name}.${declared.name}` : declared?.name;
+/** Lo mismo con el texto de un documento, que puede estar sin guardar. */
+function analyzeText(text, uri, files) {
+    const texts = Object.entries(files).map(([file, source]) => [uriOf(file), source]);
+    const uris = texts.map(([file]) => file);
+    const open = texts.map(([file, source]) =>
+        ["textDocument/didOpen", { textDocument: { uri: file, languageId: "clrs-es", version: 1, text: file === uri ? text : source } }]);
+    const analysis = new ProgramAnalysis(askSdk("clrs/program", { textDocument: { uri }, text, known: [] }, open));
 
-            return [index + 1, name ?? null];
-        });
-    },
+    // Otro programa puede tener un archivo con el mismo nombre.
+    askSdk("clrs/words", { text: "" }, uris.map(uri => ["textDocument/didClose", { textDocument: { uri } }]));
 
-    async readWords(sourceCode) {
-        const tokens = tokenizeSource(sourceCode);
-        let open = 0;
+    return analysis;
+}
 
-        return tokens.flatMap((token, index) => {
-            const next = tokens[index + 1];
-            // Un paréntesis en la línea siguiente es de otra instrucción, salvo que ya haya uno abierto.
-            const isCalled = next?.tokenType.name === "LParen" && (open > 0 || next.startLine === token.startLine);
-            const kind = wordKind(token, isCalled);
+/** El análisis de los documentos, sin esperas entre uno y otro. También lo da en el momento. */
+class ImmediateAnalysisService extends DocumentAnalysisService {
+    #known = null;
 
-            open += { LParen: 1, LBracket: 1, RParen: -1, RBracket: -1 }[token.tokenType.name] ?? 0;
+    analyzeDocument(document) {
+        const [key, version, sourceCode] = [String(document.uri), document.version ?? null, document.getText()];
+        const known = this.#known;
 
-            return kind == null ? [] : [[token.startLine, token.startColumn, token.image.length, kind]];
-        });
-    }
-});
+        if (known?.key !== key || known.version !== version || known.sourceCode !== sourceCode) {
+            this.#known = new DocumentAnalysisSnapshot({
+                key, version, sourceCode, analyzeCost: this.analyzeCost, analysis: this.programReader.analyze(sourceCode, { uri: key })
+            });
+        }
 
-function wordKind({ tokenType: { name }, image }, isCalled) {
-    switch (name) {
-        case "StringLiteral": return "string";
-        case "NumberLiteral":
-        case "ScientificLiteral": return "number";
-        case "Identifier": return isCalled ? "function" : null;
-        default: return /^\p{L}/u.test(image) ? "keyword" : null;
+        return this.#known;
     }
 }
 
-/** El análisis de los documentos, sin esperas entre uno y otro. */
-export function createAnalysisService({ sourceResolver = null, analyzeCost = () => null, ...options } = {}) {
-    return new DocumentAnalysisService({
-        languageDiagnosticsService: new LanguageDiagnosticsService({ sourceResolver }), analyzeCost, scheduleAnalysis: async () => {}, ...options
+/** @param {any} [options] las de `DocumentAnalysisService`. `files` son los demás archivos, por su ruta, o quien los da. */
+export function createAnalysisService({ files = {}, analyzeCost = () => null, ...options } = {}) {
+    return new ImmediateAnalysisService({
+        programReader: { analyze: (sourceCode, { uri }) => analyzeText(sourceCode, uri, typeof files === "function" ? files() : files) },
+        analyzeCost, scheduleAnalysis: async () => {}, ...options
     });
 }
 
@@ -100,7 +123,7 @@ export function planEdit({ intent, expectedDocumentVersion, ...request }) {
     const { sourceCode, sourceOrigin = null, wholeDocument = false } = request;
     const { ast, problems } = readTree(sourceCode, { isFragment: !wholeDocument });
     const model = ast == null ? null : new DiagramModelProjector().build(ast, { sourceCode, sourceOrigin, empty: sourceCode.trim() === "" });
-    const semanticModel = ast == null ? null : new SemanticAnalyzer().collect(ast).model;
+    const semanticModel = ast == null ? null : createSemanticModel(ast);
 
     return planFromProjection(
         { ...request, ast, model, syntaxErrors: problems, snapshot: { semanticModel } }, { intent, expectedDocumentVersion });

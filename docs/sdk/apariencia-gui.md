@@ -143,4 +143,4 @@ movimiento, no se hacen. `IndicadorCarga` sigue girando, más despacio, porque e
 
 - Los colores, con una prueba que calcula el contraste de cada pareja en los dos temas.
 - Cada componente, con una imagen de referencia en claro y en oscuro.
-- El teclado y el lector de pantalla, con los programas de [aceptación](../gui/acceptance.md).
+- El teclado y el lector de pantalla, con programas completos.

@@ -1,6 +1,6 @@
 import { NodeTypes as N } from "../../ast/core/NodeTypes.js";
-import { receivedParameters } from "../../ast/declarations/MethodHeaderNode.js";
-import { unwrapGroup } from "../../ast/expressions/GroupExpressionNode.js";
+import { receivedParameters } from "../../ast/declarations/Receivers.js";
+import { unwrapGroup } from "../../ast/expressions/unwrapGroup.js";
 import { describeExpression } from "../../ast/utils/ExpressionText.js";
 import { walkAST } from "../../ast/visitors/walkAST.js";
 import { OwnerFlow } from "../../semantic/OwnerFlow.js";
@@ -69,7 +69,7 @@ export class ReleaseFlow {
         this.targets = targets;
         this.structures = structures;
         this.fields = fields;
-        this.owners = new OwnerFlow(ast, model, { countsLoans: false });
+        this.owners = new OwnerFlow(ast, model);
         this.owning = this.owners.owningFields;
 
         // Si ningún bloque posee otro, cada uno que se libera es uno solo.

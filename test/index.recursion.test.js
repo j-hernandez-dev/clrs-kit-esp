@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
 import {
     compileMeasuredFunction,
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 // Recursiones que avanzan un índice hacia un límite: lo que falta de un
 // arreglo (`Longitud(A) - i`), un intervalo con los extremos en cualquier orden
@@ -214,7 +214,7 @@ test("quien llama al hundimiento con la raíz paga log n", () => {
 function analyze(lines) {
     const { ast } = parseSource(withLibraries(lines.join("\n")));
 
-    new SemanticAnalyzer().analyze(ast);
+    createSemanticModel(ast);
 
     return new CostAnalysisVisitor().costAnalysis(ast);
 }

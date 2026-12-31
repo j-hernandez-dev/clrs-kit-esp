@@ -17,6 +17,7 @@ pub mod components;
 mod errors;
 mod execution;
 mod following;
+mod measuring;
 mod testing;
 mod windows;
 
@@ -25,6 +26,7 @@ use clrs::{json, tree};
 use clrsc::Sources;
 pub use execution::show_steps;
 use following::Session;
+pub use measuring::measure;
 pub use windows::{Person, Played, follow_script, play, play_in};
 
 /// Un programa, con todo lo que hace falta para analizarlo y ejecutarlo.

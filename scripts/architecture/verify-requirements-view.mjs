@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { RequirementsController } from "../../extension/controllers/RequirementsController.js";
 import { createVisualizationMessage, decodeVisualizationMessage, WebviewDirection, WebviewMode } from "../../src/api/shared/webview.js";
-import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";
+import { MemorySourceResolver } from "../../test/support/MemorySourceResolver.js";
 import { RequirementProjectService } from "../../src/requirements/RequirementProjectService.js";
 import { parsePdf, readTexts } from "../../test/fixtures/pdf/PdfReader.js";
 import { trustedTestCapabilities } from "../../test/support/trusted-workspace.js";
@@ -237,7 +237,7 @@ function createHost() {
             async saveMarkdown(markdown) { saved.set("MD", markdown); return true; }
         },
         presenter: { present(result) { problems.push(`Aviso: ${result.error?.message}`); }, info() {} },
-        projectService: new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: resolver }),
+        projectService: new RequirementProjectService({ readFunctions: source => programReader.readFunctions(source), sourceResolver: resolver }),
         changeMonitor: { onDidChange(listener) { notify = listener; return none(); } },
         capabilities: trustedTestCapabilities,
         product: { name: "CLRS Kit Español", version: "9.9.9" }

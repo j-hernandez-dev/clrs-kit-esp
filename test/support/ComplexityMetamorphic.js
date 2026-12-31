@@ -1,11 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
-import { FrontendError } from "../../src/errors/FrontendErrors.js";
-import { SemanticError } from "../../src/errors/SemanticError.js";
 import { analyzeCoverageCase } from "./ComplexityAnalysis.js";
 import { measurementProfiles } from "./ComplexityReferenceEvaluation.js";
 import { compareAsymptoticGrowth, tryParseAsymptoticNotation } from "./AsymptoticNotation.js";
 import { compileMeasuredFunction } from "./EmpiricalComplexityOracle.js";
 import { withLibraries } from "./LibraryPrograms.js";
+import { UnreadableProgram } from "./ProgramReader.js";
 import { generateTransformations, smallerPrograms } from "./ComplexityTransformations.js";
 
 const scenarios = ["best", "worst"];
@@ -108,19 +107,13 @@ function compareAnalysis(entry, a, b) {
 }
 
 async function observe(fn, input, budget) {
-    const args = structuredClone(input);
-    const output = [];
-    const result = await fn.invoke(args, {
-        budget, onWrite: (...values) => output.push(structuredClone(values))
-    });
-    if (result.status !== "returned") {
-        return { status: result.status, message: result.error?.message ?? result.limit };
+    const { status, value, alias, args, output, error, limit } = await fn.invoke(input, { budget });
+    if (status !== "returned") {
+        return { status, message: error?.message ?? limit };
     }
     // Copiar un arreglo y devolver el parámetro original no son equivalentes,
     // aunque su contenido sea idéntico.
-    const { value } = result;
-    const alias = Array.isArray(value) ? args.indexOf(value) : -1;
-    return { status: result.status, value, alias, args, output };
+    return { status, value, alias, args, output };
 }
 
 function examples(entry, sizes) {
@@ -231,7 +224,7 @@ async function reduce(entry, pair, original, samples, { budget, maxAttempts }) {
             } catch (error) {
                 // Una eliminación puede romper el alcance o dejar un uso sin
                 // declaración. Los errores internos del motor deben propagarse.
-                if (!(error instanceof FrontendError || error instanceof SemanticError)) {
+                if (!(error instanceof UnreadableProgram)) {
                     throw error;
                 }
             }

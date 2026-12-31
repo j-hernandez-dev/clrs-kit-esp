@@ -20,9 +20,7 @@ import {
 import {
     SymbolicValueResolver
 } from "../src/complex/iteration/SymbolicValueResolver.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("el entorno une expresiones canónicas equivalentes", () => {
     const resolver =

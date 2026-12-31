@@ -60,7 +60,7 @@ function declarationEdits(layout, ast, declaration, written) {
 }
 
 /** Cada nombre es de una sola cosa, también entre los archivos que ve el documento. */
-export function requireFreeName(capture, name) {
+function requireFreeName(capture, name) {
     const { ast, includes } = capture;
 
     requireNewStructureName(name, ast.statements, { included: includes?.functions ?? [], structures: visibleStructures(capture) });

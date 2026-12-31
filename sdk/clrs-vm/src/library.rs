@@ -298,6 +298,11 @@ impl Native {
 }
 
 impl Context<'_, '_> {
+    /// Anota lo que trabaja una función: cuántos elementos recorre, o cuántas veces compara al ordenar.
+    fn count_work(&mut self, count: usize) {
+        self.heap.library_work += count as u64;
+    }
+
     fn number(&mut self, value: Packed) -> Result<f64, String> {
         match value.as_number() {
             Some(number) => Ok(number),

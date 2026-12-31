@@ -13,9 +13,7 @@ import {
 import {
     SymbolicValueResolver
 } from "../src/complex/iteration/SymbolicValueResolver.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("los resúmenes propagan una reducción segura de una función propia", () => {
     const ast = parse([

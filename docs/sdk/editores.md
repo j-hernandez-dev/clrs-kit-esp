@@ -116,19 +116,8 @@ Todo parte de un `Document`: un texto analizado con los archivos que incluye. De
 | `formatting`, `corrections` | Los cambios del texto |
 | `warnings` | Los avisos. `memory` sigue qué tiene cada variable en cada punto, y sólo afirma lo que ocurre por todos los caminos |
 
-## Comparar con la 3.0.0
+## Comprobarlo
 
-`scripts/sdk/compare-editor.mjs` abre los mismos programas en los dos sitios y pregunta lo mismo. La 3.0.0 responde con la propia
-extensión y un VS Code simulado, así que se compara lo que de verdad veía el editor.
-
-```powershell
-node scripts/sdk/compare-editor.mjs --count 500
-```
-
-```powershell
-node scripts/sdk/compare-editor.mjs --count 500 --random todas --broken
-```
-
-`--broken` quita un trozo de cada programa, para que quede como uno a medio escribir. Hay además 330 programas guardados, con más
-de 10,000 preguntas, que se comprueban con las demás pruebas del SDK. Las diferencias, todas a propósito, están en
+[`editor.rs`](../../sdk/pruebas/tests/editor.rs) hace las más de 10,000 preguntas guardadas de la 3.0.0, sobre 330 programas, y
+exige las mismas respuestas. Las diferencias, todas a propósito, están en
 [programas de referencia](programas-de-referencia.md#el-editor).

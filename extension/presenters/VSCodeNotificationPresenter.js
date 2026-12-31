@@ -17,28 +17,16 @@ export class VSCodeNotificationPresenter {
         return this.window.showInformationMessage(message);
     }
 
-    error(error, fallbackTitle = null) {
-        const message =
-            typeof error === "string"
-                ? error
-                : formatLanguageError(
-                    error,
-                    fallbackTitle
-                );
-
-        return this.window
-            .showErrorMessage(message);
+    /** @param {any} error un error o su mensaje */
+    error(error) {
+        return this.window.showErrorMessage(typeof error === "string" ? error : formatLanguageError(error));
     }
 
-    present(result, options = {}) {
+    present(result) {
         if (result.ok) { return result; }
 
         for (const error of result.errors) {
-            this.error(
-                error,
-                options.fallbackTitle ??
-                null
-            );
+            this.error(error);
 
             if (
                 shouldLogDeveloperError(error)

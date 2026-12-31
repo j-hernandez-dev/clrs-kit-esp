@@ -27,7 +27,7 @@ export function includeAdditionEdit(sourceCode, path) {
  * @param {string} sourceCode
  * @returns {(path: string) => TextEdit}
  */
-export function createIncludeAddition(sourceCode) {
+function createIncludeAddition(sourceCode) {
     const last = scanIncludeHeader(sourceCode).at(-1);
     const { startOffset, endOffset = startOffset, before = "", after = "" } = last == null
         ? placeHeader(sourceCode)

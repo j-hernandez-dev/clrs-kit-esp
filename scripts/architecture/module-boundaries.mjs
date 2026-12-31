@@ -1,15 +1,9 @@
 import path from "node:path";
-import {
-    apiEntries,
-    approvedBrowserPackages,
-    coreDependencies
-} from "./module-policy.mjs";
+import { apiEntries, approvedBrowserPackages, coreDependencies, hostAreas } from "./module-policy.mjs";
 
 const FRONTEND = "frontend/src";
 const SHARED_API = "src/api/shared";
 const HOST_API = "src/api/host";
-const GUI_RUNTIME = "src/runtime/gui";
-const GUI_PROBE = GUI_RUNTIME + "/GuiEnvironmentProbe.js";
 const EDIT_SCHEMA = "src/diagram/editing/DiagramEditSchema.js";
 const COST_REPORT = "src/complex/report";
 const COST_REPORT_VALUES = new Set([
@@ -23,13 +17,8 @@ const COST_REPORT_VALUES = new Set([
     // Constantes de nombres públicos, sin dependencias ni análisis.
     "src/standard-library/LibraryNames.js"
 ]);
-const LANGUAGE_CORE = new Set(["ast", "language", "lexer", "parser", "semantic"]);
-const EXECUTION_AREAS = ["src/compiler", "src/infrastructure", "src/runtime", GUI_RUNTIME];
-const EMITTER_ROOTS = new Set([
-    "src/compiler/JavaScriptGenerator.js", "src/compiler/GenerationContext.js",
-    "src/compiler/JavaScriptIdentifierResolver.js", "src/compiler/gui/GuiJavaScriptAssembly.js"
-]);
-const CLI_ENTRY = "src/compiler/CliEntry.js";
+/** Quien lee y entiende un programa. A una vista le llega ya hecho. */
+const ANALYSIS = new Set(["complex", "language", "semantic"]);
 const PASSIVE_ASSET = /\.(?:css|gif|ico|jpe?g|png|svg|webp|woff2?)$/u;
 
 export function checkModuleBoundaries(graph, { rootPackages, frontendPackages }) {
@@ -39,17 +28,7 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
     const viewPaths = tracePaths(modules, file => inside(file, FRONTEND));
     const diagramProjectionPaths = tracePaths(modules, file => inside(file, "src/diagram/model") || inside(file, "src/diagram/execution"));
     const costReportPaths = tracePaths(modules, file => inside(file, COST_REPORT));
-    const languagePaths = tracePaths(modules, file => LANGUAGE_CORE.has(areaOf(file)) ||
-        file === SHARED_API + "/standard-library.js" ||
-        inside(file, "src/standard-library"));
-    const emitterPaths = tracePaths(modules, file => EMITTER_ROOTS.has(file) ||
-        inside(file, "src/compiler/visitors") ||
-        (inside(file, "src/compiler/runtime") && file !== "src/compiler/runtime/CliTraceConfiguration.js"));
-    // La CLI sólo ejecuta programas: cargar el análisis de costo retrasaba
-    // cada arranque y hacía fallar por tiempo las pruebas que la lanzan.
-    const cliPaths = tracePaths(modules, file => file === CLI_ENTRY);
-    const browserPackages = new Set(approvedBrowserPackages.filter(name =>
-        name === "chevrotain" ? rootPackages.includes(name) : frontendPackages.includes(name)));
+    const browserPackages = new Set(approvedBrowserPackages.filter(name => frontendPackages.includes(name)));
     const registeredRootPackages = new Set(rootPackages);
 
     for (const file of Object.keys(apiEntries)) {
@@ -67,9 +46,6 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
         const fromCore = inside(file, "src");
         const fromBrowser = inside(file, FRONTEND);
         const browser = browserPaths.has(file);
-        // Este módulo sólo proporciona source serializable al generador GUI;
-        // sus operaciones nativas se ejecutan en el hijo, nunca al ensamblar.
-        const emitter = emitterPaths.has(file) && file !== GUI_PROBE;
         if (fromCore && (isApi ? !Object.hasOwn(apiEntries, file) : !Object.hasOwn(coreDependencies, owner))) {
             violations.push(finding("unknown-owner", file, "Declara el área o API en module-policy.mjs."));
         }
@@ -92,8 +68,7 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
                     const targetOwner = areaOf(target);
                     if (!isCoreTarget || isApiTarget) {
                         report("core-direction", "El núcleo no depende de las fachadas ni de sus consumidores.");
-                    } else if (targetOwner !== owner && !coreDependencies[owner]?.includes(targetOwner) &&
-                        !allowedGuiBoundary(file, target)) {
+                    } else if (targetOwner !== owner && !coreDependencies[owner]?.includes(targetOwner)) {
                         report("core-area", "Dependencia entre áreas no autorizada: " + owner + " → " + targetOwner + ".");
                     }
                 } else if (fromBrowser && !inside(target, FRONTEND) &&
@@ -105,21 +80,18 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
                 if (browser && !fromBrowser && (inside(target, "extension") || inside(target, HOST_API))) {
                     report("browser-host", "Una dependencia del navegador alcanza código exclusivo del host.", true);
                 }
-                if (browser && inside(target, GUI_RUNTIME)) {
-                    report("browser-runtime", "El runtime GTK pertenece al proceso Node, no al navegador.", true);
-                }
                 const diagramAuthority = inside(target, "src/diagram/document") ||
                     (inside(target, "src/diagram/editing") && target !== EDIT_SCHEMA);
-                const languageParser = ["language", "lexer", "parser"].includes(areaOf(target));
+                const isAnalysis = ANALYSIS.has(areaOf(target));
                 if (browser && diagramAuthority) {
                     report("browser-diagram-edit", "Las capturas y los planes de edición pertenecen al Host.", true);
                 }
-                if (viewPaths.has(file) && languageParser) {
-                    report("view-parser", "La vista muestra lo que envía el Host, sin analizar el programa. Ruta: " +
+                if (viewPaths.has(file) && isAnalysis) {
+                    report("view-analysis", "La vista muestra lo que envía el Host, sin analizar el programa. Ruta: " +
                         dependencyPath(viewPaths, file) + " → " + target + ".");
                 }
-                if (diagramProjectionPaths.has(file) && (diagramAuthority || languageParser || EXECUTION_AREAS.some(area => inside(target, area)))) {
-                    report("diagram-model-purity", "El modelo y la proyección de trazas no dependen del parser, la edición ni la ejecución. Ruta: " +
+                if (diagramProjectionPaths.has(file) && (diagramAuthority || isAnalysis)) {
+                    report("diagram-model-purity", "El modelo y la proyección de trazas no dependen del análisis ni de la edición. Ruta: " +
                         dependencyPath(diagramProjectionPaths, file) + " → " + target + ".");
                 }
                 if (inside(file, "src/complex") && !inside(file, COST_REPORT) && inside(target, COST_REPORT)) {
@@ -130,28 +102,8 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
                     report("cost-report-consumer", "El informe consume resultados y utilidades de representación, sin recalcular el análisis. Ruta: " +
                         dependencyPath(costReportPaths, file) + " → " + target + ".");
                 }
-                if (cliPaths.has(file) && inside(target, "src/complex")) {
-                    report("cli-cost-analysis", "La CLI sólo ejecuta programas y no carga el análisis de costo. Ruta: " +
-                        dependencyPath(cliPaths, file) + " → " + target + ".");
-                }
-                if (inside(file, "src/runtime") && !inside(file, GUI_RUNTIME) && inside(target, GUI_RUNTIME)) {
-                    report("runtime-direction", "Los contratos de traza no dependen del runtime GTK.");
-                }
-                if (languagePaths.has(file) && EXECUTION_AREAS.some(area => inside(target, area)) &&
-                    !EXECUTION_AREAS.some(area => inside(file, area))) {
-                    report("language-runtime", "El lenguaje y el catálogo no dependen de la ejecución. Ruta: " +
-                        dependencyPath(languagePaths, file) + " → " + target + ".");
-                }
-                if (emitter && ["src/infrastructure", "src/application", "src/compiler/adapters",
-                    "src/compiler/services", "src/compiler/export"].some(area => inside(target, area))) {
-                    report("generator-io", "La emisión de JavaScript no depende de escritura ni de procesos. Ruta: " +
-                        dependencyPath(emitterPaths, file) + " → " + target + ".");
-                }
             } else if (ref.category === "computed") {
-                // Excepción existente: el host nativo resuelve el binding GTK físicamente antes de cargarlo.
-                if (browser || file !== GUI_PROBE || ref.kind !== "dynamic-import") {
-                    report("untracked-import", "La dependencia debe tener un destino literal verificable.", browser);
-                }
+                report("untracked-import", "La dependencia debe tener un destino literal verificable.", browser);
             } else if (ref.category === "unresolved" || ref.category === "outside-graph") {
                 if (ref.category !== "outside-graph" || !fromBrowser ||
                     !inside(ref.target, FRONTEND) || !PASSIVE_ASSET.test(ref.target) || ref.kind !== "import") {
@@ -160,19 +112,14 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
             } else if (isApi) {
                 report("api-owner", "Una API sólo reexporta símbolos de módulos propios del núcleo.");
             } else if (ref.category === "node") {
-                if (emitter) {
-                    report("generator-io", "La emisión de JavaScript no puede importar APIs nativas de Node.js.");
-                }
                 if (browser) {
                     report("browser-platform", "El navegador no puede importar módulos nativos de Node.js.", true);
-                } else if (fromCore && !allowsNode(file, owner)) {
+                } else if (fromCore && !hostAreas.includes(owner)) {
                     report("core-platform", "El código dependiente de Node.js pertenece a un área del host.");
                 }
             } else {
                 const dependency = packageName(ref.specifier);
-                if (browser && (
-                    !browserPackages.has(dependency) || dependency === "node-gtk" || dependency === "vscode"
-                )) {
+                if (browser && !browserPackages.has(dependency)) {
                     report("browser-platform", "Paquete no autorizado para el navegador.", true);
                 } else if (dependency === "vscode" &&
                     (file !== "extension/extension.js" || ref.specifier !== "vscode")) {
@@ -190,19 +137,8 @@ function inside(file, prefix) {
     return file.startsWith(prefix + "/");
 }
 
-function allowedGuiBoundary(file, target) {
-    return (inside(file, GUI_RUNTIME) && inside(target, "src/standard-library")) ||
-        (inside(file, "src/infrastructure/gui") && inside(target, GUI_RUNTIME));
-}
-
 function areaOf(file) {
     return inside(file, "src") ? file.split("/")[1] : null;
-}
-
-function allowsNode(file, owner) {
-    return ["compiler", "copilot", "infrastructure", "performance", "testing"].includes(owner) ||
-        inside(file, "src/application/adapters") || inside(file, "src/application/composition") ||
-        inside(file, GUI_RUNTIME);
 }
 
 function packageName(specifier) {

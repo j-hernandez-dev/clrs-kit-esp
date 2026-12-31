@@ -3,32 +3,20 @@ export const SemanticSymbolKind = Object.freeze({
     FUNCTION: "function",
     PARAMETER: "parameter",
     STRUCTURE: "structure",
-    BUILTIN: "builtin",
-    GLOBAL: "global"
+    BUILTIN: "builtin"
 });
 
-/**
- * Representa un único binding de JavaScript. Las redeclaraciones con `var`
- * agregan orígenes al mismo símbolo en lugar de crear un símbolo nuevo.
- */
+/** Lo que nombra un nombre. Asignarlo varias veces, o llamar igual a dos cosas, añade declaraciones al mismo símbolo. */
 export class SemanticSymbol {
 
-    constructor({
-        name,
-        kind,
-        scope,
-        node = null,
-        library = null
-    }) {
+    constructor({ name, kind, scope, node = null, library = null }) {
         this.name = name;
-        this.kind = kind;
         this.scope = scope;
-        // Biblioteca que hay que incluir para usar el nombre, o null.
+        /** Biblioteca que hay que incluir para usar el nombre, o null. */
         this.library = library;
+        this.kind = kind;
         this.kinds = new Set();
         this.declarations = [];
-        /** De un método, la declaración de su estructura y su nombre sin ella; de lo demás, null. */
-        this.method = null;
         /** Si es `este`, que nadie declara. */
         this.isReceiver = false;
 
@@ -39,10 +27,7 @@ export class SemanticSymbol {
         this.kinds.add(kind);
 
         if (node != null) {
-            this.declarations.push({
-                kind,
-                node
-            });
+            this.declarations.push({ kind, node });
         }
 
         return this;
@@ -57,7 +42,18 @@ export function isStructure(symbol) {
     return symbol?.hasKind(SemanticSymbolKind.STRUCTURE) === true;
 }
 
-/** Una estructura que se llama como otra cosa: es un error que ya se avisó, y no hay más que decir de sus usos. */
-export function isAmbiguousStructure(symbol) {
-    return isStructure(symbol) && symbol.kinds.size > 1;
+/** Un nombre que siempre es esa función: ninguna asignación lo cambia. */
+export function isOnlyFunction(symbol) {
+    return symbol?.hasKind(SemanticSymbolKind.FUNCTION) === true &&
+        !symbol.hasKind(SemanticSymbolKind.VARIABLE) && !symbol.hasKind(SemanticSymbolKind.PARAMETER);
+}
+
+/** Un nombre de una biblioteca, y no uno del programa que se llama igual. */
+export function isFromLibrary(symbol) {
+    return symbol?.library != null && symbol.declarations.length === 0;
+}
+
+/** Si un identificador es esa función de una biblioteca, y no una del programa que se llama igual. */
+export function namesLibrary(identifier, getSymbol, name) {
+    return identifier.name === name && isFromLibrary(getSymbol(identifier));
 }

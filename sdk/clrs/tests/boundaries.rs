@@ -253,7 +253,10 @@ fn the_check_finds_each_kind_of_violation() {
 
     let source = sdk().join("clrsc").join("src");
 
-    assert!(leaves_the_sdk(&source, "../../../src/lexer/Lexer.js"));
+    assert!(leaves_the_sdk(
+        &source,
+        "../../../src/ast/core/NodeTypes.js"
+    ));
     assert!(!leaves_the_sdk(&source, "../../pruebas/hola.clrs"));
     assert_eq!(
         upward_paths("include_str!(\"../a.txt\"); \"b\"").collect::<Vec<_>>(),

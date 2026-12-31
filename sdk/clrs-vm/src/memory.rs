@@ -79,6 +79,8 @@ pub(crate) struct Memory {
     peak: u32,
     /// Lo que se ha pedido al almacén desde la última limpieza.
     pub allocated: usize,
+    /// Cuánto ha trabajado: un punto por cada elemento que recorre y por cada bloque que termina.
+    pub work: u64,
     /// Cuántos bloques que terminaron hacen falta para adelantar la siguiente.
     ended_limit: usize,
 }
@@ -98,6 +100,7 @@ impl Memory {
             in_use: 0,
             peak: 0,
             allocated: 0,
+            work: 0,
             ended_limit: MAXIMUM_ENDED,
         }
     }

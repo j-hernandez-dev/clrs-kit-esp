@@ -6,10 +6,6 @@ import { sourcePathKey } from "../../src/api/host/language.js";
  * cuenta desde 0 y su final es exclusivo.
  */
 
-export function toLanguagePosition(position) {
-    return { line: (position?.line ?? -1) + 1, column: (position?.character ?? -1) + 1 };
-}
-
 /** Un rango dentro del documento, con al menos un carácter para que se vea. */
 export function createVSCodeRange(vscode, document, location) {
     const lengthOf = line => document.lineAt(line).text.length;
@@ -54,20 +50,14 @@ export function createForeignRange(vscode, location) {
     );
 }
 
-/** La URI y el rango de una ubicación, en el documento o en el archivo incluido donde está. */
-export function resolveVSCodeLocation(vscode, document, location) {
+/** Una ubicación en el documento o en el archivo incluido donde está. */
+export function createVSCodeLocation(vscode, document, location) {
     const sourceId = location?.sourceId;
     const own = document?.uri?.scheme === "file" ? sourcePathKey(document.uri.fsPath) : null;
 
     return sourceId == null || sourcePathKey(sourceId) === own
-        ? { uri: document.uri, range: createVSCodeRange(vscode, document, location) }
-        : { uri: vscode.Uri.file(sourceId), range: createForeignRange(vscode, location) };
-}
-
-export function createVSCodeLocation(vscode, document, location) {
-    const { uri, range } = resolveVSCodeLocation(vscode, document, location);
-
-    return new vscode.Location(uri, range);
+        ? new vscode.Location(document.uri, createVSCodeRange(vscode, document, location))
+        : new vscode.Location(vscode.Uri.file(sourceId), createForeignRange(vscode, location));
 }
 
 function clamp(value, minimum, maximum) {

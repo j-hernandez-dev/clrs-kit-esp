@@ -3,9 +3,8 @@
 ## Requisitos
 
 - Visual Studio Code compatible con `^1.125.0`.
-- Node.js 22, 24 o 26, con npm. Los tipos del proyecto siguen a Node 22.
-- Para los ensayos con interfaz gráfica real, lo que indica
-  [aceptación GUI](../gui/acceptance.md).
+- Node.js 22 o posterior, con npm, para compilar y probar la extensión. Quien la usa no lo necesita.
+- Rust, para compilar [CLRS SDK](../sdk/desarrollo.md#compilar-y-probar), que usan casi todas las pruebas.
 
 ```powershell
 npm ci
@@ -27,7 +26,6 @@ de `frontend/dist/`. Las ayudas del editor, ejecutar y depurar necesitan además
 
 | Tipo | Paquete | Propósito |
 |---|---|---|
-| Producción | `chevrotain` | Lexer y parser. |
 | Producción | `sax` | Lector XML estricto que valida el SVG antes de guardarlo. |
 | Desarrollo | `@vscode/test-cli`, `@vscode/test-electron` | Pruebas dentro de VS Code. |
 | Desarrollo | `@vscode/vsce` | Empaquetado del VSIX. |
@@ -38,10 +36,6 @@ de `frontend/dist/`. Las ayudas del editor, ejecutar y depurar necesitan además
 
 El frontend tiene su propio `package.json` y su lock. Sus dependencias sólo pasan a la raíz si
 también las usa la extensión.
-
-`node-gtk` no es una dependencia del proyecto. CLRS lo instala aparte la primera vez que se ejecuta
-un programa gráfico, como explica el [pipeline GUI](../gui/runtime-pipeline.md). Un proyecto exportado
-declara sus [propias dependencias](../gui/javascript-export.md#6-manifests-y-lockfiles).
 
 ---
 

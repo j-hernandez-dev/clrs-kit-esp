@@ -1,3 +1,4 @@
+import { CostAnalysisVisitor } from "../../src/api/host/analysis.js";
 import { DocumentAnalysisService } from "../../src/api/host/language.js";
 import { VSCodeClrsDocumentResolver } from "../adapters/VSCodeClrsDocumentResolver.js";
 import { trackDisposable } from "../application/DisposableStore.js";
@@ -14,8 +15,8 @@ import { createViewState } from "../providers/ViewState.js";
  * las correcciones los da CLRS SDK. También lee los programas: de su árbol salen el costo, el diagrama y el
  * informe de complejidad, que comparten un mismo análisis.
  */
-export function createLanguageCapability(host, { compilationService, sdk }) {
-    const { vscode, config, performanceMonitor, developerLogger, presenter } = host;
+export function createLanguageCapability(host, { sdk }) {
+    const { vscode, config, developerLogger, presenter } = host;
     const { languageId } = config;
     const lifecycle = host.createScope();
     const own = resource => trackDisposable(lifecycle, resource);
@@ -23,10 +24,9 @@ export function createLanguageCapability(host, { compilationService, sdk }) {
     const server = own(new LanguageServer({ vscodeApi: vscode, sdk, languageId, logger: developerLogger }));
     const programReader = new SdkProgramReader(server);
     const documentAnalysisService = own(new DocumentAnalysisService({
-        languageDiagnosticsService: programReader,
-        analyzeCost: (ast, { semanticModel }) => compilationService.analyzeCostAST(ast, semanticModel),
-        maximumSnapshots: config.maximumAnalysisSnapshots,
-        performanceMonitor
+        programReader,
+        analyzeCost: (ast, { semanticModel }) => new CostAnalysisVisitor().costAnalysis(ast, { semanticModel }),
+        maximumSnapshots: config.maximumAnalysisSnapshots
     }));
 
     // Lo que contestó otro servidor, o antes de que cambiara un archivo incluido, ya no vale.

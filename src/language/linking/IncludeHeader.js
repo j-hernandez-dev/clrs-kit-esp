@@ -6,7 +6,7 @@ import {
     sourcePathKey,
     sourceRoot
 } from "./SourcePaths.js";
-import { includePathProblem, isLibraryPath } from "../../ast/core/IncludeNode.js";
+import { includePathProblem, isLibraryPath } from "../../ast/core/IncludePaths.js";
 import { isLibraryModule } from "../../standard-library/LibraryNames.js";
 
 // La misma forma que reconocen el lexer y el parser para una inclusión: entre la

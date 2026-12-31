@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { createFactEnvironment } from "../src/complex/scenario/FactTransfer.js";
 import { Octagon } from "../src/complex/abstract-domain/Octagon.js";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import { factKey } from "../src/complex/scenario/Facts.js";
 import { toAffine } from "../src/complex/scenario/AffineReading.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 function affine(text) {
     const { ast } = parseSource("F()\n    x = " + text);

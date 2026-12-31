@@ -1,9 +1,10 @@
 import { NodeTypes as Type } from "../../src/ast/core/NodeTypes.js";
-import { parseSource } from "../../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
-import { SemanticNavigationIndex, SemanticOccurrenceKind } from "../../src/semantic/SemanticNavigationIndex.js";
+import { walkAST } from "../../src/ast/visitors/walkAST.js";
+import { createSemanticModel } from "../../src/semantic/createSemanticModel.js";
+import { SemanticScopeType } from "../../src/semantic/SemanticScope.js";
 import { SemanticSymbolKind } from "../../src/semantic/SemanticSymbol.js";
 import { withLibraries } from "./LibraryPrograms.js";
+import { parseSource } from "./ProgramReader.js";
 
 // Únicamente programas del banco. Ninguna transformación se aplica al editor.
 function* blocks(block) {
@@ -21,26 +22,46 @@ function* blocks(block) {
     }
 }
 
+const TOKEN = /"(?:\\.|[^"\\])*"|[\p{L}_][\p{L}\p{N}_]*|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[<>=!]=|\S/gu;
+
+/** Las palabras y los signos de una línea, sin contar los comentarios. */
+function tokensOf(line) {
+    return [...line.replace(/\/\/.*/u, "").matchAll(TOKEN)].map(({ 0: image, index }) =>
+        ({ image, startColumn: index + 1, endColumn: index + image.length }));
+}
+
+/** Dónde se escribe cada nombre del programa y a qué se refiere. */
+function namesOf(tree, model) {
+    const names = [];
+
+    walkAST(tree, node => {
+        const symbol = node.type === Type.IDENTIFIER ? model.getSymbol(node) : null;
+
+        if (symbol != null) { names.push({ node, symbol, name: node.name, location: node.location }); }
+    });
+
+    return names;
+}
+
 function program(text) {
     const source = withLibraries(text);
-    const { ast, tokens } = parseSource(source);
-    const model = new SemanticAnalyzer().analyze(ast);
+    const { ast } = parseSource(source);
+    const model = createSemanticModel(ast);
     const lines = source.split("\n");
     const fresh = stem => {
-        const used = new Set(tokens.map(token => token.image));
+        const used = new Set(lines.flatMap(tokensOf).map(token => token.image));
         let name = stem;
         while (used.has(name)) {
             name += "_";
         }
         return name;
     };
-    return { ast, model, lines, tokens, fresh };
+    return { ast, model, lines, fresh };
 }
 
-function renameLocal({ model, lines, fresh }, fn) {
-    const index = new SemanticNavigationIndex(model);
-    const first = index.occurrences.find(({ symbol }) =>
-        symbol.scope?.boundary?.node === fn && symbol.kind === SemanticSymbolKind.VARIABLE);
+function renameLocal({ ast, model, lines, fresh }, fn) {
+    const first = namesOf(fn.body, model).find(({ symbol }) =>
+        symbol.scope.type !== SemanticScopeType.GLOBAL && symbol.kind === SemanticSymbolKind.VARIABLE);
     if (!first) {
         return null;
     }
@@ -49,7 +70,7 @@ function renameLocal({ model, lines, fresh }, fn) {
     // El inicializador y el incremento sintético de «para» pueden señalar
     // el mismo token. Editarlo una sola vez y de derecha a izquierda.
     const locations = new Map();
-    for (const { symbol, location } of index.occurrences) {
+    for (const { symbol, location } of namesOf(ast, model)) {
         if (symbol === first.symbol) {
             locations.set(location.startLine + ":" + location.startColumn, location);
         }
@@ -82,12 +103,11 @@ function endOfStatement(lines, node) {
     return end;
 }
 
-function rewriteStatement({ lines, tokens, fresh }, node, rule) {
+function rewriteStatement({ lines, fresh }, node, rule) {
     const { startLine, startColumn } = node.location;
     const line = lines[startLine - 1];
     const pad = line.slice(0, startColumn - 1);
-    const header = tokens.filter(token => token.startLine === startLine &&
-        !["Indent", "Dedent"].includes(token.tokenType.name));
+    const header = tokensOf(line);
     // Sólo cabeceras simples de una línea, sin trasladar comentarios.
     if (header.length < 2 || pad.trim() || header.at(-1).endColumn !== line.trimEnd().length) {
         return null;
@@ -172,13 +192,14 @@ export function generateTransformations({ source, functionName, rewriteFunction 
 // la cabecera de un bucle ni asociar un «sino» al condicional equivocado.
 export function* smallerPrograms(source, functionName) {
     const { ast, lines, model } = program(source);
-    const index = new SemanticNavigationIndex(model);
-    const declarations = index.occurrences.filter(item => item.kind === SemanticOccurrenceKind.DEFINITION);
+    const names = namesOf(ast, model);
+    const declarations = names.filter(({ node, symbol }) => symbol.declarations[0]?.node === node);
+    const getReferences = symbol => names.filter(item => item.symbol === symbol && !declarations.includes(item));
     const exits = [];
     for (const fn of ast.statements.filter(node => node.type === Type.FUNCTION_DECLARATION)) {
         const symbol = model.getSymbol(fn.identifier);
         const end = endOfStatement(lines, fn);
-        if (index.getReferences(symbol).some(ref =>
+        if (getReferences(symbol).some(ref =>
             ref.location.startLine > fn.location.startLine && ref.location.startLine <= end)) {
             // No borrar el caso base ni la rama que lo contiene.
             for (const node of [...blocks(fn.body)].flat()) {
@@ -204,7 +225,7 @@ export function* smallerPrograms(source, functionName) {
                 // al borrar «s = 0». No perder bindings que aún se usan.
                 const removed = item => item.location.startLine > start && item.location.startLine <= end;
                 if (exits.some(removed) || declarations.some(item => removed(item) &&
-                    index.getReferences(item.symbol).some(use => !removed(use)))) {
+                    getReferences(item.symbol).some(use => !removed(use)))) {
                     continue;
                 }
                 yield [...lines.slice(0, start), ...lines.slice(end)].join("\n");

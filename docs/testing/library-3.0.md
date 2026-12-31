@@ -255,7 +255,7 @@ ejecutaría como prueba.
 
 - **Se reproduce una prueba**, no todas seguidas. Empieza y termina en su función: el flujo global no
   interviene, porque la llama la biblioteca. Las respuestas a los eventos de un programa gráfico
-  aparecen donde ocurrieron, como en [cualquier programa](../gui/runtime-pipeline.md#402-trazas-y-reproducción-en-el-diagramador).
+  aparecen donde ocurrieron, como en cualquier programa.
 - **Si todas pasan**, sigue la que se veía, o la primera de las que se ejecutaron. Así, al corregir un
   fallo se ve cómo pasa esa misma prueba. La que elige una persona vale hasta la siguiente ejecución.
 - **Da igual dónde se ejecuten:** ▶, el panel o el depurador. Ejecutar una sola conserva los resultados
@@ -336,80 +336,33 @@ incluyen los de pruebas. Los avisos aparecen cuando el programa no tiene errores
 En VS Code y con `clrs probar`, las pruebas las ejecuta CLRS VM: [las pruebas](../sdk/desarrollo.md#las-pruebas). Cómo llegan sus
 resultados a la extensión está en [CLRS SDK desde la extensión](../extension/sdk.md#el-panel-de-pruebas).
 
-Lo que sigue es el ejecutor en JavaScript de la 3.0.0, que se conserva como referencia hasta el
-[bloque 20](../sdk/plan-4.0.md#etapa-4-la-extensión). Los límites y las reglas son los mismos.
-
-- **Un proceso por archivo.** El programa se genera como una función, `loadTestProgram`, que se
-  llama en cada caso y da variables nuevas. Mil casos sencillos tardan unos 0.2 segundos; con un
-  proceso para cada uno, como hacía el marco anterior, sería cerca de un minuto.
-- **Un ciclo infinito** sólo pierde su caso: el proceso se detiene y otro nuevo continúa con el
-  siguiente. El límite de 5 segundos es para cada paso: cargar el archivo, pedir los datos o
-  ejecutar un caso. Abrir el proceso tiene su propio límite, más largo.
-- **Lo mismo si el proceso se cae**, por ejemplo por agotar la memoria. Si lo que falla es cargar
-  el archivo, no se insiste: todas sus pruebas dan ese error.
-- **Los avisos del proceso** llegan por un canal propio, antes de cada paso y de forma inmediata.
-  Así se sabe en qué caso quedó atrapado.
-- **Los archivos con interfaz gráfica** conservan un proceso por caso, para no compartir el estado
-  de GTK. Cada operación espera a los eventos que provocó, así que la línea siguiente ya ve sus
-  efectos y el fallo de una respuesta es de su prueba. La prueba termina con su función, aunque
-  deje ventanas abiertas.
-- **La cobertura son contadores** en la memoria del proceso, dos por cada instrucción, función o
-  condición, y llegan con el resultado de cada caso. No hay un aviso por cada paso, así que no
-  tiene límite ni retrasa las pruebas. Sin pedirla, el programa no lleva contadores.
-- **Los pasos** se guardan en la memoria del proceso y llegan con el resultado de cada caso. Van
-  resumidos, porque un ciclo repite las mismas líneas: diez mil de los suyos ocupan unos 20 KB y
-  añaden cerca de 1.5 ms a la prueba. Desde la terminal, sin VS Code, no se guardan.
-  - Un caso conserva hasta 10 000 pasos, y un archivo, 500 000. La mitad se reserva para las pruebas
-    que no pasan, que son las que se quieren revisar.
-  - Un programa conserva 100 000, pero una prueba no: con ese límite, sólo 2 de 40 pruebas largas
-    guardarían sus pasos, y no 25. Guardar los de todas podía costar más de 200 MB.
-  - De una prueba que hay que detener se conocen los que envió antes: al llegar al límite de pasos, o
-    pasado un segundo si está esperando algo.
+- **Un ciclo infinito** sólo pierde su caso. El límite de 5 segundos es para cada paso: cargar el archivo, pedir los datos o ejecutar
+  un caso. Si lo que falla es cargar el archivo, no se insiste: todas sus pruebas dan ese error.
+- **Una prueba con interfaz gráfica** termina con su función, aunque deje ventanas abiertas. Cada operación espera a los eventos que
+  provocó, así que la línea siguiente ya ve sus efectos y el fallo de una respuesta es de su prueba.
+- **Los pasos** llegan con el resultado de cada caso, resumidos. Un caso conserva hasta 10 000, y un archivo, 500 000. Desde la
+  terminal, sin VS Code, no se guardan.
 - **`Aleatorio` se repite:** cada caso recibe siempre la misma semilla.
-- **Límites:** un millón de caracteres escritos por caso y 5 minutos por archivo. Se conserva la
-  confianza del espacio de trabajo.
+- **Límites:** un millón de caracteres escritos por caso y 5 minutos por archivo. Se conserva la confianza del espacio de trabajo.
 
 ### Dónde está cada parte
 
 | Parte | Archivo |
 | --- | --- |
 | Nombres públicos | `TestingFunctionName`, en `src/standard-library/LibraryNames.js` |
-| Firmas y ayuda | `src/standard-library/testing/TestingFunctionCatalog.js` |
-| Comparar y mostrar valores | `src/runtime/testing/TestingValues.js` |
-| Las once funciones | `src/runtime/testing/TestingRuntime.js` |
-| Qué nombre tienen los archivos, las pruebas y los casos | `src/standard-library/testing/TestConventions.js` |
-| Leer las pruebas y las etiquetas de un archivo | `src/testing/TestProgramReader.js` y `TestTags.js` |
-| Avisos en Problemas | `src/testing/TestDiagnosticsService.js` |
-| Colores y sugerencias de `@etiquetas` | `src/testing/TestTagIntelligence.js` |
-| Generar el programa para probarlo | `JavaScriptGenerator.generateTestProgram` |
-| Decidir qué se ejecuta y reunir los resultados | `src/testing/TestExecutor.js` |
-| Abrir el proceso y detenerlo a tiempo | `src/testing/TestSessionProcess.js` |
-| Ejecutar los casos dentro del proceso | `src/runtime/testing/TestSession.js` |
-| Guardar los pasos de un caso y recuperarlos | `src/runtime/testing/TestStepRecorder.js` y `src/testing/TestSteps.js` |
-| Unir la CLI con el ejecutor | `src/application/usecases/RunTestsUseCase.js` |
-| Mostrar los resultados en la terminal y en la salida del panel | `src/application/presenters/TestResultsPresenter.js` |
+| Qué nombre tienen los archivos y las pruebas | `src/standard-library/testing/TestConventions.js` |
+| Pedir las pruebas a CLRS SDK, y depurarlas | `extension/testing/SdkTestRun.js` y `TestDebugger.js` |
 | El árbol del panel y sus archivos | `extension/testing/TestTree.js` y `TestWorkspace.js` |
 | Ejecutar y depurar desde el panel | `extension/testing/TestRunController.js` |
-| Pedir las pruebas a CLRS SDK, y depurarlas | `extension/testing/SdkTestRun.js` y `TestDebugger.js` |
-| Poner los contadores de la cobertura | `src/compiler/runtime/TestCoverageInstrumentation.js` |
+| Lo que se escribe en la salida del panel | `extension/testing/TestReport.js` |
+| Recuperar los pasos de un caso | `src/testing/TestSteps.js` |
 | Decidir qué código se mide y reunirlo por archivo | `src/testing/TestCoverage.js` |
 | Llevar la cobertura a VS Code y al diagrama | `extension/testing/TestCoverageReporter.js` y `TestCoverageStore.js` |
 | Conservar el último resultado de cada prueba, con sus pasos | `extension/testing/TestResultStore.js` |
 | Decidir qué pruebas lista el diagrama y cuál se ve | `extension/controllers/DiagramTests.js` |
-| Su inclusión en el JavaScript | `src/compiler/runtime/source/TestingFunctionsSource.js` |
 
-Las funciones de `src/runtime/testing` son autocontenidas: su fuente se copia en el
-JavaScript del programa, y sólo si usa la biblioteca. Los demás programas generan el mismo
-código que antes.
-
-Una afirmación que no se cumple lanza un error con `clrsTest: { status, heading }`, donde
-`status` es `failed` o `skipped`. El ejecutor distingue así un fallo de un error.
-
-El emisor llama a estas funciones con `.call(ubicación, …)`. Sin eso, `AfirmarIgual(6, Doble(3))`
-señalaría la última línea ejecutada, que está dentro de `Doble`.
-
-Las funciones no declaran costo. El análisis de complejidad deja sin determinar las que las
-llaman y dice por qué; las funciones que se prueban conservan su resultado.
+Las funciones no declaran costo. El análisis de complejidad deja sin determinar las que las llaman y dice por qué; las funciones que se
+prueban conservan su resultado.
 
 ## 10. Qué pasó con el marco anterior
 
@@ -425,8 +378,6 @@ Como con Mermaid: se construyó el nuevo, se cambió y al final se borró el ant
 | Panel, depuración, cobertura y presentación de resultados | Nuevos |
 | Marcas de cobertura en todos los programas | Eliminadas: sólo se mide al probar |
 | Entrada, semilla y resultado de una prueba depurada, por variables de entorno | Eliminados |
-
-El proceso aislado conserva sus límites y su entorno reducido.
 
 Los `.clrs-tests.json` existentes dejan de funcionar en 3.0.0. El README muestra cómo pasar
 un caso:

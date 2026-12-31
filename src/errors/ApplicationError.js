@@ -59,29 +59,4 @@ export class ApplicationError extends LanguageError {
             }
         );
     }
-
-    static sourceNotFound(sourcePath, cause) {
-        return new ApplicationError(
-            `No existe un archivo en la ruta: ${sourcePath}`,
-            {
-                code:
-                    "CLRS_SOURCE_FILE_NOT_FOUND",
-                cause
-            }
-        );
-    }
-
-    static sourceReadFailure(
-        sourcePath,
-        cause
-    ) {
-        return new ApplicationError(
-            `No fue posible leer el archivo: ${sourcePath}`,
-            {
-                code:
-                    "CLRS_SOURCE_FILE_READ_ERROR",
-                cause
-            }
-        );
-    }
 }

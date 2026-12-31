@@ -56,7 +56,7 @@ export class VSCodeProgramRunner {
 
         const folder = this.#vscode.workspace.getWorkspaceFolder(uri ?? this.#vscode.Uri.file(filePath))?.uri.fsPath ??
             path.dirname(filePath);
-        const { traceId } = this.#traceService.start({ sourcePath: filePath, documentVersion: version });
+        const traceId = this.#traceService.start({ sourcePath: filePath, documentVersion: version });
         const current = {
             traceId, filePath, isOpen: false,
             run: this.#createRun({
@@ -103,8 +103,7 @@ export class VSCodeProgramRunner {
             return;
         }
 
-        this.#traceService.cancel(current.traceId);
-        this.#traceService.release(current.traceId);
+        this.#traceService.accept(current.traceId, { type: "end", status: "cancelled" });
         current.run.stop();
         this.#defer(() => {
             current.run.dispose();
@@ -129,7 +128,6 @@ export class VSCodeProgramRunner {
 
         this.#current = null;
         this.#traceService.accept(current.traceId, { type: "end", status });
-        this.#traceService.release(current.traceId);
         // Si no llegó a abrirse la terminal, lo dice `run`.
         if (problem != null && current.isOpen) { this.#onProblem(problem); }
     }

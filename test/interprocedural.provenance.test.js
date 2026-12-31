@@ -10,9 +10,7 @@ import {
 import {
     ComplexityReportBuilder
 } from "../src/complex/report/ComplexityReportBuilder.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("conserva la cadena de sustituciones entre funciones", () => {
     const costReport = analyze([

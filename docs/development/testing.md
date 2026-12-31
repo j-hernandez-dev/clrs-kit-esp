@@ -23,19 +23,27 @@ indica el módulo:
 
 | Módulo | Archivos |
 |---|---|
-| Lenguaje | `lexer.*`, `syntax.*`, `semantic.*`, `library.*`, `linking.*`, `include.*` |
-| Editor | `language.*`, `editor.*`, `rename.*`, `call.*` |
-| Compilación y ejecución | `transpiler.*`, `compilation.*`, `terminal.*`, `cli.*`, `portable.*` |
-| Biblioteca GUI | `gui.*` |
+| Lenguaje y bibliotecas | `syntax.*`, `semantic.*`, `ast.*`, `library.*`, `source.*`, `include.*` |
+| Editor | `language.*`, `editor.*` |
+| Costo de la biblioteca gráfica | `gui.*` |
 | Biblioteca de memoria | `memory.*` |
 | Complejidad | `npm run test:complexity` |
 | Diagramador | `diagram.*` |
 | Depurador y pruebas de los usuarios | `debug.*`, `testing.*` |
 | Requisitos | `requirements.*` |
-| CLRS SDK | `sdk.*`, y las de Rust, en [desarrollo del SDK](../sdk/desarrollo.md) |
+| Conexión con CLRS SDK | `sdk.*`. Las del propio SDK están en Rust: [desarrollo del SDK](../sdk/desarrollo.md) |
 
-Las unitarias no usan red, GTK ni un navegador. GTK se sustituye por un doble;
-los procesos de Node, los archivos temporales y las señales son reales.
+Casi todas leen o ejecutan programas con CLRS SDK. Usan el de la carpeta que diga `CLRS_SDK` o, si no,
+el compilado en `sdk/target`:
+
+```powershell
+cd sdk
+cargo build --package clrs --package pruebas
+```
+
+`pruebas` es el programa de las pruebas del SDK: ejecuta un programa sin terminal (`evaluar`) y cuenta los
+pasos de una llamada (`medir`), que es contra lo que se comprueba el análisis de complejidad. Las ayudas que
+lo usan están en `test/support/`. No hacen falta la red, un navegador ni una pantalla.
 
 ## Programas de ejemplo
 
@@ -43,11 +51,10 @@ Los casos que comparten varias pruebas están en `test/fixtures/`:
 
 | Archivo | Contenido |
 |---|---|
-| `include-corpus.v1.json` | Programas de varios archivos, guardados en `include/`: diamantes, ciclos, duplicados, rutas no admitidas y choques de nombres. `include.corpus.test.js` exige que la compilación, la ejecución y el editor den el mismo resultado, y ejecuta los ejemplos del README. Un caso nuevo es una carpeta y su entrada en el JSON. |
-| `memory-corpus.v1.json` | Programas completos con [memoria](../memory/library-3.0.md#programas-de-ejemplo), guardados en `memory/`, con lo que escriben y lo que cuesta cada función. `memory.acceptance.test.js` los pasa por el editor, el formato, la ejecución, el diagrama, el depurador y la complejidad. |
+| `include-corpus.v1.json` | Programas de varios archivos, guardados en `include/`: diamantes, ciclos, duplicados, rutas no admitidas y choques de nombres. `include.corpus.test.js` los ejecuta y los lee, y ejecuta los ejemplos del README. Un caso nuevo es una carpeta y su entrada en el JSON. |
+| `memory-corpus.v1.json` | Programas completos con [memoria](../memory/library-3.0.md#programas-de-ejemplo), guardados en `memory/`, con lo que escriben y lo que cuesta cada función. `memory.acceptance.test.js` los pasa por la ejecución, el diagrama y la complejidad. |
 | `requirements/ordenamiento/` | Un proyecto con [requisitos](../language/requirements.md) en tres archivos. `requirements.acceptance.test.js` exige la misma especificación desde cualquiera de ellos y la compara con `especificacion.md`. |
 | `diagram-*-corpus.v1.*` | Recorridos paso a paso, rendimiento y programas de hasta 10 000 figuras del [diagramador](../visualization/diagram-engine.md). |
-| `gui/`, `cli/` | Programas gráficos y proyectos exportados, con la [evidencia de los ensayos nativos](../gui/acceptance.md). |
 | `complexity-*` | [Catálogos y líneas base](../analysis/precision-contract.md) del analizador. |
 
 ## Pruebas dentro de VS Code
@@ -55,8 +62,8 @@ Los casos que comparten varias pruebas están en `test/fixtures/`:
 Activan la extensión de verdad: comandos, diagnósticos, panel Pruebas, DAP y
 vistas. `.vscode-test.mjs` usa el VS Code instalado si lo encuentra, o descarga
 la versión estable; `VSCODE_EXECUTABLE_PATH` elige otro. Cada ejecución copia sus
-archivos a un espacio de trabajo temporal, con un perfil desechable. Las que ejecutan
-programas necesitan [CLRS SDK](../extension/sdk.md#comprobarlo); sin él, se saltan.
+archivos a un espacio de trabajo temporal, con un perfil desechable. También necesitan
+[CLRS SDK](../extension/sdk.md#comprobarlo).
 
 Las unitarias usan en su lugar `test/support/EditorDouble.js`, que imita lo que se vio en
 VS Code: por ejemplo, que `document.save()` cierra el editor de un programa nuevo. Si una
@@ -64,7 +71,7 @@ prueba necesita otro comportamiento del editor, primero hay que comprobar cómo 
 
 ## Ensayos opcionales
 
-Se piden expresamente porque necesitan un navegador, red, GTK o varios minutos.
+Se piden expresamente porque necesitan un navegador o varios minutos.
 Ninguno forma parte de `release:check`.
 
 ### Vistas en un navegador
@@ -90,14 +97,6 @@ npm run test:webview:navigation -- "C:/Program Files (x86)/Microsoft/Edge/Applic
 | `test:webview:incremental` | Cuenta los elementos que crea, retira o mueve cada operación, y que editar no acumule memoria. |
 | `test:webview:large` | [Programas de miles de figuras](../visualization/diagram-engine.md#sólo-se-monta-lo-que-se-ve). `--only <texto>` elige comprobaciones y `--verbose` muestra su duración. |
 
-### npm, `pkg` y GTK reales
-
-Los comandos terminados en `:native`, junto con `test:gui:private`, `test:gui:base`,
-`test:gui:controls`, `test:gui:events` y `test:gui:scenarios`, instalan, construyen y
-ejecutan en carpetas temporales. Su alcance está en
-[aceptación GUI](../gui/acceptance.md) y en
-[exportación JavaScript](../gui/javascript-export.md#12-validación-y-evidencias).
-
 ### Informes y mediciones
 
 | Comando | Resultado |
@@ -106,7 +105,7 @@ ejecutan en carpetas temporales. Su alcance está en
 | `npm run report:complexity-variants` | Las variantes frente a sus originales, con la misma opción. |
 | `npm run report:complexity-differential` | Programas aleatorios contra su ejecución: `-- --count 1000 --seed 1 --family ciclos\|recursion\|todas`. |
 | `npm run bench:diagram` | [Rendimiento del diagramador](../visualization/diagram-performance.md). Con `-- --browser <ruta>` mide también el dibujo. |
-| `node scripts/architecture/collect-baseline.mjs metrics` | [Mediciones de cada módulo](../architecture/baseline-3.0.0.md#mediciones) y tamaños de los archivos publicados. |
+| `node scripts/architecture/collect-baseline.mjs metrics` | [Mediciones de cada parte](../architecture/baseline-4.0.0.md#mediciones) y tamaños de los archivos publicados. |
 
 ## Integración continua
 
@@ -114,17 +113,12 @@ ejecutan en carpetas temporales. Su alcance está en
 
 - Un trabajo comprueba lo que no depende del sistema: contratos, arquitectura,
   tipos y estilo.
-- Los demás ejecutan las pruebas en Windows y Linux con Node 22, 24 y 26, y en
-  macOS con Node 24. Con Node 24 crean además el VSIX, lo instalan en un perfil
-  limpio y lo conservan.
+- Los demás compilan CLRS SDK y ejecutan las pruebas en Windows y en Linux.
+  Después crean el VSIX, lo instalan en un perfil limpio y lo conservan.
 
 Cada comprobación es un paso y se ejecuta aunque falle otra, para que un aviso de
 contratos no oculte el resultado de las pruebas. `test/project.automation.test.js`
 exige que la integración continua y `release:check` comprueben lo mismo.
-
-Las entradas manuales `gui_native`, `portable_build_native`, `cli_native` y
-`cli_build_native` ejecutan los ensayos nativos en sus sistemas y conservan la
-evidencia de cada uno.
 
 ---
 

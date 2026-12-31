@@ -11,7 +11,7 @@
         "body": [
             "VentanaAplicacion(${1:id}, ${2:titulo})"
         ],
-        "description": "Crea una ventana integrada con la aplicación GTK de la ejecución. No devuelve nada. Recibe id: Cadena; titulo: Cadena."
+        "description": "Crea una ventana integrada con la aplicación de la ejecución. No devuelve nada. Recibe id: Cadena; titulo: Cadena."
     },
     "Etiqueta": {
         "prefix": "guiEtiqueta",
@@ -116,7 +116,7 @@
         "body": [
             "Imagen(${1:id}, ${2:archivo})"
         ],
-        "description": "Crea una imagen desde un archivo usando Gtk.Image. No devuelve nada. Recibe id: Cadena; archivo: Cadena."
+        "description": "Crea una imagen desde un archivo. No devuelve nada. Recibe id: Cadena; archivo: Cadena."
     },
     "Caja": {
         "prefix": "guiCaja",

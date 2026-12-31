@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { arrayRanks } from "../src/complex/control-flow/ArrayRanks.js";
 import { analyzeReferences } from "../src/complex/control-flow/ReferenceAnalysis.js";
 import { arrayEffects } from "../src/complex/function-semantics/SizeEffects.js";
@@ -8,6 +7,7 @@ import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import { complexityAuditControls } from "./fixtures/complexity-audit-controls.js";
 import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
 import { affineKey, symbolAffine } from "../src/complex/algebra/AffineForm.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 function scope(lines, helpers = "") {
     const source = ["F(A[], M[][], n)", ...lines.map(line => "    " + line), "    retornar n"].join("\n");

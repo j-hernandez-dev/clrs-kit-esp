@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 // El analizador razona por nombre. Con ámbito de bloque, dos bloques hermanos
 // pueden declarar variables distintas con el mismo nombre; cada una se asigna
@@ -15,7 +15,7 @@ import { withLibraries } from "./support/LibraryPrograms.js";
 function scenario(lines, which) {
     const { ast } = parseSource(withLibraries(lines.join("\n")));
 
-    new SemanticAnalyzer().analyze(ast);
+    createSemanticModel(ast);
 
     const summary = summarizeComplexityCoverage({
         report: new CostAnalysisVisitor().costAnalysis(ast),

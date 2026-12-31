@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";
+import { MemorySourceResolver } from "./MemorySourceResolver.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../../src/api/shared/webview.js";
 import { DiagramCommandController } from "../../extension/controllers/DiagramCommandController.js";
 import { createAnalysisService, programReader } from "./ProgramReader.js";
@@ -20,11 +20,11 @@ export function applyPlan(source, plan) {
 export function createServices(initial) {
     const files = { ...initial };
     const sourceResolver = {
-        canonicalize: path => new MemorySourceResolver(files, { caseInsensitive: true }).canonicalize(path),
-        read: sourceId => new MemorySourceResolver(files, { caseInsensitive: true }).read(sourceId)
+        canonicalize: path => new MemorySourceResolver(files).canonicalize(path),
+        read: sourceId => new MemorySourceResolver(files).read(sourceId)
     };
 
-    return { files, sourceResolver, documentAnalysisService: createAnalysisService({ sourceResolver }) };
+    return { files, sourceResolver, documentAnalysisService: createAnalysisService({ files }) };
 }
 
 /** Termina cuando ya se atendió todo lo que estaba en marcha. */
@@ -35,7 +35,7 @@ let nextVersion = 1;
 /** Sesión del host sobre un documento con texto y versión que cambian. */
 export function createSession(path, text, { wholeDocument = true, isUntitled = false } = {}) {
     const document = {
-        uri: { scheme: isUntitled ? "untitled" : "file", fsPath: path, toString: () => `file:///${path}` },
+        uri: { scheme: isUntitled ? "untitled" : "file", fsPath: path, toString: () => isUntitled ? `untitled:${path}` : `file:///${path}` },
         languageId: "clrs-es",
         version: nextVersion,
         isUntitled,

@@ -170,8 +170,7 @@ export class DiagramIncludeActions {
         try {
             return await action();
         } catch (error) {
-            return this.presentFailure(
-                isDocumentAnalysisCancelled(error) ? DiagramEditingError.staleDocument() : error, "Inclusiones");
+            return this.presentFailure(isDocumentAnalysisCancelled(error) ? DiagramEditingError.staleDocument() : error);
         }
     }
 }

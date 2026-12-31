@@ -10,20 +10,20 @@ import { collectModuleGraph } from "../scripts/architecture/module-graph.mjs";
 import { apiEntries } from "../scripts/architecture/module-policy.mjs";
 
 const packages = {
-    rootPackages: ["chevrotain"],
+    rootPackages: ["sax"],
     frontendPackages: ["react", "katex"]
 };
 
 test("acepta APIs nombradas, dependencias del área, paquetes aprobados y recursos locales", async t => {
     const { graph, violations } = await scenario(t, {
-        "extension/extension.js": 'import "vscode"; import "../src/api/host/execution.js"; import "../src/api/shared/language.js";',
-        "src/api/host/execution.js": 'export { run } from "../../compiler/Runner.js";',
-        "src/compiler/Runner.js": 'import "node:child_process"; export const run = () => null;',
-        "src/api/shared/language.js": 'export { parse } from "../../language/Parse.js";',
+        "extension/extension.js": 'import "vscode"; import "sax"; import "../src/api/host/execution.js"; import "../src/api/shared/syntax.js";',
+        "src/api/host/execution.js": 'export { read } from "../../infrastructure/Reader.js";',
+        "src/infrastructure/Reader.js": 'import "node:fs"; export const read = () => null;',
+        "src/api/shared/syntax.js": 'export { types } from "../../ast/Types.js";',
+        "src/ast/Types.js": 'import "../errors/Problem.js"; export const types = {};',
+        "src/errors/Problem.js": "export {};",
         "src/api/shared/standard-library.js": 'export { names } from "../../standard-library/Catalog.js";',
         "src/standard-library/Catalog.js": 'export const names = ["Longitud"];',
-        "src/language/Parse.js": 'import "../lexer/Scan.js"; export const parse = () => null;',
-        "src/lexer/Scan.js": 'import "chevrotain";',
         "frontend/src/main.jsx": [
             'import { names } from "../../src/api/shared/standard-library.js";',
             'import "react/jsx-runtime";',
@@ -37,7 +37,7 @@ test("acepta APIs nombradas, dependencias del área, paquetes aprobados y recurs
         "frontend/src/style.css": ""
     });
     assert.deepEqual(violations, []);
-    assert.ok(graph.edgesBetweenRoots.some(edge => edge.target === "src/api/shared/language.js"));
+    assert.ok(graph.edgesBetweenRoots.some(edge => edge.target === "src/api/shared/syntax.js"));
 });
 
 test("rechaza atajos al núcleo, dependencias inversas, áreas nuevas sin declarar y reexportaciones abiertas", async t => {
@@ -47,10 +47,10 @@ test("rechaza atajos al núcleo, dependencias inversas, áreas nuevas sin declar
         "frontend/src/preview/Unused.js": 'import "../../../src/api/host/execution.js";',
         "src/language/Model.js": "export const model = 1;",
         "src/language/Reverse.js": 'import "../../frontend/src/preview/Unused.js";',
-        "src/language/Relative.js": 'import "../api/shared/language.js";',
+        "src/language/Relative.js": 'import "../api/shared/text.js";',
         "src/ast/Node.js": 'import "../runtime/State.js";',
         "src/runtime/State.js": "export {};",
-        "src/api/shared/language.js": 'export * from "../../language/Model.js";',
+        "src/api/host/language.js": 'export * from "../../language/Model.js";',
         "src/api/shared/syntax.js": 'export { model } from "../../language/Model.js";',
         "src/api/shared/unregistered.js": "export {};",
         "src/unowned/Module.js": "export {};"
@@ -61,7 +61,7 @@ test("rechaza atajos al núcleo, dependencias inversas, áreas nuevas sin declar
     expectViolation(violations, "core-direction", "src/language/Reverse.js");
     expectViolation(violations, "core-direction", "src/language/Relative.js");
     expectViolation(violations, "core-area", "src/ast/Node.js");
-    expectViolation(violations, "api-owner", "src/api/shared/language.js");
+    expectViolation(violations, "api-owner", "src/api/host/language.js");
     expectViolation(violations, "api-owner", "src/api/shared/syntax.js");
     expectViolation(violations, "unknown-owner", "src/api/shared/unregistered.js");
     expectViolation(violations, "unknown-owner", "src/unowned/Module.js");
@@ -69,11 +69,11 @@ test("rechaza atajos al núcleo, dependencias inversas, áreas nuevas sin declar
         .includes(path.join(root, "extension", "extension.js") + ":1 [host-entry]"));
 });
 
-test("alcanza APIs compartidas y vistas no usadas, detecta Node, VS Code, GTK y dependencias calculadas", async t => {
+test("alcanza APIs compartidas y vistas no usadas, detecta Node, VS Code, paquetes sin aprobar y dependencias calculadas", async t => {
     const { violations } = await scenario(t, {
-        "src/api/shared/language.js": 'export { parse } from "../../language/Parse.js";',
-        "src/language/Parse.js": 'import "./Platform.js"; export const parse = () => null;',
-        "src/language/Platform.js": [
+        "src/api/shared/text.js": 'export { fold } from "../../text/Fold.js";',
+        "src/text/Fold.js": 'import "./Platform.js"; export const fold = () => null;',
+        "src/text/Platform.js": [
             'import "node:fs/promises";',
             'module.require("node:os");',
             'require.resolve("node:buffer");'
@@ -81,67 +81,40 @@ test("alcanza APIs compartidas y vistas no usadas, detecta Node, VS Code, GTK y 
         "frontend/src/preview/Unused.js": [
             'import "fs";',
             'import "vscode";',
-            'import "node-gtk";',
+            'import "sax";',
             'import "declared-but-not-approved";',
             "const target = './Lazy.mjs';",
             "void import(target);",
             "require(target);",
             "import.meta.glob('./*.js');"
-        ].join("\n"),
-        "src/runtime/gui/GuiEnvironmentProbe.js": "export const probe = target => import(target);"
-    }, { ...packages, frontendPackages: ["vscode", "node-gtk", "declared-but-not-approved"] });
-    const native = expectViolation(violations, "browser-platform", "src/language/Platform.js", 1);
-    assert.match(native.message, /src\/api\/shared\/language\.js → src\/language\/Parse\.js → src\/language\/Platform\.js/u);
-    expectViolation(violations, "browser-platform", "src/language/Platform.js", 2);
-    expectViolation(violations, "browser-platform", "src/language/Platform.js", 3);
+        ].join("\n")
+    }, { ...packages, frontendPackages: ["vscode", "sax", "declared-but-not-approved"] });
+    const native = expectViolation(violations, "browser-platform", "src/text/Platform.js", 1);
+    assert.match(native.message, /src\/api\/shared\/text\.js → src\/text\/Fold\.js → src\/text\/Platform\.js/u);
+    expectViolation(violations, "browser-platform", "src/text/Platform.js", 2);
+    expectViolation(violations, "browser-platform", "src/text/Platform.js", 3);
     for (const line of [1, 2, 3, 4]) {
         expectViolation(violations, "browser-platform", "frontend/src/preview/Unused.js", line);
     }
     for (const line of [6, 7, 8]) {
         expectViolation(violations, "untracked-import", "frontend/src/preview/Unused.js", line);
     }
-    assert.ok(!violations.some(v => v.file.endsWith("/GuiEnvironmentProbe.js")));
 });
 
 test("no permite alcanzar siquiera una API de host sin dependencias de plataforma", async t => {
     const { violations } = await scenario(t, {
-        "src/api/shared/language.js": 'export { parse } from "../../language/Parse.js";',
-        "src/language/Parse.js": 'import "../api/host/language.js"; export const parse = () => null;'
+        "src/api/shared/text.js": 'export { fold } from "../../text/Fold.js";',
+        "src/text/Fold.js": 'import "../api/host/language.js"; export const fold = () => null;'
     });
-    expectViolation(violations, "browser-host", "src/language/Parse.js");
-    expectViolation(violations, "core-direction", "src/language/Parse.js");
+    expectViolation(violations, "browser-host", "src/text/Fold.js");
+    expectViolation(violations, "core-direction", "src/text/Fold.js");
 });
 
-test("el catálogo y el núcleo no pueden llegar a implementaciones de ejecución aunque sean JavaScript puro", async t => {
+test("ninguna vista puede analizar el programa, ni la del diagrama planificar una edición", async t => {
     const { violations } = await scenario(t, {
-        "src/api/shared/standard-library.js": 'export { names } from "../../standard-library/Catalog.js";',
-        "src/standard-library/Catalog.js": 'export { names } from "./gui/Definitions.js";',
-        "src/standard-library/gui/Definitions.js": 'export { names } from "../../runtime/gui/PureImplementation.js";',
-        "src/runtime/gui/PureImplementation.js": 'export const names = ["Ventana"];',
-        "src/semantic/Analyzer.js": 'import "../errors/Diagnostic.js";',
-        "src/errors/Diagnostic.js": 'import "../application/Logic.js";',
-        "src/application/Logic.js": 'import "../compiler/PureBuilder.js";',
-        "src/compiler/PureBuilder.js": 'export {};'
-    });
-    expectViolation(violations, "language-runtime", "src/standard-library/gui/Definitions.js");
-    const language = expectViolation(violations, "language-runtime", "src/application/Logic.js");
-    assert.match(language.message, /semantic\/Analyzer\.js → src\/errors\/Diagnostic\.js/u);
-});
-
-test("la API que comparte trazas no puede arrastrar el runtime GTK al navegador", async t => {
-    const { violations } = await scenario(t, {
-        "src/api/shared/visualization.js": 'export { trace } from "../../runtime/Trace.js";',
-        "src/runtime/Trace.js": 'import "./gui/Library.js"; export const trace = 1;',
-        "src/runtime/gui/Library.js": 'export {};'
-    });
-    expectViolation(violations, "browser-runtime", "src/runtime/Trace.js");
-    expectViolation(violations, "runtime-direction", "src/runtime/Trace.js");
-});
-
-test("ninguna vista puede importar el parser, ni la del diagrama el planificador del Host", async t => {
-    const { violations } = await scenario(t, {
-        "frontend/src/report/Report.jsx": 'import "../../../src/api/shared/language.js";',
-        "src/api/shared/language.js": 'export { parse } from "../../language/Parse.js";',
+        "frontend/src/report/Report.jsx": 'import "../../../src/api/shared/requirements.js";',
+        "src/api/shared/requirements.js": 'export { read } from "../../requirements/Read.js";',
+        "src/requirements/Read.js": 'import "../language/Parse.js"; export const read = () => null;',
         "frontend/src/DiagramRoot.jsx": 'import "./Render.js";',
         "frontend/src/Render.js": 'import "../../src/api/shared/visualization.js";',
         "src/api/shared/visualization.js": 'export { diagram } from "../../diagram/model/Model.js";',
@@ -150,8 +123,8 @@ test("ninguna vista puede importar el parser, ni la del diagrama el planificador
         "src/language/Parse.js": 'export const parse = () => null;'
     });
     expectViolation(violations, "browser-diagram-edit", "src/diagram/model/Model.js");
-    expectViolation(violations, "view-parser", "src/diagram/model/Model.js");
-    expectViolation(violations, "view-parser", "src/api/shared/language.js");
+    expectViolation(violations, "view-analysis", "src/diagram/model/Model.js");
+    expectViolation(violations, "view-analysis", "src/requirements/Read.js");
     expectViolation(violations, "diagram-model-purity", "src/diagram/model/Model.js");
 });
 
@@ -180,28 +153,6 @@ test("el análisis de costo no usa la presentación y el informe no vuelve a ana
     const recalculation = expectViolation(violations, "cost-report-consumer", "src/complex/algebra/Formatter.js");
     assert.match(recalculation.message, /report\/Report\.js → src\/complex\/algebra\/Formatter\.js → src\/complex\/iteration\/LoopIterationAnalyzer\.js/u);
     assert.ok(!violations.some(v => v.rule === "cost-report-consumer" && v.file.endsWith("/Report.js")));
-});
-
-test("la CLI no carga el análisis de costo, ni siquiera de forma indirecta", async t => {
-    const { violations } = await scenario(t, {
-        "src/compiler/CliEntry.js": 'import "../application/Composition.js";',
-        "src/application/Composition.js": 'import "../compiler/services/Service.js";',
-        "src/compiler/services/Service.js": 'import "../../complex/CostAnalysisVisitor.js";',
-        "src/complex/CostAnalysisVisitor.js": "export {};"
-    });
-    assert.match(expectViolation(violations, "cli-cost-analysis", "src/compiler/services/Service.js").message,
-        /CliEntry\.js → src\/application\/Composition\.js → src\/compiler\/services\/Service\.js → src\/complex\/CostAnalysisVisitor\.js/u);
-});
-
-test("el emisor no puede escribir ni lanzar procesos, directa o indirectamente", async t => {
-    const { violations } = await scenario(t, {
-        "src/compiler/JavaScriptGenerator.js": 'import "node:fs/promises"; import "./gui/Assembly.js";',
-        "src/compiler/gui/Assembly.js": 'import "../../infrastructure/process/Host.js";',
-        "src/infrastructure/process/Host.js": "export {};"
-    });
-    expectViolation(violations, "generator-io", "src/compiler/JavaScriptGenerator.js", 1);
-    assert.match(expectViolation(violations, "generator-io", "src/compiler/gui/Assembly.js").message,
-        /JavaScriptGenerator\.js → src\/compiler\/gui\/Assembly\.js/u);
 });
 
 test("falla si una importación se pierde del grafo, incluso cuando el archivo existe pero Git lo ignora", async t => {

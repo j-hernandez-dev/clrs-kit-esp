@@ -1,18 +1,15 @@
 import { NodeTypes as N } from "../ast/core/NodeTypes.js";
-import { unwrapGroup } from "../ast/expressions/GroupExpressionNode.js";
-import { receivedParameters } from "../ast/declarations/MethodHeaderNode.js";
+import { receivedParameters } from "../ast/declarations/Receivers.js";
 import { walkAST } from "../ast/visitors/walkAST.js";
 import { LibraryModule, MemoryFunctionName as M } from "../standard-library/LibraryNames.js";
 import { CallTargets } from "./CallTargets.js";
-import { namesLibrary } from "./LibraryTypeRules.js";
 
-const CALLS = new Set([N.FUNCTION_CALL, N.METHOD_CALL]);
 /** Las posiciones de todos los bloques de punteros: no se distingue de cuál es cada una. */
 const POSITIONS = Symbol("posiciones");
 
 /**
- * Qué puede tener la propiedad de un bloque de memoria, o un préstamo de él: variables, parámetros, campos,
- * posiciones y lo que devuelve cada función.
+ * Qué puede tener la propiedad de un bloque de memoria: variables, parámetros, campos, posiciones y lo que devuelve cada función. Un
+ * préstamo no libera nada, y no cuenta.
  *
  * Reúne todo lo que llega a cada sitio, sin seguir el orden en que ocurre: lo que no está
  * aquí nunca es dueño de nada. Por eso un programa que sólo usa memoria manual no cambia, y
@@ -21,28 +18,17 @@ const POSITIONS = Symbol("posiciones");
 export class OwnerFlow {
     /** Símbolos, nombres de campos, `POSITIONS` y, por su declaración, las funciones que devuelven un bloque. */
     #owners = new Set();
-    /** Una referencia débil no es dueña, pero de ella puede salir otro dueño o un préstamo. */
-    #hasWeakReferences = false;
-    /** Las variables que alguna vez se transfieren, o cuyo préstamo se termina antes de tiempo. */
-    #transferred = new Set();
     /** @type {CallTargets|null} Ninguno si nada puede ser dueño. */
     #targets = null;
-    #countsLoans;
 
     /**
      * @param {any} ast
      * @param {import("./SemanticModel.js").SemanticModel} model
-     * @param {{ countsLoans?: boolean }} [options]
-     * `countsLoans`: si también cuenta quien sólo tiene un préstamo, que no libera nada.
      */
-    constructor(ast, model, { countsLoans = true } = {}) {
+    constructor(ast, model) {
         this.model = model;
-        this.#countsLoans = countsLoans;
 
-        const used = model.usedFunctions(LibraryModule.MEMORY);
-
-        this.#hasWeakReferences = used.has(M.WEAKEN);
-        if (used.has(M.RESERVE_OWNED) || used.has(M.RESERVE_SHARED)) {
+        if (model.usesLibraryName(M.RESERVE_OWNED) || model.usesLibraryName(M.RESERVE_SHARED)) {
             this.#targets = new CallTargets(ast, model);
             this.#solve(this.#collect(ast));
         }
@@ -77,11 +63,6 @@ export class OwnerFlow {
         return this.#owners.has(this.#symbolOf(identifier));
     }
 
-    /** Si además puede haber dejado de servir, con `Transferir` o con `FinalizarPrestamo`. */
-    isTransferred(identifier) {
-        return this.isOwner(identifier) && this.#transferred.has(this.#symbolOf(identifier));
-    }
-
     /** Los campos que pueden tener la propiedad de otro bloque. */
     get owningFields() {
         return new Set([...this.#owners].filter(item => typeof item === "string"));
@@ -92,25 +73,9 @@ export class OwnerFlow {
         return this.#owners.has(POSITIONS);
     }
 
-    /** Si una función tiene algo que terminar: usa un dueño o llama a quien puede dar uno. */
-    usesOwners(declaration) {
-        let found = false;
-
-        walkAST(declaration, node => {
-            found ||= (node.type === N.IDENTIFIER && this.isOwner(node)) || (CALLS.has(node.type) && this.mayOwn(node));
-        });
-
-        return found;
-    }
-
     /** Si una función del programa puede devolver un bloque con propiedad. */
     returnsOwner(declaration) {
         return this.#owners.has(declaration);
-    }
-
-    /** Si la función se queda con sus argumentos, en sus parámetros. Una de biblioteca sólo los usa. */
-    keepsArguments(call) {
-        return this.#calledBy(call) !== null;
     }
 
     /** Las funciones del programa a las que puede llamar; ver `CallTargets`. Sin dueños no hace falta saberlo. */
@@ -136,16 +101,12 @@ export class OwnerFlow {
         if (this.#symbolOf(call.identifier).library !== LibraryModule.MEMORY) { return false; }
 
         switch (call.identifier.name) {
+            // De un préstamo, con las dos últimas, también sale otro dueño.
             case M.RESERVE_OWNED:
             case M.RESERVE_SHARED:
-                return true;
-            case M.LEND:
-            case M.LEND_MUTABLE:
-                return this.#countsLoans && (this.#hasWeakReferences || this.mayOwn(call.arguments[0]));
             case M.SHARE:
             case M.CLONE:
-                // De un préstamo también sale otro dueño.
-                return this.#hasWeakReferences || !this.#countsLoans || this.mayOwn(call.arguments[0]);
+                return true;
             case M.TRANSFER:
             case M.RESIZE:
                 return this.mayOwn(call.arguments[0]);
@@ -158,7 +119,6 @@ export class OwnerFlow {
     #collect(ast) {
         const flows = [];
         const calls = [];
-        const getSymbol = node => this.#symbolOf(node);
 
         walkAST(ast, (node, owner, parent) => {
             switch (node.type) {
@@ -175,23 +135,13 @@ export class OwnerFlow {
             }
         });
 
+        // A un método no se le entrega el bloque con el que se llama.
         for (const call of calls) {
             const isMethod = call.type === N.METHOD_CALL;
-            const [first] = call.arguments;
-
-            if (!isMethod && [M.TRANSFER, M.END_LOAN].some(name => namesLibrary(call.identifier, getSymbol, name)) && first?.type === N.IDENTIFIER) {
-                this.#transferred.add(getSymbol(first));
-            }
-
-            const values = isMethod ? [pointerTo(call.object), ...call.arguments] : call.arguments;
 
             for (const declaration of this.#calledBy(call) ?? []) {
-                receivedParameters(declaration).forEach(({ identifier }, index) => {
-                    const isReceiver = isMethod && index === 0;
-
-                    // A un método no se le entrega el bloque.
-                    if (!isReceiver || this.#countsLoans) { flows.push({ target: getSymbol(identifier), value: values[index], isReceiver }); }
-                });
+                receivedParameters(declaration).slice(isMethod ? 1 : 0)
+                    .forEach(({ identifier }, index) => flows.push({ target: this.#symbolOf(identifier), value: call.arguments[index] }));
             }
         }
 
@@ -214,30 +164,13 @@ export class OwnerFlow {
     #solve(flows) {
         for (let pending = flows, size = -1; size !== this.#owners.size;) {
             size = this.#owners.size;
-            pending = pending.filter(({ target, value, isReceiver = false }) => {
-                // Con una referencia débil también se llama a un método, y mientras dura no se libera su bloque.
-                const isOwner = target != null && ((isReceiver && this.#hasWeakReferences) || this.mayOwn(value));
+            pending = pending.filter(({ target, value }) => {
+                const isOwner = target != null && this.mayOwn(value);
 
                 if (isOwner) { this.#owners.add(target); }
 
                 return !isOwner;
             });
         }
-    }
-}
-
-/** El puntero con el que se llega a la estructura de un método: en `nodos[2].F()`, `nodos`. */
-function pointerTo(object) {
-    const node = unwrapGroup(object);
-
-    switch (node.type) {
-        case N.DEREFERENCE:
-            return node.pointer;
-        case N.ACCESS:
-            return node.identifier;
-        case N.FIELD_ACCESS:
-            return { ...node, indexes: [] };
-        default:
-            return node;
     }
 }

@@ -14,9 +14,7 @@ import {
     ControlFlowBlockKind,
     ControlFlowEdgeKind
 } from "../src/complex/control-flow/index.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("el CFG modela ramas, retorno y elimina el código muerto", () => {
     const { ast, report } = analyze([

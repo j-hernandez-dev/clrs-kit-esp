@@ -2,32 +2,31 @@
 
 ## Visión arquitectónica
 
-CLRS Kit Español contiene cuatro sistemas principales que comparten el modelo del lenguaje, pero conservan responsabilidades independientes:
+El repositorio tiene dos productos: [CLRS SDK](../sdk/desarrollo.md), que lee, comprueba y ejecuta los programas, y la extensión de
+VS Code, que lo [usa](../extension/sdk.md) y añade lo que se ve en el editor:
 
 | Sistema | Responsabilidad principal | Autoridad |
 |---|---|---|
-| Lenguaje CLRS | Lexer, parser, AST, semántica, transpilación y runtime. | `src/` |
-| Integración VS Code | Comandos, proveedores del editor, terminal, diagnósticos y DAP. | `extension/` |
-| Herramientas visuales | Diagrama, informe de complejidad y ventana de requisitos. | Host en `extension/`; presentación en `frontend/` |
-| Pruebas CLRS | [Biblioteca `clrs.lib.tst`](../testing/library-3.0.md): ejecución aislada de cada caso, panel nativo, depuración y cobertura. | Núcleo en `src/testing/` y `src/runtime/testing/`; Testing API en `extension/testing/` |
+| Lenguaje CLRS | Compilador, máquina virtual, ventanas y servidores para los editores. | `sdk/` |
+| Integración VS Code | Comandos, terminal y paso de las ayudas, los errores y las sesiones de depuración del SDK. | `extension/` |
+| Herramientas visuales | Diagrama, análisis e informe de complejidad y ventana de requisitos. | Cálculo en `src/`; Host en `extension/`; presentación en `frontend/` |
+| Pruebas CLRS | [Biblioteca `clrs.lib.tst`](../testing/library-3.0.md): ejecución aislada de cada caso, panel nativo, depuración y cobertura. | Las ejecuta el SDK; Testing API en `extension/testing/` |
 
 ```text
-Documento .clrs → Extension Host → Frontend del lenguaje → AST validado
-                                                               │
-   ┌───────────────────────────────────────────────────────────┘
-   ├─ Semántica ───────────────── Proveedores nativos de VS Code
-   ├─ Transpilación JavaScript ── Runtime Node.js instrumentado
-   ├─ Pruebas deterministas ───── Testing API de VS Code
-   ├─ Análisis de complejidad ─── Webview de informe
-   └─ Modelo de diagrama ──────── Webview de diagrama
+Documento .clrs → Extension Host ⇄ CLRS SDK
+                        │
+                        ├─ Ayudas del editor, errores, ejecución, depuración y pruebas: del SDK
+                        ├─ Árbol del programa ── Análisis de complejidad ── Webview de informe
+                        │                     └─ Modelo de diagrama ────── Webview de diagrama
+                        └─ Comentarios ───────── Requisitos ────────────── Webview de requisitos
 ```
 
 ### Principios estructurales
 
 - **Límites verificables:** los consumidores cruzan hacia el núcleo mediante las [entradas compartidas y de host](module-boundaries.md); el corpus integral comprueba direcciones, ciclos y compatibilidad del navegador.
 - **Capacidades del Host:** las operaciones sensibles consultan la [confianza de VS Code](../platform/workspace-trust.md). La política no cambia la semántica CLRS ni concede permisos al Webview.
-- **Un frontend compartido:** `src/language/LanguageFrontend.js` es la entrada común para Node.js, VS Code y los consumidores del navegador.
-- **AST como frontera estable:** los consumidores operan sobre nodos validados y recorren el árbol mediante visitantes especializados.
+- **Un solo lector:** los programas los lee CLRS SDK. La extensión no tiene otra gramática.
+- **El árbol es la frontera:** quienes calculan o dibujan parten de él y lo recorren mediante visitantes especializados.
 - **Composición en los bordes:** [la raíz de la extensión](extension-composition.md) conecta las capacidades. Cada una posee sus adaptadores, registros y recursos.
 - **Puertos verificables:** las dependencias externas se validan mediante `src/application/ports/ApplicationPorts.js`.
 - **Webview sin autoridad:** la UI solicita acciones y proyecta estado; no decide ediciones, ejecuciones ni acceso a archivos.
@@ -41,11 +40,12 @@ Documento .clrs → Extension Host → Frontend del lenguaje → AST validado
 ```text
 clrs-kit-esp-gpt/
 ├── extension/              # Adaptación a VS Code y raíz de composición
-├── extension-dist/         # Bundles publicados del Host y del CLI
+├── extension-dist/         # Bundle publicado de la extensión
 ├── frontend/               # Aplicación Vite/React para los tres Webviews
 │   ├── src/
 │   └── dist/               # Build publicado dentro del VSIX
 ├── src/                    # Dominio y lógica independiente de VS Code
+├── sdk/                    # CLRS SDK, en Rust
 ├── resources/icons/        # Banco de iconos de toda la extensión
 ├── copilot/                # Instrucciones de CLRS para Copilot
 ├── test/                   # Pruebas unitarias, corpus y Extension Host
@@ -61,25 +61,21 @@ clrs-kit-esp-gpt/
 | Carpeta | Contenido |
 |---|---|
 | `api/` | [Entradas](module-boundaries.md#entradas-por-capacidad) para la extensión (`host/`) y para las vistas (`shared/`). |
-| `application/` | Casos de uso, puertos, presentadores y composición reutilizable fuera de VS Code. |
-| `ast/` | Nodos, constructores CST→AST, validación, esquemas y `ASTVisitor`. |
+| `application/` | Puertos y resultados. |
+| `ast/` | Los tipos de nodo del árbol que da el SDK, y cómo se recorre. |
 | `call-graph/` | Grafo dirigido y sus ciclos, para llamadas y módulos. |
-| `compiler/` | Generación JavaScript, artefactos, runtime, emisión, ejecución y exportación de proyectos. |
 | `complex/` | Álgebra de costos, CFG/SSA, ciclos, sumatorias, recurrencias, cobertura e informe. |
 | `copilot/` | Instalación opcional de las instrucciones de Copilot CLI. |
 | `diagram/` | Modelo del diagrama, proyección de la traza y planificación de ediciones. |
 | `errors/` | Jerarquía de errores estructurados y formateadores. |
 | `icons/` | Figuras de los iconos, generadas desde `resources/icons/source`. |
-| `infrastructure/` | Archivos, procesos, npm y preparación de GTK. |
-| `language/` | Frontend compartido, enlace de los archivos de un programa, sesión documental, diagnósticos e inteligencia. |
-| `lexer/` | Tokens Chevrotain e inserción de indentación. |
-| `parser/` | Gramática Chevrotain dividida por construcciones. |
-| `performance/` | Medición de cada etapa, sin guardar contenido. |
+| `infrastructure/` | Archivos del disco. |
+| `language/` | Lo que dice el SDK de cada documento, los archivos de un programa, los comentarios y el enlace de métodos. |
 | `requirements/` | [Requisitos escritos en comentarios](../language/requirements.md): lector, proyecto y enlaces con el código. |
-| `runtime/` | Lo que se copia en el programa generado de las bibliotecas gráfica, de [memoria](../memory/library-3.0.md#qué-es-y-cómo-funciona) y de pruebas, y la traza de una ejecución. |
-| `semantic/` | Ámbitos, símbolos, bindings, referencias y navegación, y qué tiene cada variable de la memoria en cada punto. |
-| `standard-library/` | Catálogo canónico, ayuda, costo, efectos simbólicos y nombres públicos (`LibraryNames.js`). |
-| `testing/` | Lectura de las pruebas de un archivo, sus avisos y etiquetas, ejecución en su propio proceso y cobertura. |
+| `runtime/` | Los pasos de una ejecución y qué se mide al probar. |
+| `semantic/` | A qué se refiere cada nombre y qué valores puede tener cada expresión, para el análisis de costo. |
+| `standard-library/` | Nombres públicos, parámetros, costo y efectos simbólicos de las funciones de biblioteca. |
+| `testing/` | Los pasos y la cobertura de las pruebas. |
 | `text/` | Comparación y búsqueda de textos sin mayúsculas ni acentos, y el nombre más parecido a otro. |
 | `webview/` | Protocolo entre la extensión y sus vistas, y qué SVG se admite. |
 
@@ -91,9 +87,10 @@ clrs-kit-esp-gpt/
 | `commands/` | Registro de comandos y proveedores nativos. Los botones del editor pasan su documento. |
 | `composition/` | Construcción completa de la aplicación. |
 | `controllers/` | Orquestación de cada capacidad visible. |
-| `debug/` | [Depurador](../tooling/debugger.md): adaptador DAP, puntos de interrupción, archivos y variables. |
+| `debug/` | Cómo empieza una sesión de [depuración](../tooling/debugger.md). |
 | `getting-started/` | Definiciones inmutables del proyecto inicial y resolución del inicio contextual. |
-| `providers/` | CodeLens, decoraciones, símbolos, inteligencia, tokens y rename. |
+| `language/`, `sdk/` | La [conversación con CLRS SDK](../extension/sdk.md) y las ayudas del editor. |
+| `providers/` | CodeLens y decoraciones del costo, y ayuda de los requisitos. |
 | `testing/` | Panel de pruebas: árbol, perfiles Ejecutar, Depurar y Cobertura, y lo que muestra el diagrama. |
 | `syntaxes/`, `snippets/`, `language-config/` | Integración declarativa del lenguaje. |
 
@@ -138,7 +135,6 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.prue
 |---|---|---|
 | `CLRS.runCode` | `CodeCommands` | Ejecuta el documento con [CLRS SDK](../extension/sdk.md). |
 | `CLRS.stopCode` | `CodeCommands` | Detiene el programa que se está ejecutando. |
-| `CLRS.generateCode` | `CodeCommands` | Genera el artefacto JavaScript. |
 | `CLRS.toggleCost` | `CodeCommands` | Alterna decoraciones y CodeLens de costo, ocultos al iniciar. |
 | `CLRS.toggleInlayHints` | `LanguageCommands` | Alterna los Inlay Hints, visibles al iniciar. |
 | `CLRS.showComplexityReport` | `ComplexityReportCommands` | Abre el informe por función. |
@@ -154,7 +150,7 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.prue
 | `CLRS.openContextualStart` | `ContextualStartCommands` | Descubre el contexto local y presenta acciones nativas relevantes. |
 | `CLRS.installCopilotCliSupport` | `CopilotCommands` | Instala las [instrucciones de Copilot CLI](../editor/copilot.md). |
 
-`editor/title` muestra, en este orden, los submenús **Crear** y **Ejecutar** y los comandos **Depurar**, **Diagrama de flujo**, **Complejidad algorítmica**, **Requisitos** y **Generar código JavaScript**. Los nombres breves salen de `shortTitle`; la paleta conserva el título completo. El inicio guiado y contextual, el soporte para Copilot CLI, el costo en línea y los Inlay Hints sólo tienen comando. La exportación SVG no tiene comando: se solicita desde el diagramador.
+`editor/title` muestra, en este orden, los submenús **Crear** y **Ejecutar** y los comandos **Depurar**, **Diagrama de flujo**, **Complejidad algorítmica** y **Requisitos**. Los nombres breves salen de `shortTitle`; la paleta conserva el título completo. El inicio guiado y contextual, el soporte para Copilot CLI, el costo en línea y los Inlay Hints sólo tienen comando. La exportación SVG no tiene comando: se solicita desde el diagramador.
 
 `CLRS.explainCorrection` no se contribuye: lo usa la bombilla del editor.
 

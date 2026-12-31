@@ -1,99 +1,27 @@
+/** Un error de la extensión, con un mensaje que se puede enseñar. */
 export class LanguageError extends Error {
 
     /**
      * @param {string} message
-     * @param {string} [name]
-     * @param {any} [location]
+     * @param {string} name
+     * @param {any} location dónde está en el programa, o null
      * @param {{
-     *   phase?: string|null,
-     *   code?: string|null,
-     *   diagnostics?: any[],
-     *   cause?: any,
-     *   audience?: "user"|"developer",
-     *   publicMessage?: string,
-     *   technicalMessage?: string,
-     *   presented?: boolean,
-     *   sourceId?: string|null
-     * }} [options]
+     *   phase?: string|null, code?: string|null, diagnostics?: any[], cause?: any,
+     *   audience?: "user"|"developer", publicMessage?: string, technicalMessage?: string
+     * }} [options] `audience`: a quién le sirve. Si es a quien desarrolla la extensión, `publicMessage` es lo que ve la persona.
      */
-    constructor(
-        message,
-        name = "LanguageError",
-        location = null,
-        options = {}
-    ) {
-        super(
-            message,
-            options.cause === undefined
-                ? undefined
-                : { cause: options.cause }
-        );
+    constructor(message, name, location, {
+        phase = null, code = null, diagnostics = [], cause, audience = "user", publicMessage = message, technicalMessage = message
+    } = {}) {
+        super(message, cause === undefined ? undefined : { cause });
 
         this.name = name;
-
         this.location = location;
-
-        this.phase = options.phase ?? null;
-
-        this.code = options.code ?? null;
-
-        this.diagnostics = options.diagnostics ?? [];
-
-        Object.defineProperties(this, {
-            audience: {
-                value:
-                    options.audience ??
-                    "user",
-                writable: true
-            },
-            publicMessage: {
-                value:
-                    options.publicMessage ??
-                    message,
-                writable: true
-            },
-            technicalMessage: {
-                value:
-                    options.technicalMessage ??
-                    message,
-                writable: true
-            },
-            presented: {
-                value:
-                    options.presented ??
-                    false,
-                writable: true
-            },
-            // Archivo de origen del error cuando el programa reúne varios.
-            sourceId: {
-                value:
-                    options.sourceId ??
-                    location?.sourceId ??
-                    null,
-                writable: true
-            },
-            // Cómo nombrar los archivos del programa al presentarlo:
-            // `{ rootSourceId, sourceName }`, o null.
-            sourceDisplay: {
-                value: null,
-                writable: true
-            }
-        });
-    }
-
-    toJSON() {
-        return {
-            name: this.name,
-            message: this.message,
-            phase: this.phase,
-            code: this.code,
-            location: this.location,
-            diagnostics: this.diagnostics,
-            ...(
-                this.sourceId == null
-                    ? {}
-                    : { sourceId: this.sourceId }
-            )
-        };
+        this.phase = phase;
+        this.code = code;
+        this.diagnostics = diagnostics;
+        this.audience = audience;
+        this.publicMessage = publicMessage;
+        this.technicalMessage = technicalMessage;
     }
 }

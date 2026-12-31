@@ -7,8 +7,6 @@ import {
 import { isTestFile } from "../../src/api/shared/standard-library.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 
-const EXPORT_CANCELLED = "CLRS_JS_EXPORT_CANCELLED";
-
 export class CodeCommandController {
 
     constructor(options) {
@@ -16,11 +14,7 @@ export class CodeCommandController {
         this.host = requirePort(
             options.host,
             "codeHost",
-            [
-                "getActiveDocument",
-                "withExportProgress",
-                "showGeneratedPath"
-            ]
+            ["getActiveDocument"]
         );
         this.sdk = requirePort(options.sdk, "sdk", ["find", "explain", "explainIfMissing"]);
         this.runner = requirePort(options.runner, "programRunner", ["run", "stop"]);
@@ -29,13 +23,6 @@ export class CodeCommandController {
             "notificationPresenter",
             ["present", "info"]
         );
-        this.generateJavaScriptUseCase =
-            requirePort(
-                options
-                    .generateJavaScriptUseCase,
-                "generateJavaScriptUseCase",
-                ["execute"]
-            );
     }
 
     /** @param {any} [uri] el documento del botón que se pulsó */
@@ -89,45 +76,9 @@ export class CodeCommandController {
         );
 
         return applicationSuccess({
-            sdkVersion: sdk.version,
             sourcePath:
                 document.filePath
         });
-    }
-
-    /** @param {any} [uri] el documento del botón que se pulsó */
-    async generateJavaScript(uri = null) {
-        const denied = this.capabilities.check(WorkspaceCapability.WRITE_FILES);
-        if (denied) { return this.presentFailure(denied); }
-
-        const document = this.host.getActiveDocument(uri);
-
-        if (!document) { return this.presentFailure(ApplicationError.noActiveDocument()); }
-        if (document.isUntitled) {
-            return this.presentFailure(ApplicationError.invalidRequest(
-                "Guarda el programa antes de generar su código JavaScript: el proyecto se crea en su misma carpeta."));
-        }
-
-        const sourcePath = document.filePath;
-        const sourceCode = document.getText();
-        const result = await this.host.withExportProgress(signal => {
-            const exportDenied = this.capabilities.check(WorkspaceCapability.WRITE_FILES);
-
-            return exportDenied
-                ? applicationFailure(exportDenied)
-                : this.generateJavaScriptUseCase.execute({ sourceCode, sourcePath, signal });
-        });
-
-        if (result.ok) {
-            this.host.showGeneratedPath(result.value.outputPath, result.value);
-        } else if (result.errors[0]?.code === EXPORT_CANCELLED) {
-            // Lo pidió quien exporta: no es un error.
-            this.presenter.info(result.errors[0].publicMessage);
-        } else {
-            this.presenter.present(result);
-        }
-
-        return result;
     }
 
     stopProgram(sourcePath = null) {

@@ -196,7 +196,7 @@ sdk/
 | 17 | **Conexión.** Localizar el SDK instalado, comprobar su versión y ejecutar con él | Se ejecuta un programa con el SDK instalado |
 | 18 | **Editor, depurador y pruebas** por LSP y DAP | Pasan las pruebas de VS Code |
 | 19 | **Diagramas, requisitos y complejidad** con el árbol que entrega `clrs` | Dan los mismos resultados y no son más lentos de forma apreciable |
-| 20 | **Retirada** del compilador en JavaScript, de **Generar código JavaScript**, de Node.js y GTK para ejecutar, y de macOS | No queda código sin uso |
+| 20 | **Retirada** del compilador en JavaScript, de **Generar código JavaScript**, de Node.js y GTK para ejecutar, y de macOS | No queda código sin uso. La 3.0.0 sigue en la rama `3.x` |
 | 21 | **Primer uso.** Qué ve quien aún no tiene el SDK o tiene uno que no sirve, y la guía de inicio | Desde VS Code recién instalado se llega a ejecutar un programa sin leer el README |
 
 ### Etapa 5: publicación

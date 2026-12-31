@@ -13,11 +13,10 @@
 
 - No importar `vscode` desde `src/`. En la extensión, sólo `extension/extension.js` lo importa.
 - No acceder a archivos, red o procesos desde un Webview.
-- No duplicar el parser ni el análisis de un documento.
+- No leer un programa por otro camino que CLRS SDK, ni analizar dos veces un documento.
 - No guardar un estado que se puede volver a calcular.
 - No presentar una cota asintótica como `Θ` sin una demostración suficiente.
 - No acoplar el diagrama al ciclo de vida DAP.
-- La terminal, el panel de pruebas y la depuración ejecutan las pruebas con el mismo `RunTestsUseCase`.
 - No guardar texto ni resultados en los `TestItem`: el archivo se lee de nuevo al ejecutar.
 - Un comando pregunta a `VSCodeClrsDocumentResolver` cuál es el programa en uso, y nunca a
   `activeTextEditor`: ahí puede estar el panel Salida o no haber nada.
@@ -28,6 +27,6 @@
 - Un error se reproduce con una prueba antes de corregirlo.
 - Un doble de VS Code sólo imita lo que se comprobó en el editor real. Uno que supone de más da por
   bueno lo que no funciona.
-- Una regla que debe cumplirse siempre se comprueba con entradas al azar contra otra fuente: el lexer,
+- Una regla que debe cumplirse siempre se comprueba con entradas al azar contra otra fuente: CLRS SDK,
   un modelo aparte o la ejecución del programa. La semilla permite repetirlas.
 - No se comprueban frases de documentos ni la forma del código.

@@ -1,6 +1,6 @@
 import { NodeTypes as N } from "../ast/core/NodeTypes.js";
-import { receivedParameters } from "../ast/declarations/MethodHeaderNode.js";
-import { unwrapGroup } from "../ast/expressions/GroupExpressionNode.js";
+import { receivedParameters } from "../ast/declarations/Receivers.js";
+import { unwrapGroup } from "../ast/expressions/unwrapGroup.js";
 import { walkAST } from "../ast/visitors/walkAST.js";
 import { LibraryModule, MemoryFunctionName as M, MemoryTypeName, StandardFunctionName as S } from "../standard-library/LibraryNames.js";
 import { isStructure } from "./SemanticSymbol.js";

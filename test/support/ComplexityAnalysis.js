@@ -1,18 +1,16 @@
 import { CostAnalysisVisitor } from "../../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "./ComplexityCoverage.js";
 import { TerminationAnalysisStatus as Status } from "../../src/complex/iteration/TerminationAnalysis.js";
-import { parseSource } from "../../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
 import { withLibraries } from "./LibraryPrograms.js";
+import { analyzeFiles, UnreadableProgram } from "./ProgramReader.js";
 
 // La matriz incluye casos inválidos deliberados. Una excepción inesperada
 // en el resto del banco no se convierte en un resultado desconocido.
 export function analyzeCoverageCase(item, { analyzeCost } = {}) {
     const source = withLibraries(Array.isArray(item.source) ? item.source.join("\n") : item.source);
-    const { ast } = parseSource(source);
-    try {
-        new SemanticAnalyzer().analyze(ast);
-    } catch (semanticError) {
+    const { ok, ast, diagnostics } = analyzeFiles({ "/p/programa.clrs": source });
+    if (!ok) {
+        const semanticError = new UnreadableProgram(diagnostics);
         if (item.expectedOutcome !== "semantic-error") {
             throw semanticError;
         }

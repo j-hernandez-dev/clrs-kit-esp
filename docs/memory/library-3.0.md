@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** terminada, con sus [14 bloques](#12-bloques). Los programas usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos, y el editor, el depurador, las pruebas, el diagrama y el análisis de complejidad los entienden. Gestionar bien la memoria [se nota en lo que ocupa el programa](#lo-que-ocupa). Hay [17 programas de ejemplo](#programas-de-ejemplo).
+**Estado:** terminada, con sus [14 bloques](#12-bloques). Los programas usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos, y el editor, el depurador, las pruebas, el diagrama y el análisis de complejidad los entienden. Gestionar bien la memoria se nota en lo que ocupa el programa: las medidas están en el [README](../../README.md#memoria-ocupa). Hay [17 programas de ejemplo](#programas-de-ejemplo).
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -21,7 +21,7 @@ Principal()
     Liberar(x)
 ```
 
-Por dentro es un **asignador de memoria dinámica con comprobación en tiempo de ejecución**, hecho sobre `ArrayBuffer`:
+Por dentro es un **asignador de memoria dinámica con comprobación en tiempo de ejecución**:
 [qué es y cómo funciona](#qué-es-y-cómo-funciona).
 
 El simulador de la computadora es otro módulo. Éste sólo deja preparado lo que aquél necesitará
@@ -31,7 +31,7 @@ El simulador de la computadora es otro módulo. Éste sólo deja preparado lo qu
 
 | N.º | Decisión |
 | ---: | --- |
-| 1 | Todo en JavaScript, sobre un `ArrayBuffer`. Ni Rust ni WebAssembly. |
+| 1 | Es un asignador de verdad: reparte direcciones y guarda bytes, y no envuelve los objetos de otro lenguaje. |
 | 2 | En esta memoria sólo viven los bloques reservados. Las variables y los arreglos normales no cambian. |
 | 3 | `*p` lee y escribe donde apunta `p`. No hay `&`: la dirección la da `Direccion(datos[0])`. |
 | 4 | Una estructura se escribe con su nombre y sus campos con tipo, sin palabra reservada. |
@@ -44,7 +44,7 @@ El simulador de la computadora es otro módulo. Éste sólo deja preparado lo qu
 | 11 | Un campo se puede llamar `y` u `o`, aunque sean palabras del lenguaje. Sólo un campo: con `:` detrás o un punto delante no hay duda. |
 | 12 | La memoria empieza en 64 KiB y crece según se necesita, con un límite de protección de 1 GiB ([sección 5](#cuánta-memoria-hay)). Cambiar el límite y cualquier otro ajuste son del simulador. |
 | 13 | El registro de cada lectura y escritura es del simulador. |
-| 14 | La memoria se comporta igual en el kit, en un proyecto exportado y en su ejecutable, incluido el aviso de fugas. |
+| 14 | La memoria se comporta igual al ejecutar, al depurar y en un ejecutable, incluido el aviso de fugas. |
 | 15 | Un bloque con propiedad no se guarda en un arreglo normal, que no tiene un final definido donde liberarlo. Sí en un campo o una posición de otro bloque con propiedad. |
 | 16 | En el diagrama, una estructura es la figura «Tipo de dato»: el símbolo de clase de UML, con su nombre, sus campos y sus métodos, en el flujo global. Se crea con un botón propio, que `clrs.lib.mem` habilita ([sección 10](#las-estructuras-en-el-diagrama)). |
 | 17 | Una estructura se compone de campos y, si se quiere, de métodos: `Persona.CumplirAnios()`, con `este` dentro, y `p.CumplirAnios()` para llamarlo ([sección 2](#métodos)). |
@@ -339,7 +339,7 @@ ocupan y la línea donde se reservó cada uno. Los que se reservan en la misma l
   ocupar toda la RAM del equipo.
 - Al llegar a él, o si el equipo no puede dar más, `Reservar` da `NULO`, como `malloc`. Las reservas con
   propiedad detienen el programa y lo explican.
-- Es igual en el kit, en un proyecto exportado y en su ejecutable.
+- Es igual al ejecutar, al depurar y en un ejecutable.
 
 ## 6. Propiedad
 
@@ -497,48 +497,20 @@ justo lo que se quiere aprender, y lo que después enseñará el simulador:
 
 Un aviso sólo se da si se cumple por todos los caminos. De lo que recibe una función, de lo que hay en un campo y de lo que
 cambia otra función no se supone nada; lo que devuelve cada una sí se conoce. Una función que una prueba pasa a `AfirmarError`
-no se revisa. [`memory.editor`](../../test/memory.editor.test.js) lo comprueba con programas al azar: pone una marca después
-de cada instrucción avisada, y ninguna llega a escribirse.
+no se revisa.
 
 ## 10. Cómo encaja en el proyecto
 
-| Parte | Qué se hace |
-| --- | --- |
-| Gestor | `src/runtime/memory/`, autocontenido. Como la biblioteca de pruebas, su fuente se copia en el programa, y sólo si la incluye. |
-| Reglas de valores | [`ValueRules.js`](../../src/language/ValueRules.js) no cambia, porque su fuente va en todos los programas. La biblioteca la amplía con la clase «puntero» sólo en los suyos. |
-| Clases de valor | [`ValueTypes.js`](../../src/semantic/ValueTypes.js) gana «puntero». Así se sabe dónde `+`, `-` y `==` necesitan un trato especial. |
-| Gramática | `*` delante de un acceso, `.campo` y la declaración de una estructura. Nodos nuevos en el AST; `A[i][j]` conserva el suyo, que usan 27 archivos. Las estructuras van en `ProgramNode.structures`, fuera de las instrucciones, como los `incluir`: el diagrama, el depurador, la cobertura y la complejidad no las encuentran. |
-| Ubicación de cada llamada | Como en la biblioteca de pruebas, el emisor llama a cada función con `.call(ubicación, …)`. El gestor la guarda para decir dónde se reservó y dónde se liberó. |
-| Operaciones con punteros | En un programa con memoria, `-`, `==` y las comparaciones que podrían ser entre punteros llaman a su regla. Las que seguro son de números se emiten como siempre. |
-| Funciones que reciben un lugar | `Direccion` y `Transferir` necesitan saber de dónde sale su argumento, no sólo su valor. Las resuelve el compilador. |
-| Complejidad | [`MemoryProgram.js`](../../src/complex/memory/MemoryProgram.js) escribe la memoria con lo que el analizador ya conoce: variables, arreglos y funciones. Un campo que nadie más cambia es una medida, y lo que no se conoce lo dice con las palabras del programa ([cómo funciona](../analysis/complexity.md#programas-con-punteros)). |
-| Liberación automática | [`try … finally`](../language/compilation.md#liberación-automática) en los bloques de código donde una variable puede ser dueña, y en ningún otro. Qué puede serlo lo dice un análisis de todo el programa, así que las demás funciones no cambian ni son más lentas. |
-
-**Compromiso:** un programa que no incluye `clrs.lib.mem` genera exactamente el mismo JavaScript que hoy.
-
-### Dónde está cada parte
+La ejecuta CLRS SDK: [cómo está hecha](../sdk/desarrollo.md#la-memoria) lo dice su documento. En la extensión:
 
 | Parte | Archivo |
 | --- | --- |
 | Nombres de funciones y tipos | `MemoryFunctionName` y `MemoryTypeName`, en [`LibraryNames.js`](../../src/standard-library/LibraryNames.js) |
-| Firmas, ayuda y qué argumento es un tipo | [`MemoryCatalog.js`](../../src/standard-library/memory/MemoryCatalog.js) |
-| Un tipo sólo donde se pide | [`LibraryTypeRules.js`](../../src/semantic/LibraryTypeRules.js) |
-| `*`, `Direccion`, `Transferir`, los préstamos y los bloques compartidos donde siempre fallarían | [`PointerRules.js`](../../src/semantic/PointerRules.js) |
-| Los campos y los métodos que siempre fallarían, y `Desplazamiento` | [`FieldRules.js`](../../src/semantic/FieldRules.js) |
-| Los nombres de las estructuras y de sus métodos, `este` y el tipo de cada campo | [`SemanticBinder.js`](../../src/semantic/visitors/SemanticBinder.js) |
-| Dónde empieza cada campo y cuánto ocupa la estructura, en el editor y al ejecutar | [`StructureType.js`](../../src/language/StructureType.js) |
-| Qué tiene cada variable en cada punto, para los avisos | [`MemoryFlow.js`](../../src/semantic/MemoryFlow.js) y [`MemoryFacts.js`](../../src/semantic/MemoryFacts.js) |
-| Qué dice cada aviso | [`MemoryDiagnosticsService.js`](../../src/language/diagnostics/MemoryDiagnosticsService.js) |
-| A qué estructura apunta lo que se está escribiendo | [`StructureReading.js`](../../src/language/intelligence/StructureReading.js) |
-| A qué apunta cada puntero y qué bloques hay, para el depurador | [`MemoryInspection.js`](../../src/runtime/memory/MemoryInspection.js) |
+| Qué devuelve y cuánto cuesta cada función | [`MemoryCatalog.js`](../../src/standard-library/memory/MemoryCatalog.js) |
+| Cuánto cuesta una llamada, y por qué no se conoce un costo | [`MemoryCallContracts.js`](../../src/complex/memory/MemoryCallContracts.js) y [`MemoryExplanations.js`](../../src/complex/memory/MemoryExplanations.js) |
+| La memoria, escrita con lo que el analizador ya conoce: variables, arreglos y funciones | [`MemoryProgram.js`](../../src/complex/memory/MemoryProgram.js) ([cómo funciona](../analysis/complexity.md#programas-con-punteros)) |
 | Qué puede tener la propiedad de un bloque | [`OwnerFlow.js`](../../src/semantic/OwnerFlow.js) |
-| Dónde se libera cada uno en el JavaScript | [`OwnershipInstrumentation.js`](../../src/compiler/runtime/OwnershipInstrumentation.js) |
-| Las variables dueñas y las que tienen un préstamo, al ejecutar | [`MemoryOwners.js`](../../src/runtime/memory/MemoryOwners.js) |
-| Qué impide cada préstamo | [`MemoryLoans.js`](../../src/runtime/memory/MemoryLoans.js) |
-| Las funciones al ejecutar, las reglas con punteros y el aviso de lo que queda sin liberar | [`MemoryRuntime.js`](../../src/runtime/memory/MemoryRuntime.js) |
-| Su inclusión en el JavaScript | [`MemoryFunctionsSource.js`](../../src/compiler/runtime/source/MemoryFunctionsSource.js) |
 | A qué funciones puede llevar una llamada y a qué estructuras un puntero | [`CallTargets.js`](../../src/semantic/CallTargets.js) y [`PointedStructures.js`](../../src/semantic/PointedStructures.js) |
-| Cuánto cuesta cada función, y por qué no se conoce un costo | [`MemoryCallContracts.js`](../../src/complex/memory/MemoryCallContracts.js) y [`MemoryExplanations.js`](../../src/complex/memory/MemoryExplanations.js) |
 
 El aviso de lo que queda sin liberar sólo sale si el programa termina bien. Después de un error, lo que falte por liberar
 es consecuencia de él, y el aviso distraería.
@@ -569,8 +541,7 @@ Cada puntero se lee en una línea, y lo que ya no sirve explica por qué, con la
 - **Cada caso empieza con la memoria vacía**, porque el programa entero se carga de nuevo.
 
 El contenido de los bloques viaja aparte de las variables, y cada puntero dice cuál es el suyo. Así una lista larga o un
-ciclo se despliegan nodo a nodo sin repetirse. [`memory.debug`](../../test/memory.debug.test.js) lo comprueba con el
-depurador que lleva el programa, y compara lo que da cada condición con lo que escribe el programa.
+ciclo se despliegan nodo a nodo sin repetirse.
 
 ### Programas de ejemplo
 
@@ -590,9 +561,8 @@ funciones y los 11 tipos:
 | [`carpetas`](../../test/fixtures/memory/carpetas.clrs) | Dueños compartidos, y referencias débiles hacia arriba. |
 | [`inventario`](../../test/fixtures/memory/inventario/) | La estructura en su archivo, un programa que lo incluye y sus pruebas. |
 
-[`memory.acceptance`](../../test/memory.acceptance.test.js) los pasa por todo el kit: el editor no encuentra nada que señalar y
-explica cada nombre, ya tienen el formato, escriben lo que deben, también como ejecutable, el diagrama los reproduce sin
-saltos, el depurador se detiene en cada instrucción y se sabe lo que cuesta cada función que no depende de cuántos nodos hay.
+[`memory.acceptance`](../../test/memory.acceptance.test.js) los pasa por la extensión: escriben lo que deben, el diagrama los
+reproduce sin saltos y se sabe lo que cuesta cada función que no depende de cuántos nodos hay.
 
 ### Las estructuras en el diagrama
 
@@ -735,7 +705,7 @@ declara en el nivel principal.
 - **El formulario y el Host usan los mismos datos.** El Host manda qué funciones se pueden enlazar, con sus llamadas y sus
   problemas; la vista los enseña con `describeMethodLinks`, y el Host vuelve a comprobarlos con la misma función.
 - **Todo es una sola edición.** El plan lleva un cambio por cada sitio, separados, y VS Code los aplica y los deshace juntos.
-- **El JavaScript no cambia.** Declarar una estructura no ejecuta nada: su paso lo da el modelo, como el de `Fin`.
+- **Declarar una estructura no ejecuta nada:** su paso lo da el modelo, como el de `Fin`.
 
 [`diagram.structures`](../../test/diagram.structures.test.js) enlaza y suelta las funciones de programas al azar, con llamadas de
 todas las formas, y los ejecuta: deben escribir lo mismo que antes. `CLRS_METHOD_SEED` y `CLRS_METHOD_COUNT` eligen otros.
@@ -748,20 +718,19 @@ vuelve a usar los que se liberan. Aquí, además, comprueba cada acceso. En esta
 
 | Parte | Nombre técnico | Dónde |
 | --- | --- | --- |
-| El espacio donde viven los bloques | *Heap* simulado sobre `ArrayBuffer` | `MemoryBytes` |
-| Cómo se buscan y se recuperan los huecos | Lista de huecos con **primer ajuste** (*first fit*), que se dividen (*splitting*) y se unen (*coalescing*) | `MemorySpace` |
-| Qué se sabe de cada bloque | **Metadatos**, en una tabla aparte y no delante de los datos | `MemoryBlocks` |
-| Revisar cada acceso | **Comprobación de seguridad de memoria** (*memory safety*) | `MemoryManager` |
-| Un solo dueño, que lo libera al terminar | **Propiedad** (*ownership*) | `MemoryOwners` |
-| Varios dueños | **Conteo de referencias** (*reference counting*), con referencias débiles | `MemoryManager` y `MemoryBlocks` |
-| Usarlo sin ser su dueño | **Préstamos** (*borrowing*), comprobados al ejecutar | `MemoryLoans` |
+| El espacio donde viven los bloques | *Heap* | `bytes.rs` |
+| Cómo se buscan y se recuperan los huecos | Lista de huecos con **primer ajuste** (*first fit*), que se dividen (*splitting*) y se unen (*coalescing*) | `space.rs` |
+| Qué se sabe de cada bloque | **Metadatos**, en una tabla aparte y no delante de los datos | `blocks.rs` |
+| Revisar cada acceso | **Comprobación de seguridad de memoria** (*memory safety*) | `access.rs` |
+| Un solo dueño, que lo libera al terminar | **Propiedad** (*ownership*) | `ownership.rs`, `variables.rs` |
+| Varios dueños | **Conteo de referencias** (*reference counting*), con referencias débiles | `blocks.rs` |
+| Usarlo sin ser su dueño | **Préstamos** (*borrowing*), comprobados al ejecutar | `loans.rs` |
 
 **Al reservar**, con `Reservar(Nodo, 10)`:
 
 1. Se calcula cuánto ocupa, y se redondea a un múltiplo de 16.
 2. Se toma el primer hueco donde cabe. Si sobra algo, sigue siendo un hueco. Si no cabe en ninguno, la memoria crece.
-3. Se piden a JavaScript los segmentos de esas direcciones que todavía no existan.
-4. Se apunta una ficha con su dirección, su tamaño, su dueño y el número de su reserva, y se devuelve un puntero que la recuerda.
+3. Se apunta una ficha con su dirección, su tamaño, su dueño y el número de su reserva, y se devuelve un puntero que la recuerda.
 
 **Al leer o escribir**, como en `x.clave`, se comprueba que el puntero sea de una reserva que sigue viva y que el elemento esté
 dentro del bloque; si el bloque tiene dueño, que ningún préstamo lo impida; y al leer, que ya tenga un valor, o al escribir,
@@ -772,131 +741,34 @@ que el valor quepa en su tipo. Si algo falla, el programa se detiene y dice por 
 1. Se comprueba que el puntero sea el del bloque entero, que no se haya liberado antes y que nadie lo tenga prestado.
 2. Con propiedad se liberan también los bloques que posee. Uno compartido sólo termina con su último dueño.
 3. La ficha recuerda cómo y dónde terminó, para explicar cualquier puntero que quedara.
-4. El espacio vuelve a ser un hueco y se une a los de al lado. Un segmento que queda vacío se le devuelve a JavaScript, salvo
-   unos pocos que se guardan para la siguiente reserva.
+4. El espacio vuelve a ser un hueco y se une a los de al lado.
 
 **Qué no es:**
 
 - **No es memoria virtual.** Ésa es la del sistema operativo, que con el procesador traduce las direcciones de cada programa a
   páginas de memoria física. Aquí no hay páginas ni permisos.
 - **No es un recolector de basura.** Nada busca lo que dejó de usarse: un bloque termina con `Liberar` o con su dueño.
-- **No sustituye al de JavaScript.** Los `ArrayBuffer` y los punteros de las variables siguen siendo suyos; lo que cambia es que
-  vigila unos pocos objetos grandes, y no uno por cada nodo.
-- **Se parece a la memoria lineal de WebAssembly**, un espacio de bytes numerados, pero ésta va en segmentos que se pueden
-  devolver, y no es WebAssembly: todo es JavaScript.
 
-### El gestor
+Dónde está cada parte son archivos de [`memory/`](../../sdk/clrs-vm/src/memory/), en CLRS VM. Las reglas que siguen:
 
-Sus piezas, y las reglas que siguen:
-
-| Pieza | Qué decide |
-| --- | --- |
-| [`MemoryTypes.js`](../../src/language/MemoryTypes.js) | Cuánto ocupa cada tipo y qué admite. El editor usa las mismas reglas |
-| [`MemorySpace.js`](../../src/runtime/memory/MemorySpace.js) | Qué direcciones están libres: el primer ajuste, dividir y unir huecos, y crecer |
-| [`MemoryBytes.js`](../../src/runtime/memory/MemoryBytes.js) | Qué hay en cada dirección, qué tiene valor y qué memoria se pide al sistema o se le devuelve |
-| [`MemoryBlocks.js`](../../src/runtime/memory/MemoryBlocks.js) | Qué bloques hay, cómo se reservó cada uno, quién lo tiene y cómo terminó |
-| [`MemoryLoans.js`](../../src/runtime/memory/MemoryLoans.js) | Qué está prestado y qué impide |
-| [`MemoryErrors.js`](../../src/runtime/memory/MemoryErrors.js) | Qué dice cada error |
-| [`MemoryManager.js`](../../src/runtime/memory/MemoryManager.js) | Los punteros y las reglas: todo pasa por aquí |
-
-- **Un puntero** guarda la dirección a la que apunta, la ficha de su bloque y el número de su reserva, que no se repite.
-- **Las direcciones** empiezan en `0x1000`; la 0 es `NULO`. Cada bloque empieza y mide un múltiplo de 16, como en
-  un equipo de 64 bits. `MemoriaEnUso` cuenta lo pedido, sin ese redondeo.
-- **Lo liberado no se borra**, como en C, pero un bit por byte recuerda qué tiene valor en el bloque actual.
-- **Al redimensionar**, un bloque crece o encoge donde está si puede. Si tiene que mudarse, durante la copia existen los
-  dos, y `PicoMemoria` lo cuenta.
-- **Al guardar un puntero en la memoria**, 4 de sus 8 bytes son la dirección y los otros 4, la ficha de su bloque. Una ficha no
-  se vuelve a usar mientras algún puntero guardado lleve a ella, y así se sabe si caducó. Los pocos que no caben, como
-  el que apunta justo después del último elemento, van aparte.
-- **Un tipo** tiene partes: los campos de una estructura o, si es simple, él mismo. Cada una tiene valor o no por
-  separado, y copiar o comparar recorre las partes.
+- **Las direcciones** empiezan en `0x1000`; la 0 es `NULO`. Cada bloque empieza y mide un múltiplo de 16, como en un equipo de 64
+  bits. `MemoriaEnUso` cuenta lo pedido, sin ese redondeo.
+- **Lo liberado no se borra**, como en C, pero se recuerda qué tiene valor en el bloque actual.
+- **Al redimensionar**, un bloque crece o encoge donde está si puede. Si tiene que mudarse, durante la copia existen los dos, y
+  `PicoMemoria` lo cuenta.
+- **Un tipo** tiene partes: los campos de una estructura o, si es simple, él mismo. Cada una tiene valor o no por separado, y copiar o
+  comparar recorre las partes.
 - **Un puntero a un campo** recuerda dónde empieza: se usa como un bloque de un solo elemento, y caduca con el suyo.
 - **Cada dueño es un puntero distinto.** Al transferir una variable se crea otro, y el suyo recuerda dónde se transfirió.
-  Por eso no hace falta comprobar nada más en cada lectura: el anterior falla como el de un bloque liberado.
 - **Un bloque sabe quién lo tiene**: una variable u otro bloque. Así se reconoce al que quedaría dentro de sí mismo.
-- **Uno compartido cuenta sus dueños**, y cada uno es un puntero que sabe quién lo guarda. No está dentro de ningún otro
-  bloque, y por eso ni los préstamos ni la búsqueda anterior pasan de él. Al terminar un dueño sólo se mira qué quedaría
-  sin liberar si algo compartido está prestado. Crear y soltar una lista cuesta lo mismo que con un solo dueño.
+- **Uno compartido cuenta sus dueños.** No está dentro de ningún otro bloque, y por eso ni los préstamos ni la búsqueda anterior pasan
+  de él.
 - **Un dueño que está en un campo vale mientras siga ahí.** Si en la misma instrucción sale con `Transferir`, como en
   `x.a.F(Transferir(x.a))`, el sitio queda en `NULO` y recuerda qué bloque salió: así se sabe que no terminó.
-- **Leer y escribir cuesta lo mismo con propiedad.** Crear y soltar un nodo cuesta más, porque se comprueba quién lo tiene, y
-  prestar cada nodo de una lista, también.
-- **Un préstamo es un puntero que recuerda de qué préstamo viene.** Cada bloque cuenta cuántos lo leen y quién lo escribe.
-  Al cambiarlo se miran también los bloques que lo contienen; al terminar su dueño, lo que posee.
-- **Un método en marcha no cuenta como préstamo para nadie más.** Sólo se mira al terminar un dueño. `este` recuerda con qué
-  préstamo llegó quien lo llamó, y usa ese permiso; así una recursión larga no hace más lento cada acceso. Un millón de
-  llamadas tarda lo mismo con un método que con una función.
-- **El tipo de un campo se conoce por su nombre**: `x.clave` sólo puede venir de una estructura del programa. Si todos
-  los campos con ese nombre son números, se opera con ellos como con cualquier número, sin preguntar si es un puntero.
-
-[`memory.manager`](../../test/memory.manager.test.js) compara miles de operaciones al azar con un modelo sencillo: mismas
-direcciones, huecos, medidas y contenido. `CLRS_MEMORY_SEED` y `CLRS_MEMORY_COUNT` eligen otras.
-[`memory.pointers`](../../test/memory.pointers.test.js) hace lo mismo con cientos de expresiones y un evaluador independiente,
-[`memory.structures`](../../test/memory.structures.test.js), con bloques de estructuras y un árbol de búsqueda, y
-[`memory.ownership`](../../test/memory.ownership.test.js), con programas enteros frente a un modelo que no libera nada: ahí
-un bloque existe mientras lo tenga alguna variable u otro bloque que también exista, y `MemoriaEnUso` debe coincidir en
-cada momento. [`memory.extremes`](../../test/memory.extremes.test.js) ejecuta programas de seis familias y comprueba que cuestan
-lo que afirma el análisis.
-
-### Lo que ocupa
-
-Gestionar la memoria tiene que notarse. Al principio no era así: un nodo de 16 bytes gastaba otros 600 en objetos de
-JavaScript, y una lista hecha con `Reservar` ocupaba más que la misma lista hecha con arreglos. Ahora gasta 26:
-
-| Qué | Cómo | Por qué |
-| --- | --- | --- |
-| Cada bloque | Una **ficha** de 24 bytes en una página de números: su reserva, su dirección, su tamaño, su origen, quién lo tiene y cuántos punteros guardados llevan a él | Puede haber millones |
-| Lo que tienen en común | Su tipo, su línea y sus reglas están una sola vez, en su **origen** | Un programa reserva desde pocas líneas |
-| Qué tiene valor | Un bit por byte, detrás de los datos | Leer sin inicializar es un error |
-| Los datos | En **segmentos** de 1 MB. Se piden al ocuparse y se devuelven al quedar vacíos, salvo cuatro | Crecer no copia nada, y liberar un bloque grande se nota enseguida en el equipo |
-| Lo reservado y sin usar | No se toca | Un bloque de 300 MB no ocupa nada hasta que se escribe en él, como en C |
-| Cómo terminó cada reserva | Un número por cada 4096 si terminaron igual; si no, uno o dos bits por cada una | Un puntero caducado tiene que poder explicarlo, y un programa puede hacer millones de reservas |
-| Los huecos | En grupos de 256, que saben cuánto mide el mayor | El primer ajuste no tiene que mirarlos todos |
-
-Una ficha se reutiliza cuando su bloque terminó y ningún puntero guardado lleva a ella. Los punteros de las variables no la
-retienen: recuerdan el número de su reserva y notan que ya es de otro bloque.
-
-`x[i].clave` se lee y se escribe sin crear un puntero al elemento, y las funciones reciben el lugar de su llamada como un
-número: `Reservar.call(5, Nodo)`. Por eso el programa
-[empieza en modo estricto](../language/cli-executable-export.md#cómo-se-comprueba). En lo demás el JavaScript es el mismo, y
-sin la biblioteca no cambia nada.
-
-[`compare-memory-use.mjs`](../../scripts/memory/compare-memory-use.mjs) ejecuta seis [programas](../../scripts/memory/programs/)
-escritos de las dos formas y mide lo que ocupa cada proceso. Uno que no hace nada ya necesita 44 MB, los de Node:
-
-| Programa | Normal | Con la biblioteca | Al liberarlo todo | Tiempo de cada uno |
-| --- | ---: | ---: | ---: | --- |
-| Un arreglo de 5 000 000 de números pequeños | 261 MB | 57 MB | 54 MB | 0,36 s y 0,49 s |
-| 1 000 000 de registros con tres campos | 196 MB | 61 MB | 54 MB | 0,26 s y 0,32 s |
-| Ocho fases, cada una con 3 000 000 de números | 306 MB | 63 MB | 55 MB | 0,64 s y 0,57 s |
-| Una lista de 1 000 000 de nodos | 172 MB | 96 MB | 55 MB | 0,16 s y 0,42 s |
-| La misma, con `ReservarConPropiedad` | 172 MB | 95 MB | 55 MB | 0,16 s y 0,93 s |
-| Un árbol de búsqueda con 200 000 claves | 92 MB | 66 MB | 58 MB | 0,36 s y 0,92 s |
-| Una cola por la que pasan 1 000 000 de nodos, nunca más de mil a la vez | 53 MB | 54 MB | 52 MB | 0,07 s y 0,39 s |
-
-- **Cuantos más datos, más se nota.** Con 6 000 000 de nodos la lista normal llega a 483 MB, y la otra, a 295. Al liberarla,
-  el programa vuelve a 53 MB; el normal se queda como estaba.
-- **La cola no gana nada:** lo que no se tiene a la vez no ocupa, y JavaScript también lo recoge.
-- **Cada acceso se comprueba**, y por eso estos programas tardan entre lo mismo y cinco veces más. Es el precio de que un
-  error se entienda.
-- **Antes de este bloque** la lista ocupaba 777 MB, y con propiedad, 1557; el árbol tardaba 14 s, casi todos en liberarlo.
-
-[`memory.storage`](../../test/memory.storage.test.js) vigila que no se vuelva a perder: lo que gasta un nodo con y sin dueño, que
-al liberarlo se devuelva, y que reservar y liberar trescientas mil veces no haga crecer nada.
-
-### Lo que demostró el prototipo
-
-Unas cien líneas, sin conservar en el proyecto:
-
-| Prueba | Resultado |
-| --- | --- |
-| Un puntero caducado cuando otro bloque ocupa la misma dirección | Se detecta |
-| Lo mismo, si el puntero estaba guardado dentro de la memoria | Se detecta, con una tabla que recuerda de qué reserva salió |
-| Un millón de escrituras y uno de lecturas, con todas las comprobaciones | 72 ms; en un arreglo normal, 57 ms |
-| Reservar y liberar 100 000 nodos | 42 ms |
-| Hacer crecer la memoria | El `ArrayBuffer` que crece solo hace cada acceso unas 15 veces más lento. Al principio se duplicaba y se copiaba; ahora va en segmentos |
-| Nombres de las 27 funciones y los 11 tipos | Ninguno choca con las otras bibliotecas |
-| Reservar 10 000 veces con 10 000 huecos demasiado pequeños | 470 ms: el primer ajuste es lento con mucha fragmentación. Con los grupos, 4 ms |
+- **Un préstamo es un puntero que recuerda de qué préstamo viene.** Cada bloque cuenta cuántos lo leen y quién lo escribe. Al
+  cambiarlo se miran también los bloques que lo contienen; al terminar su dueño, lo que posee.
+- **Un método en marcha no cuenta como préstamo para nadie más.** Sólo se mira al terminar un dueño. `este` recuerda con qué préstamo
+  llegó quien lo llamó, y usa ese permiso.
 
 ## 11. Qué queda preparado para el visor
 
@@ -928,7 +800,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 10 | **Depurador y pruebas** (hecho) | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |
 | 11 | **Diagrama** (hecho) | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama), y enlazar sus métodos. |
 | 12 | **Complejidad** (hecho) | El costo de las 27 funciones y el de los métodos, contando todos los que se pueden elegir si varios se llaman igual, y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |
-| 13 | **Rendimiento** (hecho) | Que gestionar la memoria [se note](#lo-que-ocupa): un programa que reserva y libera bien ocupa menos memoria real que el mismo programa con arreglos normales. Se optimizaron por dentro el gestor, los punteros, la propiedad y los préstamos, y se comparó con programas normales. Para quien programa no cambia nada: ni los resultados, ni las direcciones, ni los errores. |
+| 13 | **Rendimiento** (hecho) | Que gestionar la memoria se note: un programa que reserva y libera bien ocupa menos memoria real que el mismo programa con arreglos normales. Se optimizaron por dentro el gestor, los punteros, la propiedad y los préstamos, y se comparó con programas normales. Para quien programa no cambia nada: ni los resultados, ni las direcciones, ni los errores. |
 | 14 | **Cierre** (hecho) | [Programas de ejemplo](#programas-de-ejemplo), instrucciones de Copilot, documentación y revisión completa. Pasar programas enteros por todo el kit enseñó lo que las pruebas de cada parte no veían: el análisis de complejidad no entendía lo que hay en un `sino si`, el ejecutable tardaba siete veces más que el programa, y un diagrama abierto tras detenerse en el depurador sólo tenía una instrucción. |
 
 Los métodos van después de los préstamos y la propiedad compartida, porque `este` depende de ellos, y antes del editor, el

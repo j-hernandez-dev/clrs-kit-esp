@@ -67,11 +67,13 @@ pub(super) fn part(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answe
     if let Value::Array(array) = arguments[0].value() {
         let part = context.heap.array(array).slice(start..end);
 
+        context.count_work(end - start);
         return Ok(Value::Array(context.heap.add_whole_array(part)));
     }
 
     let part = context.heap.units(text(arguments)).slice(start..end);
 
+    context.count_work(end - start);
     context.new_text(part)
 }
 
@@ -80,13 +82,20 @@ pub(super) fn to_uppercase(context: &mut Context<'_, '_>, arguments: &[Packed]) 
         text.to_uppercase()
     });
 
+    count_whole(context, arguments);
     context.new_text(text)
 }
 
 pub(super) fn to_lowercase(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let text = lowercase(context.heap.units(text(arguments)));
 
+    count_whole(context, arguments);
     context.new_text(text)
+}
+
+/// Anota que una función recorre todo su texto.
+fn count_whole(context: &mut Context<'_, '_>, arguments: &[Packed]) {
+    context.count_work(context.heap.text_length(text(arguments)));
 }
 
 /// Un texto en minúsculas.
@@ -116,6 +125,7 @@ fn change_case(text: &Units, change: fn(&str) -> String) -> Units {
 pub(super) fn trim(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let text = trimmed(context.heap.units(text(arguments)));
 
+    count_whole(context, arguments);
     context.new_text(text)
 }
 
@@ -134,6 +144,9 @@ pub(crate) fn trimmed(units: &Units) -> Units {
 pub(super) fn replace(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let (old, new) = (context.text_of(arguments[1]), context.text_of(arguments[2]));
     let whole = text(arguments);
+
+    count_whole(context, arguments);
+
     let places = places(context, whole, old);
     let (old_length, new_length) = (context.heap.text_length(old), context.heap.text_length(new));
     let length = context.heap.text_length(whole);
@@ -171,6 +184,7 @@ fn places(context: &mut Context<'_, '_>, whole: TextRef, part: TextRef) -> Vec<u
 pub(super) fn split(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let whole = text(arguments);
 
+    count_whole(context, arguments);
     if arguments[1].or_null() == Packed::NULL {
         let array = context.heap.add_array(vec![arguments[0]]);
 
@@ -210,6 +224,7 @@ pub(super) fn is_numeric(context: &mut Context<'_, '_>, arguments: &[Packed]) ->
         Value::Text(text) => {
             let content = context.written(text);
 
+            count_whole(context, arguments);
             !content.trim_matches(is_space).is_empty()
                 && read_number(&content).is_some_and(|number| !number.is_nan())
         }
@@ -219,6 +234,9 @@ pub(super) fn is_numeric(context: &mut Context<'_, '_>, arguments: &[Packed]) ->
 
 pub(super) fn starts_with(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let part = context.text_of(arguments[1]);
+
+    context.count_work(context.heap.text_length(part));
+
     let (whole, part) = context.heap.both_units(text(arguments), part);
 
     Ok(Value::Boolean(whole.has_at(part, 0)))
@@ -226,6 +244,9 @@ pub(super) fn starts_with(context: &mut Context<'_, '_>, arguments: &[Packed]) -
 
 pub(super) fn ends_with(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let part = context.text_of(arguments[1]);
+
+    context.count_work(context.heap.text_length(part));
+
     let (whole, part) = context.heap.both_units(text(arguments), part);
 
     Ok(Value::Boolean(

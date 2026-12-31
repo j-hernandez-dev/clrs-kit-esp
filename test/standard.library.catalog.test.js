@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildStandardFunctions } from "../src/compiler/runtime/source/StandardFunctionsSource.js";
 import {
     AsymptoticClassifier
 } from "../src/complex/asymptotic/AsymptoticClassifier.js";
@@ -12,116 +11,26 @@ import {
     CostExpressionFactory as Cost
 } from "../src/complex/algebra/CostExpressionFactory.js";
 import {
-    CLRS_STANDARD_LIBRARY,
-    CLRS_STANDARD_LIBRARY_NAMES,
-    CLRS_STANDARD_LIBRARY_HELP,
-    StandardLibraryCost,
-    StandardLibraryReturnType,
-    StandardLibrarySymbolicEffect,
-    getStandardLibraryContract,
-    getStandardLibraryDefinition,
-    getStandardLibraryHelp
-} from "../src/standard-library/index.js";
-import {
-    GUI_FUNCTION_DEFINITIONS
-} from "../src/standard-library/gui/GuiFunctionCatalog.js";
+    CLRS_STANDARD_LIBRARY, StandardLibraryCost, StandardLibraryReturnType, StandardLibrarySymbolicEffect
+} from "../src/standard-library/StandardLibraryCatalog.js";
+import { getStandardLibraryContract } from "../src/standard-library/StandardLibraryContracts.js";
 
 const N = Cost.symbol("n");
 
-test("la fachada comparte metadatos estándar y GUI sin acoplarlos al runtime", () => {
-    assert.equal(getStandardLibraryContract("Longitud"), getStandardLibraryDefinition("Longitud"));
-    assert.equal(getStandardLibraryContract("Ventana"), GUI_FUNCTION_DEFINITIONS.Ventana);
-    assert.equal(GUI_FUNCTION_DEFINITIONS.Ventana.requiresGui, true);
-    assert.ok(Object.isFrozen(GUI_FUNCTION_DEFINITIONS.Ventana));
-    assert.equal(getStandardLibraryContract("constructor"), null);
-});
-
-test("el catálogo comparte nombres, costos y funciones del runtime", () => {
-    assert.equal(
-        Object.isFrozen(
-            CLRS_STANDARD_LIBRARY
-        ),
-        true
-    );
-
-    const { source } = buildStandardFunctions();
-
-    for (
-        const name
-        of CLRS_STANDARD_LIBRARY_NAMES
-    ) {
-        const definition =
-            getStandardLibraryDefinition(
-                name
-            );
-
-        assert.equal(
-            Object.isFrozen(
-                definition
-            ),
-            true
-        );
-        assert.ok(
-            Object.values(StandardLibraryCost).includes(definition.cost),
-            `Falta el costo de ${name}.`
-        );
-        assert.match(
-            source,
-            new RegExp(
-                `function\\s+${name}\\s*\\(`
-            ),
-            `Falta ${name} en el runtime.`
-        );
-        assert.ok(
-            getStandardLibraryHelp(name),
-            `Falta la ayuda de ${name}.`
-        );
+test("cada función del catálogo tiene su costo, y las que no son de una biblioteca no están", () => {
+    assert.ok(Object.isFrozen(CLRS_STANDARD_LIBRARY));
+    for (const [name, definition] of Object.entries(CLRS_STANDARD_LIBRARY)) {
+        assert.ok(Object.isFrozen(definition), name);
+        assert.ok(Object.values(StandardLibraryCost).includes(definition.cost), name);
+        assert.equal(getStandardLibraryContract(name), definition);
     }
-
-    assert.deepEqual(
-        Object.keys(CLRS_STANDARD_LIBRARY_HELP).filter(name => CLRS_STANDARD_LIBRARY_NAMES.includes(name)),
-        CLRS_STANDARD_LIBRARY_NAMES
-    );
-    assert.equal(
-        getStandardLibraryHelp("Longitud")
-            .signature,
-        "Longitud(estructura)"
-    );
+    for (const name of ["constructor", "DESCONOCIDA", "Principal"]) { assert.equal(getStandardLibraryContract(name), null); }
 });
 
-test("el catálogo declara efectos y tipos sin inferir funciones desconocidas", () => {
-    assert.deepEqual(
-        getStandardLibraryDefinition(
-            "Piso"
-        ).symbolicEffect,
-        {
-            kind:
-                StandardLibrarySymbolicEffect
-                    .ROUNDING,
-            argument: 0,
-            direction: "floor"
-        }
-    );
-    assert.equal(
-        getStandardLibraryDefinition(
-            "Longitud"
-        ).symbolicEffect.kind,
-        StandardLibrarySymbolicEffect
-            .SIZE
-    );
-    assert.equal(
-        getStandardLibraryDefinition(
-            "ANumero"
-        ).returnType,
-        StandardLibraryReturnType
-            .NUMBER
-    );
-    assert.equal(
-        getStandardLibraryDefinition(
-            "DESCONOCIDA"
-        ),
-        null
-    );
+test("el catálogo declara efectos y tipos", () => {
+    assert.deepEqual(CLRS_STANDARD_LIBRARY.Piso.symbolicEffect, { kind: StandardLibrarySymbolicEffect.ROUNDING, argument: 0, direction: "floor" });
+    assert.equal(CLRS_STANDARD_LIBRARY.Longitud.symbolicEffect.kind, StandardLibrarySymbolicEffect.SIZE);
+    assert.equal(CLRS_STANDARD_LIBRARY.ANumero.returnType, StandardLibraryReturnType.NUMBER);
 });
 
 test("el clasificador consume transformaciones simbólicas declaradas", () => {

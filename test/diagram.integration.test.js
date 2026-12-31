@@ -9,9 +9,8 @@ import { describeRevisionDrift, locateInDrawnRevision } from "../src/diagram/mod
 import { createDiagramPlaybackTrace, findDiagramExecutionNode } from "../src/diagram/execution/DiagramExecutionProjection.js";
 import { restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
 import { createVisualizationMessage } from "../src/api/shared/webview.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { TestCoverageStore } from "../extension/testing/TestCoverageStore.js";
-import { createTestCoverage } from "../src/testing/index.js";
+import { createTestCoverage } from "../src/testing/TestCoverage.js";
 import { createDiagramCoverageState, getCoveragePercentage } from "../frontend/src/coverage/DiagramCoverageState.js";
 import { bindDiagramInteractions, highlightDiagramCoverage } from "../frontend/src/interaction/DiagramDomInteraction.js";
 import { createDiagramRenderSession } from "../frontend/src/renderer/DiagramRenderJob.js";
@@ -20,7 +19,7 @@ import { createDiagramScene, describeDiagramDrawing } from "../frontend/src/scen
 import { DiagramModelStore } from "../frontend/src/state/DiagramModelStore.js";
 import { createController, createServices, createSession } from "./support/DiagramHostHarness.js";
 import { createDiagramView } from "./support/DiagramViewDouble.js";
-import { readProjection, readTree } from "./support/ProgramReader.js";
+import { parseSource, readProjection, readTree } from "./support/ProgramReader.js";
 
 const modelOf = source => build(parseSource(source).ast);
 

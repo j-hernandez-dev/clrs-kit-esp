@@ -4,7 +4,7 @@ import test from "node:test";
 import { describeDiagramInsertion } from "../frontend/src/editor/DiagramInsertionPlacement.js";
 import { build } from "../src/diagram/model/DiagramVisitor.js";
 import { getDiagramEdges } from "../src/diagram/model/DiagramEditableIdentity.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const describe = source => {
     const diagram = build(parseSource(source).ast);

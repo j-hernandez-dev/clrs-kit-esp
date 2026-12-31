@@ -1,15 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { spawnSync } from "node:child_process";
 
 import { createController, createServices, createSession } from "./support/DiagramHostHarness.js";
 import { localizeExecutionEvent, localizeTraceSteps } from "../extension/controllers/DiagramExecutionFeed.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
-import { ProgramCompilationService } from "../src/compiler/services/ProgramCompilationService.js";
-import { buildProgramRuntime } from "../src/compiler/runtime/ProgramRuntimeSource.js";
 import { build } from "../src/diagram/model/DiagramVisitor.js";
 import {
     createDiagramPlaybackTrace,
@@ -23,55 +17,21 @@ import {
     describeExecutionStep,
     reduceExecutionTrace
 } from "../frontend/src/execution/ExecutionTraceState.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { ExecutionTraceService } from "../src/runtime/ExecutionTraceService.js";
+import { parseSource } from "./support/ProgramReader.js";
+import { followProgram } from "./support/SdkPrograms.js";
 
 /**
  * Bloque 12 de `incluir`: la reproducción cuenta los pasos de los archivos
  * incluidos sin perder de vista la llamada.
  */
 
-const PROCESS_TIMEOUT_MS = 60000;
-
 function lines(...source) {
     return source.join("\n");
 }
 
-/** Ejecuta un programa real y devuelve los eventos de su traza. */
-async function runLinked(files) {
-    const directory = mkdtempSync(path.join(os.tmpdir(), "clrs-playback-"));
-
-    try {
-        for (const [name, text] of Object.entries(files)) {
-            const target = path.join(directory, name);
-            mkdirSync(path.dirname(target), { recursive: true });
-            writeFileSync(target, text, "utf8");
-        }
-
-        const sourcePath = path.join(directory, "main.clrs");
-        const artifact = await new ProgramCompilationService()
-            .compileSource(files["main.clrs"], sourcePath);
-        const programPath = path.join(directory, "programa.mjs");
-        const tracePath = path.join(directory, "traza.jsonl");
-        writeFileSync(programPath, artifact.generatedCode, "utf8");
-
-        const run = spawnSync(process.execPath, [programPath], {
-            encoding: "utf8",
-            timeout: PROCESS_TIMEOUT_MS,
-            env: { ...process.env, CLRS_TRACE_FILE: tracePath }
-        });
-        const trace = existsSync(tracePath) ? readFileSync(tracePath, "utf8") : "";
-
-        return {
-            directory,
-            stdout: run.stdout,
-            trace,
-            events: trace.split("\n").filter(Boolean).map(line => JSON.parse(line))
-        };
-    } finally {
-        rmSync(directory, { recursive: true, force: true });
-    }
-}
+/** Ejecuta un programa real y devuelve los avisos de por dónde pasa. */
+const runLinked = async ({ "main.clrs": source, ...files }) => ({ events: await followProgram(source, { files }) });
 
 const wire = message => decodeVisualizationMessage("diagram", "host_to_webview", JSON.parse(JSON.stringify(
     createVisualizationMessage("diagram", "host_to_webview", message)
@@ -86,7 +46,7 @@ function receive(events) {
         wire(message);
         live = reduceExecutionTrace(live, JSON.parse(JSON.stringify(message)));
     });
-    const { traceId } = service.start({ sourcePath: "C:/p/main.clrs", documentVersion: 1 });
+    const traceId = service.start({ sourcePath: "C:/p/main.clrs", documentVersion: 1 });
     events.forEach(event => service.accept(traceId, event));
 
     const snapshot = { type: "execution-trace", documentVersion: 1, trace: localizeTraceSteps(service.getSnapshot()) };
@@ -129,7 +89,7 @@ test("la llamada sigue resaltada mientras se ejecuta la función incluida", { ti
         "Local(a)",
         "    retornar Doble(a) + 1"
     );
-    const { stdout, trace, events, directory } = await runLinked({
+    const { events } = await runLinked({
         "main.clrs": main,
         "lib/util.clrs": lines(
             "marca = 1",
@@ -140,10 +100,8 @@ test("la llamada sigue resaltada mientras se ejecuta la función incluida", { ti
         )
     });
 
-    assert.equal(stdout.replaceAll("\r", ""), "9\n4\n");
-    assert.deepEqual(events[0], { type: "start", sourceNames: ["lib/util.clrs", "main.clrs"] });
-    // La traza nombra los archivos sin su ruta absoluta.
-    assert.equal(trace.includes(path.basename(directory)), false);
+    // Los archivos se nombran sin su ruta absoluta.
+    assert.deepEqual(events[0], { type: "start", sourceNames: ["main.clrs", "lib/util.clrs"] });
 
     const { rows, playback } = play(diagramOf(main), receive(events));
     const inUtil = label => Array.from({ length: 4 }, () => [label, IN_UTIL]);
@@ -177,7 +135,7 @@ test("cada vuelta de un ciclo y cada nivel de recursión vuelven a su llamada", 
         "    escribir Suma(i)",
         "escribir \"listo\""
     );
-    const { stdout, events } = await runLinked({
+    const { events } = await runLinked({
         "main.clrs": main,
         "util.clrs": lines(
             "Suma(n)",
@@ -186,8 +144,6 @@ test("cada vuelta de un ciclo y cada nivel de recursión vuelven a su llamada", 
             "    retornar n + Suma(n - 1)"
         )
     });
-
-    assert.equal(stdout.replaceAll("\r", ""), "1\n3\nlisto\n");
 
     const { rows, playback } = play(diagramOf(main), receive(events));
     const included = rows.filter(([, text]) => text === IN_UTIL);
@@ -203,13 +159,6 @@ test("cada vuelta de un ciclo y cada nivel de recursión vuelven a su llamada", 
 });
 
 test("un programa de un solo archivo conserva su traza y su reproducción", () => {
-    const single = buildProgramRuntime(undefined, { sources: { names: ["main.clrs"] } }).library;
-    const linked = buildProgramRuntime(undefined, { sources: { names: ["util.clrs", "main.clrs"] } }).library;
-
-    assert.equal(single, buildProgramRuntime(undefined).library);
-    assert.doesNotMatch(single, /sourceNames/u);
-    assert.match(linked, /type: "start", sourceNames: \["util\.clrs","main\.clrs"\]/u);
-
     const { playback } = play(diagramOf("dato = 1\nescribir dato"), receive([
         { type: "start" },
         { type: "location", location: { startLine: 1, startColumn: 1, endLine: 1, endColumn: 8 } },
@@ -256,7 +205,7 @@ test("el código global de un archivo incluido no resalta nada, ni cuando llama 
     ]);
 });
 
-test("una espera o una pausa dentro de un archivo incluido señala la llamada", () => {
+test("una espera dentro de un archivo incluido señala la llamada", () => {
     const model = diagramOf("incluir \"./lib/util.clrs\"\ndato = Pedir()\nescribir dato");
     // Un programa con ventanas indica el contexto de cada instrucción.
     const opening = [
@@ -270,9 +219,6 @@ test("una espera o una pausa dentro de un archivo incluido señala la llamada", 
 
     assert.equal(waiting.live.activeNode.label, "dato = Pedir()");
     assert.equal(describeExecutionStep(waiting.playback.presentationState), "Esperando un cuadro de diálogo: AbrirArchivo");
-    assert.equal(play(model, receive([
-        ...opening, flow("paused", at(5, 0), { frameId: 1 })
-    ])).live.activeNode.label, "dato = Pedir()");
 
     // Un evento que atiende una función incluida no tiene quien la llame aquí:
     // no debe quedar señalado el último nodo de otro contexto.
@@ -390,7 +336,7 @@ test("el panel recibe el nombre del archivo de cada paso y nunca su ubicación",
     const { controller, last } = createController(session, services, {
         controller: { executionTraceService: service }
     });
-    const { traceId } = service.start({ sourcePath: "C:/p/main.clrs", documentVersion: session.version });
+    const traceId = service.start({ sourcePath: "C:/p/main.clrs", documentVersion: session.version });
 
     [NAMES, statement(at(2)), flow("enter", at(1, 0), { functionName: "Doble", frameId: 1 })]
         .forEach(event => service.accept(traceId, event));
@@ -405,14 +351,7 @@ test("el panel recibe el nombre del archivo de cada paso y nunca su ubicación",
     assert.equal("sourceNames" in last("execution-trace").trace, false);
 });
 
-test("un paso ajeno sin nombre sigue siendo ajeno, y el protocolo rechaza un nombre inválido", () => {
-    const { rows } = play(diagramOf("incluir \"./lib/util.clrs\"\nescribir 1"), receive([
-        { type: "start", sourceNames: "util.clrs" },
-        statement(at(2, 0))
-    ]));
-
-    assert.deepEqual(rows.at(-1), [null, "Ejecutando un archivo incluido"]);
-
+test("el protocolo rechaza un archivo con un nombre que no vale", () => {
     for (const sourceName of [7, "", null]) {
         assert.throws(() => wire({
             type: "execution-event",

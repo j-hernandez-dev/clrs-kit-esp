@@ -6,8 +6,7 @@ import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { createInputWitnessOracles } from "../src/complex/scenario/InputWitness.js";
 import { FactContext } from "../src/complex/scenario/FactContext.js";
 import { createFactEnvironment } from "../src/complex/scenario/FactTransfer.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
 import { parseAsymptoticNotation } from "./support/AsymptoticNotation.js";
 import {
     checkGrowth,
@@ -19,6 +18,7 @@ import { factKey } from "../src/complex/scenario/Facts.js";
 import { subtractAffine } from "../src/complex/algebra/AffineForm.js";
 import { toAffine } from "../src/complex/scenario/AffineReading.js";
 import { analyzeFunctionInputs } from "../src/complex/scenario/FunctionInputs.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const INSERTION = [
     "INSERCION(A[])",
@@ -607,7 +607,7 @@ function expression(text) {
 function parse(lines) {
     const { ast } = parseSource(withLibraries(lines.join("\n")));
 
-    new SemanticAnalyzer().analyze(ast);
+    createSemanticModel(ast);
 
     return ast;
 }

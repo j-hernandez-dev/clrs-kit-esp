@@ -12,7 +12,7 @@ const requirement = (id, name, body = "") => `/*\n#id ${id}\n#requisito ${name}\
 
 async function exportSource(sourceCode) {
     const { specification } = createRequirementSpecification(
-        await loadRequirementProject({ readFunctions: programReader.readFunctions, sourceCode, documentName: "orden.clrs" })
+        await loadRequirementProject({ readFunctions: source => programReader.readFunctions(source), sourceCode, documentName: "orden.clrs" })
     );
 
     return createSpecificationPdf({
@@ -135,7 +135,7 @@ test("los identificadores de las dependencias llevan a su requisito", async () =
 
 test("un requisito que los filtros ocultan no se enlaza", async () => {
     const { specification } = createRequirementSpecification(await loadRequirementProject({
-        readFunctions: programReader.readFunctions,
+        readFunctions: source => programReader.readFunctions(source),
         sourceCode: requirement("RF-001", "Uno", "#dependencias RF-002\n") + requirement("RF-002", "Dos"), documentName: "a.clrs"
     }));
     const create = requirements => createSpecificationPdf({

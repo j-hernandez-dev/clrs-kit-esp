@@ -37,7 +37,13 @@ impl Context<'_, '_> {
 
     /// Dónde está un valor en un arreglo. Una posición sin valor es NULO.
     fn find(&mut self, array: ArrayRef, value: Packed, finds_nan: bool) -> Option<usize> {
-        let value = value.or_null();
+        let place = self.find_item(array, value.or_null(), finds_nan);
+
+        self.count_work(place.map_or_else(|| self.heap.array(array).len(), |place| place + 1));
+        place
+    }
+
+    fn find_item(&mut self, array: ArrayRef, value: Packed, finds_nan: bool) -> Option<usize> {
         let items = self.heap.array(array);
 
         if value == Packed::NULL {
@@ -100,6 +106,7 @@ pub(super) fn remove(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Ans
     let index = position(context.number(arguments[1])?, length);
 
     if index < length {
+        context.count_work(length - index - 1);
         context.heap.array_mut(array).remove(index);
     }
     Ok(Value::Array(array))
@@ -111,6 +118,7 @@ pub(super) fn insert(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Ans
     let index = position(context.number(arguments[1])?, length);
 
     context.check_growth(array)?;
+    context.count_work(length - index);
     context.heap.insert_item(array, index, arguments[2]);
     Ok(Value::Array(array))
 }
@@ -148,16 +156,19 @@ pub(super) fn sort(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answe
         .iter()
         .filter(|item| item.as_number().is_some())
         .count();
+    let mut comparisons = 0;
 
     if numbers == items.len() && !items.iter().any(|item| is_nan(*item)) {
         items.sort_by(|left, right| {
+            comparisons += 1;
             left.as_number()
                 .partial_cmp(&right.as_number())
                 .expect("todos son números")
         });
     } else {
-        items = sort_as_texts(context, &items, numbers > 0);
+        items = sort_as_texts(context, &items, numbers > 0, &mut comparisons);
     }
+    context.count_work(length + comparisons);
 
     context
         .heap
@@ -173,6 +184,7 @@ fn sort_as_texts(
     context: &mut Context<'_, '_>,
     items: &[Packed],
     has_numbers: bool,
+    comparisons: &mut usize,
 ) -> Vec<Packed> {
     let keys: Vec<_> = items
         .iter()
@@ -186,6 +198,7 @@ fn sort_as_texts(
 
     if has_numbers {
         order::sort(&mut order, |&left, &right| {
+            *comparisons += 1;
             match (items[left].as_number(), items[right].as_number()) {
                 (Some(left), Some(right)) => (left - right)
                     .partial_cmp(&0.0)
@@ -194,7 +207,10 @@ fn sort_as_texts(
             }
         });
     } else {
-        order.sort_by(|&left, &right| keys[left].cmp(&keys[right]));
+        order.sort_by(|&left, &right| {
+            *comparisons += 1;
+            keys[left].cmp(&keys[right])
+        });
     }
     order.into_iter().map(|index| items[index]).collect()
 }
@@ -202,14 +218,19 @@ fn sort_as_texts(
 pub(super) fn reverse(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let array = list(arguments);
 
+    context.count_work(context.heap.array(array).len());
     context.heap.array_mut(array).reverse();
     Ok(Value::Array(array))
 }
 
 /// Un arreglo independiente en todos sus niveles. Lo que comparte por dentro se sigue compartiendo en la copia.
 pub(super) fn copy(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
-    let Value::Array(array) = arguments[0].value() else {
-        return Ok(arguments[0].value());
+    let array = match arguments[0].value() {
+        Value::Array(array) => array,
+        value => {
+            context.count_work(context.heap.text_length(text(arguments)));
+            return Ok(value);
+        }
     };
     let mut copies = HashMap::new();
     // Sin recursión: una lista enlazada puede tener miles de arreglos, uno dentro de otro.
@@ -245,11 +266,15 @@ fn duplicate(context: &mut Context<'_, '_>, array: ArrayRef) -> ArrayRef {
     let array = context.heap.array(array);
     let copy = array.slice(0..array.len());
 
+    context.count_work(copy.len());
     context.heap.add_whole_array(copy)
 }
 
 pub(super) fn join(context: &mut Context<'_, '_>, arguments: &[Packed]) -> Answer {
     let items = context.items(list(arguments))?;
+
+    context.count_work(items.len());
+
     let separator = if arguments[1].or_null() == Packed::NULL {
         context.heap.letter(u16::from(b','))
     } else {

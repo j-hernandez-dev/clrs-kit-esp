@@ -1,9 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import {
-    CompilationService
-} from "../src/compiler/services/CompilationService.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import {
     ComplexityReportBuilder
@@ -19,11 +16,12 @@ import { complexityVariantsCatalog } from "./fixtures/complexity-variants-catalo
 import { withLibraries } from "./support/LibraryPrograms.js";
 import { createVisualizationMessage, WebviewDirection, WebviewMode } from "../src/api/shared/webview.js";
 import { traceCallsLabel, traceNotes } from "../frontend/src/report/ReportLabels.js";
+import { analyzeCosts } from "./support/ProgramCosts.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("construye un informe serializable con escenarios, pasos y navegación", () => {
     const costReport =
-        new CompilationService()
-            .analyzeSource([
+        analyzeCosts([
                 "LINEAL(n)",
                 "    si n > 1",
                 "        retornar LINEAL(n - 1)",
@@ -90,12 +88,10 @@ test("construye un informe serializable con escenarios, pasos y navegación", ()
 });
 
 test("distingue informes conocidos, parciales y desconocidos", () => {
-    const service =
-        new CompilationService();
     const partial =
         new ComplexityReportBuilder()
             .build(
-                service.analyzeSource([
+                analyzeCosts([
                     "H(n)",
                     "    retornar n > 0",
                     "G(n)",
@@ -137,16 +133,15 @@ test("distingue informes conocidos, parciales y desconocidos", () => {
 
 test("aísla órdenes y proveniencia entre análisis con las mismas funciones", () => {
     const analyzer = new CostAnalysisVisitor();
-    const service = new CompilationService({ costAnalyzerFactory: () => analyzer });
     const builder = new ComplexityReportBuilder();
-    const analyze = start => service.analyzeSource([
+    const analyze = start => analyzer.costAnalysis(parseSource([
         "incluir \"clrs.lib.std\"",
         "RECORRE(n, A)",
         `    para i = ${start} hasta n - 1`,
         "        escribir i",
         "USA(A)",
         "    RECORRE(Longitud(A), A)"
-    ].join("\n"));
+    ].join("\n")).ast);
 
     const known = analyze("0");
     const unknown = analyze("A[0]");
@@ -164,12 +159,10 @@ test("aísla órdenes y proveniencia entre análisis con las mismas funciones", 
 });
 
 test("expone el método y la seguridad de recurrencias avanzadas", () => {
-    const service =
-        new CompilationService();
     const mixed =
         new ComplexityReportBuilder()
             .build(
-                service.analyzeSource([
+                analyzeCosts([
                     "MIXTA(n)",
                     "    si n > 1",
                     "        MIXTA(n - 1)",
@@ -179,7 +172,7 @@ test("expone el método y la seguridad de recurrencias avanzadas", () => {
     const quasiPolynomial =
         new ComplexityReportBuilder()
             .build(
-                service.analyzeSource([
+                analyzeCosts([
                     "CUASI(n)",
                     "    si n > 1",
                     "        para i = 1 hasta n",
@@ -313,7 +306,7 @@ test("presenta cada alcance asintótico sin fortalecer la conclusión", () => {
 test("cada escenario expone la mejor cota disponible, su testigo y su regla", () => {
     const scenarios = id => {
         const entry = complexityReferenceCatalog.find(item => item.id === id);
-        const report = new CompilationService().analyzeSource(withLibraries(entry.source));
+        const report = analyzeCosts(withLibraries(entry.source));
         const built = new ComplexityReportBuilder().build(report);
 
         return built.functions.find(item => item.name === entry.functionName);
@@ -389,7 +382,7 @@ function callingFunctions(count, calls) {
 
 function buildReport(source) {
     return new ComplexityReportBuilder().build(
-        new CompilationService().analyzeSource(withLibraries(source)), { version: 1 }
+        analyzeCosts(withLibraries(source)), { version: 1 }
     );
 }
 

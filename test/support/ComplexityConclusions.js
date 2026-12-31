@@ -1,9 +1,7 @@
-import { CostAnalysisVisitor } from "../../src/complex/CostAnalysisVisitor.js";
 import { describeScenarioBounds, formatScenarioBoundsInline } from "../../src/complex/report/ScenarioBounds.js";
-import { parseSource } from "../../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
 import { withLibraries } from "./LibraryPrograms.js";
 import { withoutInternalMark } from "../../src/complex/algebra/InternalNameMark.js";
+import { analyzeCosts } from "./ProgramCosts.js";
 
 /**
  * Lo que el usuario ve de cada función: `{ F: { text: "Θ(1) │ Θ(n)", bounds } }`.
@@ -11,10 +9,7 @@ import { withoutInternalMark } from "../../src/complex/algebra/InternalNameMark.
  * @param {string|string[]} source
  */
 export function analyzeSource(source) {
-    const { ast } = parseSource(withLibraries(Array.isArray(source) ? source.join("\n") : source));
-
-    const semanticModel = new SemanticAnalyzer().analyze(ast);
-    const report = new CostAnalysisVisitor().costAnalysis(ast, { semanticModel });
+    const report = analyzeCosts(withLibraries(Array.isArray(source) ? source.join("\n") : source));
 
     return Object.fromEntries(report.statementsCost
         .map(node => [report.functionCallGraph?.getVertex(node)?.sourceName, node])

@@ -1,9 +1,6 @@
-import { includesFiles } from "../../ast/core/IncludeNode.js";
-import { SemanticAnalyzer } from "../../semantic/SemanticAnalyzer.js";
-import { AddedGuiFunctionName } from "../../standard-library/LibraryNames.js";
+import { includesFiles } from "../../ast/core/IncludePaths.js";
+import { createSemanticModel } from "../../semantic/createSemanticModel.js";
 import { LinkedProgram } from "../linking/LinkedProgram.js";
-
-const ANALYZER = new SemanticAnalyzer({ globalNames: Object.values(AddedGuiFunctionName) });
 
 /**
  * Lo que dice CLRS SDK de un programa, con la forma que usan los diagramas y la complejidad.
@@ -40,7 +37,7 @@ export class ProgramAnalysis {
     /** null si el documento no se pudo leer. También existe con errores, para saber qué declara cada nombre. */
     get semanticModel() {
         if (this.#semanticModel == null && this.ast != null) {
-            this.#semanticModel = ANALYZER.collect(this.linked?.ast ?? this.ast, { linkage: this.linked }).model;
+            this.#semanticModel = createSemanticModel(this.linked?.ast ?? this.ast, { linkage: this.linked });
         }
 
         return this.#semanticModel;
@@ -48,15 +45,9 @@ export class ProgramAnalysis {
 }
 
 function link(files, order) {
-    return new LinkedProgram({
-        rootId: files[0].path,
-        units: order.map(position => {
-            const { path, tree, sees, libraries } = files[position];
+    return new LinkedProgram(files[0].path, order.map(position => {
+        const { path, tree, sees, libraries } = files[position];
 
-            return Object.freeze({
-                id: path, ast: tree, includes: [], visible: new Set(sees.map(other => files[other].path)), libraries: new Set(libraries)
-            });
-        }),
-        errors: []
-    });
+        return { id: path, ast: tree, visible: new Set(sees.map(other => files[other].path)), libraries: new Set(libraries) };
+    }));
 }

@@ -306,26 +306,6 @@ export class SymbolicValueResolver {
         }
     }
 
-    resolveUnary(node) {
-        return this.resolveUnaryAbstract(node)
-            .expression;
-    }
-
-    resolveBinary(node) {
-        return this.resolveBinaryAbstract(node)
-            .expression;
-    }
-
-    resolveLogicalNot(node) {
-        return this.resolveLogicalNotAbstract(node)
-            .expression;
-    }
-
-    resolveLogical(node) {
-        return this.resolveLogicalAbstract(node)
-            .expression;
-    }
-
     resolveGroupAbstract(node) {
         const value = this.resolveAbstract(
             node.expression

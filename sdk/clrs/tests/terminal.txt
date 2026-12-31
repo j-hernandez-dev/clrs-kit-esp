@@ -1,6 +1,5 @@
 Lo que escribe el comando de la 3.0.0 con varios programas. `clrs` tiene que escribir lo mismo.
 
-Los resultados se vuelven a sacar con: node scripts/sdk/update-terminal.mjs
 El tiempo, que nunca es el mismo, se guarda como «N ms».
 
 #### saludo

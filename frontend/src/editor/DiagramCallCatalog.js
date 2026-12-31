@@ -1,11 +1,10 @@
 import {
     acceptsArguments,
-    CLRS_STANDARD_LIBRARY_CONTRACT_NAMES,
     describeCallable,
     ENTRY_FUNCTION_NAME,
     explainArguments,
-    getStandardLibraryHelp,
-    libraryModuleOf
+    libraryModuleOf,
+    listLibraryFunctions
 } from "../../../src/api/shared/standard-library.js";
 
 /**
@@ -31,17 +30,9 @@ export function listCallableFunctions({ functions, libraries }) {
 
     return Object.freeze([
         ...functions,
-        ...CLRS_STANDARD_LIBRARY_CONTRACT_NAMES
-            .filter(name =>
-                libraries.includes(libraryModuleOf(name)) &&
-                !declared.has(name))
-            .map(name => Object.freeze({
-                name,
-                parameters: getStandardLibraryHelp(name).parameters,
-                minimum: getStandardLibraryHelp(name).minimum,
-                file: null,
-                library: libraryModuleOf(name)
-            }))
+        ...libraries.flatMap(library => listLibraryFunctions(library)
+            .filter(({ name }) => !declared.has(name))
+            .map(callable => Object.freeze({ ...callable, file: null, library })))
     ]);
 }
 

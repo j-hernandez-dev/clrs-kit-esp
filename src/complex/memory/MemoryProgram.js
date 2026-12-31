@@ -1,10 +1,10 @@
 import { NodeTypes as N } from "../../ast/core/NodeTypes.js";
-import { receivedParameters } from "../../ast/declarations/MethodHeaderNode.js";
-import { unwrapGroup } from "../../ast/expressions/GroupExpressionNode.js";
+import { receivedParameters } from "../../ast/declarations/Receivers.js";
+import { unwrapGroup } from "../../ast/expressions/unwrapGroup.js";
 import { describeExpression } from "../../ast/utils/ExpressionText.js";
 import { CallTargets } from "../../semantic/CallTargets.js";
 import { PointedStructures } from "../../semantic/PointedStructures.js";
-import { SemanticAnalyzer } from "../../semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../../semantic/createSemanticModel.js";
 import { ValueType } from "../../semantic/ValueTypes.js";
 import { INTERNAL_NAME_MARK, methodChoiceName } from "../algebra/InternalNameMark.js";
 import { LibraryModule, MemoryFunctionName as M, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
@@ -39,7 +39,7 @@ import { ReleaseFlow } from "./ReleaseFlow.js";
  */
 export function describeMemory(ast, semanticModel = null) {
     const model = semanticModel ??
-        (ast.includes?.some(({ path }) => path.value === LibraryModule.MEMORY) ? new SemanticAnalyzer().analyze(ast) : null);
+        (ast.includes?.some(({ path }) => path.value === LibraryModule.MEMORY) ? createSemanticModel(ast) : null);
 
     return model?.valueTypes?.hasPointers ? new MemoryProgram(ast, model).program : ast;
 }

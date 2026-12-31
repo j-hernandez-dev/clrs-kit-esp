@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-import { DocumentAnalysisService } from "../../src/language/analysis/DocumentAnalysisService.js";
-import { LanguageDiagnosticsService } from "../../src/language/diagnostics/LanguageDiagnosticsService.js";
 import { DiagramDocumentProjection } from "../../src/diagram/document/DiagramDocumentProjection.js";
 import { createVisualizationMessage } from "../../src/api/shared/webview.js";
 import { getDiagramNodes, getDiagramEdges } from "../../src/api/shared/visualization.js";
+import { createAnalysisService } from "../../test/support/ProgramReader.js";
 
 export const digest = value => createHash("sha256").update(value).digest("hex");
 
@@ -26,11 +25,10 @@ export function projectCase(item) {
     const document = { uri: "file:///benchmark.clrs", version: 1, getText: () => item.source };
     const session = { document, version: 1, getSource: document.getText,
         getSourceOrigin: () => ({ startLine: 1, startColumn: 1 }), isWholeDocument: () => true };
-    const analysis = new DocumentAnalysisService({
-        languageDiagnosticsService: new LanguageDiagnosticsService(),
+    const analysis = createAnalysisService({
         analyzeCost() { throw new Error("El diagrama no debe calcular el costo."); }
     });
-    const projection = new DiagramDocumentProjection({ documentAnalysisService: analysis });
+    const projection = new DiagramDocumentProjection({ documentAnalysisService: analysis, readTree: null });
     try {
         const start = performance.now();
         const snapshot = analysis.analyzeDocument(document);

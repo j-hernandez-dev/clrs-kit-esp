@@ -1,11 +1,5 @@
 # Seguridad
 
-La GUI carga y valida el addon nativo únicamente en procesos Node hijos.
-El aprovisionamiento modifica npm privado, nunca paquetes nativos del SO.
-Las fronteras de entorno, reparación y aislamiento se mantienen en el
-[pipeline GUI](../gui/runtime-pipeline.md). Los callbacks sólo reciben
-valores CLRS; no se expone reflexión libre sobre objetos GTK.
-
 La [política de confianza y capacidades](workspace-trust.md) define qué
 puede iniciarse en modo restringido y qué permisos conserva un programa
 ejecutado. No inicia ejecución ni escrituras por el simple hecho de abrir un

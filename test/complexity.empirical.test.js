@@ -86,24 +86,21 @@ test("biblioteca: búsquedas parciales, mutación, subcadenas y comparaciones na
     assert.equal((await evaluate("Contiene(A, 2)", [1, 2, 3])).librarySteps, 2);
     assert.equal((await evaluate("IndiceDe(A, 4)", [1, 2, 3])).librarySteps, 3);
     const array = [3, 1, 2];
+    // Las que lo cambian devuelven el mismo arreglo.
     const inserted = await evaluate("Insertar(A, 1, 4)", array);
-    assert.equal(inserted.librarySteps, 2);
-    assert.equal(inserted.value, array);
-    assert.deepEqual(array, [3, 4, 1, 2]);
-    assert.equal((await evaluate("Eliminar(A, 1)", array)).librarySteps, 2);
+    assert.deepEqual([inserted.librarySteps, inserted.alias, inserted.args[0]], [2, 0, [3, 4, 1, 2]]);
+    assert.equal((await evaluate("Eliminar(A, 1)", [3, 4, 1, 2])).librarySteps, 2);
     const median = await evaluate("Mediana(A)", array);
-    assert.equal(median.value, 2);
+    assert.deepEqual([median.value, median.alias, median.args[0]], [2, -1, array]);
     assert.ok(median.librarySteps > array.length);
-    assert.deepEqual(array, [3, 1, 2]);
     const sorted = await evaluate("Ordenar(A)", array);
-    assert.equal(sorted.value, array);
-    assert.deepEqual(sorted.value, [1, 2, 3]);
+    assert.deepEqual([sorted.value, sorted.alias, sorted.args[0]], [[1, 2, 3], 0, [1, 2, 3]]);
     assert.ok(sorted.librarySteps > array.length);
     const text = await compileMeasuredFunction('F()\n    retornar Subcadena("abcd", 2, 12)', "F");
     assert.equal((await text.invoke([])).librarySteps, 2);
 });
 
-test("las invocaciones aíslan contadores, estado global y cadenas que parecen marcadores", async () => {
+test("las invocaciones aíslan contadores y estado global", async () => {
     const target = await compileMeasuredFunction([
         "historial = []", "F(A[])", "    Agregar(historial, Suma(A))", "    retornar historial[0]"
     ], "F");
@@ -114,8 +111,6 @@ test("las invocaciones aíslan contadores, estado global y cadenas que parecen m
     assert.deepEqual([first.librarySteps, second.librarySteps], [3, 1]);
     assert.equal((await target.invoke([[1]])).value, 1);
     await assert.rejects(target.invoke([[]], { budget: Infinity }), RangeError);
-    const literal = await compileMeasuredFunction('F()\n    retornar "setRuntimeLocation_clrs("', "F");
-    assert.equal((await literal.invoke([])).value, "setRuntimeLocation_clrs(");
 });
 
 test("un presupuesto agotado no es una prueba de no terminación ni de complejidad errónea", async () => {

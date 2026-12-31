@@ -33,6 +33,8 @@ pub(crate) struct Heap {
     /// Lo pedido desde la última limpieza y cuánto se admite antes de la siguiente.
     allocated: usize,
     limit: usize,
+    /// Cuánto han trabajado las funciones de `clrs.lib.std`.
+    pub library_work: u64,
     /// La de `clrs.lib.mem`.
     pub memory: Memory,
 }
@@ -51,8 +53,14 @@ impl Heap {
             letters: [None; 256],
             allocated: 0,
             limit: MINIMUM_COLLECTION,
+            library_work: 0,
             memory: Memory::new(),
         }
+    }
+
+    /// Cuánto han trabajado las bibliotecas.
+    pub const fn work(&self) -> u64 {
+        self.library_work + self.memory.work
     }
 
     // ---- Textos

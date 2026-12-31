@@ -8,9 +8,8 @@ import {
 import { getDiagramEntities } from "../../src/diagram/model/DiagramEditableIdentity.js";
 import { restoreDiagramModel } from "../../src/diagram/model/DiagramModelPacket.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../../src/api/shared/webview.js";
-import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { applyPlan } from "./DiagramHostHarness.js";
-import { planFromProjection, readProjection } from "./ProgramReader.js";
+import { parseSource, planFromProjection, readProjection } from "./ProgramReader.js";
 
 /**
  * Aplica a un programa cada edición que permite su diagrama, como lo haría una

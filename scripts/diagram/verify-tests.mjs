@@ -1,15 +1,15 @@
 // Ensayo optativo: la lista de pruebas de la barra en el panel compilado. Los
 // resultados y los pasos son de pruebas ejecutadas de verdad.
 import assert from "node:assert/strict";
+import path from "node:path";
 import { parseArgs } from "node:util";
 import { describeExecutionStep } from "../../frontend/src/execution/ExecutionTraceState.js";
 import { readDiagram } from "../../test/support/DiagramReading.js";
-import { readTestSteps, TestExecutor, TestSessionProcess } from "../../src/api/host/testing.js";
+import { readTestSteps } from "../../src/api/host/testing.js";
 import {
     createDiagramPlaybackTrace, findDiagramExecutionNode, getDiagramNodes, projectDiagramExecutionEdges
 } from "../../src/api/shared/visualization.js";
-import { CompilationService } from "../../src/compiler/services/CompilationService.js";
-import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";
+import { runTests } from "../../test/support/SdkPrograms.js";
 import { reportPanels, runPanels } from "./panel-session.mjs";
 
 const { positionals: [browser], values } = parseArgs({ allowPositionals: true, options: {
@@ -17,7 +17,8 @@ const { positionals: [browser], values } = parseArgs({ allowPositionals: true, o
 } });
 
 const MAIN = "C:/p/orden.prueba.clrs";
-const FILES = { "C:/p/cuenta.clrs": "Doble(n)\n    r = n * 2\n    retornar r\n" };
+const LIBRARY = "Doble(n)\n    r = n * 2\n    retornar r\n";
+const FILES = { "C:/p/cuenta.clrs": LIBRARY };
 const SOURCE = `incluir "clrs.lib.std"
 incluir "clrs.lib.tst"
 incluir "./cuenta.clrs"
@@ -49,15 +50,7 @@ const identify = label => {
 };
 
 /** Ejecuta las pruebas de ese texto y entrega cada resultado como lo hace ▶. */
-async function execute(source, { selection = null } = {}) {
-    const service = new CompilationService({ sourceResolver: new MemorySourceResolver(FILES) });
-    const { ast, linked, sources, semanticModel } = service.prepareSource(source, MAIN);
-    const { results } = await new TestExecutor({ generator: service.generator, sessionProcess: new TestSessionProcess() }).execute({
-        selection, recordsSteps: true,
-        program: { ast, sources, semanticModel, sourceCode: source, sourcePath: MAIN, rootAST: linked.root.frontend.ast }
-    });
-    return JSON.parse(JSON.stringify(results));
-}
+const execute = async source => (await runTests(source, { folder: path.resolve("C:/p"), files: { "cuenta.clrs": LIBRARY } })).results;
 const [failing, passing] = await Promise.all([execute(SOURCE), execute(PASSING)]);
 assert.deepEqual(failing.map(({ status }) => status), ["passed", "failed", "passed", "skipped", "passed"]);
 assert.ok(passing.every(({ status }) => status !== "failed"));
@@ -112,7 +105,7 @@ async function exercise(panel, shard) {
             }, "distinto", 5000);
         } catch { assert.deepEqual(Object.fromEntries(Object.keys(expected).map(name => [name, seen[name]])), expected, message); }
     }
-    const start = () => trace.start({ sourcePath: MAIN, documentVersion: session.version }).traceId;
+    const start = () => trace.start({ sourcePath: MAIN, documentVersion: session.version });
     const finish = (traceId, status) => trace.accept(traceId, { type: "end", status });
     async function run(outcomes, status = "error") {
         const traceId = start();
@@ -255,8 +248,7 @@ async function exercise(panel, shard) {
         await shows({ status: "Error", tests: LISTS.unrun, counter: "Paso 0/0", runs: true });
         const traceId = start();
         await shows({ status: "Ejecutando" });
-        trace.requestCancellation(traceId);
-        trace.cancel(traceId);
+        finish(traceId, "cancelled");
         await shows({ status: "Interrumpido", tests: LISTS.unrun });
     });
     await check("en un panel estrecho la barra ocupa dos filas y nada queda encima", async () => {
@@ -307,7 +299,7 @@ const programs = await Promise.all([
     runPanels({ browser, source: SOURCE, workspace: { main: "C:/p/orden.clrs", files: FILES }, size: [1200, 900], async exercise(panel) {
         const results = new Map(), problems = [];
         try {
-            await panel.trace.start({ sourcePath: "C:/p/orden.clrs", documentVersion: panel.session.version });
+            panel.trace.start({ sourcePath: "C:/p/orden.clrs", documentVersion: panel.session.version });
             await panel.until(() => panel.state('panel.document.querySelector(".execution-status").textContent.trim() === "Ejecutando"'), "No empezó.");
             assert.equal(await panel.state('panel.document.querySelector(".execution-test-select")'), null);
             results.set("un programa no tiene lista de pruebas", true);

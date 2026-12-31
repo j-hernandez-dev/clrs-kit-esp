@@ -7,8 +7,7 @@ import { reportPanels, runPanels } from "./panel-session.mjs";
 import { diagramStressCorpus } from "../../test/fixtures/diagram-stress-corpus.v1.js";
 import { readDiagram } from "../../test/support/DiagramReading.js";
 import { getDiagramNodes, isEditableDiagramEntity } from "../../src/api/shared/visualization.js";
-import { createCoveragePoint } from "../../src/runtime/CoveragePoint.js";
-import { createTestCoverage } from "../../src/testing/index.js";
+import { createTestCoverage } from "../../src/testing/TestCoverage.js";
 
 const { positionals: [browser], values } = parseArgs({ allowPositionals: true, options: {
     only: { type: "string", multiple: true }, verbose: { type: "boolean" }
@@ -203,7 +202,7 @@ async function exercise(panel, shard) {
         await goTo(early);
         await search("");
         assert.equal(await isMounted(target.identity.id), false);
-        const point = { ...createCoveragePoint("statement", location), name: null, hitCount: 3, outcomeCounts: null };
+        const point = { pointId: `statement:${location.startLine}`, kind: "statement", location, name: null, hitCount: 3, outcomeCounts: null };
         coverage.publish({ sourcePath: session.filePath, documentVersion: session.version, coverage: createTestCoverage({ points: [point] }) });
         panel.select(location);
         await panel.pump();
@@ -216,7 +215,7 @@ async function exercise(panel, shard) {
         assert.deepEqual(seen, ["covered", "location", true]);
     });
     await check("una ejecución se sigue de principio a fin y deja su recorrido", async () => {
-        const { traceId } = trace.start({ sourcePath: session.filePath, documentVersion: session.version });
+        const traceId = trace.start({ sourcePath: session.filePath, documentVersion: session.version });
         const statements = nodes.filter(node => node.type === "process" && node.identity.editable);
         // A saltos por todo el programa: cada paso está lejos del anterior.
         const visited = Array.from({ length: 24 }, (_, i) => statements[Math.floor(i * (statements.length - 1) / 23)]);
@@ -239,7 +238,7 @@ async function exercise(panel, shard) {
         await search("");
         const contour = await state(`panel.svg.querySelector('[data-clrs-contour="execution-visited"], [data-clrs-contour="execution-active"]') !== null`);
         assert.equal(contour, true);
-        trace.cancel(traceId);
+        trace.accept(traceId, { type: "end", status: "cancelled" });
     });
     await check("la miniatura muestra todas las funciones", async () => {
         const blanks = await state(`(async () => {
@@ -386,7 +385,7 @@ async function exercise(panel, shard) {
     });
     await check("una ejecución de 90 000 pasos se sigue sin perder ninguno", async () => {
         const statements = nodes.filter(node => node.type === "process" && node.identity.editable);
-        const { traceId } = trace.start({ sourcePath: session.filePath, documentVersion: session.version });
+        const traceId = trace.start({ sourcePath: session.filePath, documentVersion: session.version });
         const before = await mounted();
         for (let i = 0; i < 90_000; i++) {
             const { startLine, startColumn } = statements[i % 40].location;
@@ -404,7 +403,7 @@ async function exercise(panel, shard) {
             assert.equal((await position())[0], expected, label);
         }
         assert.ok(await mounted() < before + 1500);
-        trace.cancel(traceId);
+        trace.accept(traceId, { type: "end", status: "cancelled" });
     });
     await check("abrir y cerrar la vista repetidamente vuelve siempre al mismo dibujo", async () => {
         const seen = [];

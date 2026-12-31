@@ -20,9 +20,7 @@ import {
 import {
     formatOrder
 } from "../src/complex/asymptotic/AsymptoticOrder.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("ScenarioCost es inmutable y conserva dos expresiones válidas", () => {
     const scenario =

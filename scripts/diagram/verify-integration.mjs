@@ -2,11 +2,10 @@
 // incluidos en el panel compilado. Lo que marca cada figura debe
 // corresponder al código, y sólo un cambio visible debe volver a dibujar.
 import assert from "node:assert/strict";
+import path from "node:path";
 import { parseArgs } from "node:util";
-import { RunTestsUseCase } from "../../src/application/usecases/RunTestsUseCase.js";
-import { CompilationService } from "../../src/compiler/services/CompilationService.js";
-import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";
-import { collectTestCoverage, TestExecutor, TestSessionProcess } from "../../src/testing/index.js";
+import { collectTestCoverage } from "../../src/testing/TestCoverage.js";
+import { runTests } from "../../test/support/SdkPrograms.js";
 import { getCoveragePercentage } from "../../frontend/src/coverage/DiagramCoverageState.js";
 import { reportPanels, runPanels } from "./panel-session.mjs";
 
@@ -47,17 +46,13 @@ const insertBefore = (number, ...text) => LINES.toSpliced(number - 1, 0, ...text
 
 /** La cobertura del programa al ejecutar una prueba real. */
 async function measureCoverage() {
-    const compilationService = new CompilationService({ sourceResolver: new MemorySourceResolver({ ...FILES, [MAIN]: SOURCE }) });
-    const { value: { results, coveragePoints } } = await new RunTestsUseCase({
-        compilationService,
-        testExecutor: new TestExecutor({ generator: compilationService.generator, sessionProcess: new TestSessionProcess() })
-    }).execute({
-        sourceCode: "incluir \"clrs.lib.tst\"\nincluir \"./main.clrs\"\nProbarTotal()\n    Principal()\n    AfirmarIgual([\"9\"], ObtenerSalida())\n",
-        sourcePath: "C:/p/main.prueba.clrs", workingDirectory: null, measuresCoverage: true
-    });
+    const { results, points } = await runTests(
+        "incluir \"clrs.lib.tst\"\nincluir \"./main.clrs\"\nProbarTotal()\n    Principal()\n    AfirmarIgual([\"9\"], ObtenerSalida())\n",
+        { folder: path.resolve("C:/p"), files: { ...Object.fromEntries(Object.entries(FILES).map(([file, text]) => [file.slice("C:/p/".length), text])), "main.clrs": SOURCE }, measuresCoverage: true }
+    );
 
     assert.equal(results[0].status, "passed", results[0].message);
-    return collectTestCoverage(coveragePoints, results.map(({ coverage }) => coverage)).get(MAIN);
+    return collectTestCoverage(points, results.map(({ coverage }) => coverage)).get(path.resolve(MAIN));
 }
 const COVERAGE = await measureCoverage();
 const COVERED = {
@@ -97,7 +92,7 @@ async function exercise(panel, shard) {
         // Otra revisión: la cobertura del caso anterior deja de corresponder.
         session.edit(SOURCE);
         session.select(null);
-        for (const file of Object.keys(FILES)) { panel.services.documentAnalysisService.invalidateSource(file); }
+        panel.services.documentAnalysisService.invalidateDocuments();
         host.controller.postInitialState();
         await quiet();
         await choose("Flujo visible", "__all__");
@@ -161,7 +156,7 @@ async function exercise(panel, shard) {
     await check("cambiar un archivo incluido actualiza los problemas sin dibujar", async () => {
         const update = async text => {
             panel.services.files["C:/p/lib/util.clrs"] = text;
-            panel.services.documentAnalysisService.invalidateSource("C:/p/lib/util.clrs");
+            panel.services.documentAnalysisService.invalidateDocuments();
             await quiet(500);
         };
         await update("Triple(x)\n    retornar x * 3\n");

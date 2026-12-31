@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { createInputWitnessOracles } from "../src/complex/scenario/InputWitness.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const guarded = (parameters, condition, size = "n") =>
     `F(${parameters})

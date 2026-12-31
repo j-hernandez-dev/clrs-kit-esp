@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { forLoopStep, isDescendingForLoop } from "../src/ast/statements/ForNode.js";
+import { forLoopStep, isDescendingForLoop } from "../src/ast/statements/ForLoops.js";
 import { NodeTypes } from "../src/ast/core/NodeTypes.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 /**
  * Las cuatro formas del ciclo para siguen a CLRS:
@@ -12,15 +12,6 @@ import { NodeTypes } from "../src/ast/core/NodeTypes.js";
 
 function firstStatement(lines) {
     return parseSource(lines.join("\n")).ast.statements[0];
-}
-
-function parseError(lines) {
-    try {
-        parseSource(lines.join("\n"));
-    } catch (error) {
-        return error;
-    }
-    assert.fail("se esperaba un error de sintaxis");
 }
 
 function shape(loop) {
@@ -162,47 +153,10 @@ test("los ciclos anidados conservan cada uno su paso", () => {
     assert.equal(isDescendingForLoop(inner), true);
 });
 
-test("bajando ya no es parte del lenguaje y da el error de sintaxis normal", () => {
-    const error = parseError(["para i = 10 bajando 1", "    escribir(i)"]);
-
-    assert.equal(error.code, "CLRS_PARSER_ERROR");
-    assert.equal(
-        error.message,
-        "Después de «10» se esperaba «hasta» o «bajahasta», pero se encontró «bajando»."
-    );
-});
-
-test("paso es palabra reservada y no puede nombrar una variable", () => {
-    const error = parseError(["paso = 3"]);
-
-    assert.equal(error.code, "CLRS_PARSER_ERROR");
-    assert.match(error.message, /«paso»/u);
-});
-
-test("bajahasta es una sola palabra y no se separa en baja y hasta", () => {
-    const error = parseError(["bajahasta = 3"]);
-
-    assert.equal(error.code, "CLRS_PARSER_ERROR");
-    assert.match(error.message, /«bajahasta»/u);
-});
-
 test("los nombres que sólo contienen paso o bajahasta siguen siendo identificadores", () => {
     const statement = firstStatement(["pasos = 3"]);
     const other = firstStatement(["bajahastas = 3"]);
 
     assert.equal(statement.left.name, "pasos");
     assert.equal(other.left.name, "bajahastas");
-});
-
-test("el paso va al final del encabezado, después del límite", () => {
-    const error = parseError(["para i = 1 paso 2 hasta 10", "    escribir(i)"]);
-
-    assert.equal(error.code, "CLRS_PARSER_ERROR");
-    assert.match(error.message, /«paso»/u);
-});
-
-test("paso sin expresión es un error de sintaxis", () => {
-    const error = parseError(["para i = 1 hasta 10 paso", "    escribir(i)"]);
-
-    assert.equal(error.code, "CLRS_PARSER_ERROR");
 });

@@ -91,7 +91,7 @@ ver
 | --- | --- |
 | `components.rs` | 24,000 operaciones y 158 programas dan lo mismo que con GTK |
 | `additions.rs` | Los [cuatro componentes nuevos](componentes-nuevos.md) hacen lo que dice su diseño: la 3.0.0 no los tiene |
-| `windows.rs` | Una persona usa cada componente con el ratón y el teclado, y los [programas de aceptación](../gui/acceptance.md). El inventario tiene los 48 |
+| `windows.rs` | Una persona usa cada componente con el ratón y el teclado, y programas completos, como un formulario o un curso con pestañas. El inventario tiene los 48 |
 | `pictures.rs` | Los componentes se ven como en sus imágenes de referencia, en claro y en oscuro |
 | `system.rs` | Las ventanas se abren de verdad. Sólo se ejecuta en GitHub, o al pedirlo con `--ignored` |
 

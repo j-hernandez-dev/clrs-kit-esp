@@ -39,7 +39,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "El modo restringido permite editar y analizar CLRS y consultar sus diagramas e informes. Se necesita confianza para ejecutar, depurar, correr pruebas, preparar la GUI y guardar o generar archivos desde CLRS."
+      "description": "El modo restringido permite editar y analizar CLRS y consultar sus diagramas e informes. Se necesita confianza para ejecutar, depurar, correr pruebas y crear o guardar archivos desde CLRS."
     }
   },
   "contributes": {
@@ -91,7 +91,7 @@
           {
             "id": "runProgram",
             "title": "Ejecuta el código",
-            "description": "[Ejecutar código CLRS](command:CLRS.runCode) transpila el documento activo y muestra su salida en la terminal integrada.",
+            "description": "[Ejecutar código CLRS](command:CLRS.runCode) ejecuta el documento activo y muestra su salida en la terminal integrada.",
             "completionEvents": [
               "onCommand:CLRS.runCode"
             ],
@@ -185,11 +185,6 @@
           "command": "CLRS.showRequirements",
           "group": "navigation@5",
           "when": "resourceLangId == clrs-es"
-        },
-        {
-          "command": "CLRS.generateCode",
-          "group": "navigation@6",
-          "when": "resourceLangId == clrs-es"
         }
       ],
       "clrs.editor.create": [
@@ -259,12 +254,6 @@
         "title": "Mostrar diagrama de flujo",
         "shortTitle": "Diagrama de flujo",
         "icon": "$(type-hierarchy-sub)"
-      },
-      {
-        "command": "CLRS.generateCode",
-        "title": "Generar código JavaScript",
-        "enablement": "isWorkspaceTrusted",
-        "icon": "$(file-code)"
       },
       {
         "command": "CLRS.debugCode",
@@ -452,8 +441,8 @@
     "lint": "eslint .",
     "typecheck:contracts": "tsc --project tsconfig.architecture.json",
     "check:architecture": "node scripts/architecture/check-boundaries.mjs && npm run typecheck:contracts",
-    "check:release-contracts": "node scripts/architecture/collect-baseline.mjs contracts --check-release docs/architecture/baselines/3.0.0.contracts.json",
-    "write:release-contracts": "node scripts/architecture/collect-baseline.mjs contracts --write docs/architecture/baselines/3.0.0.contracts.json",
+    "check:release-contracts": "node scripts/architecture/collect-baseline.mjs contracts --check-release docs/architecture/baselines/4.0.0.contracts.json",
+    "write:release-contracts": "node scripts/architecture/collect-baseline.mjs contracts --write docs/architecture/baselines/4.0.0.contracts.json",
     "test": "npm run test:unit",
     "test:unit": "node --test \"test/*.test.js\"",
     "test:complexity": "node scripts/complexity/run-tests.mjs",
@@ -479,21 +468,6 @@
     "test:webview:export": "node scripts/diagram/verify-export.mjs",
     "test:webview:incremental": "node scripts/diagram/verify-incremental.mjs",
     "test:webview:large": "node scripts/diagram/verify-large.mjs",
-    "test:gui:native": "node scripts/gui/validate-native.mjs",
-    "test:gui:private": "node scripts/gui/validate-private-runtime.mjs",
-    "test:gui:base": "node scripts/gui/validate-base-runtime.mjs",
-    "test:gui:controls": "node scripts/gui/validate-controls.mjs",
-    "test:gui:events": "node scripts/gui/validate-events.mjs",
-    "test:gui:scenarios": "node scripts/gui/validate-scenarios.mjs",
-    "test:gui:random": "node scripts/gui/validate-random.mjs",
-    "test:gui:debug:native": "node scripts/gui/validate-debug.mjs",
-    "test:gui:corpus:native": "node scripts/gui/validate-corpus.mjs",
-    "test:gui:portable-lock:native": "node scripts/gui/validate-portable-lock.mjs",
-    "test:gui:portable-install:native": "node scripts/gui/validate-export.mjs",
-    "test:gui:portable-build:native": "node scripts/gui/validate-portable-build.mjs",
-    "test:cli:lock:native": "node scripts/cli/validate-lock.mjs",
-    "test:cli:install:native": "node scripts/cli/validate-export.mjs",
-    "test:cli:build:native": "node scripts/cli/validate-portable-build.mjs",
     "report:complexity-metamorphic": "node scripts/complexity/report-metamorphic.mjs",
     "report:complexity-quality": "node scripts/complexity/report-quality.mjs",
     "report:complexity-validation": "node scripts/complexity/report-validation.mjs",
@@ -517,7 +491,6 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "chevrotain": "^12.0.0",
     "sax": "1.6.1"
   },
   "keywords": [

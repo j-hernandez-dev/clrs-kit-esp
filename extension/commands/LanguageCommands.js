@@ -2,7 +2,7 @@ import { applicationSuccess } from "../../src/api/shared/application.js";
 import { trackDisposable } from "../application/DisposableStore.js";
 
 /** La orden con la que `clrs lsp` pide enseñar una explicación. No está en la paleta. */
-export const EXPLAIN_CORRECTION_COMMAND = "CLRS.explainCorrection";
+const EXPLAIN_CORRECTION_COMMAND = "CLRS.explainCorrection";
 
 /** Las órdenes que acompañan a las ayudas del editor. */
 export function registerLanguageCommands({ vscodeApi: { commands, window }, sdk, features, viewState, presenter, lifecycle }) {

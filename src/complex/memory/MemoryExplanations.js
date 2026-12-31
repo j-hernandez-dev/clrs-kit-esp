@@ -1,5 +1,5 @@
 import { NodeTypes as N } from "../../ast/core/NodeTypes.js";
-import { unwrapGroup } from "../../ast/expressions/GroupExpressionNode.js";
+import { unwrapGroup } from "../../ast/expressions/unwrapGroup.js";
 import { costNameOf } from "../algebra/CostName.js";
 import { calledFunctionName, isReadValueName, withoutInternalMark } from "../algebra/InternalNameMark.js";
 import { walkEvaluated } from "../ir/ExpressionEvaluation.js";

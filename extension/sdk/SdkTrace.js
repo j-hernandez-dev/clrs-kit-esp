@@ -1,8 +1,5 @@
 import path from "node:path";
 
-/** Por qué espera un programa que no tiene nada que ejecutar. */
-const REASONS = Object.freeze({ wait: "dialog", idle: "windows" });
-
 /**
  * Traduce lo que cuenta el SDK de un programa a los avisos que usan el diagrama y
  * los resultados de las pruebas.
@@ -77,17 +74,17 @@ function readPlace([file, startLine, startColumn, endLine, endColumn]) {
 }
 
 function readFlow([, kind, activity, functionName, frameId, parentFrameId]) {
-    return { kind, contextId: activity + 1, functionName, frameId, parentFrameId, reason: REASONS[kind] };
+    return { kind, contextId: activity + 1, functionName, frameId, parentFrameId };
 }
 
 /** Los pasos de una prueba, como los guarda `TestResultStore`. */
 function summarizeSteps({ places, steps, isTruncated }) {
     const flows = [];
     const positions = new Map();
-    const findFlow = ({ kind, functionName, reason }) => {
+    const findFlow = ({ kind, functionName }) => {
         const key = `${kind} ${functionName}`;
 
-        if (!positions.has(key)) { positions.set(key, flows.push({ kind, functionName, reason }) - 1); }
+        if (!positions.has(key)) { positions.set(key, flows.push({ kind, functionName }) - 1); }
 
         return positions.get(key);
     };

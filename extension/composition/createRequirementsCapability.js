@@ -13,7 +13,7 @@ import { CLRSRequirementIntelligenceProvider } from "../providers/RequirementInt
  * avisos, ayuda a escribirlos y los muestra en una ventana.
  */
 export function createRequirementsCapability(host, { sourceResolver, clrsDocumentResolver, languageServer, programReader }) {
-    const { vscode, context, config, capabilities, product, presenter, performanceMonitor, developerLogger } = host;
+    const { vscode, context, config, capabilities, product, presenter, developerLogger } = host;
     const { languageId } = config;
     const lifecycle = host.createScope();
     const projectService = new RequirementProjectService({
@@ -47,8 +47,7 @@ export function createRequirementsCapability(host, { sourceResolver, clrsDocumen
 
     const requirementsHost = new VSCodeRequirementsHost({
         vscodeApi: vscode,
-        loadWebviewHtml: (webview, extensionUri, mode) =>
-            loadWebviewHtml(webview, extensionUri, vscode, { mode, performanceMonitor }),
+        loadWebviewHtml: (webview, extensionUri, mode) => loadWebviewHtml(webview, extensionUri, vscode, { mode }),
         documentResolver: clrsDocumentResolver,
         capabilities,
         viewType: config.requirementsViewType,
@@ -62,7 +61,6 @@ export function createRequirementsCapability(host, { sourceResolver, clrsDocumen
         capabilities,
         product,
         updateDelay: config.requirementsUpdateDelay,
-        performanceMonitor,
         developerLogger
     });
 

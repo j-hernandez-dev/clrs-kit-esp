@@ -4,14 +4,13 @@ Cómo se dibuja, sus límites y sus criterios de aceptación están en el
 [motor del diagrama](diagram-engine.md).
 
 Las llamadas GUI conservan las figuras derivadas de la sintaxis. La traza
-transporta espera, reanudación y contexto de callbacks; la reproducción señala
+transporta la espera y a qué respuesta pertenece cada paso; la reproducción señala
 los nodos existentes sin añadir figuras o flechas ajenas al programa.
-Su contrato de flujo se comparte con [runtime GUI](../gui/runtime-pipeline.md)
-y se verifica en el [corpus GUI](../gui/acceptance.md).
+Qué pasos hay lo dice [CLRS SDK](../sdk/depurador.md#lo-que-no-está-en-dap).
 
 ## Diagramas de flujo
 
-El Extension Host construye el modelo estructural. El Webview selecciona el alcance visible y lo proyecta en una escena gráfica, que distribuye y dibuja como SVG. El Webview no recibe el texto fuente ni vuelve a ejecutar el parser.
+El Extension Host construye el modelo estructural. El Webview selecciona el alcance visible y lo proyecta en una escena gráfica, que distribuye y dibuja como SVG. El Webview no recibe el texto fuente ni vuelve a leer el programa.
 
 [`DiagramDocumentSession`](../../extension/adapters/DiagramDocumentSession.js) enlaza el panel con un archivo y, si se eligió, con la parte que se dibuja. El enlace no depende de que el `TextEditor` original siga siendo la instancia visible: al mover el archivo o el Webview entre grupos o ventanas, la sesión adopta el editor visible del mismo documento. El panel conserva su contexto al ocultarse, responde a cada nueva señal `webview-ready` y se reutiliza al volver a ejecutar el comando sobre el mismo documento y alcance.
 

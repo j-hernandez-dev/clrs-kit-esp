@@ -1,5 +1,4 @@
 import { requireFunction, requireObject, requirePort } from "../../src/api/shared/application.js";
-import { RuntimePerformanceMonitor } from "../../src/api/host/execution.js";
 import { DisposableStore } from "../application/DisposableStore.js";
 import { createExtensionConfiguration } from "../config/ExtensionConfiguration.js";
 import { VSCodeNotificationPresenter } from "../presenters/VSCodeNotificationPresenter.js";
@@ -47,7 +46,6 @@ export function createHostEnvironment(options) {
     const config = createExtensionConfiguration(options.config);
     const lifecycle = new DisposableStore();
     const developerLogger = options.developerLogger ?? console;
-    const performanceMonitor = new RuntimePerformanceMonitor();
     const manifest = context.extension?.packageJSON;
     const presenter = new VSCodeNotificationPresenter(vscode.window, { developerLogger });
 
@@ -66,7 +64,6 @@ export function createHostEnvironment(options) {
         config,
         lifecycle,
         developerLogger,
-        performanceMonitor,
         presenter,
         capabilities: createWorkspaceCapabilities(vscode.workspace),
         createScope() {

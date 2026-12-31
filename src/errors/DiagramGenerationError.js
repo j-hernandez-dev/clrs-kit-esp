@@ -47,14 +47,6 @@ export class DiagramGenerationError extends LanguageError {
             }
         );
 
-        this.nodeType = nodeType;
-    }
-
-    toJSON() {
-        return {
-            ...super.toJSON(),
-            nodeType: this.nodeType
-        };
     }
 
     static astRequired() {
@@ -86,18 +78,6 @@ export class DiagramGenerationError extends LanguageError {
             {
                 code:
                     "CLRS_UNSUPPORTED_DIAGRAM_NODE"
-            }
-        );
-    }
-
-    static invalidNode(node, cause = null) {
-        return new DiagramGenerationError(
-            "The diagram visitor received an invalid AST node.",
-            node,
-            {
-                code:
-                    "CLRS_INVALID_DIAGRAM_NODE",
-                cause
             }
         );
     }

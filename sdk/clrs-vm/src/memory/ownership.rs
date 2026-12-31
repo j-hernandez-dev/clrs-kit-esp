@@ -488,6 +488,7 @@ impl Memory {
             .expect("con propiedad, no tener memoria es un error");
         let address = self.blocks.get(next.block).address;
 
+        self.work += u64::from(record.count);
         self.bytes.copy(
             address,
             record.address,

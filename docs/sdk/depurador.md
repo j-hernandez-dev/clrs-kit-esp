@@ -118,14 +118,5 @@ Detener el programa, calcular las condiciones y saber qué variables se ven es c
 la terminal o no sabe hacerlo. Los de programas con ventanas están en
 [`debugging_windows.rs`](../../sdk/pruebas/tests/debugging_windows.rs), con una persona simulada.
 
-`compare-debugger.mjs` mantiene la misma conversación con la extensión de la 3.0.0 y con `clrs dap`, y dice en qué se distinguen:
-
-```powershell
-node scripts/sdk/compare-debugger.mjs --count 500
-```
-
-```powershell
-node scripts/sdk/compare-debugger.mjs --count 500 --random todas
-```
-
-Las diferencias, todas a propósito, están en [programas de referencia](programas-de-referencia.md#el-depurador).
+Su conversación se comparó además con la del adaptador de la 3.0.0. Las diferencias, todas a propósito, están en
+[programas de referencia](programas-de-referencia.md#el-depurador).

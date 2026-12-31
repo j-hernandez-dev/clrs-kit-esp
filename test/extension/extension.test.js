@@ -14,8 +14,6 @@ suite("CLRS Kit Extension Host", () => {
     let extension;
     let application;
     let sourceUri;
-    let generatedUri;
-    let generatedProjectUri;
     let hierarchyUri;
     let advancedDebugUri;
     let advancedBreakpointsUri;
@@ -46,15 +44,6 @@ suite("CLRS Kit Extension Host", () => {
             workspace.uri,
             "programa.clrs"
         );
-        generatedProjectUri = vscode.Uri.joinPath(
-            workspace.uri,
-            "app",
-            "programa"
-        );
-        generatedUri = vscode.Uri.joinPath(
-            generatedProjectUri,
-            "programa.js"
-        );
         hierarchyUri = vscode.Uri.joinPath(
             workspace.uri,
             "jerarquia.clrs"
@@ -72,16 +61,6 @@ suite("CLRS Kit Extension Host", () => {
     });
 
     suiteTeardown(async () => {
-        try {
-            await vscode.workspace.fs
-                .delete(generatedProjectUri, {
-                    recursive: true,
-                    useTrash: false
-                });
-        } catch {
-            // El artefacto puede no existir si falló su prueba.
-        }
-
         await vscode.commands
             .executeCommand(
                 "workbench.action.closeAllEditors"
@@ -108,6 +87,7 @@ suite("CLRS Kit Extension Host", () => {
             await extension.activate();
 
         assert.ok(application);
+        followViews(application);
         assert.equal(
             application.config.languageId,
             "clrs-es"
@@ -211,7 +191,6 @@ suite("CLRS Kit Extension Host", () => {
             const result = await vscode.commands.executeCommand("CLRS.runCode");
 
             assert.equal(result.ok, true, result.errors[0]?.message);
-            assert.match(result.value.sdkVersion, /^4\./u);
             await waitUntil(() => application.executionTraceService.getSnapshot().status !== "running", "El programa no terminó.");
 
             return application.executionTraceService.getSnapshot();
@@ -319,61 +298,6 @@ suite("CLRS Kit Extension Host", () => {
             [runController.profile, runController.debugProfile, runController.coverageProfile].map(({ label, kind }) => [label, kind]),
             [["Ejecutar", vscode.TestRunProfileKind.Run], ["Depurar", vscode.TestRunProfileKind.Debug], ["Cobertura", vscode.TestRunProfileKind.Coverage]]
         );
-    });
-
-    test("abre un documento CLRS y genera JavaScript", async () => {
-        const document =
-            await vscode.workspace
-                .openTextDocument(
-                    sourceUri
-                );
-
-        await vscode.window
-            .showTextDocument(document);
-
-        assert.equal(
-            document.languageId,
-            "clrs-es"
-        );
-
-        const result =
-            await vscode.commands
-                .executeCommand(
-                    "CLRS.generateCode"
-                );
-
-        assert.equal(
-            result.ok,
-            true,
-            `La exportación falló: ${JSON.stringify(result)}`
-        );
-
-        const generated =
-            await vscode.workspace.fs
-                .readFile(generatedUri);
-        const source =
-            new TextDecoder()
-                .decode(generated);
-
-        assert.match(
-            source,
-            /function \$clrs\$0\$f\$5072696e636970616c/
-        );
-        assert.match(
-            source,
-            /function setRuntimeLocation_[a-zA-Z0-9_]+/
-        );
-        assert.match(
-            source,
-            /Línea \$\{location\.startLine\}/
-        );
-
-        const [manifest, lock] = await Promise.all(["package.json", "package-lock.json"].map(async name =>
-            JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(generatedProjectUri, name))))));
-        // npm 10 con --prefix en Windows agregaba una autodependencia file:.
-        assert.equal(manifest.dependencies, undefined);
-        assert.equal(Object.hasOwn(lock.packages[""].dependencies ?? {}, manifest.name), false);
-        assert.equal(Object.hasOwn(lock.packages, `node_modules/${manifest.name}`), false);
     });
 
     test("publica diagnósticos en línea y los elimina al corregir el documento", async () => {
@@ -694,24 +618,12 @@ suite("CLRS Kit Extension Host", () => {
                 .functionId,
             "TPrincipal"
         );
-        const sharedSnapshot =
-            application
-                .documentAnalysisService
-                .peek(
-                    document.uri
-                        .toString()
-                );
+        // El análisis es el mismo para todos.
+        const shared = await application.documentAnalysisService.analyzeDocumentAsync(document);
 
-        assert.ok(sharedSnapshot);
-        assert.equal(
-            sharedSnapshot.version,
-            document.version
-        );
-        assert.equal(
-            sharedSnapshot
-                .hasCostAnalysis,
-            true
-        );
+        assert.equal(shared, await application.documentAnalysisService.analyzeDocumentAsync(document));
+        assert.equal(shared.version, document.version);
+        assert.equal(shared.getCostAnalysisResult().ok, true);
 
         const previous =
             application
@@ -1276,7 +1188,7 @@ suite("CLRS Kit Extension Host", () => {
 
     test("abre el informe de complejidad desde el comando del editor", async () => {
         application ??= await extension.activate();
-        const previousReady = webviewReadyCount(application, "complexity-report");
+        const previousReady = webviewReadyCount("complexity-report");
         const document =
             await vscode.workspace
                 .openTextDocument(sourceUri);
@@ -1295,7 +1207,7 @@ suite("CLRS Kit Extension Host", () => {
                 );
 
         assert.equal(opened.ok, true);
-        await waitForWebviewReady(application, "complexity-report", previousReady);
+        await waitForWebviewReady("complexity-report", previousReady);
         assert.equal(
             application.controllers
                 .complexityReport
@@ -1334,7 +1246,7 @@ suite("CLRS Kit Extension Host", () => {
 
     test("abre la especificación de requisitos y va a la declaración de uno", async () => {
         application ??= await extension.activate();
-        const previousReady = webviewReadyCount(application, "requirements");
+        const previousReady = webviewReadyCount("requirements");
         const document = await vscode.workspace.openTextDocument({
             language: "clrs-es",
             content: "/* #proyecto Orden */\n/*\n#id RF-001\n#requisito Ordenar\n#descripcion Ordena A.\n*/\n"
@@ -1342,7 +1254,7 @@ suite("CLRS Kit Extension Host", () => {
         await vscode.window.showTextDocument(document);
         const opened = await vscode.commands.executeCommand("CLRS.showRequirements");
         assert.equal(opened.ok, true);
-        await waitForWebviewReady(application, "requirements", previousReady);
+        await waitForWebviewReady("requirements", previousReady);
 
         // «Ir» lleva a la línea de `#id`, como el clic en la ventana real.
         const { requirements } = application.controllers;
@@ -1387,7 +1299,7 @@ suite("CLRS Kit Extension Host", () => {
         const file = name => vscode.Uri.file(path.join(directory, name));
         const requirement = (id, name) => `/*\n#id ${id}\n#requisito ${name}\n#descripcion Texto.\n*/\n`;
         const { requirements } = application.controllers;
-        const previousReady = webviewReadyCount(application, "requirements");
+        const previousReady = webviewReadyCount("requirements");
         const load = requirements.projectService.load.bind(requirements.projectService);
         let shown = null;
 
@@ -1401,7 +1313,7 @@ suite("CLRS Kit Extension Host", () => {
             const document = await vscode.workspace.openTextDocument(file("principal.clrs"));
             const editor = await vscode.window.showTextDocument(document);
             await vscode.commands.executeCommand("CLRS.showRequirements");
-            await waitForWebviewReady(application, "requirements", previousReady);
+            await waitForWebviewReady("requirements", previousReady);
             await expect("Uno");
 
             await editor.edit(builder => builder.replace(new vscode.Range(3, "#requisito ".length, 3, 99), "Primero"));
@@ -1464,7 +1376,7 @@ suite("CLRS Kit Extension Host", () => {
 
     test("abre el diagrama y valida el SVG devuelto por la vista real", async () => {
         application ??= await extension.activate();
-        const previousReady = webviewReadyCount(application, "diagram");
+        const previousReady = webviewReadyCount("diagram");
         const document =
             await vscode.workspace
                 .openTextDocument(
@@ -1490,7 +1402,7 @@ suite("CLRS Kit Extension Host", () => {
         // Prueba el transporte real y el validador sin abrir un diálogo ni escribir un archivo.
         host.saveSvg = async svg => { savedSvg = svg; return false; };
         try {
-            await waitForWebviewReady(application, "diagram", previousReady);
+            await waitForWebviewReady("diagram", previousReady);
             const postedModel = await diagram.postDiagramModel();
             assert.notEqual(postedModel, false, "El Host envió el modelo validado al panel.");
             const deadline = Date.now() + 8000;
@@ -2329,12 +2241,12 @@ suite("CLRS Kit Extension Host", () => {
             // Detenerse no deja nada seleccionado: el diagrama es el de todo el programa, con la figura de la estructura.
             assert.equal(vscode.window.visibleTextEditors.find(({ document: shown }) => shown === document).selection.isEmpty, true);
 
-            const previousReady = webviewReadyCount(application, "diagram");
+            const previousReady = webviewReadyCount("diagram");
             const opened = await vscode.commands.executeCommand("CLRS.toggleDiagram");
             let svg = null;
 
             host.saveSvg = async text => { svg = text; return false; };
-            await waitForWebviewReady(application, "diagram", previousReady);
+            await waitForWebviewReady("diagram", previousReady);
             await diagram.postDiagramModel();
             for (let request = 0; svg === null && request < 25; request += 1) {
                 await diagram.handlePanelMessage({ type: "request-export-svg", requestId: `mem-${request}`, documentVersion: document.version }, opened.value.panel);
@@ -2559,9 +2471,9 @@ suite("CLRS Kit Extension Host", () => {
 
             const util = await vscode.workspace.openTextDocument(program.utilUri);
             await vscode.window.showTextDocument(util);
-            const previousReady = webviewReadyCount(application, "diagram");
+            const previousReady = webviewReadyCount("diagram");
             assert.equal((await vscode.commands.executeCommand("CLRS.toggleDiagram")).ok, true);
-            await waitForWebviewReady(application, "diagram", previousReady);
+            await waitForWebviewReady("diagram", previousReady);
 
             await runController.coverageProfile.runHandler(
                 new vscode.TestRunRequest([tree.getFile(uri).item], [], runController.coverageProfile),
@@ -2587,7 +2499,7 @@ suite("CLRS Kit Extension Host", () => {
     test("el diagrama agrega y quita una biblioteca en un documento sin guardar", async () => {
         application ??= await extension.activate();
         const diagram = application.controllers.diagram;
-        const previousReady = webviewReadyCount(application, "diagram");
+        const previousReady = webviewReadyCount("diagram");
         try {
             const document = await vscode.workspace.openTextDocument({
                 language: "clrs-es", content: "escribir Longitud([1, 2])"
@@ -2596,7 +2508,7 @@ suite("CLRS Kit Extension Host", () => {
             const opened = await vscode.commands.executeCommand("CLRS.toggleDiagram");
             assert.equal(opened.ok, true);
             const { panel } = opened.value;
-            await waitForWebviewReady(application, "diagram", previousReady);
+            await waitForWebviewReady("diagram", previousReady);
 
             // El selector nativo empieza en la primera biblioteca que falta.
             let added = null;
@@ -2627,7 +2539,7 @@ suite("CLRS Kit Extension Host", () => {
         application ??= await extension.activate();
         const program = await createMultiFileProgram();
         const diagram = application.controllers.diagram;
-        const previousReady = webviewReadyCount(application, "diagram");
+        const previousReady = webviewReadyCount("diagram");
         let subscription;
         try {
             const main = await vscode.workspace.openTextDocument(program.mainUri);
@@ -2639,7 +2551,7 @@ suite("CLRS Kit Extension Host", () => {
             subscription = panel.onMessage(message => {
                 if (message.type === "document-ready") { bindings.push(message.bindingId); }
             });
-            await waitForWebviewReady(application, "diagram", previousReady);
+            await waitForWebviewReady("diagram", previousReady);
 
             const followed = await diagram.handlePanelMessage({
                 type: "include-open", documentVersion: main.version, index: 0, path: "./lib/util.clrs"
@@ -2909,16 +2821,38 @@ async function waitUntil(condition, message) {
     }
 }
 
-function webviewReadyCount(application, mode) {
-    return application.performance.getSnapshot().stages[`webview.${mode}.ready`]?.count ?? 0;
+/** Cómo avisa cada vista de que está lista: su controlador, el método que recibe sus mensajes y el mensaje. */
+const VIEWS = {
+    diagram: ["diagram", "handlePanelMessage", "webview-ready"],
+    "complexity-report": ["complexityReport", "handlePanelMessage", "ready"],
+    requirements: ["requirements", "handleMessage", "ready"]
+};
+const readyViews = new Map();
+
+/** Cuenta los avisos de las vistas, que llegan a su controlador como siempre. */
+function followViews({ controllers }) {
+    for (const [mode, [name, method, type]] of Object.entries(VIEWS)) {
+        const controller = controllers[name];
+        const receive = controller[method].bind(controller);
+
+        controller[method] = (message, ...details) => {
+            if (message?.type === type) { readyViews.set(mode, webviewReadyCount(mode) + 1); }
+
+            return receive(message, ...details);
+        };
+    }
 }
 
-async function waitForWebviewReady(application, mode, before) {
+function webviewReadyCount(mode) {
+    return readyViews.get(mode) ?? 0;
+}
+
+async function waitForWebviewReady(mode, before) {
     const deadline = Date.now() + 8000;
-    while (webviewReadyCount(application, mode) <= before && Date.now() < deadline) {
+    while (webviewReadyCount(mode) <= before && Date.now() < deadline) {
         await new Promise(resolve => setTimeout(resolve, 50));
     }
-    assert.ok(webviewReadyCount(application, mode) > before, `No llegó la señal de la vista real ${mode}.`);
+    assert.ok(webviewReadyCount(mode) > before, `No llegó la señal de la vista real ${mode}.`);
 }
 
 async function waitForDiagnostics(

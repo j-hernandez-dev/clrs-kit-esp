@@ -9,7 +9,7 @@ import { createWorkspaceCapabilities } from "../extension/security/WorkspaceCapa
 import { RequirementsBridge } from "../frontend/src/requirements/RequirementsBridge.js";
 import { describeContents, ERROR_REASONS } from "../frontend/src/requirements/SpecificationText.js";
 import { CODE_LINKS, groupLinks, NO_FILTERS, outcomeOf, splitRequirementIds, titleOf } from "../src/api/shared/requirements.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
+import { MemorySourceResolver } from "./support/MemorySourceResolver.js";
 import { RequirementProjectService } from "../src/requirements/RequirementProjectService.js";
 import { createRequirementSpecification } from "../src/requirements/RequirementSpecification.js";
 import {
@@ -31,7 +31,7 @@ function createDocument(path, files = FILES) {
     };
 }
 
-const createService = files => new RequirementProjectService({ readFunctions: programReader.readFunctions, sourceResolver: new MemorySourceResolver(files) });
+const createService = files => new RequirementProjectService({ readFunctions: source => programReader.readFunctions(source), sourceResolver: new MemorySourceResolver(files) });
 
 async function openReady(window) {
     await window.controller.open({});

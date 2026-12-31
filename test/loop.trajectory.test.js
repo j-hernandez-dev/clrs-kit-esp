@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { formatCostExpression } from "../src/complex/algebra/CostExpressionFormatter.js";
 import { readableNames } from "../src/complex/algebra/ReadableNames.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("una trayectoria geométrica suma el trabajo del estado i(k)", () => {
     const { report, loops } = analyze([

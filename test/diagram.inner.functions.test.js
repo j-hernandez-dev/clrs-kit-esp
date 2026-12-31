@@ -8,11 +8,10 @@ import { createDiagramPlaybackTrace, findDiagramExecutionNode } from "../src/dia
 import { getDiagramEntities } from "../src/diagram/model/DiagramEditableIdentity.js";
 import { build } from "../src/diagram/model/DiagramVisitor.js";
 import { findBlock, findStatement } from "../src/diagram/model/ProgramPaths.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { openDiagram } from "./support/DiagramEditContrast.js";
 import { createServices, createSession } from "./support/DiagramHostHarness.js";
 import { createRandom, createValidPrograms, programText } from "./support/RandomPrograms.js";
-import { readProjection } from "./support/ProgramReader.js";
+import { parseSource, readProjection } from "./support/ProgramReader.js";
 
 /** Funciones declaradas dentro de otras: cada una con su marco, su flujo y su identidad. */
 

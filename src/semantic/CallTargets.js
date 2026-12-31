@@ -1,7 +1,6 @@
 import { NodeTypes as N } from "../ast/core/NodeTypes.js";
 import { walkAST } from "../ast/visitors/walkAST.js";
-import { isFromLibrary } from "./LibraryTypeRules.js";
-import { isOnlyFunction } from "./SynchronousFunctions.js";
+import { isFromLibrary, isOnlyFunction } from "./SemanticSymbol.js";
 
 /** A qué funciones del programa puede llevar cada llamada. */
 export class CallTargets {

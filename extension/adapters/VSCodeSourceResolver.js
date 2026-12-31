@@ -21,14 +21,6 @@ export class VSCodeSourceResolver {
         this.diskResolver = diskResolver;
     }
 
-    /** Las mismas rutas con lo que está guardado, que es lo que ejecuta la CLI. */
-    get saved() {
-        return {
-            canonicalize: path => this.canonicalize(path),
-            read: sourceId => this.diskResolver.read(sourceId)
-        };
-    }
-
     canonicalize(path) {
         const real = this.diskResolver.canonicalize(path) ?? this.#canonicalizeAbove(path);
 
@@ -121,7 +113,7 @@ export class VSCodeSourceResolver {
             this.#foldersKey = key;
             this.#folders = paths
                 .map(path => path.endsWith("/") ? path : `${path}/`)
-                .map(opened => ({ opened, real: this.diskResolver.canonicalizeDirectory?.(opened) ?? opened }))
+                .map(opened => ({ opened, real: this.diskResolver.canonicalizeDirectory(opened) ?? opened }))
                 .sort((left, right) => right.real.length - left.real.length);
         }
 

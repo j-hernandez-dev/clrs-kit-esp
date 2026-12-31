@@ -1,57 +1,44 @@
 # Errores y diagnósticos
 
-## Errores y diagnósticos
+## Los de un programa
 
-La jerarquía de `src/errors/` separa fase, código, ubicación, audiencia y mensaje público.
+Los da [CLRS SDK](../sdk/desarrollo.md#cómo-analiza-un-programa-clrsc), con un código que no cambia, su texto y su lugar. El editor
+los publica [según llegan](../extension/sdk.md#las-ayudas-del-editor), y el diagrama y el informe muestran los mismos. Los avisos que
+no impiden ejecutar un programa sólo aparecen en el editor.
 
-| Familia | Uso |
-|---|---|
-| `FrontendErrors` / `SyntaxError` | Lexer, parser y construcción del AST. |
-| `IncludeError` | Enlace de los archivos de un programa (fase `link`). |
-| `SemanticError` | Bindings, referencias y reglas semánticas. |
-| `TranspilerError` | Generación JavaScript. |
-| `RuntimeExecutionError` | Ejecución e instrumentación. |
-| `ComplexAnalysisError` | Costo y clasificación asintótica. |
-| `DiagramGenerationError` | Modelo o render del diagrama. |
-| `ApplicationError` | Configuración, puertos y orquestación. |
-
-Los proveedores `SpanishLexerErrorMessageProvider` y `SpanishParserErrorMessageProvider` traducen errores causados por código del usuario. Además de decir qué se esperaba, reconocen las equivocaciones más comunes: una palabra reservada usada como nombre, `=` en lugar de `==`, comparaciones encadenadas, dos instrucciones en una línea, cadenas sin cerrar, letras con acento en un nombre, símbolos y declaraciones de otros lenguajes, y caracteres invisibles. Se señala siempre algo escrito: si falta el final de una línea, lo último que hay en ella. Los fallos internos se registran con información técnica sin exponer detalles sensibles en la UI.
+Además de decir qué se esperaba, los de sintaxis reconocen las equivocaciones más comunes: una palabra reservada usada como nombre,
+`=` en lugar de `==`, comparaciones encadenadas, dos instrucciones en una línea, cadenas sin cerrar, letras con acento en un nombre,
+símbolos de otros lenguajes y caracteres invisibles. Se señala siempre algo escrito: si falta el final de una línea, lo último que hay
+en ella.
 
 ### Errores de inclusión
 
-La ubicación principal de un error de `incluir` siempre está en el archivo que se analiza. Si el problema está en un archivo incluido, el error señala la línea `incluir` por la que se llegó a él y `related` lleva el mensaje y la ubicación reales.
+El lugar principal siempre está en el archivo que se analiza. Si el problema está en uno incluido, señala la línea `incluir` por la
+que se llegó a él y lleva aparte el mensaje y el lugar de verdad. La terminal los presenta con `↳ Archivo x, línea N, columna M`.
 
 | Código | Situación |
 |---|---|
-| `CLRS_INCLUDE_INVALID_PATH` | La forma de la ruta no se admite; `data.reason` dice por qué (`empty`, `backslash`, `drive`, `network`, `prefix`, `extension` o `library`, si no hay una biblioteca con ese nombre). |
-| `CLRS_INCLUDE_NOT_FOUND` | El archivo no existe. |
-| `CLRS_INCLUDE_UNREADABLE` | El archivo existe, pero no se pudo leer. |
-| `CLRS_INCLUDE_DUPLICATE` | El archivo o la biblioteca se repite en la misma cabecera. |
-| `CLRS_INCLUDE_CYCLE` | La inclusión cierra un ciclo; el mensaje muestra el recorrido. |
-| `CLRS_INCLUDE_COLLISION` | Dos archivos que no se ven declaran el mismo nombre global. |
-| `CLRS_INCLUDE_FAILED` | Un archivo incluido tiene errores propios. |
-| `CLRS_INCLUDE_UNSAVED` | El documento del editor no se ha guardado y no tiene carpeta. |
-| `CLRS_INCLUDE_UNAVAILABLE` | El entorno no puede leer otros archivos. |
-| `CLRS_INCLUDE_ERRORS` | Reúne varios errores de enlace. |
+| `CLRS_INCLUDE_INVALID_PATH` | La forma de la ruta no se admite, o no hay una biblioteca con ese nombre |
+| `CLRS_INCLUDE_NOT_FOUND` | El archivo no existe |
+| `CLRS_INCLUDE_UNREADABLE` | El archivo existe, pero no se pudo leer |
+| `CLRS_INCLUDE_DUPLICATE` | El archivo o la biblioteca se repite en la misma cabecera |
+| `CLRS_INCLUDE_CYCLE` | La inclusión cierra un ciclo; el mensaje muestra el recorrido |
+| `CLRS_INCLUDE_COLLISION` | Dos archivos que no se ven declaran el mismo nombre global |
+| `CLRS_INCLUDE_FAILED` | Un archivo incluido tiene errores propios |
+| `CLRS_INCLUDE_UNSAVED` | El documento del editor no se ha guardado y no tiene carpeta |
 
-`CLRS_LIBRARY_NOT_INCLUDED` no es un error de enlace: es un `SemanticError` en cada uso de una función cuya biblioteca no ve el archivo. `data` lleva `identifier` y `library`, que usa la corrección rápida.
+`CLRS_LIBRARY_NOT_INCLUDED` está en cada uso de una función cuya biblioteca no ve el archivo. Dice cuál falta, y eso usa la corrección
+rápida.
 
-La consola presenta las ubicaciones relacionadas con `↳ Archivo x, línea N, columna M`, con nombres relativos al archivo ejecutado. El editor las publica como `DiagnosticRelatedInformation`, así que se puede ir a ellas.
+## Los de la extensión
 
-La presentación de consola utiliza `TerminalUI` a través de `ErrorFormatter`
-y `ConsolePresenter`; mensajes, códigos y ubicaciones mantienen su autoridad
-en los errores originales. La política de color y tiempo se describe en
-[compilación y ejecución](compilation.md#presentación-de-terminal-y-tiempo-de-ejecución).
-Un fallo anterior al lanzamiento conserva el estado `No ejecutado` y no
-muestra tiempo. Los fallos del proceso generado muestran `Error` y el tiempo
-transcurrido, sin duplicar el diagnóstico que ya presentó el runner.
+La jerarquía de `src/errors/` separa fase, código, lugar y a quién le sirve cada error:
 
-La cancelación de `LEER` mediante Ctrl+C reconoce el `AbortError` específico
-de readline y libera la interfaz de entrada en `finally`. Se presenta como
-`Cancelado` y conserva los códigos de salida anteriores. Otros errores de
-entrada y señales fatales conservan su clasificación de error.
+| Familia | Uso |
+|---|---|
+| `ApplicationError` | Lo que se pidió no se puede hacer, o falta algo para hacerlo |
+| `DiagramEditingError` | Una edición del diagrama que no se puede aplicar, con lo que hay que cambiar |
+| `ComplexAnalysisError`, `DiagramGenerationError`, `ASTVisitorError` | Fallos internos |
 
-En el editor, los errores y los avisos los publica [CLRS SDK](../extension/sdk.md#las-ayudas-del-editor). Los avisos que no impiden ejecutar un programa sólo aparecen ahí: la compilación y los diagramas dependen sólo de que no tenga errores.
-
----
-
+Un fallo interno muestra un mensaje en español sin detalles; lo que hace falta para corregirlo va al registro de la extensión, con sus
+causas ([`ErrorFormatter.js`](../../src/errors/ErrorFormatter.js)).

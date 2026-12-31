@@ -8,12 +8,12 @@ import {
 import {
     createDiagramNodeDeleteIntent, createDiagramNodeEditIntent, createDiagramNodeEditorDraft, updateDiagramNodeEditorDraft
 } from "../frontend/src/editor/DiagramNodeEditorModel.js";
-import { tryParseSource } from "../src/language/LanguageFrontend.js";
 import { readDiagram } from "./support/DiagramReading.js";
 import { getDiagramEntities } from "../src/diagram/model/DiagramEditableIdentity.js";
 import { DIAGRAM_EXAMPLES } from "./support/DiagramExamples.js";
 import { EditorDouble, openDiagrammer } from "./support/EditorDouble.js";
 import { createRandom, pick } from "./support/RandomPrograms.js";
+import { readTree } from "./support/ProgramReader.js";
 
 /** El enlace del diagrama con su documento de VS Code: qué parte dibuja y cómo lo sigue. */
 
@@ -338,7 +338,7 @@ test("pase lo que pase con el archivo, la vista acaba enseñando su texto y toda
             const source = session.getSource();
 
             assert.equal(state.version, session.version, context);
-            if (tryParseSource(source).ok) { assert.deepEqual(labelsOf(state.model), labelsOf(readDiagram(source)), context); }
+            if (readTree(source).ast != null) { assert.deepEqual(labelsOf(state.model), labelsOf(readDiagram(source)), context); }
             else { assert.equal(state.status, "error", context); }
         }
 

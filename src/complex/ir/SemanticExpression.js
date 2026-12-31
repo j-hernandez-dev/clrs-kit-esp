@@ -1,5 +1,5 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
-import { unwrapGroup } from "../../ast/expressions/GroupExpressionNode.js";
+import { unwrapGroup } from "../../ast/expressions/unwrapGroup.js";
 import { FLIPPED_COMPARISON, isComparison } from "./ComparisonOperators.js";
 
 // Las proyecciones devuelven nodos del AST, no expresiones que deban ejecutarse.

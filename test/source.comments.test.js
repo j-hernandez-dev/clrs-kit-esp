@@ -7,11 +7,6 @@ import {
     findCommentRanges,
     maskComments
 } from "../src/language/SourceComments.js";
-import { CLRSFormatter } from "../src/language/formatting/CLRSFormatter.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import {
-    SourceReading
-} from "../src/language/intelligence/SourceReading.js";
 import {
     createDiagramInsertionDraft,
     selectDiagramInsertionFigure
@@ -25,7 +20,7 @@ import {
 import { getDiagramEntities } from "../src/diagram/model/DiagramEditableIdentity.js";
 import { readDiagram } from "./support/DiagramReading.js";
 import { createDiagramModelPacket, restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
-import { planFromProjection, readProjection } from "./support/ProgramReader.js";
+import { parseSource, planFromProjection, readProjection } from "./support/ProgramReader.js";
 
 function ranges(source) {
     return findCommentRanges(source).map(comment => [
@@ -33,20 +28,6 @@ function ranges(source) {
         source.slice(comment.startOffset, comment.endOffset),
         comment.terminated
     ]);
-}
-
-function format(source, options = {}) {
-    return new CLRSFormatter().format(source, {
-        ast: parseSource(source).ast,
-        tabSize: 4,
-        ...options
-    });
-}
-
-function formatTwice(source, options) {
-    const once = format(source, options);
-    assert.equal(format(once, options), once, "El formato debe ser idempotente.");
-    return once;
 }
 
 // --- Localización de comentarios -------------------------------------------
@@ -93,132 +74,6 @@ test("identifica las líneas que continúan un comentario de bloque", () => {
         "cierra */"
     ].join("\n"))], [3, 4, 5, 8]);
     assert.equal(findBlockCommentContinuationLines("/* a */\nb").size, 0);
-});
-
-// --- Formateador ------------------------------------------------------------
-
-test("el formateador conserva los comentarios de bloque y alinea su interior", () => {
-    const source = [
-        "/*",
-        " Suma los elementos.",
-        " */",
-        "SUMA(A[])   /* firma */",
-        "  s=0 // acumulador",
-        "  /* comentario",
-        "   sigue debajo",
-        "   */",
-        "  para i=0 hasta Longitud(A)-1",
-        "      s=s+A[i]   /* a */*2/* b *//2",
-        "      escribir Maximo(/* x */ 1 , 2 /* y */)",
-        "  retornar s   /* abre",
-        "   y sigue */"
-    ].join("\n");
-
-    assert.equal(formatTwice(source), [
-        "/*",
-        " Suma los elementos.",
-        " */",
-        "SUMA(A[])  /* firma */",
-        "    s = 0  // acumulador",
-        "    /* comentario",
-        "     sigue debajo",
-        "     */",
-        "    para i = 0 hasta Longitud(A) - 1",
-        "        s = s + A[i] /* a */ * 2 /* b */ / 2",
-        "        escribir Maximo(/* x */ 1, 2 /* y */)",
-        "    retornar s  /* abre",
-        "     y sigue */"
-    ].join("\n"));
-});
-
-test("el interior se desplaza también hacia la izquierda y con tabulaciones", () => {
-    const source = [
-        "Principal()",
-        "            /* muy adentro",
-        "             segunda",
-        "  poca sangría */",
-        "    escribir 1"
-    ].join("\n");
-
-    assert.equal(formatTwice(source), [
-        "Principal()",
-        "    /* muy adentro",
-        "     segunda",
-        "poca sangría */",
-        "    escribir 1"
-    ].join("\n"));
-    assert.equal(formatTwice([
-        "Principal()",
-        "  /* nota",
-        "   dos",
-        "   */",
-        "  escribir 1"
-    ].join("\n"), { insertSpaces: false }), [
-        "Principal()",
-        "\t/* nota",
-        "\t dos",
-        "\t */",
-        "\tescribir 1"
-    ].join("\n"));
-});
-
-test("el texto de los comentarios no cambia y las líneas vacías interiores se vacían", () => {
-    const source = "Principal()\n  /*   espacios   \n\n     \n  fin   */  // y  más  \n  escribir 1\n";
-
-    assert.equal(formatTwice(source),
-        "Principal()\n    /*   espacios   \n\n\n    fin   */  // y  más  \n    escribir 1\n");
-});
-
-test("los comentarios de línea conservan su formato anterior", () => {
-    assert.equal(formatTwice([
-        "Principal()",
-        "  // nota",
-        "  x=1   // valor con /* dentro",
-        "  escribir \"//no\"  // fin"
-    ].join("\n")), [
-        "Principal()",
-        "    // nota",
-        "    x = 1  // valor con /* dentro",
-        "    escribir \"//no\"  // fin"
-    ].join("\n"));
-});
-
-// --- Lectura del documento --------------------------------------------------
-
-test("la lectura del documento ignora firmas, asignaciones y llamadas comentadas", () => {
-    const source = [
-        "/*",
-        "OCULTA(a, b)",
-        "    oculta = 1",
-        "*/",
-        "VISIBLE(x)",
-        "    copia = x /* z = 2 */",
-        "    retornar copia",
-        "Principal()",
-        "    /* VISIBLE(9) */ total = VISIBLE(1)"
-    ].join("\n");
-    const reading = new SourceReading(source);
-
-    assert.deepEqual(reading.globals.map(item => item.name), ["VISIBLE", "Principal"]);
-    assert.deepEqual(reading.visibleAt({ line: 7, column: 14 }).map(({ name }) => name.name), ["x", "copia", "VISIBLE", "Principal"]);
-    assert.deepEqual(reading.calls.map(({ callee }) => [callee.image, callee.startLine, callee.startColumn]), [
-        ["VISIBLE", 9, 30]
-    ]);
-});
-
-test("la ayuda de firmas ignora paréntesis y comas dentro de comentarios de bloque", () => {
-    const callAtEnd = source => {
-        const { callee, position } = new SourceReading(source).callAt({ line: 1, column: source.length + 1 });
-
-        return [callee.image, position];
-    };
-
-    assert.deepEqual(callAtEnd("valor = Maximo(1, /* Minimo(2, */ "), ["Maximo", 1]);
-
-    // Igual que con `//`: dentro del comentario sigue activa la llamada que
-    // lo rodea, no la que aparece en su texto.
-    assert.deepEqual(callAtEnd("valor = Maximo(1, /* Minimo(2, "), ["Maximo", 1]);
-    assert.deepEqual(callAtEnd("valor = Maximo(1, // Minimo(2, "), ["Maximo", 1]);
 });
 
 // --- Edición desde el diagrama -----------------------------------------------
@@ -369,16 +224,4 @@ test("un comentario a la izquierda conserva el sino de su estructura", () => {
         "    dato = 1",
         "    escribir 4"
     ].join("\n"));
-});
-
-test("un comentario al comienzo de la línea no cambia la sangría de una función", () => {
-    const source = "/* nota */ Sumar(a, b)\n    retornar a\n/* fin */ Otra()\n    escribir 1\n";
-    const reading = new SourceReading(source);
-
-    assert.equal(parseSource(source).ast.statements.length, 2);
-    assert.deepEqual(
-        reading.globals.map(({ name, token }) => [name, token.startLine, token.startColumn]),
-        [["Sumar", 1, 12], ["Otra", 3, 11]]
-    );
-    assert.deepEqual([1, 2, 3, 4].map(line => reading.functionAt(line).name), ["Sumar", "Sumar", "Otra", "Otra"]);
 });

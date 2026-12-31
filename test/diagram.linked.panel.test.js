@@ -8,7 +8,7 @@ import { build } from "esbuild";
 import { formatDiagnostic } from "../src/api/shared/diagnostics.js";
 import { createVisualizationMessage } from "../src/api/shared/webview.js";
 import { includesSource } from "../src/language/linking/IncludeHeader.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
+import { MemorySourceResolver } from "./support/MemorySourceResolver.js";
 import { VSCodeDiagramHost } from "../extension/adapters/VSCodeDiagramHost.js";
 import { WebviewBridge } from "../frontend/src/extension/Bridge.js";
 import {
@@ -523,17 +523,16 @@ test("la ruta de migas solo aparece si hay por dónde volver", () => {
     assert.match(html, /<span aria-current="page"[^>]*>util\.clrs<\/span>/u);
 });
 
-test("el diagrama muestra el error real y su tipo, no un error interno", () => {
+test("el diagrama muestra cada problema del programa y dónde está", () => {
     const location = { startLine: 2, startColumn: 9, endLine: 2, endColumn: 9 };
-    const syntax = { code: "CLRS_LEXICAL_ERROR", phase: "lexer", message: "Carácter no reconocido: «$».", location };
-    const missing = path => ({ code: "CLRS_INCLUDE_NOT_FOUND", phase: "link", message: `No se encontró el archivo «${path}».`, location });
+    const syntax = { code: "CLRS_LEXICAL_ERROR", message: "Carácter no reconocido: «$».", location };
+    const missing = path => ({ code: "CLRS_INCLUDE_NOT_FOUND", message: `No se encontró el archivo «${path}».`, location });
     const html = components.diagnostics({
         status: "error", errors: [syntax], semanticDiagnostics: [missing("./a.clrs"), missing("./b.clrs")]
     });
 
-    assert.match(html, /\[Error léxico\] Carácter no reconocido: «\$»\.\nLínea 2, columna 9/u);
-    assert.match(html, /\[Error de inclusión\] No se encontró el archivo «\.\/a\.clrs»/u);
+    assert.match(html, />Carácter no reconocido: «\$»\.\nLínea 2, columna 9</u);
+    assert.match(html, />No se encontró el archivo «\.\/a\.clrs»/u);
     assert.match(html, /«\.\/b\.clrs»/u);
-    assert.doesNotMatch(html, /Error interno/u);
-    assert.equal(formatDiagnostic({ message: "No disponible." }, "Error de diagrama"), "[Error de diagrama] No disponible.");
+    assert.equal(formatDiagnostic({ message: "No disponible." }), "No disponible.");
 });

@@ -4,10 +4,8 @@ import assert from "node:assert/strict";
 import {
     CostAnalysisVisitor
 } from "../src/complex/CostAnalysisVisitor.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
 import { withoutInternalMark } from "../src/complex/algebra/InternalNameMark.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("construye el grafo y ordena primero las dependencias", () => {
     const report = analyze([

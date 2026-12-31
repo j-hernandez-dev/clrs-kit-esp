@@ -14,11 +14,11 @@ import { complexityReportBuilder } from "../src/complex/report/ComplexityReportB
 import { formatCostExpressionLatex } from "../src/complex/report/CostExpressionLatexFormatter.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
 import { nameNotes } from "../src/complex/report/NameNotes.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
 import { complexityReferenceCatalog } from "./fixtures/complexity-reference-catalog.js";
 import { complexitySoundnessCatalog } from "./fixtures/complexity-soundness-catalog.js";
 import { complexityVariantsCatalog } from "./fixtures/complexity-variants-catalog.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const katex = createRequire(new URL("../frontend/package.json", import.meta.url))("katex");
 

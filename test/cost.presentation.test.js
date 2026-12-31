@@ -7,7 +7,7 @@ import {
 import {
     CLRSCodeLensProvider
 } from "../extension/providers/CodeLensProvider.js";
-import { CompilationService } from "../src/compiler/services/CompilationService.js";
+import { analyzeCosts } from "./support/ProgramCosts.js";
 
 test("el decorador dibuja una vez cada línea del programa, también fuera de las funciones", async () => {
     const fake = createFakeVSCode();
@@ -29,7 +29,7 @@ test("el decorador dibuja una vez cada línea del programa, también fuera de la
         "        k = k / 2"
     ];
     const decorator = new CLRSCostDecorator({
-        documentAnalysisService: analysisOf(document => new CompilationService().analyzeSource(document.getText())),
+        documentAnalysisService: analysisOf(document => analyzeCosts(document.getText())),
         vscodeApi: fake.api, viewState: { showCost: true }, languageId: "clrs-es"
     });
     const editor = createEditor(source);
@@ -93,7 +93,7 @@ test("el costo de los editores visibles sigue a sus cambios, a los archivos incl
         return { dispose() { delete listeners[name]; } };
     };
     const viewState = { showCost: true };
-    const cost = new CompilationService().analyzeSource("x = 1");
+    const cost = analyzeCosts("x = 1");
     const analyzed = [];
     const editorOf = uri => {
         const editor = createEditor(["F()"]);

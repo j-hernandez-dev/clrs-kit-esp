@@ -7,4 +7,3 @@ export {
     getPublicMessage,
     shouldLogDeveloperError
 } from "../../errors/ErrorFormatter.js";
-export { LanguageError } from "../../errors/LanguageError.js";

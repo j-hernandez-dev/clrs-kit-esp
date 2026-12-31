@@ -9,9 +9,7 @@ import {
     listUnknownComplexityDefinitions,
     UnknownComplexityCategory
 } from "../src/complex/unknown/index.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 test("cataloga todas las causas de O(?) sin incluir errores de API", () => {
     const definitions =

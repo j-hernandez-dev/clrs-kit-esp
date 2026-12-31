@@ -7,8 +7,7 @@ import { CostExpressionFactory as Cost } from "../src/complex/algebra/CostExpres
 import { AsymptoticClassifier } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import { formatOrder } from "../src/complex/asymptotic/AsymptoticOrder.js";
 import { summationGrowth } from "../src/complex/asymptotic/SummationClosedForm.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { createSemanticModel } from "../src/semantic/createSemanticModel.js";
 import { parseAsymptoticNotation } from "./support/AsymptoticNotation.js";
 import {
     checkGrowth,
@@ -16,6 +15,7 @@ import {
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
+import { parseSource } from "./support/ProgramReader.js";
 
 const n = Cost.symbol("n");
 const i = Cost.symbol("i");
@@ -294,7 +294,7 @@ function exact(notation) {
 function analyze(lines) {
     const { ast } = parseSource(withLibraries(lines.join("\n")));
 
-    new SemanticAnalyzer().analyze(ast);
+    createSemanticModel(ast);
 
     return new CostAnalysisVisitor().costAnalysis(ast);
 }

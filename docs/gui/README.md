@@ -1,19 +1,13 @@
-# Biblioteca GUI — documentación normativa
+# Biblioteca `clrs.lib.gui`
 
-Estos documentos forman la fuente canónica de la integración GUI de CLRS Kit
-Español. Se mantienen dentro del repositorio para que el código, las pruebas y
-la documentación no dependan de rutas externas.
+| Documento | Qué dice |
+| --- | --- |
+| [api-catalog.md](api-catalog.md) | Las funciones, y las propiedades, las acciones y los eventos de cada componente |
+| [library-3.0.md](library-3.0.md) | Las reglas de la API, el inventario y las decisiones de la 3.0.0, que siguen vigentes |
+| [Componentes nuevos](../sdk/componentes-nuevos.md) | Los cuatro que añade la 4.0.0 |
+| [Apariencia](../sdk/apariencia-gui.md) | Temas, medidas y estados |
+| [Las ventanas del SDK](../sdk/ventanas.md) | Cómo se abren, se dibujan y se prueban |
+| [Costo](../analysis/gui-cost-model.md) | Lo que cuesta cada función en el informe de complejidad |
 
-| Documento | Responsabilidad |
-|---|---|
-| [architecture.md](architecture.md) | Arquitectura, fronteras, catálogo público y criterios de aceptación. |
-| [runtime-pipeline.md](runtime-pipeline.md) | Semántica, generación, runtime, callbacks, diálogos y sesiones. |
-| [api-catalog.md](api-catalog.md) | Factories, propiedades, acciones, eventos, dominios y diagnósticos. |
-| [javascript-export.md](javascript-export.md) | Contrato operativo de `app/`, proyecto de cinco archivos, `npm start` y builds host. |
-| [library-3.0.md](library-3.0.md) | Diseño acordado de la biblioteca 3.0.0, decisiones y comportamiento de GTK que resuelve. |
-| [acceptance.md](acceptance.md) | Programas de aceptación, matriz mínima, plataformas comprobadas y pendientes. |
-| [portable-executable-export.md](portable-executable-export.md) | Cómo se adapta el programa y cómo arranca GTK dentro del ejecutable, y sus pruebas. |
-
-Las evidencias ejecutables permanecen en
-[`test/fixtures/gui/`](../../test/fixtures/gui/). No amplían el contrato público
-por sí mismas.
+Hasta la 3.0.0 las ventanas eran de GTK, y se ejecutaban con Node.js. Cómo se preparaba, se generaba y se exportaba está en la
+[etiqueta de esa versión](https://github.com/j-hernandez-dev/clrs-kit-esp/tree/v3.0.0/docs/gui).
