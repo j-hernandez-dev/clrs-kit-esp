@@ -4,11 +4,13 @@
 
 - Visual Studio Code compatible con `^1.125.0`.
 - Node.js 22 o posterior, con npm, para compilar y probar la extensión. Quien la usa no lo necesita.
-- Rust, para compilar [CLRS SDK](../sdk/desarrollo.md#compilar-y-probar), que usan casi todas las pruebas.
+- [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk), que usan casi todas las pruebas, en una carpeta junto a ésta y [compilado](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md#compilar-y-probar) con Rust.
 
 ```powershell
 npm ci
 npm --prefix frontend ci
+git clone https://github.com/j-hernandez-dev/clrs-sdk ../clrs-sdk
+cargo build --manifest-path ../clrs-sdk/Cargo.toml --package clrs --package pruebas
 ```
 
 ## Ejecutar la extensión en desarrollo
@@ -20,7 +22,7 @@ npm --prefix frontend ci
 
 La compilación no inicia ningún servidor: escribe `extension-dist/extension.js` y los archivos
 de `frontend/dist/`. Las ayudas del editor, ejecutar y depurar necesitan además
-[CLRS SDK](../extension/sdk.md), instalado o [compilado](../sdk/desarrollo.md#compilar-y-probar).
+[CLRS SDK](../extension/sdk.md), instalado o [compilado](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md#compilar-y-probar).
 
 ## Dependencias
 

@@ -1,2 +1,0 @@
-# Van dentro de los ejecutables: tienen que ser iguales en Windows y en Linux.
-*.txt text eol=lf linguist-generated

@@ -21,11 +21,11 @@ lockfile, el README y el CHANGELOG. Si un contrato cambia a propósito, el cambi
 `npm run write:release-contracts`, en el mismo commit.
 
 Lo que es del lenguaje, como sus palabras y sus mensajes, lo comprueba el SDK con los
-[programas de referencia](../sdk/programas-de-referencia.md).
+[programas de referencia](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/programas-de-referencia.md).
 
 Frente a la 3.0.0 desaparecen `CLRS.generateCode`, `EstablecerModoTema` y `ObtenerModoTema`. Entran el ajuste
 `clrs.sdk.carpeta`, los [comandos del SDK](../extension/sdk.md#qué-se-dice-cuando-no-se-puede-usar) y
-[cuatro componentes](../sdk/componentes-nuevos.md).
+[cuatro componentes](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/componentes-nuevos.md).
 
 ## Mediciones
 

@@ -47,6 +47,13 @@ test("un paso que falla no impide ver el resultado de los demás", () => {
         [false, true, true, true, true, true, true]);
 });
 
+test("se prueba con un CLRS SDK concreto, no con el último que haya", () => {
+    const [, reference] = /^ {2}CLRS_SDK_REF: (\S+)$/mu.exec(workflow) ?? [];
+
+    assert.match(reference, /^(?:[0-9a-f]{40}|v\d[\w.-]*)$/u);
+    assert.match(workflow, /repository: j-hernandez-dev\/clrs-sdk\n +ref: \$\{\{ env\.CLRS_SDK_REF \}\}/u);
+});
+
 test("test:unit ejecuta todas las pruebas, sin una lista que mantener", () => {
     assert.equal(scripts["test:unit"], 'node --test "test/*.test.js"');
 

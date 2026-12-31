@@ -1,8 +1,8 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
 **Estado:** en marcha, con los bloques 1 a 18 terminados. Del 16 falta publicar la primera beta. Cómo se
-compila y se prueba está en [desarrollo del SDK](desarrollo.md); cómo se compara con la 3.0.0, en
-[programas de referencia](programas-de-referencia.md), y cómo se instala y se publica, en [descarga](descarga.md).
+compila y se prueba está en [desarrollo del SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md); cómo se compara con la 3.0.0, en
+[programas de referencia](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/programas-de-referencia.md), y cómo se instala y se publica, en [descarga](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/descarga.md).
 
 La 4.0.0 separa el lenguaje del editor. El compilador y la ejecución pasan a ser un programa propio,
 hecho en Rust, que no necesita Node.js ni GTK. CLRS Kit, la extensión de VS Code, lo usa como lo haría
@@ -28,35 +28,35 @@ CLRS VM ┘          ├── LSP: errores, autocompletado, ayudas, navegación
 
 LSP y DAP son los protocolos comunes con los que un editor habla con un lenguaje y con un depurador.
 Los datos propios viajan por la misma conexión que LSP. Son para lo que LSP no cubre, como los diagramas. Cada uno tiene su
-documento: [CLRS en un editor](editores.md) y [depurar desde un editor](depurador.md).
+documento: [CLRS en un editor](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editores.md) y [depurar desde un editor](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/depurador.md).
 
 ## 2. Decisiones
 
 | N.º | Decisión |
 | ---: | --- |
-| 1 | Un solo repositorio. El SDK vive en `sdk/`; `main` es la 4.0 y `3.x`, las correcciones de la 3.0. |
-| 2 | `sdk/` no usa nada de `src/`, `extension/` ni `frontend/`. Una comprobación lo asegura. |
+| 1 | Dos repositorios desde el 30 de diciembre de 2026: [`clrs-sdk`](https://github.com/j-hernandez-dev/clrs-sdk) y el de la extensión, donde `main` es la 4.0 y `3.x`, las correcciones de la 3.0. Hasta el bloque 21 el SDK estuvo en la carpeta `sdk/` de la extensión. |
+| 2 | El SDK no usa nada de la extensión. Una comprobación lo asegura. |
 | 3 | clrsc y CLRS VM sólo comparten el bytecode y el catálogo de las bibliotecas. |
 | 4 | Primero se termina el SDK; después se adapta la extensión. |
 | 5 | Windows y Linux, de 64 bits (x64). La 4.0 deja de admitir macOS. |
 | 6 | El VSIX no incluye el SDK: cada persona lo instala, como una dependencia. Hay un solo VSIX para los dos sistemas. |
-| 7 | La extensión declara qué versiones del SDK admite, porque cada parte se actualiza por separado. |
+| 7 | La extensión declara qué versiones del SDK admite, porque cada parte se actualiza por separado. Sólo comparten el primer número, que es el del lenguaje. |
 | 8 | Licencia MIT desde la 4.0. Las versiones anteriores siguen siendo GPL. |
 | 9 | Los programas que alguien exporta llevan dentro CLRS VM y salen sin firma. |
 | 10 | La firma de SignPath Foundation se pide cuando haya una beta publicada. La 4.0.0 no depende de ella. |
 | 11 | Sólo se da soporte a VS Code, pero nada del SDK depende de él. |
 | 12 | El lenguaje queda congelado en la 3.0.0 (etiqueta `v3.0.0`), con sus cuatro bibliotecas. El SDK lo iguala en Rust: no quita ni cambia nada, con dos excepciones: los cuatro componentes de la decisión 15 y los temas de la 16. |
 | 13 | Desaparece **Generar código JavaScript**. clrsc genera sólo bytecode, y para entregar un programa se exporta un ejecutable. |
-| 14 | Las ventanas se hacen con egui, que superó el [ensayo](ensayo-ventanas.md) ([sección 6](#6-ventanas-egui)). |
-| 15 | `clrs.lib.gui` gana cuatro componentes: `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor` ([diseño](componentes-nuevos.md)). Se añaden después de igualar los 44 actuales. |
+| 14 | Las ventanas se hacen con egui, que superó el [ensayo](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/ensayo-ventanas.md) ([sección 6](#6-ventanas-egui)). |
+| 15 | `clrs.lib.gui` gana cuatro componentes: `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor` ([diseño](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/componentes-nuevos.md)). Se añaden después de igualar los 44 actuales. |
 | 16 | Un solo diseño con dos juegos de colores. `EstablecerTema` admite `"sistema"`, `"claro"` y `"oscuro"`, y `ObtenerTema` da el que se eligió. Desaparecen `EstablecerModoTema` y `ObtenerModoTema`. |
 | 17 | La página de descarga va en el sitio propio, `clrs-lang.org`. Tiene que existir antes de publicar la extensión 4.0.0. |
 
 ## 3. Reglas del trabajo
 
 1. **El lenguaje está congelado.** Sintaxis, reglas, bibliotecas y mensajes son los de la 3.0.0. Las únicas
-   excepciones son los [cuatro componentes nuevos](componentes-nuevos.md), que van en su propio bloque, y los
-   [temas](apariencia-gui.md#3-temas). Las demás novedades, incluido el simulador, esperan a que la 4.0.0 esté publicada.
+   excepciones son los [cuatro componentes nuevos](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/componentes-nuevos.md), que van en su propio bloque, y los
+   [temas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/apariencia-gui.md#3-temas). Las demás novedades, incluido el simulador, esperan a que la 4.0.0 esté publicada.
 2. **La 3.0.0 es la referencia.** El SDK debe dar la misma salida, los mismos errores en la misma línea
    y columna, y los mismos resultados. Una diferencia es un fallo del SDK. Si lo que está mal es la
    3.0.0, se anota y se decide aparte; no se corrige de paso.
@@ -98,17 +98,17 @@ Lo que genera clrsc se llama **bytecode de CLRS**, y se guarda en archivos `.clr
 En los documentos se usa «bytecode», y la primera vez se aclara: «bytecode, el código intermedio que
 ejecuta CLRS VM». No se llama código objeto: ningún procesador lo ejecuta directamente.
 
-Cómo es por dentro está en [el bytecode y su máquina virtual](bytecode.md).
+Cómo es por dentro está en [el bytecode y su máquina virtual](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/bytecode.md).
 
 - Es el mismo en Windows y en Linux.
 - Es interno y lleva su número de versión. Si CLRS VM no admite el de un archivo `.clrsb`, pide volver a
   compilarlo. Así el formato se puede mejorar sin quedar atados a él.
-- Un ejecutable [exportado](comando.md#exportar-un-ejecutable) es una copia de CLRS VM con el bytecode del programa dentro.
+- Un ejecutable [exportado](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/comando.md#exportar-un-ejecutable) es una copia de CLRS VM con el bytecode del programa dentro.
 
 ## 6. Ventanas: egui
 
-Los programas que ya usan `clrs.lib.gui` se escriben igual, menos los [temas](apariencia-gui.md#3-temas). Cambia lo que
-dibuja las ventanas. Cómo funciona por dentro está en [las ventanas del SDK](ventanas.md).
+Los programas que ya usan `clrs.lib.gui` se escriben igual, menos los [temas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/apariencia-gui.md#3-temas). Cambia lo que
+dibuja las ventanas. Cómo funciona por dentro está en [las ventanas del SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/ventanas.md).
 
 | Opción | Accesibilidad | Licencia | Lo que decide |
 | --- | --- | --- | --- |
@@ -120,7 +120,7 @@ dibuja las ventanas. Cómo funciona por dentro está en [las ventanas del SDK](v
 Además, egui vuelve a dibujar la ventana a partir de los datos, y eso encaja con CLRS VM: ella guarda los
 componentes y sus propiedades, y egui sólo los muestra.
 
-El [ensayo](ensayo-ventanas.md) lo confirma en Windows y en Linux, con mejores tiempos y menos memoria que
+El [ensayo](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/ensayo-ventanas.md) lo confirma en Windows y en Linux, con mejores tiempos y menos memoria que
 GTK. De él salen cuatro decisiones:
 
 - **El programa y la ventana van en hilos distintos.** Un cálculo largo ya no congela la ventana.
@@ -138,12 +138,12 @@ GTK. De él salen cuatro decisiones:
   archivos también es el del sistema.
 - **El contenido es nuestro:** un solo diseño para los 48 componentes, igual en Windows y Linux.
 - **Hay un tema claro y uno oscuro.** Se usa el que tenga el sistema, o el que pida `EstablecerTema`.
-- **El estilo es minimalista** y ya está aprobado. Colores, medidas y estados: [apariencia de la biblioteca](apariencia-gui.md).
+- **El estilo es minimalista** y ya está aprobado. Colores, medidas y estados: [apariencia de la biblioteca](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/apariencia-gui.md).
 
-## 7. Cómo se organiza `sdk/`
+## 7. Cómo se organiza el SDK
 
 ```text
-sdk/
+clrs-sdk/
 ├── bytecode/            formato del bytecode, con su número de versión
 ├── catalogo/            funciones y tipos de std, gui, mem y tst
 ├── clrsc/               compilador
@@ -153,7 +153,9 @@ sdk/
 ├── clrs/                comando, bases de los ejecutables, LSP y DAP
 ├── instalador/          instalar y quitar el SDK
 ├── descarga/            texto de cada publicación
-└── pruebas/             programas de referencia, sus resultados y la comparación
+├── pruebas/             programas de referencia, sus resultados y la comparación
+├── scripts/             empaquetar, publicar y rehacer las tablas de datos
+└── docs/                su documentación
 ```
 
 ## 8. Bloques
@@ -162,7 +164,7 @@ sdk/
 
 | N.º | Bloque | Termina cuando |
 | ---: | --- | --- |
-| 1 | **Base.** Carpeta `sdk/`, licencia MIT, comprobación de límites, compilación y pruebas en Windows y Linux | GitHub compila un `clrs --version` en los dos sistemas |
+| 1 | **Base.** La carpeta del SDK, licencia MIT, comprobación de límites, compilación y pruebas en Windows y Linux | GitHub compila un `clrs --version` en los dos sistemas |
 | 2 | **Programas de referencia.** Se guardan los resultados de la 3.0.0: árbol, errores, salida y código de salida. Se reutilizan los programas `.clrs` de las pruebas y los generadores al azar | Un comando compara cualquier programa entre la 3.0.0 y el SDK |
 | 3 | **Ensayo de ventanas.** Una prueba con egui de lo más difícil: lista jerárquica, tabla, menús, diálogos, reparto del espacio y lector de pantalla, en Windows y Linux | Se sabe qué da egui y qué hay que componer. **Aquí se confirma o se cambia** |
 
@@ -178,7 +180,7 @@ sdk/
 | 9 | **`clrs.lib.tst`** y la cobertura | Coinciden los resultados de cada prueba |
 | 10 | **Registro de pasos y pausas.** Lo que usan el depurador y el diagrama | Coinciden los pasos y las paradas, con el mismo límite de pasos |
 | 11 | **`clrs.lib.gui`.** Los 44 componentes, sus eventos y sus diálogos | Pasan los programas de aceptación de la biblioteca gráfica en los dos sistemas |
-| 12 | **Componentes nuevos.** `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor`, según su [diseño](componentes-nuevos.md) | Pasan sus pruebas y la ventana con los 48 componentes |
+| 12 | **Componentes nuevos.** `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor`, según su [diseño](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/componentes-nuevos.md) | Pasan sus pruebas y la ventana con los 48 componentes |
 
 ### Etapa 3: el SDK
 
@@ -209,10 +211,10 @@ sdk/
 
 ## 9. La extensión y el SDK instalado
 
-Cómo funciona está en [CLRS SDK desde la extensión](../extension/sdk.md).
+Cómo funciona está en [CLRS SDK desde la extensión](extension/sdk.md).
 
 1. **Dónde lo busca:** en la carpeta indicada en un ajuste; si no hay, [donde lo deja el
-   instalador](descarga.md#dónde-queda) y, por último, en el `PATH`.
+   instalador](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/descarga.md#dónde-queda) y, por último, en el `PATH`.
 2. **Si no está**, la extensión lo dice y ofrece un botón que abre la página de descarga. No descarga ni
    instala nada por su cuenta. Mientras tanto hay colores y fragmentos, pero no errores, ejecución,
    diagramas ni complejidad.
@@ -246,7 +248,7 @@ Se vuelven a medir en los bloques 6, 8 y 14.
 | Diferencias pequeñas con la 3.0.0, como la forma de escribir un número | Comparación automática en cada bloque |
 | El editor cuenta las columnas de otra forma que Rust cuando hay acentos o emojis | Se prueba desde el bloque 4 |
 | Un `clrs` compilado en un Linux reciente no abre en uno anterior | Se compila en el más antiguo que se admita y se prueba en otro |
-| La complejidad tarda más por recibir el árbol de otro proceso | Medido en el bloque 14: recibirlo tarda [menos](editores.md#rapidez) que leer el programa en JavaScript |
+| La complejidad tarda más por recibir el árbol de otro proceso | Medido en el bloque 14: recibirlo tarda [menos](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editores.md#rapidez) que leer el programa en JavaScript |
 | SignPath Foundation no acepta el proyecto | Se publica sin firma y se vuelve a pedir |
 | Alguien instala la extensión y no entiende que falta el SDK | El primer uso es un bloque propio (21) y se prueba en un equipo limpio |
 
@@ -254,4 +256,4 @@ Se vuelven a medir en los bloques 6, 8 y 14.
 
 | Pregunta | Propuesta | Antes del bloque |
 | --- | --- | ---: |
-| ¿Se publica la 4.0 sólo para Windows y Linux? | Sí. El Marketplace admite un paquete por sistema, aunque los tres (Windows, Windows para ARM y Linux) tengan lo mismo dentro. Así, a quien tiene macOS no se le actualiza y sigue con la 3.0. El [aviso](../extension/sdk.md#qué-se-dice-cuando-no-se-puede-usar) del bloque 21 queda para quien la instale a mano | 24 |
+| ¿Se publica la 4.0 sólo para Windows y Linux? | Sí. El Marketplace admite un paquete por sistema, aunque los tres (Windows, Windows para ARM y Linux) tengan lo mismo dentro. Así, a quien tiene macOS no se le actualiza y sigue con la 3.0. El [aviso](extension/sdk.md#qué-se-dice-cuando-no-se-puede-usar) del bloque 21 queda para quien la instale a mano | 24 |

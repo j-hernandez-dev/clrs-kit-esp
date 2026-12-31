@@ -40,6 +40,7 @@ export default [
             "**/.vscode-test/**",
             "**/.clrs/**",
             ".runtime/**",
+            "clrs-sdk/**",
             "maquetas/**"
         ]
     },

@@ -1,7 +1,7 @@
 # Catálogo de API GUI
 
 Las funciones de `clrs.lib.gui` y lo que admite cada componente: cómo se crea, sus propiedades, sus acciones y sus eventos. Faltan
-aquí los [cuatro componentes](../sdk/componentes-nuevos.md) que añade la 4.0.0.
+aquí los [cuatro componentes](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/componentes-nuevos.md) que añade la 4.0.0.
 
 Un programa usa estas funciones cuando incluye su biblioteca con `incluir "clrs.lib.gui"`. Los ejemplos omiten esa línea para mostrar
 sólo la llamada que explican.
@@ -481,7 +481,7 @@ escribir ObtenerTema()
 | `EstablecerTema(nombre)` | Elige `"sistema"`, `"claro"` u `"oscuro"`. Se puede llamar en cualquier momento |
 | `ObtenerTema()` | Da el que se eligió. Al empezar, `"sistema"`, que sigue al del equipo |
 
-Cómo se ve cada uno está en la [apariencia](../sdk/apariencia-gui.md#3-temas).
+Cómo se ve cada uno está en la [apariencia](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/apariencia-gui.md#3-temas).
 
 ---
 
@@ -2627,7 +2627,7 @@ window-
 
 # 16. Errores
 
-En el SDK están en [`problem.rs`](../../sdk/clrs-vm/src/gui/problem.rs).
+En el SDK están en [`problem.rs`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/clrs-vm/src/gui/problem.rs).
 
 | Código | Situación |
 |---|---|

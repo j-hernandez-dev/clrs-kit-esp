@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # El commit de CLRS SDK con el que se prueba. Se cambia junto con lo que lo necesite.
+  CLRS_SDK_REF: 1b1c25c9ad93d64e0d243cae6bd2e2421fb53ef2
+
 # Un envío nuevo a la misma rama deja sin sentido la comprobación anterior.
 concurrency:
   group: ${{ github.workflow }} · ${{ github.event_name }} · ${{ github.ref }}
@@ -69,10 +73,19 @@ jobs:
         run: npm ci && npm --prefix frontend ci
 
       # Las pruebas leen y ejecutan los programas con él. `pruebas` es el de sus propias pruebas.
+      - name: Traer CLRS SDK
+        id: source
+        if: ${{ !cancelled() }}
+        uses: actions/checkout@v7
+        with:
+          repository: j-hernandez-dev/clrs-sdk
+          ref: ${{ env.CLRS_SDK_REF }}
+          path: clrs-sdk
+
       - name: Compilar CLRS SDK
         id: sdk
-        if: ${{ !cancelled() }}
-        working-directory: sdk
+        if: ${{ !cancelled() && steps.source.outcome == 'success' }}
+        working-directory: clrs-sdk
         run: |
           rustup toolchain install
           cargo build --locked --package clrs --package pruebas

@@ -333,7 +333,7 @@ incluyen los de pruebas. Los avisos aparecen cuando el programa no tiene errores
 
 ## 9. Cómo se ejecuta por dentro
 
-En VS Code y con `clrs probar`, las pruebas las ejecuta CLRS VM: [las pruebas](../sdk/desarrollo.md#las-pruebas). Cómo llegan sus
+En VS Code y con `clrs probar`, las pruebas las ejecuta CLRS VM: [las pruebas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md#las-pruebas). Cómo llegan sus
 resultados a la extensión está en [CLRS SDK desde la extensión](../extension/sdk.md#el-panel-de-pruebas).
 
 - **Un ciclo infinito** sólo pierde su caso. El límite de 5 segundos es para cada paso: cargar el archivo, pedir los datos o ejecutar

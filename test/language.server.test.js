@@ -9,7 +9,7 @@ import { INSTALLED_SDK } from "./support/SdkDouble.js";
 
 /**
  * Las ayudas del editor: lo que se le cuenta a `clrs lsp`, cuándo se abre y se cierra, y cómo llega a
- * VS Code lo que contesta. Lo que contesta en sí se comprueba en `sdk/`.
+ * VS Code lo que contesta. Lo que contesta en sí se comprueba en CLRS SDK.
  */
 
 const settle = () => new Promise(resolve => { setImmediate(() => setImmediate(resolve)); });

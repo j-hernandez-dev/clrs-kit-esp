@@ -36,17 +36,7 @@ interna. El manual orientado a usuarios permanece en
 | Sesiones de depuración DAP | [tooling/debugger.md](tooling/debugger.md) |
 | Biblioteca de memoria `clrs.lib.mem`: diseño, funciones y cómo funciona por dentro | [memory/library-3.0.md](memory/library-3.0.md) |
 | Biblioteca de pruebas `clrs.lib.tst`: decisiones, ejecución, panel, depuración y cobertura | [testing/library-3.0.md](testing/library-3.0.md) |
-| Plan de la versión 4.0.0: CLRS SDK, piezas, decisiones y bloques | [sdk/plan-4.0.md](sdk/plan-4.0.md) |
-| Desarrollo del CLRS SDK: piezas, límites, compilación y pruebas | [sdk/desarrollo.md](sdk/desarrollo.md) |
-| El comando `clrs`: órdenes, lo que se ve en la terminal y cómo se exporta un ejecutable | [sdk/comando.md](sdk/comando.md) |
-| CLRS en un editor: qué ofrece `clrs lsp`, cómo se le habla y cómo está hecho | [sdk/editores.md](sdk/editores.md) |
-| Depurar desde un editor: qué ofrece `clrs dap`, qué se le pide y cómo está hecho | [sdk/depurador.md](sdk/depurador.md) |
-| Descargar, instalar y publicar CLRS SDK | [sdk/descarga.md](sdk/descarga.md) |
-| Bytecode de CLRS y CLRS VM: instrucciones, valores, límites y rapidez | [sdk/bytecode.md](sdk/bytecode.md) |
-| Programas de referencia: el SDK hace lo mismo que la 3.0.0 | [sdk/programas-de-referencia.md](sdk/programas-de-referencia.md) |
-| Apariencia de `clrs.lib.gui` en la 4.0.0: temas, medidas y estados | [sdk/apariencia-gui.md](sdk/apariencia-gui.md) |
-| Componentes nuevos de `clrs.lib.gui` en la 4.0.0 | [sdk/componentes-nuevos.md](sdk/componentes-nuevos.md) |
-| Ensayo de ventanas con egui: resultados y decisiones | [sdk/ensayo-ventanas.md](sdk/ensayo-ventanas.md) |
+| Plan de la versión 4.0.0, del SDK y de la extensión: piezas, decisiones y bloques | [plan-4.0.md](plan-4.0.md) |
 | CLRS SDK desde la extensión: dónde lo busca, qué versiones sirven y cómo ejecuta | [extension/sdk.md](extension/sdk.md) |
 | Integración técnica del inicio guiado y contextual | [extension/getting-started.md](extension/getting-started.md) |
 | Frontend React, Webviews y bridge | [webviews/frontend.md](webviews/frontend.md) |
@@ -60,6 +50,9 @@ interna. El manual orientado a usuarios permanece en
 | Convenciones e invariantes | [development/conventions.md](development/conventions.md) |
 | Diagnóstico operativo | [development/troubleshooting.md](development/troubleshooting.md) |
 | Licencia y contribución | [community/license-and-contributing.md](community/license-and-contributing.md) |
+
+El lenguaje, el comando `clrs`, los servidores para los editores y las ventanas son de [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk), que tiene
+[su propia documentación](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/README.md).
 
 ## Criterio editorial
 

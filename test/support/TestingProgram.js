@@ -30,7 +30,7 @@ function open(order) {
 }
 
 /**
- * Pregunta al programa de pruebas del SDK. `sdk/pruebas/src/main.rs` dice qué hace con cada orden.
+ * Pregunta al programa de pruebas del SDK. `pruebas/src/main.rs`, en `clrs-sdk`, dice qué hace con cada orden.
  *
  * @param {"evaluar"|"medir"} order
  * @param {any} request

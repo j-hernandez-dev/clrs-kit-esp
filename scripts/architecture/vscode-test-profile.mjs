@@ -11,12 +11,13 @@ const NATIVE_FIXTURES = [
 ];
 
 /**
- * La carpeta del CLRS SDK con el que se prueba: la que diga `CLRS_SDK` o, si no, la del compilado en
- * `sdk/target`. Vacía si no hay ninguno: se salta lo que lo necesita.
+ * La carpeta del CLRS SDK con el que se prueba: la que diga `CLRS_SDK` o, si no, la del compilado en `clrs-sdk`, junto a este
+ * repositorio o, en GitHub, dentro de él. Vacía si no hay ninguno: se salta lo que lo necesita.
  */
 export function findTestSdk() {
     const name = process.platform === "win32" ? "clrs.exe" : "clrs";
-    const built = ["release", "debug"].map(profile => fileURLToPath(new URL(`../../sdk/target/${profile}`, import.meta.url)));
+    const built = ["../../../", "../../"].flatMap(place => ["release", "debug"]
+        .map(profile => fileURLToPath(new URL(`${place}clrs-sdk/target/${profile}`, import.meta.url))));
     const found = [process.env.CLRS_SDK, ...built].find(folder => folder && existsSync(path.join(folder, name))) ?? "";
 
     if (process.env.CLRS_SDK && found !== process.env.CLRS_SDK) {

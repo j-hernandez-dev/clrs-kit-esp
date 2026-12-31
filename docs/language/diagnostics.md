@@ -2,7 +2,7 @@
 
 ## Los de un programa
 
-Los da [CLRS SDK](../sdk/desarrollo.md#cómo-analiza-un-programa-clrsc), con un código que no cambia, su texto y su lugar. El editor
+Los da [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md#cómo-analiza-un-programa-clrsc), con un código que no cambia, su texto y su lugar. El editor
 los publica [según llegan](../extension/sdk.md#las-ayudas-del-editor), y el diagrama y el informe muestran los mismos. Los avisos que
 no impiden ejecutar un programa sólo aparecen en el editor.
 

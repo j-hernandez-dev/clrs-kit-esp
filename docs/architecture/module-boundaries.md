@@ -54,7 +54,7 @@ directorios de reportes; los archivos fuente bajo `frontend/src/coverage/` deben
 
 Este control describe dependencias de **nuestro código**, no el interior de cada paquete de terceros. No sustituye la compilación de
 los bundles ni la validación del protocolo Host/Webview. Los límites entre las piezas del SDK los comprueban
-[sus propias pruebas](../sdk/desarrollo.md#piezas).
+[sus propias pruebas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md#piezas).
 
 ## Comprobación y ampliación
 

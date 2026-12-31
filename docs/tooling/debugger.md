@@ -1,6 +1,6 @@
 # Depurar programas CLRS
 
-Quien depura es [CLRS SDK](../extension/sdk.md), con [`clrs dap`](../sdk/depurador.md): ahí está qué ofrece, cómo se comunica con el
+Quien depura es [CLRS SDK](../extension/sdk.md), con [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/depurador.md): ahí está qué ofrece, cómo se comunica con el
 editor y cómo está hecho por dentro. Aquí, lo que se configura en VS Code y las reglas con las que se detiene un programa.
 
 ## En VS Code

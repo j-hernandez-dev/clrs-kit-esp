@@ -501,7 +501,7 @@ no se revisa.
 
 ## 10. Cómo encaja en el proyecto
 
-La ejecuta CLRS SDK: [cómo está hecha](../sdk/desarrollo.md#la-memoria) lo dice su documento. En la extensión:
+La ejecuta CLRS SDK: [cómo está hecha](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md#la-memoria) lo dice su documento. En la extensión:
 
 | Parte | Archivo |
 | --- | --- |
@@ -749,7 +749,7 @@ que el valor quepa en su tipo. Si algo falla, el programa se detiene y dice por 
   páginas de memoria física. Aquí no hay páginas ni permisos.
 - **No es un recolector de basura.** Nada busca lo que dejó de usarse: un bloque termina con `Liberar` o con su dueño.
 
-Dónde está cada parte son archivos de [`memory/`](../../sdk/clrs-vm/src/memory/), en CLRS VM. Las reglas que siguen:
+Dónde está cada parte son archivos de [`memory/`](https://github.com/j-hernandez-dev/clrs-sdk/tree/main/clrs-vm/src/memory/), en CLRS VM. Las reglas que siguen:
 
 - **Las direcciones** empiezan en `0x1000`; la 0 es `NULO`. Cada bloque empieza y mide un múltiplo de 16, como en un equipo de 64
   bits. `MemoriaEnUso` cuenta lo pedido, sin ese redondeo.

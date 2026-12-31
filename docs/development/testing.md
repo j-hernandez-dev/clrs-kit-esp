@@ -31,14 +31,13 @@ indica el módulo:
 | Diagramador | `diagram.*` |
 | Depurador y pruebas de los usuarios | `debug.*`, `testing.*` |
 | Requisitos | `requirements.*` |
-| Conexión con CLRS SDK | `sdk.*`. Las del propio SDK están en Rust: [desarrollo del SDK](../sdk/desarrollo.md) |
+| Conexión con CLRS SDK | `sdk.*`. Las del propio SDK están en Rust: [desarrollo del SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md) |
 
 Casi todas leen o ejecutan programas con CLRS SDK. Usan el de la carpeta que diga `CLRS_SDK` o, si no,
-el compilado en `sdk/target`:
+el compilado en `clrs-sdk`, una carpeta que está junto a ésta o dentro de ella:
 
 ```powershell
-cd sdk
-cargo build --package clrs --package pruebas
+cargo build --manifest-path ../clrs-sdk/Cargo.toml --package clrs --package pruebas
 ```
 
 `pruebas` es el programa de las pruebas del SDK: ejecuta un programa sin terminal (`evaluar`) y cuenta los
@@ -113,7 +112,8 @@ npm run test:webview:navigation -- "C:/Program Files (x86)/Microsoft/Edge/Applic
 
 - Un trabajo comprueba lo que no depende del sistema: contratos, arquitectura,
   tipos y estilo.
-- Los demás compilan CLRS SDK y ejecutan las pruebas en Windows y en Linux.
+- Los demás compilan CLRS SDK y ejecutan las pruebas en Windows y en Linux. Usan siempre el
+  commit del SDK que dice `CLRS_SDK_REF`, así que un cambio de allí no rompe nada sin avisar.
   Después crean el VSIX, lo instalan en un perfil limpio y lo conservan.
 
 Cada comprobación es un paso y se ejecuta aunque falle otra, para que un aviso de

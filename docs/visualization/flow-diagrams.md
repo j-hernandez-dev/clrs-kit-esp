@@ -6,7 +6,7 @@ Cómo se dibuja, sus límites y sus criterios de aceptación están en el
 Las llamadas GUI conservan las figuras derivadas de la sintaxis. La traza
 transporta la espera y a qué respuesta pertenece cada paso; la reproducción señala
 los nodos existentes sin añadir figuras o flechas ajenas al programa.
-Qué pasos hay lo dice [CLRS SDK](../sdk/depurador.md#lo-que-no-está-en-dap).
+Qué pasos hay lo dice [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/depurador.md#lo-que-no-está-en-dap).
 
 ## Diagramas de flujo
 

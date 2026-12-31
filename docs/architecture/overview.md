@@ -2,12 +2,12 @@
 
 ## Visión arquitectónica
 
-El repositorio tiene dos productos: [CLRS SDK](../sdk/desarrollo.md), que lee, comprueba y ejecuta los programas, y la extensión de
-VS Code, que lo [usa](../extension/sdk.md) y añade lo que se ve en el editor:
+CLRS son dos proyectos, cada uno en su repositorio: [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk), que lee, comprueba y ejecuta los programas, y éste, la
+extensión de VS Code, que lo [usa](../extension/sdk.md) y añade lo que se ve en el editor:
 
 | Sistema | Responsabilidad principal | Autoridad |
 |---|---|---|
-| Lenguaje CLRS | Compilador, máquina virtual, ventanas y servidores para los editores. | `sdk/` |
+| Lenguaje CLRS | Compilador, máquina virtual, ventanas y servidores para los editores. | [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md) |
 | Integración VS Code | Comandos, terminal y paso de las ayudas, los errores y las sesiones de depuración del SDK. | `extension/` |
 | Herramientas visuales | Diagrama, análisis e informe de complejidad y ventana de requisitos. | Cálculo en `src/`; Host en `extension/`; presentación en `frontend/` |
 | Pruebas CLRS | [Biblioteca `clrs.lib.tst`](../testing/library-3.0.md): ejecución aislada de cada caso, panel nativo, depuración y cobertura. | Las ejecuta el SDK; Testing API en `extension/testing/` |
@@ -45,7 +45,6 @@ clrs-kit-esp-gpt/
 │   ├── src/
 │   └── dist/               # Build publicado dentro del VSIX
 ├── src/                    # Dominio y lógica independiente de VS Code
-├── sdk/                    # CLRS SDK, en Rust
 ├── resources/icons/        # Banco de iconos de toda la extensión
 ├── copilot/                # Instrucciones de CLRS para Copilot
 ├── test/                   # Pruebas unitarias, corpus y Extension Host

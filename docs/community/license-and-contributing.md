@@ -2,7 +2,7 @@
 
 ## Licencia y contribución
 
-CLRS Kit Español y el CLRS SDK se distribuyen bajo la [licencia MIT](../../LICENSE) a partir de la
+CLRS Kit Español y [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk) se distribuyen bajo la [licencia MIT](../../LICENSE) a partir de la
 versión 4.0.0. Las versiones 3.x y anteriores, y la rama `3.x`, conservan la Licencia Pública General de
 GNU, versión 3 ([`GPL-3.0-only`](https://spdx.org/licenses/GPL-3.0-only.html)). Al redistribuir el
 proyecto, conserva los avisos de autoría y licencia. Las dependencias de terceros mantienen sus propias
