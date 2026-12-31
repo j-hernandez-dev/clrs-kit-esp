@@ -214,11 +214,11 @@ test("una espera dentro de un archivo incluido señala la llamada", () => {
         flow("enter", at(4, 0), { functionName: "Pedir", frameId: 1 })
     ];
     const waiting = play(model, receive([
-        ...opening, flow("wait", at(5, 0), { reason: "dialog", functionName: "AbrirArchivo", frameId: 1 })
+        ...opening, flow("wait", at(5, 0), { reason: "dialog", functionName: "ElegirArchivo", frameId: 1 })
     ]));
 
     assert.equal(waiting.live.activeNode.label, "dato = Pedir()");
-    assert.equal(describeExecutionStep(waiting.playback.presentationState), "Esperando un cuadro de diálogo: AbrirArchivo");
+    assert.equal(describeExecutionStep(waiting.playback.presentationState), "Esperando un cuadro de diálogo: ElegirArchivo");
 
     // Un evento que atiende una función incluida no tiene quien la llame aquí:
     // no debe quedar señalado el último nodo de otro contexto.
@@ -226,7 +226,7 @@ test("una espera dentro de un archivo incluido señala la llamada", () => {
         ...opening,
         flow("return", at(2), { functionName: "Pedir", frameId: 1 }),
         flow("enter", at(9, 0), { functionName: "AlPulsar", frameId: 2, contextId: 2 }),
-        flow("wait", at(10, 0), { reason: "dialog", functionName: "AbrirArchivo", frameId: 2, contextId: 2 })
+        flow("wait", at(10, 0), { reason: "dialog", functionName: "ElegirArchivo", frameId: 2, contextId: 2 })
     ]));
 
     assert.equal(handler.live.activeNode, null);
@@ -244,10 +244,10 @@ test("una espera dentro de un archivo incluido señala la llamada", () => {
         ...opening,
         flow("return", at(2), { functionName: "Pedir", frameId: 1 }),
         flow("enter", at(9, 0), { functionName: "AlPulsar", frameId: 2, contextId: 2 }),
-        flow("wait", at(10, 0), { reason: "dialog", functionName: "AbrirArchivo", frameId: 2, contextId: 2 }),
+        flow("wait", at(10, 0), { reason: "dialog", functionName: "ElegirArchivo", frameId: 2, contextId: 2 }),
         flow("enter", local, { functionName: "AlCerrar", frameId: 3, contextId: 3 }),
         flow("return", local, { functionName: "AlCerrar", frameId: 3, contextId: 3 }),
-        flow("wait", at(10, 0), { reason: "dialog", functionName: "AbrirArchivo", frameId: 2, contextId: 2 })
+        flow("wait", at(10, 0), { reason: "dialog", functionName: "ElegirArchivo", frameId: 2, contextId: 2 })
     ]));
 
     assert.equal(restored.rows.at(-1)[1], "Entrando a AlCerrar");

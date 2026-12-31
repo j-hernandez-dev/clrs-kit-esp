@@ -181,7 +181,7 @@ test("con CLRS SDK, el costo sale del árbol y de los nombres del programa que l
         analyze: (sourceCode, options) => programReader.analyze(sourceCode, options),
         analyzeCost: (ast, { semanticModel }) => new CostAnalysisVisitor().costAnalysis(ast, { semanticModel })
     });
-    const snapshot = await service.analyzeDocumentAsync(createDocument("incluir \"clrs.lib.std\"\nF(A[])\n    retornar Suma(A)\n"));
+    const snapshot = await service.analyzeDocumentAsync(createDocument("incluir \"clrs.lib.std\"\nF(A[])\n    retornar Unir(A, \"\")\n"));
     const { value } = snapshot.getCostAnalysisResult();
 
     assert.deepEqual([snapshot.ok, snapshot.diagnostics], [true, []]);

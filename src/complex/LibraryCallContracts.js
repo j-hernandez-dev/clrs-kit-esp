@@ -14,7 +14,6 @@ function scaledLibraryCost(model, size) {
     if (model === Model.CONSTANT) return C;
     if (size.kind === "constant" && size.value <= 1) return C;
     if (model === Model.N_LOG_N) return Cost.group(Cost.product([size, Cost.logarithm(size)]));
-    if (model === Model.TWO_N) return Cost.group(Cost.product([Cost.constant(2), size]));
     return size;
 }
 

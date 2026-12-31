@@ -214,7 +214,10 @@ Sumar(a, b)
     retornar a + b
 
 Total(datos[])
-    retornar Suma(datos)
+    total = 0
+    para i = 0 hasta Longitud(datos) - 1
+        total = Sumar(total, datos[i])
+    retornar total
 
 resultado = Sumar(2, 3)
 ```
@@ -346,14 +349,13 @@ dominio:
 
 - Archivos: `LeerArchivo(ruta)`, `ExisteArchivo(ruta)`,
   `PesoArchivo(ruta)`, `CrearArchivo(ruta)`,
-  `EscribirArchivo(ruta, contenido)`, `EliminarArchivo(ruta)`.
+  `AnexarTexto(ruta, contenido)`, `EliminarArchivo(ruta)`.
 - Matemáticas: `Absoluto(numero)`, `Minimo(a, b)`, `Maximo(a, b)`,
   `Redondear(numero)`, `Piso(numero)`, `RaizCuadrada(numero)`, `RaizCubica(numero)`,
   `Exponencial(numero)`, `LogaritmoN(numero)`, `Logaritmo10(numero)`, `Logaritmo2(numero)`,
   `Seno(radianes)`, `Coseno(radianes)`, `Tangente(radianes)`, `Arcoseno(numero)`,
   `Arcocoseno(numero)`, `ARadianes(grados)`, `AGrados(radianes)`, `PI()`, `E()`,
-  `Aleatorio(minimo, maximo)`, `Promedio(arreglo)`, `Suma(arreglo)`,
-  `Mediana(arreglo)`, `Varianza(arreglo)`.
+  `Aleatorio(minimo, maximo)`.
 - Cadenas: `Longitud(estructura)`, `CaracterEn(cadena, posicion)`,
   `Subcadena(cadena, inicio, fin)`, `AMayusculas(cadena)`, `AMinusculas(cadena)`,
   `Recortar(cadena)`, `Reemplazar(cadena, viejo, nuevo)`,
@@ -411,7 +413,7 @@ Acciones públicas: `Mostrar`, `Ocultar`, `Enfocar`, `Contener`, `Quitar`,
 `PantallaCompleta`, `Restaurar`, `PulsarProgreso`, `Iniciar`, `Parar`,
 `MarcarDia`, `DesmarcarDia`, `LimpiarMarcas`, `LimpiarImagen`,
 `AnexarFila`, `QuitarFila`, `LimpiarFilas`, `MostrarAlerta`,
-`ElegirAlerta`, `AbrirArchivo`, `AbrirArchivos`, `GuardarArchivo`,
+`ElegirAlerta`, `ElegirArchivo`, `ElegirArchivos`, `GuardarArchivo`,
 `ElegirCarpeta` y `ElegirCarpetas`. Cada acción comienza con el id del
 componente; las de `DialogoAlerta` y `DialogoArchivo` reciben después la ventana
 padre o `NULO`.
@@ -785,7 +787,10 @@ de Node.js ni bibliotecas gráficas de otros lenguajes dentro del código CLRS.
 incluir "clrs.lib.std"
 
 CalcularPromedio(datos[])
-    retornar Suma(datos) / Longitud(datos)
+    suma = 0
+    para i = 0 hasta Longitud(datos) - 1
+        suma = suma + datos[i]
+    retornar suma / Longitud(datos)
 
 Principal()
     valores = [8, 9, 10]

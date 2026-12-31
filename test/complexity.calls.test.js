@@ -123,7 +123,7 @@ F(A[])
 B(A[])
     retornar D(A)
 F(A[])
-    retornar Suma(B(A))`, "n");
+    retornar Longitud(Copiar(B(A)))`, "n");
     // Se vuelve a cobrar la copia en cada evaluación de la cabecera.
     tight(`D(A[])
     retornar Copiar(A)
@@ -133,7 +133,7 @@ F(A[])
 });
 
 const matrix = `SUMA(A[])
-    retornar Suma(A)
+    retornar Longitud(Copiar(A))
 F(M[][])
     s = 0
     para i = 0 hasta Longitud(M) - 1
@@ -145,7 +145,7 @@ test("la suma por filas se compone con el costo de leer o devolver la fila", () 
     retornar M[i]
 F(M[][])
     para i = 0 hasta Longitud(M) - 1
-        s = Suma(FILA(M, i))`;
+        s = Longitud(Copiar(FILA(M, i)))`;
     for (const source of [getter, matrix]) {
         const report = tight(source, "n + m");
         assert.match(report.statementsCost.at(-1).expression, /celdas\(M\)/u);
@@ -154,7 +154,7 @@ F(M[][])
 
 test("una fila modificada no autoriza celdas(M) ni una dimensión inventada para Longitud(?)", () => {
     for (const source of [
-        matrix.replace("retornar Suma(A)", "Agregar(A, 1)\n    retornar Suma(A)"),
+        matrix.replace("retornar Longitud(Copiar(A))", "Agregar(A, 1)\n    retornar Longitud(Copiar(A))"),
         matrix.replace("F(M[][])", "EDITAR(A[])\n    Agregar(A, 1)\nF(M[][])")
             .replace("s = 0", "EDITAR(M[0])\n    s = 0")
     ]) {
@@ -169,7 +169,7 @@ test("la ejecución medida separa costo por fila y por celda entre funciones", a
     async function steps(data) {
         const output = await compiled.invoke([data]);
         assert.equal(output.status, "returned");
-        assert.equal(output.value, data.flat().reduce((sum, x) => sum + x, 0));
+        assert.equal(output.value, data.flat().length);
         return output.steps;
     }
     const even = await steps([[1, 2], [3, 4]]);

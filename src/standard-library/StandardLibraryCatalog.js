@@ -5,8 +5,7 @@ export const StandardLibraryCost =
         LINEAR_N: "linear-n",
         LINEAR_M: "linear-m",
         LINEAR_K: "linear-k",
-        N_LOG_N: "n-log-n",
-        TWO_N: "two-n"
+        N_LOG_N: "n-log-n"
     });
 
 export const StandardLibraryReturnType =
@@ -41,8 +40,7 @@ const {
     LINEAR_N,
     LINEAR_M,
     LINEAR_K,
-    N_LOG_N,
-    TWO_N
+    N_LOG_N
 } = StandardLibraryCost;
 const {
     UNKNOWN,
@@ -79,7 +77,7 @@ export const CLRS_STANDARD_LIBRARY =
                 CONSTANT,
                 VOID
             ),
-        [S.WRITE_FILE]:
+        [S.APPEND_FILE]:
             definition(
                 LINEAR_M,
                 VOID
@@ -275,26 +273,6 @@ export const CLRS_STANDARD_LIBRARY =
         [S.RANDOM]:
             definition(
                 CONSTANT,
-                NUMBER
-            ),
-        [S.MEAN]:
-            definition(
-                LINEAR_N,
-                NUMBER
-            ),
-        [S.SUM]:
-            definition(
-                LINEAR_N,
-                NUMBER
-            ),
-        [S.MEDIAN]:
-            definition(
-                N_LOG_N,
-                NUMBER
-            ),
-        [S.VARIANCE]:
-            definition(
-                TWO_N,
                 NUMBER
             ),
 

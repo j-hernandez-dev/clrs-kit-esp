@@ -131,14 +131,24 @@ export const complexityTransferCatalog = Object.freeze([
     retornar s`, { best: n => [filled(n, 0)], worst: n => [filled(n, 1)] }, SIZES.quadratic),
     example("testigos", "guarded-reduction", { best: "1", worst: "n" },
         "La bandera falsa omite la suma; la verdadera exige recorrer la entrada.",
-        `POSITIVA(A[], habilitar)
-    retornar habilitar y Suma(A) > 0`,
+        `TOTAL(X[])
+    t = 0
+    para k = 0 hasta Longitud(X) - 1
+        t = t + X[k]
+    retornar t
+POSITIVA(A[], habilitar)
+    retornar habilitar y TOTAL(A) > 0`,
         { best: n => [ascending(n), false], worst: n => [ascending(n), true] }, SIZES.linear),
 
     example("composición", "two-masses", "n + m",
-        "Se leen ambos arreglos completos una sola vez mediante Suma.",
-        `BALANCE(A[], B[])
-    retornar Suma(A) - Suma(B)`, pair, SIZES.linear, axes),
+        "Se leen ambos arreglos completos una sola vez mediante una función auxiliar.",
+        `TOTAL(X[])
+    t = 0
+    para k = 0 hasta Longitud(X) - 1
+        t = t + X[k]
+    retornar t
+BALANCE(A[], B[])
+    retornar TOTAL(A) - TOTAL(B)`, pair, SIZES.linear, axes),
     example("composición", "weighted-distances", "n m",
         "Cada uno de los n puntos origina un recorrido de las m referencias.",
         `DISTANCIAS(B[], x)
@@ -156,13 +166,18 @@ ENERGIA(A[], B[])
         `SUAVIZAR(A[])
     B = []
     para i = 1 hasta Longitud(A) - 2
-        B[i - 1] = Suma([A[i - 1], A[i], A[i + 1]]) / 3
+        B[i - 1] = (A[i - 1] + A[i] + A[i + 1]) / 3
     retornar B`, vector, SIZES.linear),
     example("composición", "alias-centering", "n",
         "El centro se calcula una vez; las escrituras por alias no amplían el arreglo.",
-        `CENTRAR(A[])
+        `TOTAL(X[])
+    t = 0
+    para k = 0 hasta Longitud(X) - 1
+        t = t + X[k]
+    retornar t
+CENTRAR(A[])
     B = A
-    media = Suma(A) / Longitud(A)
+    media = TOTAL(A) / Longitud(A)
     para i = 0 hasta Longitud(A) - 1
         B[i] = B[i] - media
     retornar A`, vector, SIZES.linear),

@@ -21,7 +21,7 @@ export function verifyContractTypes() {
     // @ts-expect-error No se pueden mutar los campos del esquema.
     fields[0].required = false;
 
-    const flow = normalizeExecutionFlow({ kind: "wait", contextId: 1, functionName: "AbrirArchivo" });
+    const flow = normalizeExecutionFlow({ kind: "wait", contextId: 1, functionName: "ElegirArchivo" });
     if (flow) {
         flow.contextId.toFixed();
         // @ts-expect-error El tipo de evento debe pertenecer al vocabulario de ejecución.

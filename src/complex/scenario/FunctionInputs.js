@@ -13,7 +13,7 @@ import { growingMeasures } from "./LowerBounds.js";
 /** Papel de cada parámetro de una función: tamaño, arreglo de datos, valor buscado, bandera… */
 
 export const READ_ONLY_CALL_NAMES = Object.freeze([
-    S.LENGTH, S.INDEX_OF, S.CONTAINS, S.SUM, S.COPY, S.MEAN, S.VARIANCE, S.MEDIAN, S.JOIN,
+    S.LENGTH, S.INDEX_OF, S.CONTAINS, S.COPY, S.JOIN,
     M.SIZE, M.ALIGNMENT, M.OFFSET, M.COMPARE, M.FIND, M.COUNT_OWNERS, M.IS_ALIVE, M.IN_USE, M.PEAK
 ]);
 

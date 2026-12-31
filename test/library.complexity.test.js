@@ -88,7 +88,7 @@ test("sin la biblioteca, su nombre no tiene un costo propio", () => {
 
     // Una variable con ese nombre es un dato, y su llamada no es la de la biblioteca.
     const halve = name => `Reducir(n)\n    ${name} = n\n    mientras ${name} > 1\n        ${name} = ${name} / 2\n`;
-    assert.deepEqual(worst(halve("Suma")), worst(halve("valor")));
+    assert.deepEqual(worst(halve("Maximo")), worst(halve("valor")));
 
     const calls = name => `${STD}Repetir(${name}, A[], n)\n    para i = 1 hasta n\n        B = ${name}(A)\n`;
     assert.deepEqual(worst(calls("Copiar")), worst(calls("operacion")));

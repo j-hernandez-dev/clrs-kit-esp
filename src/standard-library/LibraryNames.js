@@ -14,7 +14,7 @@ export const StandardFunctionName = Object.freeze({
     FILE_EXISTS: "ExisteArchivo",
     FILE_SIZE: "PesoArchivo",
     CREATE_FILE: "CrearArchivo",
-    WRITE_FILE: "EscribirArchivo",
+    APPEND_FILE: "AnexarTexto",
     DELETE_FILE: "EliminarArchivo",
 
     // Matemáticas
@@ -39,12 +39,6 @@ export const StandardFunctionName = Object.freeze({
     PI: "PI",
     E: "E",
     RANDOM: "Aleatorio",
-
-    // Estadística
-    MEAN: "Promedio",
-    SUM: "Suma",
-    MEDIAN: "Mediana",
-    VARIANCE: "Varianza",
 
     // Cadenas y longitud
     LENGTH: "Longitud",
@@ -166,8 +160,8 @@ export const GuiFunctionName = Object.freeze({
     // Diálogos y temas
     SHOW_ALERT: "MostrarAlerta",
     CHOOSE_ALERT: "ElegirAlerta",
-    OPEN_FILE: "AbrirArchivo",
-    OPEN_FILES: "AbrirArchivos",
+    CHOOSE_FILE: "ElegirArchivo",
+    CHOOSE_FILES: "ElegirArchivos",
     SAVE_FILE: "GuardarArchivo",
     CHOOSE_FOLDER: "ElegirCarpeta",
     CHOOSE_FOLDERS: "ElegirCarpetas",

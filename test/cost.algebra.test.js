@@ -440,13 +440,13 @@ test("el visitante estructura costos de biblioteca con la medida del parámetro 
     const [functionNode] =
         analyzeAndFlatten([
             "PROCESA(datos)",
-            "    x = Mediana(datos)",
-            "    escribir Varianza(datos), Ordenar(datos), Absoluto(x)"
+            "    x = Unir(datos, 0)",
+            "    escribir Invertir(datos), Ordenar(datos), Absoluto(x)"
         ].join("\n"));
 
     assert.equal(
         functionNode.expression,
-        "TPROCESA(datos) = c + (Longitud(datos) log Longitud(datos)) + c + (2Longitud(datos)) + (Longitud(datos) log Longitud(datos)) + c"
+        "TPROCESA(datos) = c + Longitud(datos) + c + Longitud(datos) + (Longitud(datos) log Longitud(datos)) + c"
     );
     assert.equal(
         functionNode.costExpression.kind,

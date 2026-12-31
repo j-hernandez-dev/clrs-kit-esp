@@ -37,13 +37,13 @@
       "id": "bibliotecas",
       "name": "Dos archivos incluyen la misma biblioteca junto con otros archivos",
       "files": ["util.clrs", "main.clrs"],
-      "output": ["6", "3"]
+      "output": ["3", "3"]
     },
     {
       "id": "biblioteca-redefinida",
       "name": "Redefinir una función de biblioteca no cambia los archivos que no ven esa versión",
       "files": ["propia.clrs", "util.clrs", "main.clrs"],
-      "output": ["6", "99", "0"]
+      "output": ["3", "99", "0"]
     },
     {
       "id": "reasignar",

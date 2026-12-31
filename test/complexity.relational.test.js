@@ -156,7 +156,7 @@ test("una unión phi conserva el intervalo relativo, sin fijar una sola alternat
         "    sino",
         "        i = n + 2",
         "    si i > n + 2",
-        "        escribir Suma(A)",
+        "        escribir Unir(A, \"\")",
         "    retornar 0"
     ].join("\n");
     assert.equal(analyze(program).worst.notation, "O(1)");
@@ -170,7 +170,7 @@ test("la guarda de la primera vuelta no se congela tras la retroarista", () => {
         "    i = 0",
         "    para j = 1 hasta Longitud(A)",
         "        si i > 0",
-        "            escribir Suma(A)",
+        "            escribir Unir(A, \"\")",
         "        i = i + 1",
         "    retornar i"
     ].join("\n");

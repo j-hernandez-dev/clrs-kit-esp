@@ -32,7 +32,7 @@ F(A[])
         source: `F(A[])
     s = 0
     para i = 1 hasta Longitud(A)
-        s = s + Suma([1, 2, 3])
+        s = s + Longitud(Copiar([1, 2, 3]))
     retornar s`
     }
 ];

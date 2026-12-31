@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 23 terminados. Del 16 falta publicar la primera beta. Cómo se
+**Estado:** en marcha, con los bloques 1 a 25 terminados. Del 16 falta publicar la primera beta. Cómo se
 compila y se prueba está en [desarrollo del SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md); cómo se compara con la 3.0.0, en
 [programas de referencia](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/reference-programs.md), y cómo se instala y se publica, en [descarga](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/distribution.md).
 
@@ -45,18 +45,19 @@ documento: [CLRS en un editor](https://github.com/j-hernandez-dev/clrs-sdk/blob/
 | 9 | Los programas que alguien exporta llevan dentro CLRS VM y salen sin firma. |
 | 10 | La firma de SignPath Foundation se pide cuando haya una beta publicada. La 4.0.0 no depende de ella. |
 | 11 | Sólo se da soporte a VS Code, pero nada del SDK depende de él. |
-| 12 | No hay soporte para la 3.0 ni guía para pasar de ella: la 4.0 es el punto de partida del lenguaje. Éste queda congelado en la 3.0.0 (etiqueta `v3.0.0`), con sus cuatro bibliotecas. El SDK lo iguala en Rust: no quita ni cambia nada, con tres excepciones: los cuatro componentes de la decisión 15, los temas de la 16 y las estructuras como tipo de un campo ([bloque 23](#el-bloque-23-estructuras-como-tipo-de-un-campo)). |
+| 12 | No hay soporte para la 3.0 ni guía para pasar de ella: la 4.0 es el punto de partida del lenguaje. Éste queda congelado en la 3.0.0 (etiqueta `v3.0.0`), con sus cuatro bibliotecas. El SDK lo iguala en Rust: no quita ni cambia nada, con cuatro excepciones: los cuatro componentes de la decisión 15, los temas de la 16, las estructuras como tipo de un campo ([bloque 23](#el-bloque-23-estructuras-como-tipo-de-un-campo)) y la biblioteca estándar de la 18. |
 | 13 | Desaparece **Generar código JavaScript**. clrsc genera sólo bytecode, y para entregar un programa se exporta un ejecutable. |
 | 14 | Las ventanas se hacen con egui, que superó el [ensayo](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/windowing-trial.md) ([sección 6](#6-ventanas-egui)). |
 | 15 | `clrs.lib.gui` gana cuatro componentes: `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor` ([diseño](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/new-components.md)). Se añaden después de igualar los 44 actuales. |
 | 16 | Un solo diseño con dos juegos de colores. `EstablecerTema` admite `"sistema"`, `"claro"` y `"oscuro"`, y `ObtenerTema` da el que se eligió. Desaparecen `EstablecerModoTema` y `ObtenerModoTema`. |
 | 17 | La página de descarga va en el sitio propio, `clrs-lang.org`. Tiene que existir antes de publicar la extensión 4.0.0. |
+| 18 | `clrs.lib.std` pasa de 59 a 106 funciones ([bloques 24 a 34](#los-bloques-24-a-34-la-biblioteca-estándar)). Se hace antes de publicar la 4.0.0, porque quitar o renombrar una función después rompería los programas de quien ya la usa. |
 
 ## 3. Reglas del trabajo
 
 1. **El lenguaje está congelado.** Sintaxis, reglas, bibliotecas y mensajes son los de la 3.0.0. Las únicas
-   excepciones son los [cuatro componentes nuevos](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/new-components.md), que van en su propio bloque, y los
-   [temas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/gui-appearance.md#3-temas). Las demás novedades, incluido el simulador, esperan a que la 4.0.0 esté publicada.
+   excepciones son las cuatro de la [decisión 12](#2-decisiones), y cada una va en sus propios bloques. Las demás
+   novedades, incluido el simulador, esperan a que la 4.0.0 esté publicada.
 2. **La 3.0.0 es la referencia.** El SDK debe dar la misma salida, los mismos errores en la misma línea
    y columna, y los mismos resultados. Una diferencia es un fallo del SDK. Si lo que está mal es la
    3.0.0, se anota y se decide aparte; no se corrige de paso.
@@ -207,13 +208,24 @@ clrs-sdk/
 | ---: | --- | --- |
 | 22 | **Documentos.** Un README breve, que presenta la extensión y pide instalar el SDK; documentación técnica y página de descarga. El manual completo irá en el sitio web | Todo describe la 4.0, sin hablar de versiones anteriores |
 | 23 | **Estructuras como tipo de un campo.** Un campo puede ser de otra estructura, también de la de un archivo incluido ([reglas](#el-bloque-23-estructuras-como-tipo-de-un-campo)) | Lo admiten el compilador, la memoria, el editor, el depurador, los diagramas y la complejidad |
-| 24 | **Solicitud a SignPath Foundation**, con su página «Code signing policy» | La solicitud está enviada; no hay que esperar la respuesta |
-| 25 | **4.0.0** | La versión está publicada |
+| 24 | **Reglas de la biblioteca estándar.** Qué recibe, qué devuelve y cuánto cuesta cada función nueva, y qué hace en los casos límite | El autor aprueba [el documento](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/standard-library.md) |
+| 25 | **Nombres.** Salen cuatro funciones y cambian de nombre otras tres ([cuáles](#qué-cambia)) | Ningún programa, prueba ni documento usa los anteriores |
+| 26 | **Matemáticas y tipos.** 20 funciones | El analizador de complejidad entiende `Techo` y `Truncar` en ciclos y recurrencias |
+| 27 | **Cadenas.** 9 funciones | `Comparar` ordena igual que `Ordenar`, y `Lineas` entiende los archivos de Windows |
+| 28 | **Archivos.** 6 funciones | Dan lo mismo en Windows y Linux, con errores que dicen qué pasó |
+| 29 | **Arreglos sencillos.** `Rellenar`, `Ultimo`, `ExtraerUltimo`, `UltimoIndiceDe` y `BuscarBinario` | El analizador da Θ(log n) a `BuscarBinario` y sabe que `ExtraerUltimo` acorta el arreglo |
+| 30 | **Arreglos que reciben una función.** `Mapear`, `Filtrar`, `Reducir`, `Alguno`, `Todos` e `IndiceSi` | Se entra en esa función al depurar, y sus errores señalan su línea |
+| 31 | **Complejidad de las funciones recibidas**, también las que recibe una función del programa | `Mapear(A, Doble)` cuesta Θ(n), y con una función lineal, lo que corresponda |
+| 32 | **Errores.** `Intentar`, `ObtenerError`, `Asegurar`, `TerminarPrograma` y `EscribirError` | Un programa sigue después de un fallo sin perder memoria, también con ventanas, en las pruebas y exportado |
+| 33 | **Complejidad de los errores** | El analizador sabe que lo que va después de `LanzarError` o `TerminarPrograma` no se ejecuta, y cuenta lo que llama `Intentar` |
+| 34 | **Cierre de la biblioteca.** Costo declarado contra trabajo medido, programas al azar, rapidez y documentos | Las 106 funciones pasan todas las comprobaciones |
+| 35 | **Solicitud a SignPath Foundation**, con su página «Code signing policy» | La solicitud está enviada; no hay que esperar la respuesta |
+| 36 | **4.0.0** | La versión está publicada |
 
 ### El bloque 23: estructuras como tipo de un campo
 
-Lo pidió el autor el 31 de diciembre de 2026, antes de los dos últimos bloques. Es el único cambio de las
-reglas del lenguaje en la 4.0 ([decisión 12](#2-decisiones)).
+Lo pidió el autor el 31 de diciembre de 2026. Es el único cambio de la sintaxis y de las reglas del
+lenguaje en la 4.0 ([decisión 12](#2-decisiones)).
 
 ```clrs
 Fecha
@@ -237,6 +249,52 @@ p.nacimiento.dia = 5
 6. Los métodos se llaman igual: `p.nacimiento.Mostrar()`.
 
 Un campo que sea un arreglo queda fuera.
+
+### Los bloques 24 a 34: la biblioteca estándar
+
+Los aprobó el autor el 31 de diciembre de 2026. La lista salió de comparar `clrs.lib.std` con las bibliotecas
+de otros lenguajes y quitar lo que en CLRS ya se hace de otra forma. Las reglas de cada función están en
+[su documento](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/standard-library.md).
+
+#### Qué cambia
+
+| Grupo | Funciones | Nuevas |
+| --- | ---: | --- |
+| Arreglos | 20 | `Rellenar`, `Ultimo`, `ExtraerUltimo`, `UltimoIndiceDe`, `BuscarBinario`, `Mapear`, `Filtrar`, `Reducir`, `Alguno`, `Todos`, `IndiceSi` |
+| Matemáticas | 31 | `Techo`, `Truncar`, `Arcotangente`, `Arcotangente2`, `SenoHiperbolico`, `CosenoHiperbolico`, `TangenteHiperbolica`, `ArcosenoHiperbolico`, `ArcocosenoHiperbolico`, `ArcotangenteHiperbolica` |
+| Archivos | 12 | `SobrescribirArchivo`, `MoverArchivo`, `CopiarArchivo`, `UltimaModificacion`, `LeerBytes`, `EscribirBytes` |
+| Cadenas | 20 | `Comparar`, `RecortarInicio`, `RecortarFin`, `ReemplazarPrimero`, `RellenarInicio`, `RellenarFin`, `Repetir`, `Lineas`, `Formatear` |
+| Tipos | 17 | `TipoDe`, `EsArreglo`, `EsEntero`, `EsFinito`, `CaracterDeCodigo`, `CodigoDeCaracter`, `ACadenaEnBase`, `LeerEnteroEnBase`, `CodificarUTF8`, `DecodificarUTF8` |
+| Errores | 6 | `Intentar`, `ObtenerError`, `Asegurar`, `TerminarPrograma`, `EscribirError` |
+
+- **Salen** `Suma`, `Promedio`, `Mediana` y `Varianza`: son ciclos cortos, y `Reducir` hace los dos primeros.
+- **`EscribirArchivo` pasa a ser `AnexarTexto`**, que dice lo que hace: añadir al final.
+- **`AbrirArchivo` y `AbrirArchivos`**, de `clrs.lib.gui`, pasan a ser `ElegirArchivo` y `ElegirArchivos`, como
+  `ElegirCarpeta`: devuelven una ruta y no abren nada.
+
+#### Cómo se trabaja
+
+1. **El SDK y la extensión avanzan juntos.** Una prueba compara las firmas de los dos, así que cada bloque
+   lleva una función completa: compilador, ejecución, ayuda, sugerencias, colores, diagramas, instrucciones de
+   Copilot, costo y pruebas.
+2. **El costo se comprueba.** Cada función cuenta lo que trabaja al ejecutarse, y se compara con lo que declara
+   el analizador.
+3. **Los programas de referencia** que usan un nombre que cambia se actualizan. Los de las cuatro funciones que
+   salen se reescriben sin ellas o se retiran, si sólo servían para probarlas.
+4. **Lo más difícil es el 30 y el 31.** Hoy una función de biblioteca no puede llamar a una del programa, y el
+   analizador da `O(?)` a cualquier llamada a una función recibida como parámetro.
+
+#### Lo que quedó fuera
+
+| Funciones | Por qué |
+| --- | --- |
+| `Potencia`, `Concatenar`, `EsNulo`, `Obtener`, `Primero` | Son `^`, `+`, `== NULO`, `A[i]` y `A[0]` |
+| `Iterador`, `ParaCada`, `CopiarEn` | Las cubre un ciclo `para` |
+| `Subarreglo` | `Subcadena` ya admite arreglos |
+| `BuscarSi`, `BuscarUltimoSi`, `UltimoIndiceSi` | Son variantes de `IndiceSi` |
+| Abrir, cerrar y recorrer un archivo por partes | CLRS trabaja con la ruta, y abre y cierra el archivo él solo |
+| Tipos de número distintos | CLRS sólo tiene uno |
+| Tipos de error, su causa y `finally` | No hay clases; la causa se escribe en el mensaje, y después de `Intentar` el programa sigue |
 
 ## 9. La extensión y el SDK instalado
 

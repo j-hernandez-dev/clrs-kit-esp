@@ -5,5 +5,5 @@ Longitud(A)
     retornar 0
 
 escribir Total([1, 2, 3])
-escribir Suma([1, 2, 3])
+escribir Maximo(1, 2)
 escribir Longitud([1, 2, 3])

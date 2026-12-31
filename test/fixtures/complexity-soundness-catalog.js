@@ -139,12 +139,12 @@ F(n)
     retornar c`]
     ],
     "lo que da una función puede cambiar de una llamada a otra": [
-        ["una suma antes y otra después de escribir en el arreglo", "array", "?", `
+        ["el mayor antes y después de escribir en el arreglo", "array", "?", `
 F(A[], x)
     c = 0
-    a = Suma(A)
+    a = Maximo(A[0], 0)
     A[0] = A[0] + Longitud(A)
-    b = Suma(A)
+    b = Maximo(A[0], 0)
     para i = a hasta b
         para j = 1 hasta Longitud(A)
             c = c + 1

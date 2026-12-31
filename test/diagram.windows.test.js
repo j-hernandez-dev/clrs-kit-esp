@@ -20,14 +20,14 @@ const SOURCE = [
     "    retornar valor", //                                  3
     "Cambiar(id, texto)", //                                  4
     "    copia = Copiar(texto)", //                           5
-    "    ruta = AbrirArchivo(\"f\", \"v\")", //               6
+    "    ruta = ElegirArchivo(\"f\", \"v\")", //               6
     "Principal()", //                                         7
     "    VentanaAplicacion(\"v\", \"Traza\")", //             8
     "    Mostrar(\"v\")" //                                   9
 ].join("\n");
 const PLACES = [[7, 1], [8, 5], [9, 5], [4, 1], [5, 5], [2, 1], [3, 5], [6, 5]].map(([line, column]) => [0, line, column, line, 60]);
 const OPENING = [0, [0, "enter", 0, "Principal", 1, null], 1, 2, [0, "return", 0, "Principal", 1, null], [null, "idle", 0]];
-const ANSWERING = [[3, "enter", 1, "Cambiar", 2, null], 4, [5, "enter", 1, "Copiar", 3, 2], 6, [4, "return", 1, "Copiar", 3, 2], 7, [7, "wait", 1, "AbrirArchivo"]];
+const ANSWERING = [[3, "enter", 1, "Cambiar", 2, null], 4, [5, "enter", 1, "Copiar", 3, 2], 6, [4, "return", 1, "Copiar", 3, 2], 7, [7, "wait", 1, "ElegirArchivo"]];
 const CLASS = "clrs-diagram-execution-";
 
 /** Una vista con las figuras del diagrama, que recuerda sus clases y sus atributos. */
@@ -89,7 +89,7 @@ test("al contestar un evento se señala el diálogo que espera, y cada llamada v
     const diagram = build(parseSource(SOURCE).ast);
     const { nodes, active, marked } = play(diagram, [...OPENING, ...ANSWERING]);
 
-    assert.equal(active.label, "ruta = AbrirArchivo(\"f\", \"v\")");
+    assert.equal(active.label, "ruta = ElegirArchivo(\"f\", \"v\")");
     assert.deepEqual([marked("waiting"), marked("live")], [[active.label], []]);
     assert.deepEqual(nodes.slice(-6).map(({ label }) => label),
         ["Fin", "Cambiar(id, texto)", "copia = Copiar(texto)", "Copiar(valor)", "Retornar valor", active.label]);

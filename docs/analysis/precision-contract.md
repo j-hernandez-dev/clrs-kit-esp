@@ -90,7 +90,7 @@ no significa que el motor esté corregido.
 |---|---|---|---|
 | 7–8 | `B = A`, escritura en `B[n*n-1]` dentro de `mientras i < Longitud(A)` | Θ(n) | Para n ≥ 1, la primera vuelta deja longitud n²; i avanza de uno en uno: Θ(n²). |
 | 9 | `FALSO y COSTOSA(A) > 0` y `VERDAD o COSTOSA(A) > 0` | Θ(n) | No se evalúa la llamada: Θ(1). |
-| 10 | n repeticiones de `Suma([1, 2, 3])` | Θ(n²) | Cada llamada suma tres elementos: Θ(n) en total. |
+| 10 | n repeticiones de `Copiar([1, 2, 3])` | Θ(n²) | Cada llamada recorre tres elementos: Θ(n) en total. |
 
 El primer control dejó de arrojar Θ(n) en el bloque 7. Desde el
 [bloque 8](#efectos-de-mutación-y-estabilidad-de-medidas--bloque-8)
@@ -101,7 +101,7 @@ en una prueba de regresión. No añadir excepciones a los catálogos.
 
 El bloque 3 sustituye el comparador numérico de órdenes de la auditoría
 inicial. El bloque 4 complementa los marcadores de ubicación con unidades
-de trabajo de biblioteca, incluido el recorrido de `Suma(A)`.
+de trabajo de biblioteca, incluido el recorrido de `Copiar(A)`.
 
 ## Métricas multidimensionales · bloque 2
 
@@ -231,8 +231,8 @@ pero su costo no se atribuye a la función.
 - `steps`: los pasos de la llamada: instrucciones, condiciones e incrementos, incluidos los
   de las funciones que llama.
 - `work`: lo que trabajan las bibliotecas. Lo cuenta CLRS VM mientras ejecuta: una unidad por
-  elemento de entrada para `Suma`, `Copiar`, `Invertir`, `Unir`, `Mediana` y `Ordenar`;
-  las dos ordenaciones suman también sus comparaciones.
+  elemento de entrada para `Copiar`, `Invertir`, `Unir` y `Ordenar`, que suma también
+  sus comparaciones.
   `Contiene` e `IndiceDe` cuentan las posiciones consultadas; `Insertar` y `Eliminar`,
   las desplazadas. En cadenas se usa la longitud de la entrada para
   conversiones de mayúsculas/minúsculas, recorte, sustitución, división y comprobación
@@ -285,9 +285,7 @@ fallar el muestreo, por separado de las contradicciones.
 
 El [corpus específico](../../test/complexity.empirical.test.js) incluye
 recorridos de biblioteca, picos interiores, presupuestos, aislamiento y
-agregación. Una limitación observada del runtime actual: `Promedio` llama a
-`SUMATORIA`, que no está definida, y `Varianza` depende de `Promedio`. Se registra
-el error real; el oráculo no sustituye estas implementaciones.
+agregación.
 
 ## Pruebas metamórficas y adversariales · bloque 5
 
@@ -658,7 +656,7 @@ escenarios y ninguna contradicción en los 215 escenarios contrastables.
 
 Con semillas 1–10, los 38 pares de referencia permanecen estables; de los
 86 generados, 53 son estables y 33 inconclusos. De los cuatro controles
-adversariales, tres son estables. Queda el conflicto de `Suma([1, 2, 3])`
+adversariales, tres son estables. Queda el conflicto de `Copiar([1, 2, 3])`
 para los contratos paramétricos de biblioteca del bloque 10.
 La comparación estática con el bloque 8 (semillas 1–1500 por familia)
 conserva terminación, tipo de cota, notación y condiciones en las 1447 fuentes
@@ -677,19 +675,19 @@ asignada ni el costo de todas las operaciones internas de V8.
 | Familia | Medida y límites |
 |---|---|
 | `Copiar` | Los elementos de todos los niveles de su argumento. Si no contiene otros arreglos, su longitud: Θ(n). Una matriz recibida cuesta O(n + m), con n filas y m celdas en total; no se afirma Θ porque una fila que esté en varias posiciones se copia una sola vez. Si no se conoce el tamaño de lo que contiene, sólo queda la cota inferior. El espacio de la copia sigue la misma medida; el analizador no calcula el costo en memoria. |
-| `Suma`, `Promedio`, `Varianza`, `Invertir`, `Unir` | Longitud exterior del primer argumento. El modelo de `Varianza` cuenta dos recorridos de suma. `Longitud` consulta la longitud en tiempo constante. |
+| `Invertir`, `Unir` | Longitud exterior del primer argumento. `Longitud` consulta la longitud en tiempo constante. |
 | `IndiceDe`, `Contiene` | Prefijo examinado: desde una posición hasta el arreglo completo. Los testigos uniformes sin escrituras permiten demostrar coincidencia inmediata o ausencia. |
 | `Insertar`, `Eliminar` | Sufijo desplazado según el índice, incluidos índices negativos. Una posición desconocida no demuestra un recorrido completo. |
-| `Mediana`, `Ordenar` | Para tamaño variable, recorrido lineal y cota superior del catálogo n log n. No se supone el mismo número de comparaciones para todas las entradas. |
+| `Ordenar` | Para tamaño variable, recorrido lineal y cota superior del catálogo n log n. No se supone el mismo número de comparaciones para todas las entradas. |
 | `Subcadena` | Longitud del resultado de `slice`, con final exclusivo, ajuste de índices y recorte. Un rango acotado puede ser constante sin conocer su longitud exacta. |
 | Demás recorridos de texto | Longitud de la entrada, salvo `EmpiezaCon` y `TerminaCon`, que miden el patrón. Se cuentan unidades UTF-16 después de interpretar los escapes. |
-| Archivos | `EscribirArchivo` mide el contenido. `LeerArchivo` no usa la ruta como sustituto del tamaño externo ni abre el archivo durante el análisis. |
+| Archivos | `AnexarTexto` mide el contenido. `LeerArchivo` no usa la ruta como sustituto del tamaño externo ni abre el archivo durante el análisis. |
 
 Los nombres cortos n, m, … sólo se asignan al presentar el orden. La
 expresión conserva `Longitud(A)` y `Longitud(B)` por separado: con arreglos
-independientes, sumar B en cada vuelta sobre A cuesta Θ(n·m); sumar
+independientes, copiar B en cada vuelta sobre A cuesta Θ(n·m); copiar
 `[1, 2, 3]` en ese mismo ciclo cuesta Θ(n). El recorrido de `Copiar(A)` y
-el de `Suma` en `Suma(Copiar(A))` se cobran una vez cada uno. El marcador
+el de `Unir` en `Unir(Copiar(A), "")` se cobran una vez cada uno. El marcador
 algebraico de longitud conserva el tamaño al pasar datos por una función
 auxiliar; no convierte un arreglo CLRS en un número.
 
@@ -701,14 +699,12 @@ permite usar un índice fijo o un ancho uniforme demostrado. Sin evidencia
 suficiente se conserva una cota o un resultado desconocido.
 
 Las [pruebas de contratos](../../test/complexity.library.test.js) contrastan
-también `Promedio` y `Varianza` con el runtime y el medidor independiente. Se corrigió
-la referencia a la función inexistente `SUMATORIA` en `Promedio` para usar la
-operación pública `Suma`.
+también `Unir`, `Copiar` e `Invertir` con lo que cuenta CLRS VM al ejecutarlas.
 
 ### Contraste con el bloque 9
 
 El control `sum-literal` pasa de Θ(n²) a Θ(n) en ambos escenarios y
-coincide con la sustitución de la suma por 6. Los cuatro controles de
+coincide con la sustitución de la llamada por 3. Los cuatro controles de
 auditoría quedan estables y fuera del denominador de precisión. Se
 conservan 72/83 referencias y 24/30 variantes con Θ en ambos escenarios,
 sin contradicciones en los 215 escenarios contrastables. La comparación
@@ -830,7 +826,7 @@ incluso en la ruta falsa, salvo que el cortocircuito evite la llamada.
 
 Ejemplo: al empezar con `j = 0` y ejecutar `j = j + 2` en cada vuelta de
 un `para i = 0 hasta Longitud(A) - 1`, la cabecera cumple `j = 2 * i`. Un
-`Suma(A)` dentro de `si j != 2 * i` al inicio del cuerpo no se evalúa.
+`Unir(A, "")` dentro de `si j != 2 * i` al inicio del cuerpo no se evalúa.
 El trabajo pasa de una cota O(n²) a Θ(n) en ambos escenarios. Si el
 avance de `j` cambia o depende de los datos se vuelve a comprobar la
 relación. **Conservar una relación no demuestra terminación.**
@@ -1140,7 +1136,7 @@ los anchos. Esos ejes no se identifican con el número de filas.
   de un literal, una asignación directa o `Copiar`, sin deducir que las
   filas copiadas sean independientes. Las filas literales de ancho común
   comparten medida; si difieren, se conserva cada longitud conocida.
-  Los límites de ciclos y contratos como `Suma` usan los mismos hechos.
+  Los límites de ciclos y contratos como `Copiar` usan los mismos hechos.
 - El análisis adicional requiere enlaces estables. Se descarta la prueba
   de forma del ámbito si existe una llamada sin garantía de sólo lectura
   o una escritura indexada no justificada; siguen disponibles el análisis
@@ -1372,7 +1368,7 @@ certificar la conservación de la forma por esta vía.
 el trabajo de auxiliares de un único retorno dentro de la suma por filas.
 Usa el contrato de la biblioteca sólo si el costo está determinado y la
 llamada no es opcional. No vuelve a cobrar la evaluación de los argumentos.
-Una auxiliar que devuelve `M[i]` y otra que suma la fila con `Suma` permiten
+Una auxiliar que devuelve `M[i]` y otra que recorre la fila con `Copiar` permiten
 justificar Θ(n + m) para el recorrido completo, con n filas y m celdas en
 total. Si la longitud exigida por el resumen es desconocida, `Longitud(?)`
 no se convierte en una dimensión independiente.
@@ -1981,7 +1977,7 @@ quedó en el [catálogo de solidez](../../test/fixtures/complexity-soundness-cat
 | Los últimos niveles con los primeros | una recursión que recorre `m` sólo `si k == 1` | Θ(n·m) | O(n·m) |
 | Un valor desconocido con uno grande | `G(A[0], n)` con un ciclo de `a` a 5 | Θ(1) | ? |
 | Un segmento vacío con uno largo | `G(n + m, m)` con dos ciclos de `a` a `b` | Θ(n²) | Θ(1) |
-| Lo que devuelven dos llamadas con los mismos datos | `a = Suma(A)`, `A[0] = A[0] + Longitud(A)`, `b = Suma(A)` y un ciclo de `a` a `b` que recorre `A` | Θ(n) | ? |
+| Lo que devuelven dos llamadas con los mismos datos | `a = Maximo(A[0], 0)`, `A[0] = A[0] + Longitud(A)`, `b = Maximo(A[0], 0)` y un ciclo de `a` a `b` que recorre `A` | Θ(n) | ? |
 | Un arreglo con uno solo de sus nombres | `q = A`, llenar `q` y buscar en `A`, mejor caso | Θ(n) | O(n²) |
 | Una matriz con los corchetes que declara | `F(M[], n, x)`, `q = M[0]`, llenar `q` y buscar en `M[0]`, mejor caso | Θ(n) | O(n²) |
 | Un índice con un valor sin efectos | `B[CRECER(A)] = 0`, mejor caso | Θ(1) | O(n) |

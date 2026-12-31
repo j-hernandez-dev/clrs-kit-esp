@@ -241,7 +241,7 @@ test("las bibliotecas solas no abren el panel, salvo que tengan problemas", () =
 // Formulario de llamadas --------------------------------------------------------------------
 
 const PROGRAM = [
-    { name: "Suma", parameters: ["a", "b", "c"], file: null },
+    { name: "Maximo", parameters: ["a", "b", "c"], file: null },
     { name: "Doble", parameters: ["x"], file: "util.clrs" }
 ];
 const labels = catalog => getCallSuggestions(catalog).map(item => item.label);
@@ -257,8 +257,8 @@ test("el formulario solo propone las funciones de las bibliotecas que ve el docu
     const catalog = listCallableFunctions({ functions: PROGRAM, libraries: [STANDARD] });
 
     // Primero las propias, luego las incluidas y al final las de biblioteca.
-    assert.deepEqual(labels(catalog).slice(0, 3), ["Suma(a, b, c)", "Doble(x) — util.clrs", "Absoluto(numero) — clrs.lib.std"]);
-    assert.equal(labels(catalog).filter(label => label.startsWith("Suma(")).length, 1, "La propia oculta la de biblioteca.");
+    assert.deepEqual(labels(catalog).slice(0, 3), ["Maximo(a, b, c)", "Doble(x) — util.clrs", "Absoluto(numero) — clrs.lib.std"]);
+    assert.equal(labels(catalog).filter(label => label.startsWith("Maximo(")).length, 1, "La propia oculta la de biblioteca.");
     assert.ok(catalog.every(item => item.library == null || libraryModuleOf(item.name) === item.library));
 });
 
@@ -273,6 +273,6 @@ test("el formulario explica cómo usar una función de una biblioteca sin inclui
         kind: "warning", message: "«Longitud» es de «clrs.lib.std», que este documento no incluye. Agrégala en el panel Inclusiones."
     });
     assert.match(describe([STANDARD], "Ventana", "\"v\", \"T\"").message, /es de «clrs\.lib\.gui»/u);
-    assert.deepEqual(describe([], "Suma", "1, 2, 3"), { kind: "info", message: "Suma(a, b, c)" });
+    assert.deepEqual(describe([], "Maximo", "1, 2, 3"), { kind: "info", message: "Maximo(a, b, c)" });
     assert.match(describe([STANDARD], "Nada", "").message, /No hay una función «Nada» en este documento ni en lo que incluye/u);
 });

@@ -28,7 +28,7 @@ function linear(source) {
 
 function inspect(source, environment = createFactEnvironment({
     parameterArrays: new Set(["A"]),
-    readOnlyCalls: new Set(["Longitud", "Suma"])
+    readOnlyCalls: new Set(["Longitud", "Unir"])
 })) {
     const { ast } = parseSource(source);
     const statements = ast.statements[0].body.statements;
@@ -50,7 +50,7 @@ const counted = (initializer, check, update) => [
     ...initializer.split("\n").map(line => "    " + line),
     "    para i = 0 hasta Longitud(A) - 1",
     "        si " + check,
-    "            escribir Suma(A)",
+    "            escribir Unir(A, \"\")",
     ...update.split("\n").map(line => "        " + line),
     "    retornar 0"
 ].join("\n");
@@ -161,7 +161,7 @@ test("mientras conserva un paso doble sin que eso demuestre por sí solo la term
         "    j = 0",
         "    mientras i < Longitud(A)",
         "        si j != 2 * i",
-        "            escribir Suma(A)",
+        "            escribir Unir(A, \"\")",
         "        j = j + 2",
         "        i = i + 1",
         "    retornar 0"
@@ -183,7 +183,7 @@ test("el ciclo interior sólo hereda relaciones que conserva", () => {
         "        k = 0",
         "        mientras k < Longitud(A)",
         "            si j != 2 * i",
-        "                escribir Suma(A)",
+        "                escribir Unir(A, \"\")",
         "            k = k + 1",
         "        j = j + 2",
         "    retornar 0"
@@ -203,7 +203,7 @@ test("una guarda con efectos invalida la longitud en ambas rutas, pero no si se 
         "        si Longitud(Agregar(A, 0)) > 0",
         "            escribir 1",
         "        si n != Longitud(A)",
-        "            escribir Suma(A)",
+        "            escribir Unir(A, \"\")",
         "    retornar n"
     ].join("\n");
     const { entry, environment, loop, head } = inspect(source);

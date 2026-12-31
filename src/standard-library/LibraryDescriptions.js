@@ -9,7 +9,7 @@ export const LIBRARY_MODULE_LABEL = Object.freeze({
 });
 
 const CONTENTS = Object.freeze({
-    [LibraryModule.STANDARD]: "funciones de matemáticas, estadística, cadenas, arreglos, tipos y archivos.",
+    [LibraryModule.STANDARD]: "funciones de arreglos, matemáticas, archivos, cadenas, tipos y errores.",
     [LibraryModule.GUI]: "ventanas, controles, eventos, diálogos y temas.",
     [LibraryModule.TESTING]: "afirmaciones sobre resultados y errores, y entrada y salida preparadas para probar un programa completo.",
     [LibraryModule.MEMORY]: "reservar, usar y liberar bloques de memoria, con errores que explican qué pasó."

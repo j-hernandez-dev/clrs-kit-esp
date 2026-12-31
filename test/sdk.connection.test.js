@@ -485,7 +485,7 @@ test("los pasos del SDK llegan al diagrama como los de siempre", () => {
 
 test("cada respuesta a un evento sigue su propio camino en el diagrama, y se ve cuál espera a la persona", () => {
     const model = readDiagram([
-        "incluir \"clrs.lib.gui\"", "CAMBIO(id, texto)", "    copia = texto", "    ruta = AbrirArchivo(\"f\", NULO)", "    escribir copia, ruta",
+        "incluir \"clrs.lib.gui\"", "CAMBIO(id, texto)", "    copia = texto", "    ruta = ElegirArchivo(\"f\", NULO)", "    escribir copia, ruta",
         "", "Principal()", "    Ventana(\"v\", \"V\")", "    Mostrar(\"v\")"
     ].join("\n"));
     const service = new ExecutionTraceService();
@@ -501,24 +501,24 @@ test("cada respuesta a un evento sigue su propio camino en el diagrama, y se ve 
         return [describeExecutionStep(service.getSnapshot().steps.at(-1)), waiting, playback.steps];
     };
     const idle = "Esperando eventos: la ventana permanece abierta";
-    const dialog = ["Esperando un cuadro de diálogo: AbrirArchivo", "ruta = AbrirArchivo(\"f\", NULO)"];
+    const dialog = ["Esperando un cuadro de diálogo: ElegirArchivo", "ruta = ElegirArchivo(\"f\", NULO)"];
 
     trace.start({ files: [path.resolve("/p/a.clrs")] });
     assert.deepEqual(add([at(7, 1), at(8), at(9)],
         [0, "enter", 0, "Principal", 1, null], 1, 2, [0, "return", 0, "Principal", 1, null], [null, "idle", 0]).slice(0, 2), [idle, null]);
     assert.deepEqual(add([at(2, 1), at(3), at(4)],
-        [3, "enter", 1, "CAMBIO", 2, null], 4, 5, [5, "wait", 1, "AbrirArchivo"]).slice(0, 2), dialog);
+        [3, "enter", 1, "CAMBIO", 2, null], 4, 5, [5, "wait", 1, "ElegirArchivo"]).slice(0, 2), dialog);
     // La segunda termina antes: se vuelve a esperar a la primera, que sigue donde estaba.
     assert.deepEqual(add([at(5)],
-        [3, "enter", 2, "CAMBIO", 3, null], 4, 5, [5, "wait", 2, "AbrirArchivo"], 6, [6, "return", 2, "CAMBIO", 3, null],
-        [5, "wait", 1, "AbrirArchivo"]).slice(0, 2), dialog);
+        [3, "enter", 2, "CAMBIO", 3, null], 4, 5, [5, "wait", 2, "ElegirArchivo"], 6, [6, "return", 2, "CAMBIO", 3, null],
+        [5, "wait", 1, "ElegirArchivo"]).slice(0, 2), dialog);
 
     const [text, waiting, steps] = add([], [6, "statement", 1], [6, "return", 1, "CAMBIO", 2, null], [null, "idle", 0]);
 
     assert.deepEqual([text, waiting], [idle, null]);
     assert.deepEqual(steps.slice(5).map(step => [findDiagramExecutionNode(model, step).label, step.presentation.frameId]), [
-        ["CAMBIO(id, texto)", 2], ["copia = texto", 2], ["ruta = AbrirArchivo(\"f\", NULO)", 2],
-        ["CAMBIO(id, texto)", 3], ["copia = texto", 3], ["ruta = AbrirArchivo(\"f\", NULO)", 3], ["Salida copia, ruta", 3], ["Fin", 3],
+        ["CAMBIO(id, texto)", 2], ["copia = texto", 2], ["ruta = ElegirArchivo(\"f\", NULO)", 2],
+        ["CAMBIO(id, texto)", 3], ["copia = texto", 3], ["ruta = ElegirArchivo(\"f\", NULO)", 3], ["Salida copia, ruta", 3], ["Fin", 3],
         ["Salida copia, ruta", 2], ["Fin", 2]
     ]);
 });

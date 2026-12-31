@@ -15,7 +15,7 @@ const scan = `F(M[][])
 const reduce = `F(M[][])
     s = 0
     para i = 0 hasta Longitud(M) - 1
-        s = s + Suma(M[i])
+        s = s + Longitud(Copiar(M[i]))
     retornar s`;
 
 function analyze(source) {
@@ -39,7 +39,7 @@ test("el costo de una matriz irregular distingue filas y celdas sin presuponer u
         scan.replace("para j", "fila = M[i]\n        para j").replace("Longitud(M[i])", "Longitud(fila)"),
         scan.replace("s = 0", "n = Longitud(M)\n    s = 0").replace("hasta Longitud(M)", "hasta n"),
         scan.replace("para j", "k = Longitud(M[i])\n        para j").replace("hasta Longitud(M[i])", "hasta k"),
-        reduce.replace("s = 0", "B = Copiar(M)\n    s = 0").replace("Suma(M[i])", "Suma(B[i])")
+        reduce.replace("s = 0", "B = Copiar(M)\n    s = 0").replace("Longitud(Copiar(M[i]))", "Longitud(Copiar(B[i]))")
     ]) {
         const { termination, expression } = tight(source, "n + m");
         assert.equal(termination, "terminates");
@@ -71,7 +71,7 @@ test("una fila fija aporta un ancho propio, no el total de celdas", () => {
     assert.match(expression, /Longitud\(M\[0\]\)/u);
     assert.doesNotMatch(expression, /celdas\(/u);
     assert.match(presentCostLines(report)[0].hover, /m = longitud de M\[0\]/u);
-    tight("F(M[][])\n    retornar Suma(M[0]) + Suma(M[1])", "n + m");
+    tight("F(M[][])\n    retornar Longitud(Copiar(M[0])) + Longitud(Copiar(M[1]))", "n + m");
 });
 
 test("se propagan longitud de copias y formas literales con anchos uniformes o diferentes", () => {
@@ -80,7 +80,7 @@ test("se propagan longitud de copias y formas literales con anchos uniformes o d
     tight(local("", "[[1],[],[2,3]]"), "1");
     tight(local("A[]", "[A, A]"), "n");
     tight(local("A[], B[]", "[A, B]"), "n + m");
-    const outside = analyze("F()\n    M = [[1], [2]]\n    retornar Suma(M[9])");
+    const outside = analyze("F()\n    M = [[1], [2]]\n    retornar Longitud(Copiar(M[9]))");
     assert.equal(outside.worst.outcome, "unknown");
     for (const value of ["A", "Copiar(A)"]) {
         const { expression } = tight("F(A[])\n    B = " + value +
@@ -106,7 +106,7 @@ test("no se inventa la forma ante crecimiento, sustitución de fila o escape por
 });
 
 test("no se sustituye la suma de cuadrados de anchos por el total ni se fuerza una salida temprana", () => {
-    const nonlinear = analyze(scan.replace("s + M[i][j]", "s + Suma(M[i])"));
+    const nonlinear = analyze(scan.replace("s + M[i][j]", "s + Longitud(Copiar(M[i]))"));
     assert.equal(nonlinear.worst.outcome, "unknown");
     assert.doesNotMatch(nonlinear.expression, /celdas\(/u);
     assert.match(presentCostLines(nonlinear.report)[0].hover, /Pendiente/u);

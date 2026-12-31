@@ -47,14 +47,14 @@ test("crecimiento: un punto inválido o una serie incompleta nunca certifican un
     assert.throws(() => check(samples(sizes), "n", "invalid"), RangeError);
 });
 
-test("biblioteca: Suma(A), Suma(literal), Longitud(A) y llamadas no evaluadas se distinguen", async () => {
+test("biblioteca: Unir(A), Unir(literal), Longitud(A) y llamadas no evaluadas se distinguen", async () => {
     const input = n => [Array.from({ length: n }, () => 1)];
     for (const [expression, cost] of [
-        ["Suma(A)", n => n],
-        ["Suma([1, 2, 3])", () => 3],
+        ['Unir(A, "")', n => n],
+        ['Unir([1, 2, 3], "")', () => 3],
         ["Longitud(A)", () => 0],
-        ["FALSO y Suma(A) > 0", () => 0],
-        ["Suma(Copiar(A))", n => 2 * n]
+        ['FALSO y Unir(A, "") != ""', () => 0],
+        ['Unir(Copiar(A), "")', n => 2 * n]
     ]) {
         const fn = await compileMeasuredFunction(["F(A[])", "    retornar " + expression], "F");
         const measurements = await measureSteps(fn, { sizes, input });
@@ -68,7 +68,7 @@ test("biblioteca: Suma(A), Suma(literal), Longitud(A) y llamadas no evaluadas se
 
     const nested = await compileMeasuredFunction([
         "F(A[])", "    s = 0", "    para i = 1 hasta Longitud(A)",
-        "        s = s + Suma(A)", "    retornar s"
+        "        s = s + Longitud(Copiar(A))", "    retornar s"
     ], "F");
     const series = await measureSteps(nested, { sizes, input });
     assert.ok(series.every(item => item.librarySteps === item.size ** 2));
@@ -90,9 +90,9 @@ test("biblioteca: búsquedas parciales, mutación, subcadenas y comparaciones na
     const inserted = await evaluate("Insertar(A, 1, 4)", array);
     assert.deepEqual([inserted.librarySteps, inserted.alias, inserted.args[0]], [2, 0, [3, 4, 1, 2]]);
     assert.equal((await evaluate("Eliminar(A, 1)", [3, 4, 1, 2])).librarySteps, 2);
-    const median = await evaluate("Mediana(A)", array);
-    assert.deepEqual([median.value, median.alias, median.args[0]], [2, -1, array]);
-    assert.ok(median.librarySteps > array.length);
+    const copied = await evaluate("Ordenar(Copiar(A))", array);
+    assert.deepEqual([copied.value, copied.alias, copied.args[0]], [[1, 2, 3], -1, array]);
+    assert.ok(copied.librarySteps > 2 * array.length);
     const sorted = await evaluate("Ordenar(A)", array);
     assert.deepEqual([sorted.value, sorted.alias, sorted.args[0]], [[1, 2, 3], 0, [1, 2, 3]]);
     assert.ok(sorted.librarySteps > array.length);
@@ -102,12 +102,12 @@ test("biblioteca: búsquedas parciales, mutación, subcadenas y comparaciones na
 
 test("las invocaciones aíslan contadores y estado global", async () => {
     const target = await compileMeasuredFunction([
-        "historial = []", "F(A[])", "    Agregar(historial, Suma(A))", "    retornar historial[0]"
+        "historial = []", "F(A[])", "    Agregar(historial, Longitud(Copiar(A)))", "    retornar historial[0]"
     ], "F");
     const [first, second, third] = await Promise.all([
         target.invoke([[1, 2, 3]]), target.invoke([[4]]), target.invoke([[8, 9]], { budget: 1 })
     ]);
-    assert.deepEqual([first.value, second.value, third.status], [6, 4, "exhausted"]);
+    assert.deepEqual([first.value, second.value, third.status], [3, 1, "exhausted"]);
     assert.deepEqual([first.librarySteps, second.librarySteps], [3, 1]);
     assert.equal((await target.invoke([[1]])).value, 1);
     await assert.rejects(target.invoke([[]], { budget: Infinity }), RangeError);

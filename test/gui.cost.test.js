@@ -104,12 +104,12 @@ test("GUI costos: espera humana excluida y callbacks analizados por invocación"
     const report = analyze('EVENTO(id)\n    para i = 1 hasta 10\n        escribir i\nPrincipal()\n    Boton("b", "OK")\n    Conectar("b", "clic", EVENTO)');
     assert.equal(notation(report, 1), "O(1)");
     assert.doesNotMatch(JSON.stringify(report.statementsCost[1].costExpression), /TEVENTO/);
-    const dialog = single('AbrirArchivos("f", NULO)');
+    const dialog = single('ElegirArchivos("f", NULO)');
     const view = new ComplexityReportBuilder().build(dialog);
     assert.equal(notation(dialog), "O(?)");
     assert.ok(view.functions[0].assumptions.some(a => a.includes("espera humana")));
     assert.match(JSON.stringify(view), /no lee los archivos/);
-    const asyncCallback = analyze('EVENTO(id)\n    AbrirArchivo("f", NULO)\nPrincipal()\n    DialogoArchivo("f")\n    Boton("b", "OK")\n    Conectar("b", "clic", EVENTO)');
+    const asyncCallback = analyze('EVENTO(id)\n    ElegirArchivo("f", NULO)\nPrincipal()\n    DialogoArchivo("f")\n    Boton("b", "OK")\n    Conectar("b", "clic", EVENTO)');
     assert.equal(notation(asyncCallback), "O(?)", "El callback se analiza por separado");
     assert.equal(notation(asyncCallback, 1), "O(1)", "Registrar no suma el cuerpo ni la espera del callback");
 });

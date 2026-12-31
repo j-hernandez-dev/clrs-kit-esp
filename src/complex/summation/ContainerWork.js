@@ -7,7 +7,7 @@ import { StandardFunctionName as S, lengthSymbol } from "../../standard-library/
 import { isCostUnit } from "../algebra/CostUnit.js";
 
 const grows = new Set([S.APPEND, S.INSERT]);
-const operations = new Set([...grows, S.REMOVE, S.COPY, S.REVERSE, S.SUM, S.MEAN]);
+const operations = new Set([...grows, S.REMOVE, S.COPY, S.REVERSE]);
 const size = Cost.symbol("#amortized:length");
 
 function literal(source) {

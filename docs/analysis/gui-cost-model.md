@@ -56,7 +56,7 @@ de cota ajustada cuando el tamaño del estado no está probado desde la entrada.
 | AnexarFila | `c + volumen(fila)`, por validación, copia y serialización; anexado amortizado, sin dibujado de celdas. |
 | QuitarFila, LimpiarFilas | Actualización/liberación del modelo de filas existente; su tamaño no es el ID recibido. |
 | MostrarAlerta, ElegirAlerta | Reconstrucción de la configuración existente, sin contar espera humana. |
-| AbrirArchivo, AbrirArchivos, GuardarArchivo, ElegirCarpeta, ElegirCarpetas | Reconstrucción del selector y conversión de las rutas obtenidas; los plurales recorren todos los resultados. |
+| ElegirArchivo, ElegirArchivos, GuardarArchivo, ElegirCarpeta, ElegirCarpetas | Reconstrucción del selector y conversión de las rutas obtenidas; los plurales recorren todos los resultados. |
 | EstablecerTema, ObtenerTema | Uno de unos pocos temas: trabajo acotado, sin volver a dibujar. |
 | ObtenerIconoAplicacion | Consultar un nombre: trabajo acotado. |
 | Conectar | Registro de un número acotado de señales/controladores. `cambio` y `seleccion_cambiada` pueden leer y serializar una instantánea inicial de tamaño variable. Un evento dinámico no se presume constante. No ejecuta el callback al registrarlo. |

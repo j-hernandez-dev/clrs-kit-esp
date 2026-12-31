@@ -21,24 +21,24 @@ function exact(source, best, worst = best) {
 const returns = (expression, params = "A[]") => "F(" + params + ")\n    retornar " + expression;
 
 test("la longitud exterior de un literal es fija, incluso si los valores dependen de la entrada", () => {
-    for (const expr of ["Suma([])", "Suma([Longitud(A), 1, 2])", "Mediana([1, 2, 3])",
-        "Ordenar([3, 2, 1])", "Invertir([])", "Suma(Copiar([1, 2, 3]))", "Suma(Agregar([1], 2))"]) {
+    for (const expr of ['Unir([], "")', 'Unir([Longitud(A), 1, 2], "")', "Ordenar(Copiar([1, 2, 3]))",
+        "Ordenar([3, 2, 1])", "Invertir([])", "Longitud(Copiar([1, 2, 3]))", 'Unir(Agregar([1], 2), "")']) {
         exact(returns(expr), "1");
     }
-    exact(returns("Suma([Suma(A)])"), "n");
-    exact(returns("FALSO y Suma(A) > 0"), "1");
+    exact(returns("Unir([Unir(A, \"\")], \"\")"), "n");
+    exact(returns("FALSO y Unir(A, \"\") > 0"), "1");
     const loop = "F(A[])\n    para i = 1 hasta Longitud(A)\n        escribir ";
-    exact(loop + "Suma([1, 2, 3])", "n");
-    exact(loop + "Suma(A)", "n^2");
+    exact(loop + "Unir([1, 2, 3], \"\")", "n");
+    exact(loop + "Unir(A, \"\")", "n^2");
 });
 
 test("dos recorridos de datos independientes no se confunden ni capturan nombres locales", () => {
-    const { expression } = exact(returns("Suma(A) + Suma(B)", "A[], B[]"), "n + m");
+    const { expression } = exact(returns("Unir(A, \"\") + Unir(B, \"\")", "A[], B[]"), "n + m");
     assert.match(expression, /Longitud\(A\) \+ Longitud\(B\)/u);
-    exact("F(A[], B[])\n    para i = 1 hasta Longitud(A)\n        escribir Suma(B)", "n m");
-    exact(returns("Suma(A)", "A[], n"), "m");
-    exact("F(A[])\n    n = Longitud(A)\n    B = Copiar(A)\n    retornar Suma(B)", "n");
-    const copy = exact(returns("Suma(Copiar(A))"), "n");
+    exact("F(A[], B[])\n    para i = 1 hasta Longitud(A)\n        escribir Unir(B, \"\")", "n m");
+    exact(returns("Unir(A, \"\")", "A[], n"), "m");
+    exact("F(A[])\n    n = Longitud(A)\n    B = Copiar(A)\n    retornar Unir(B, \"\")", "n");
+    const copy = exact(returns("Unir(Copiar(A), \"\")"), "n");
     assert.equal(copy.expression.match(/Longitud\(A\)/gu).length, 2);
 });
 
@@ -63,7 +63,7 @@ test("Copiar recorre los elementos de todos los niveles", async () => {
 });
 
 test("los argumentos literales y las copias conservan su medida al atravesar otra función", () => {
-    const start = "G(X[])\n    retornar Suma(X)\nF(A[])\n    ";
+    const start = "G(X[])\n    retornar Unir(X, \"\")\nF(A[])\n    ";
     exact(start + "retornar G([1, 2, 3])", "1");
     exact(start + "B = [1, 2]\n    retornar G(B)", "1");
     exact(start + "retornar G(Copiar(A))", "n");
@@ -72,25 +72,25 @@ test("los argumentos literales y las copias conservan su medida al atravesar otr
 
 test("una copia no se alarga con el original; un alias sí comparte su medida", () => {
     const program = expr => "F(A[])\n    B = " + expr +
-        "\n    n = Longitud(A)\n    A[n * n - 1] = 0\n    retornar Suma(B)";
+        "\n    n = Longitud(A)\n    A[n * n - 1] = 0\n    retornar Unir(B, \"\")";
     exact(program("Copiar(A)"), "n");
     exact(program("A"), "n^2");
-    exact("F(A[])\n    B = [1]\n    Agregar(B, 2)\n    retornar Suma(B)", "1");
+    exact("F(A[])\n    B = [1]\n    Agregar(B, 2)\n    retornar Unir(B, \"\")", "1");
     const growing = analyze("F(A[])\n    B = []\n    para i = 1 hasta Longitud(A)\n" +
-        "        Agregar(B, i)\n        escribir Suma(B)");
+        "        Agregar(B, i)\n        escribir Unir(B, \"\")");
     assert.notEqual(growing.worst.outcome, "exact");
     const rebound = analyze("F(A[])\n    B = [1]\n    para i = 1 hasta Longitud(A)\n" +
-        "        escribir Suma(B)\n        B = A");
+        "        escribir Unir(B, \"\")\n        B = A");
     assert.notEqual(rebound.worst.outcome, "exact");
 });
 
 test("el ancho de una fila no se sustituye por la longitud exterior de la matriz", () => {
-    const fixed = "F(i)\n    M = [[1, 2, 3], [4, 5, 6]]\n    retornar Suma(M[i])";
+    const fixed = "F(i)\n    M = [[1, 2, 3], [4, 5, 6]]\n    retornar Unir(M[i], \"\")";
     assert.match(exact(fixed, "1").expression, /\+ 3$/u);
     const mixed = "F(A[], i)\n    M = [A, [1, 2, 3]]\n    ";
-    exact(mixed + "retornar Suma(M[1])", "1");
-    assert.equal(analyze(mixed + "retornar Suma(M[i])").worst.outcome, "unknown");
-    assert.equal(analyze(mixed + "B = M[1]\n    Agregar(B, i)\n    retornar Suma(M[1])").worst.outcome, "unknown");
+    exact(mixed + "retornar Unir(M[1], \"\")", "1");
+    assert.equal(analyze(mixed + "retornar Unir(M[i], \"\")").worst.outcome, "unknown");
+    assert.equal(analyze(mixed + "B = M[1]\n    Agregar(B, i)\n    retornar Unir(M[1], \"\")").worst.outcome, "unknown");
 });
 
 test("los testigos de búsqueda distinguen acierto inmediato de ausencia y requieren un arreglo estable", () => {
@@ -111,7 +111,7 @@ test("splice depende del sufijo desplazado y el ordenamiento adaptativo conserva
     exact(returns("Insertar(A, 1, 4)"), "n");
     const variable = analyze(returns("Eliminar(A, i)", "A[], i"));
     assert.equal(variable.worst.outcome, "upper-bound");
-    for (const expr of ["Ordenar(A)", "Mediana(A)"]) {
+    for (const expr of ["Ordenar(A)", "Ordenar(Copiar(A))"]) {
         const result = analyze(returns(expr));
         assert.equal(result.worst.notation, "O(n log n)");
         assert.notEqual(result.best.outcome, "exact");
@@ -120,7 +120,7 @@ test("splice depende del sufijo desplazado y el ordenamiento adaptativo conserva
 
 test("texto, patrones y archivos usan el argumento pertinente; un nombre de archivo no mide sus bytes", () => {
     for (const expr of ['AMayusculas("a\\nb")', 'EmpiezaCon(s, "abc")', 'TerminaCon(s, "")',
-        'Subcadena(s, 0, 3)', 'Subcadena(s, -3, -1)', 'EscribirArchivo(s, "abc")']) {
+        'Subcadena(s, 0, 3)', 'Subcadena(s, -3, -1)', 'AnexarTexto(s, "abc")']) {
         exact(returns(expr, "s"), "1");
     }
     const slice = exact(returns('Subcadena("abcdef", -4, 20)', ""), "1");
@@ -128,7 +128,7 @@ test("texto, patrones y archivos usan el argumento pertinente; un nombre de arch
     for (const expr of ["AMinusculas(s)", "Subcadena(s, 1, Longitud(s))", "Subcadena(s, 0, -1)"]) {
         exact(returns(expr, "s"), "n");
     }
-    for (const name of ["EmpiezaCon", "TerminaCon", "EscribirArchivo"]) {
+    for (const name of ["EmpiezaCon", "TerminaCon", "AnexarTexto"]) {
         const { expression } = exact(returns(name + "(ruta, texto)", "ruta, texto"), "n");
         assert.match(expression, /Longitud\(texto\)/u);
         assert.doesNotMatch(expression, /Longitud\(ruta\)/u);
@@ -137,14 +137,16 @@ test("texto, patrones y archivos usan el argumento pertinente; un nombre de arch
     assert.equal(analyze(returns('LeerArchivo("x")', "")).worst.outcome, "unknown");
 });
 
-test("Suma, Promedio y Varianza se ejecutan y el medidor independiente confirma sus recorridos", async () => {
-    for (const [name, expected, scans] of [["Suma", 12, 1], ["Promedio", 3, 1], ["Varianza", 2, 2]]) {
-        const source = returns(name + "(A)");
+test("Unir, Copiar e Invertir se ejecutan y el medidor independiente confirma su recorrido", async () => {
+    for (const [expression, expected] of [
+        ['Unir(A, "-")', "1-3-3-5"], ["Copiar(A)", [1, 3, 3, 5]], ["Invertir(A)", [5, 3, 3, 1]]
+    ]) {
+        const source = returns(expression);
         exact(source, "n");
         const compiled = await compileMeasuredFunction(source, "F");
         const measured = await compiled.invoke([[1, 3, 3, 5]]);
-        assert.equal(measured.status, "returned", name);
-        assert.equal(measured.value, expected, name);
-        assert.equal(measured.librarySteps, 4 * scans, name);
+        assert.equal(measured.status, "returned", expression);
+        assert.deepEqual(measured.value, expected, expression);
+        assert.equal(measured.librarySteps, 4, expression);
     }
 });

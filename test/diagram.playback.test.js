@@ -453,7 +453,7 @@ test("mensajes: cada figura dice qué hace el programa, siempre en gerundio y co
         "Preparando ciclo para i = 1 hasta 1", "Asignando dato = dato - 1", "Actualizando ciclo para i = 1 hasta 1",
         "Evaluando ciclo mientras dato > 9", "Saliendo de Principal", "Finalizando el programa"
     ]);
-    for (const [flow, text] of [[{ kind: "wait", functionName: "AbrirArchivo" }, "Esperando un cuadro de diálogo: AbrirArchivo"],
+    for (const [flow, text] of [[{ kind: "wait", functionName: "ElegirArchivo" }, "Esperando un cuadro de diálogo: ElegirArchivo"],
         [{ kind: "idle" }, "Esperando eventos: la ventana permanece abierta"]]) {
         assert.equal(describeExecutionStep({ flow }), text);
     }

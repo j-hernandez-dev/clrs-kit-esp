@@ -1,4 +1,4 @@
 incluir "clrs.lib.std"
 
 Total(A)
-    retornar Suma(A)
+    retornar Maximo(A[0], A[2])
