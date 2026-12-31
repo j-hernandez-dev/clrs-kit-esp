@@ -23,6 +23,7 @@ Work on 4.0.0 has started. The plan is in `docs/plan-4.0.md`.
 - The README measures the memory of a program with CLRS SDK: one that does nothing takes 6 MB, where it took 44 with Node.js.
 - A test file that was deleted no longer comes back to the **Pruebas** panel when it is refreshed.
 - After running a program, the terminals of VS Code know the `clrs` command.
+- New logo, in the icon of the extension and in the header of its PDF files.
 - CLRS SDK lives in [its own repository](https://github.com/j-hernandez-dev/clrs-sdk), with [its own list of changes](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/CHANGELOG.md). The extension and the SDK share only the first number of their versions, which is the one of the language.
 - `EstablecerTema` now takes `"sistema"` (the default), `"claro"` or `"oscuro"`, and `ObtenerTema` returns one of them. `EstablecerModoTema` and `ObtenerModoTema` do not exist in the SDK.
 - JavaScript names such as `parseInt`, `Math` or `process`, which worked in 3.0.0 only because programs ran on Node.js, do not exist in the SDK.
