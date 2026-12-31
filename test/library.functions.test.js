@@ -143,13 +143,12 @@ test("la ayuda de las bibliotecas habla sólo de CLRS", () => {
     }
 });
 
-test("el README y las instrucciones para Copilot tienen las firmas de la biblioteca de pruebas", () => {
-    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+test("las instrucciones para Copilot tienen las firmas de la biblioteca de pruebas", () => {
+    const instructions = readFileSync(new URL("../copilot/clrs.instructions.md", import.meta.url), "utf8");
 
     for (const name of Object.values(TestingFunctionName)) {
         const { signature } = FUNCTIONS.get(name);
 
-        assert.ok(readme.includes(`| \`${signature}\` |`), name);
-        assert.ok(readFileSync(new URL("../copilot/clrs.instructions.md", import.meta.url), "utf8").includes(`\`${signature}\``), name);
+        assert.ok(instructions.includes(`\`${signature}\``), name);
     }
 });

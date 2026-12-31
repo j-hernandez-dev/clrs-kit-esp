@@ -13,7 +13,7 @@ export function createSdk({ vscode, context, config, developerLogger, createScop
     const sdk = new InstalledSdk(new SdkLocator({ readFolder: () => host.readFolder() }), host);
 
     lifecycle.add(host, sdk);
-    registerSdkCommands({ vscodeApi: vscode, sdk, host, lifecycle });
+    registerSdkCommands({ vscodeApi: vscode, sdk, lifecycle });
 
     return sdk;
 }

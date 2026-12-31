@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { LIBRARY_MODULE_NAMES, libraryModuleOf } from "../src/standard-library/LibraryNames.js";
 import { CLRS_CLI_PROGRAM_SOURCE, CLRS_GUI_PROGRAM_SOURCE } from "../extension/getting-started/CLRSExampleProject.js";
-import { analyzeFiles, parseSource } from "./support/ProgramReader.js";
+import { parseSource } from "./support/ProgramReader.js";
 import { runProgram } from "./support/SdkPrograms.js";
 
 /**
@@ -16,8 +16,9 @@ const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8"
 const README = read("README.md");
 const COPILOT = read("copilot/clrs.instructions.md");
 
-// Continúa el ejemplo anterior del README, que ya incluye la biblioteca.
-const CONTINUATIONS = new Set(["Establecer(boton, \"texto\", \"Aceptar\")"]);
+// El ejemplo del README está dentro de una lista, con sangría.
+const [README_PROGRAM] = [...README.matchAll(/^( *)```clrs-es\n([^]*?)\n\1```$/gmu)]
+    .map(([, indent, source]) => source.replace(new RegExp(`^${indent}`, "gmu"), ""));
 
 function examples(text, language) {
     return [...text.matchAll(new RegExp(`\`\`\`${language}\\n([\\s\\S]*?)\\n\`\`\``, "gu"))].map(match => match[1]);
@@ -34,22 +35,13 @@ function librariesOf(source) {
     };
 }
 
-function isProgram(source) {
-    try {
-        parseSource(source);
-        return true;
-    } catch {
-        return false; // Listas de operadores y salidas de ejemplo.
-    }
-}
-
 test("cada ejemplo publicado incluye las bibliotecas que usa", () => {
     const published = [
-        ...examples(README, "clrs-es").filter(isProgram),
+        README_PROGRAM,
         ...examples(COPILOT, "clrs"),
         CLRS_CLI_PROGRAM_SOURCE,
         CLRS_GUI_PROGRAM_SOURCE
-    ].filter(source => !CONTINUATIONS.has(source.split("\n")[0]));
+    ];
     let withLibrary = 0;
 
     for (const source of published) {
@@ -61,31 +53,25 @@ test("cada ejemplo publicado incluye las bibliotecas que usa", () => {
         }
         withLibrary += Number(used.length > 0);
     }
-    assert.ok(withLibrary >= 12, `solo ${withLibrary} ejemplos usan bibliotecas`);
+    assert.ok(withLibrary >= 10, `solo ${withLibrary} ejemplos usan bibliotecas`);
 });
 
-test("el README explica las bibliotecas con un ejemplo que funciona y el mensaje real", async () => {
-    const section = /\n## \*\*Inclusión de bibliotecas\*\*\n([\s\S]*?)\n<a id=/u.exec(README)?.[1];
+test("el programa del README escribe lo que dice", async () => {
+    const [, written] = /La terminal muestra `([^`]+)`/u.exec(README);
 
-    assert.ok(section, "el README describe la inclusión de bibliotecas");
-    for (const library of LIBRARY_MODULE_NAMES) {
-        assert.ok(section.includes(`| \`"${library}"\` |`), library);
-        assert.ok(README.includes(`\n\`\`\`clrs-es\nincluir "${library}"\n\`\`\`\n`), library);
+    assert.deepEqual((await runProgram(README_PROGRAM)).output, [written]);
+});
+
+test("el README nombra los comandos como están en la paleta", () => {
+    const { contributes } = JSON.parse(read("package.json"));
+    const titles = new Set(contributes.commands.map(({ title }) => title));
+    const [, table] = /^## ⌨️ Comandos\n([^]*?)^## /mu.exec(README);
+    const named = [...table.matchAll(/^\| ([^|]+) \|/gmu)].map(([, name]) => name).slice(1);
+
+    assert.ok(named.length >= 10);
+    for (const name of [...named, "Indicar la carpeta de CLRS SDK"]) {
+        assert.ok(README.includes(name) && titles.has(name), name);
     }
-
-    const [example] = examples(section, "clrs-es");
-    assert.deepEqual((await runProgram(example)).output, ["Elementos: 3", "Suma: 27"]);
-
-    const { diagnostics } = analyzeFiles({ "/p/main.clrs": example.replace("incluir \"clrs.lib.std\"\n", "") });
-    assert.equal(diagnostics[0].message, examples(section, "text")[0]);
-});
-
-test("los enlaces internos del README llevan a una sección", () => {
-    const anchors = new Set([...README.matchAll(/<a id="([^"]+)"><\/a>/gu)].map(match => match[1]));
-    const links = [...README.matchAll(/\]\(#([^)]+)\)/gu)].map(match => match[1]);
-
-    assert.ok(links.includes("inclusion-bibliotecas") && links.includes("diagrama-inclusiones"));
-    assert.deepEqual(links.filter(link => !anchors.has(link)), []);
 });
 
 test("las instrucciones de Copilot nombran las bibliotecas que existen", () => {

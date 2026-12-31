@@ -561,7 +561,7 @@ El informe se vuelve a hacer al cambiar el documento o un archivo que incluye, y
 
 ### Programas de varios archivos
 
-El análisis trabaja sobre el AST combinado del [programa enlazado](../language/frontend.md#inclusión-de-archivos), de modo que una llamada a una función incluida usa su costo real, igual que si estuviera en el mismo archivo.
+El análisis trabaja sobre el AST combinado del [programa enlazado](../language/trees.md#varios-archivos), de modo que una llamada a una función incluida usa su costo real, igual que si estuviera en el mismo archivo.
 
 - **Costo en línea:** `getDocumentCostAnalysisResult()` conserva sólo las instrucciones del archivo abierto, con todo lo que explica sus costos. `CodeLensProvider` y `DecoratorProvider` usan esa vista; sin ella, las líneas de otro archivo se dibujarían sobre las del abierto.
 - **Informe:** presenta las funciones de todo el programa. `file` contiene el nombre relativo del archivo de cada función, o `null` si está en el documento, y **Ir** abre el que corresponda.
@@ -647,7 +647,7 @@ Con las variables elegidas en ramas aparecieron tres defectos más, anteriores a
 
 Con dos medidas se prueban también `m = n²/2` y `n = m²/2`. Si siempre fueran proporcionales, `n + m` crecería como `n` y no se notaría la diferencia.
 
-`npm run report:complexity-differential -- --family extremos --count 500` explora más semillas, y `--family memoria`, las de la memoria. Con el analizador anterior a la revisión de la 3.0.0, la ejecución contradecía las conclusiones de 55 de los 603 programas al azar que las tenían.
+`npm run report:complexity-differential -- --family extremos --count 500` explora más semillas, y `--family memoria`, las de la memoria.
 
 Un hallazgo es un aviso, no una demostración. Con tamaños pequeños aún pesan los términos menores, y la entrada más barata puede no estar entre las que se prueban: de 3400 programas nuevos salieron cuatro avisos y los cuatro eran falsos. Antes de cambiar una conclusión hay que medir el programa con tamaños mayores y ver si el cociente entre los pasos y el orden se estabiliza.
 

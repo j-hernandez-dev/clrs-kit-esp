@@ -1,9 +1,8 @@
 /** Lo que se puede hacer para tener CLRS SDK. */
-export function registerSdkCommands({ vscodeApi, sdk, host, lifecycle }) {
+export function registerSdkCommands({ vscodeApi, sdk, lifecycle }) {
     const commands = {
         "CLRS.downloadSdk": () => sdk.download(),
-        "CLRS.chooseSdkFolder": () => sdk.chooseFolder(),
-        "CLRS.installPreviousVersion": () => host.installPreviousVersion()
+        "CLRS.chooseSdkFolder": () => sdk.chooseFolder()
     };
 
     for (const [id, run] of Object.entries(commands)) { lifecycle.add(vscodeApi.commands.registerCommand(id, run)); }

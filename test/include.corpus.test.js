@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { SDK } from "./support/InstalledSdk.js";
 import { analyzeFiles } from "./support/ProgramReader.js";
-import { runProgram } from "./support/SdkPrograms.js";
 
 /**
  * Corpus de `incluir`: programas de varios archivos en disco, con la salida o los errores que deben dar al ejecutarlos y al leerlos
@@ -116,21 +115,4 @@ test("las carpetas y los archivos pueden tener espacios y tildes, y «/» es la 
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }
-});
-
-test("los ejemplos de «Inclusión de archivos» del README funcionan", async () => {
-    const readme = readFileSync(path.join(PROJECT_ROOT, "README.md"), "utf8").replaceAll("\r\n", "\n");
-    const section = /\n## \*\*Inclusión de archivos\*\*\n([\s\S]*?)\n## \*\*/u.exec(readme)?.[1];
-
-    assert.ok(section, "el README describe la inclusión de archivos");
-
-    // Cada ejemplo comienza con un comentario que nombra su archivo.
-    const files = Object.fromEntries(
-        [...section.matchAll(/```clrs-es\n(\/\/ (\S+\.clrs)\n[\s\S]*?)\n```/gu)].map(match => [`/p/${match[2]}`, match[1]])
-    );
-    const { "/p/programa.clrs": program, ...others } = files;
-
-    assert.ok(Object.keys(others).length >= 1);
-    assert.equal([...section.matchAll(/```clrs-es\n/gu)].length, Object.keys(files).length);
-    assert.deepEqual((await runProgram(program, { files: others })).output, /```text\n([\s\S]*?)\n```/u.exec(section)[1].split("\n"));
 });

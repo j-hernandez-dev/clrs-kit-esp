@@ -306,7 +306,7 @@ paso, o el último visible hasta ese momento.
 
 ### Pruebas
 
-En un archivo `.prueba.clrs` la barra es de una prueba, y una lista permite [cambiar a otra](../testing/library-3.0.md#diagrama-de-flujo).
+En un archivo `.prueba.clrs` la barra es de una prueba, y una lista permite [cambiar a otra](../testing/panel.md#diagrama-de-flujo).
 [`DiagramTests`](../../extension/controllers/DiagramTests.js), en el Host, conserva los pasos de todas y elige cuál se ve; la
 vista sólo recibe los de esa, en `diagram-tests`, y pide otra con `select-test`. La secuencia se calcula igual que la de un
 programa, con dos diferencias:

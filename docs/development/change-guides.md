@@ -9,7 +9,7 @@
 2. También ahí, las ayudas del editor y el formato, en `language-service`.
 3. En la extensión: los tipos de nodo (`src/ast/core/`), a qué se refiere cada nombre (`SemanticBinder`), el costo y el diagrama.
 4. La gramática de colores, los fragmentos y `src/language/ReservedWords.js`.
-5. `copilot/clrs.instructions.md`, el README y los programas de ejemplo.
+5. `copilot/clrs.instructions.md` y los programas de ejemplo.
 
 ### Añadir una función a una biblioteca
 
@@ -17,7 +17,7 @@
 2. Su nombre en `src/standard-library/LibraryNames.js` y sus parámetros en `LibraryFunctions.js`, para el formulario de llamadas del
    diagrama. Uno que se puede omitir acaba en `?`.
 3. Qué devuelve y cuánto cuesta, en el catálogo de su biblioteca, en `src/standard-library/`.
-4. La gramática de colores, los fragmentos, `copilot/clrs.instructions.md` y las tablas del README.
+4. La gramática de colores, los fragmentos y `copilot/clrs.instructions.md`.
 
 `test/library.functions.test.js` compara todo eso con lo que dice el SDK, y `test/library.*.test.js` y `test/editor.library.names.test.js`
 comprueban que nada quede incompleto. Los ejemplos de código del README, de las plantillas y de Copilot deben incluir las bibliotecas

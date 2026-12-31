@@ -15,8 +15,6 @@ VS Code abre esta guía al instalar la extensión. Está hecha para que se llegu
 | Depura paso a paso | Empieza a depurar | Cuando la sesión empieza |
 | Comprueba el comportamiento | Crea sus pruebas al lado | Al crearlas |
 
-En macOS sólo aparece un paso, **La versión 4 no funciona en macOS**, con el botón para [volver a la 3.0.0](sdk.md#qué-se-dice-cuando-no-se-puede-usar). Si VS Code está conectado a otro equipo, se ven los de siempre, porque ahí es donde se ejecutan los programas.
-
 La guía es `contributes.walkthroughs`, en `package.json`:
 
 - **Los pasos que se marcan solos** usan `onContext`, con dos claves que pone la extensión: `clrs.sdkReady` (`VSCodeSdkHost`) y `clrs.hasRunProgram` (`VSCodeProgramRunner`). El de depurar usa `debugType`, de VS Code. Los demás, `onCommand`.

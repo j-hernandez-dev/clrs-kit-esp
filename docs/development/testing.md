@@ -2,7 +2,7 @@
 
 Aquí se describen las pruebas del propio proyecto. Las que escriben los
 usuarios, en archivos `.prueba.clrs`, se explican en
-[Biblioteca de pruebas](../testing/library-3.0.md).
+[la biblioteca de pruebas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/testing-library.md).
 
 ## Qué ejecutar
 
@@ -50,8 +50,8 @@ Los casos que comparten varias pruebas están en `test/fixtures/`:
 
 | Archivo | Contenido |
 |---|---|
-| `include-corpus.v1.json` | Programas de varios archivos, guardados en `include/`: diamantes, ciclos, duplicados, rutas no admitidas y choques de nombres. `include.corpus.test.js` los ejecuta y los lee, y ejecuta los ejemplos del README. Un caso nuevo es una carpeta y su entrada en el JSON. |
-| `memory-corpus.v1.json` | Programas completos con [memoria](../memory/library-3.0.md#programas-de-ejemplo), guardados en `memory/`, con lo que escriben y lo que cuesta cada función. `memory.acceptance.test.js` los pasa por la ejecución, el diagrama y la complejidad. |
+| `include-corpus.v1.json` | Programas de varios archivos, guardados en `include/`: diamantes, ciclos, duplicados, rutas no admitidas y choques de nombres. `include.corpus.test.js` los ejecuta y los lee. Un caso nuevo es una carpeta y su entrada en el JSON. |
+| `memory-corpus.v1.json` | Programas completos con [memoria](../language/memory.md#programas-de-ejemplo), guardados en `memory/`, con lo que escriben y lo que cuesta cada función. `memory.acceptance.test.js` los pasa por la ejecución, el diagrama y la complejidad. |
 | `requirements/ordenamiento/` | Un proyecto con [requisitos](../language/requirements.md) en tres archivos. `requirements.acceptance.test.js` exige la misma especificación desde cualquiera de ellos y la compara con `especificacion.md`. |
 | `diagram-*-corpus.v1.*` | Recorridos paso a paso, rendimiento y programas de hasta 10 000 figuras del [diagramador](../visualization/diagram-engine.md). |
 | `complexity-*` | [Catálogos y líneas base](../analysis/precision-contract.md) del analizador. |

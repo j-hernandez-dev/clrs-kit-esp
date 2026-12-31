@@ -4,10 +4,9 @@ Un programa puede declarar sus requisitos en comentarios de bloque y enlazar
 con ellos el código que los cumple o los comprueba. Este documento es la
 autoridad de la sintaxis, del modelo que se obtiene y de sus avisos.
 
-La guía para usarlo está en el [README](../../README.md#especificacion-requisitos).
 El [proyecto de ejemplo](../../test/fixtures/requirements/ordenamiento/) tiene
 varios archivos y su especificación en Markdown; `requirements.acceptance.test.js`
-lo recorre entero y comprueba también los ejemplos y las etiquetas de la guía.
+lo recorre entero.
 
 ## Sintaxis
 
@@ -151,7 +150,7 @@ puede enviar a una Webview.
 - **Sin guardar:** sólo el documento, con el título de su `#proyecto` si lo
   tiene.
 
-Los archivos se leen con el [`SourceResolver`](frontend.md#inclusión-de-archivos)
+Los archivos se leen con el [`SourceResolver`](trees.md#varios-archivos)
 del enlazador, cuyo método `listDirectory` recorre las carpetas. `readIfChanged`
 los lee sin detener la extensión, y del disco sólo los que cambiaron desde la carga
 anterior, por su fecha y su tamaño. En el editor, los documentos abiertos se leen de su

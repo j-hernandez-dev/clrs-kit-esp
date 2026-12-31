@@ -34,7 +34,7 @@ documento: [CLRS en un editor](https://github.com/j-hernandez-dev/clrs-sdk/blob/
 
 | N.º | Decisión |
 | ---: | --- |
-| 1 | Dos repositorios desde el 30 de diciembre de 2026: [`clrs-sdk`](https://github.com/j-hernandez-dev/clrs-sdk) y el de la extensión, donde `main` es la 4.0 y `3.x`, las correcciones de la 3.0. Hasta el bloque 21 el SDK estuvo en la carpeta `sdk/` de la extensión. |
+| 1 | Dos repositorios desde el 30 de diciembre de 2026: [`clrs-sdk`](https://github.com/j-hernandez-dev/clrs-sdk) y el de la extensión, donde `main` es la 4.0. Hasta el bloque 21 el SDK estuvo en la carpeta `sdk/` de la extensión. |
 | 2 | El SDK no usa nada de la extensión. Una comprobación lo asegura. |
 | 3 | clrsc y CLRS VM sólo comparten el bytecode y el catálogo de las bibliotecas. |
 | 4 | Primero se termina el SDK; después se adapta la extensión. |
@@ -45,7 +45,7 @@ documento: [CLRS en un editor](https://github.com/j-hernandez-dev/clrs-sdk/blob/
 | 9 | Los programas que alguien exporta llevan dentro CLRS VM y salen sin firma. |
 | 10 | La firma de SignPath Foundation se pide cuando haya una beta publicada. La 4.0.0 no depende de ella. |
 | 11 | Sólo se da soporte a VS Code, pero nada del SDK depende de él. |
-| 12 | El lenguaje queda congelado en la 3.0.0 (etiqueta `v3.0.0`), con sus cuatro bibliotecas. El SDK lo iguala en Rust: no quita ni cambia nada, con dos excepciones: los cuatro componentes de la decisión 15 y los temas de la 16. |
+| 12 | No hay soporte para la 3.0 ni guía para pasar de ella: la 4.0 es el punto de partida del lenguaje. Éste queda congelado en la 3.0.0 (etiqueta `v3.0.0`), con sus cuatro bibliotecas. El SDK lo iguala en Rust: no quita ni cambia nada, con dos excepciones: los cuatro componentes de la decisión 15 y los temas de la 16. |
 | 13 | Desaparece **Generar código JavaScript**. clrsc genera sólo bytecode, y para entregar un programa se exporta un ejecutable. |
 | 14 | Las ventanas se hacen con egui, que superó el [ensayo](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/windowing-trial.md) ([sección 6](#6-ventanas-egui)). |
 | 15 | `clrs.lib.gui` gana cuatro componentes: `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor` ([diseño](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/new-components.md)). Se añaden después de igualar los 44 actuales. |
@@ -205,7 +205,7 @@ clrs-sdk/
 
 | N.º | Bloque | Termina cuando |
 | ---: | --- | --- |
-| 22 | **Documentos.** README, guía para pasar de la 3.0 a la 4.0, documentación técnica y página de descarga | Todo describe la 4.0 |
+| 22 | **Documentos.** Un README breve, que presenta la extensión y pide instalar el SDK; documentación técnica y página de descarga. El manual completo irá en el sitio web | Todo describe la 4.0, sin hablar de versiones anteriores |
 | 23 | **Solicitud a SignPath Foundation**, con su página «Code signing policy» | La solicitud está enviada; no hay que esperar la respuesta |
 | 24 | **4.0.0** | La versión está publicada |
 
@@ -256,4 +256,4 @@ Se vuelven a medir en los bloques 6, 8 y 14.
 
 | Pregunta | Propuesta | Antes del bloque |
 | --- | --- | ---: |
-| ¿Se publica la 4.0 sólo para Windows y Linux? | Sí. El Marketplace admite un paquete por sistema, aunque los tres (Windows, Windows para ARM y Linux) tengan lo mismo dentro. Así, a quien tiene macOS no se le actualiza y sigue con la 3.0. El [aviso](extension/sdk.md#qué-se-dice-cuando-no-se-puede-usar) del bloque 21 queda para quien la instale a mano | 24 |
+| ¿Se publica la 4.0 sólo para Windows y Linux? | Sí. El Marketplace admite un paquete por sistema, aunque los tres (Windows, Windows para ARM y Linux) tengan lo mismo dentro. Así no se ofrece en macOS, donde no puede funcionar. El [aviso](extension/sdk.md#qué-se-dice-cuando-no-se-puede-usar) del bloque 21 queda para quien la instale a mano | 24 |

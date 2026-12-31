@@ -48,7 +48,7 @@ sólo se sube cuando la extensión necesita algo que las anteriores no tienen.
 | Es anterior | `CLRS_SDK_OLD` | Descargar el nuevo, que se instala encima, o indicar otra carpeta |
 | No se puede abrir | `CLRS_SDK_BROKEN` | Lo mismo, con el motivo que da el sistema |
 | Es de una serie posterior | `CLRS_SDK_NEW` | Actualizar la extensión, o indicar otra carpeta |
-| No existe para este equipo: macOS, o Linux para ARM | `CLRS_SDK_UNSUPPORTED` | Volver a la versión 3.0.0 de la extensión |
+| No existe para este equipo: macOS, o Linux para ARM | `CLRS_SDK_UNSUPPORTED` | Indicar su carpeta, para quien lo compiló por su cuenta |
 
 `SdkRemedies` dice qué se ofrece en cada caso. Son órdenes de VS Code, así que valen igual en estos cuatro sitios:
 
@@ -69,9 +69,6 @@ la extensión 4.0.0. **Indicar la carpeta de CLRS SDK** (`CLRS.chooseSdkFolder`)
 uno que sirva.
 
 Con WSL, SSH o un contenedor, los programas se ejecutan en el otro equipo: el aviso dice que hay que instalarlo allí.
-
-**Volver a la 3.0.0** (`CLRS.installPreviousVersion`) pide a VS Code que instale esa versión de la extensión, que es la última que
-no necesita el SDK. VS Code la deja fija: no vuelve a actualizarla hasta que se le pida.
 
 ## Cómo ejecuta un programa
 
@@ -132,9 +129,6 @@ documento ── clrs/program ── árboles, errores y qué ve cada archivo �
 - **Los requisitos** los lee la extensión, porque son comentarios. A `clrs` sólo le preguntan de qué función es el código de cada
   enlace; si no hay SDK, no se dice.
 - **El PDF de un informe** pide también los colores del código de la función.
-
-Los resultados son los mismos que en la 3.0.0:
-[se compararon](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/reference-programs.md#los-diagramas-y-los-informes) antes de retirar su compilador.
 
 ## Depurar
 

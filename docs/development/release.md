@@ -58,8 +58,8 @@ instalado en Windows o la descarga de `@vscode/test-electron`.
 
 ## Publicar una versión
 
-1. Actualiza la versión en `package.json`, `package-lock.json`, «Estado actual» del README y la
-   tabla de [docs/README.md](../README.md). `test/project.automation.test.js` exige que coincidan.
+1. Actualiza la versión en `package.json` y `package-lock.json`, y «Estado actual» en el README, que
+   dice si está publicada. `test/project.automation.test.js` lo exige.
 2. En `CHANGELOG.md`, convierte `Unreleased` en la versión, con su fecha.
 3. Si cambió un contrato público a propósito, regístralo con `npm run write:release-contracts`.
 4. Ejecuta `npm run package:vsix`.

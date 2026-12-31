@@ -15,9 +15,6 @@ export const SdkProblem = Object.freeze({
     UNSUPPORTED: "CLRS_SDK_UNSUPPORTED"
 });
 
-/** La última versión de CLRS Kit que no necesita el SDK: la que sirve en los equipos para los que no lo hay. */
-export const PREVIOUS_VERSION = "3.0.0";
-
 const CODES = new Set(Object.values(SdkProblem));
 
 /** Si algo falla porque no hay un SDK que sirva. Entonces `publicMessage` dice qué hacer. */
@@ -86,8 +83,8 @@ export class SdkLocator {
         const system = this.#unsupportedSystem;
 
         throw system == null
-            ? problem(SdkProblem.NOT_FOUND, "Para leer y ejecutar tus programas hace falta instalar CLRS SDK. Desde la versión 4, CLRS Kit ya no lo hace por su cuenta.")
-            : problem(SdkProblem.UNSUPPORTED, `Esta versión de CLRS Kit no funciona en ${system}, porque necesita CLRS SDK, que sólo existe para Windows y Linux de 64 bits (x64). La versión ${PREVIOUS_VERSION} sí funciona aquí.`);
+            ? problem(SdkProblem.NOT_FOUND, "Para leer y ejecutar tus programas hace falta instalar CLRS SDK.")
+            : problem(SdkProblem.UNSUPPORTED, `CLRS Kit no funciona en ${system}: necesita CLRS SDK, que sólo existe para Windows y Linux de 64 bits (x64).`);
     }
 
     /** El sistema de este equipo, si no hay un SDK para él. Windows para ARM abre los programas de x64. */

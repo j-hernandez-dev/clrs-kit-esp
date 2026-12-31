@@ -59,12 +59,11 @@ function withoutVersion(report) {
 }
 
 async function verifyReleaseVersion(version) {
-    const [lockText, readme, changelog] = await Promise.all(
-        ["package-lock.json", "README.md", "CHANGELOG.md"].map(file => readFile(path.join(root, file), "utf8"))
+    const [lockText, changelog] = await Promise.all(
+        ["package-lock.json", "CHANGELOG.md"].map(file => readFile(path.join(root, file), "utf8"))
     );
     const lock = JSON.parse(lockText);
     assert.equal(lock.version, version, "Versión global del lockfile no sincronizada.");
     assert.equal(lock.packages?.[""]?.version, version, "Versión raíz del lockfile no sincronizada.");
-    assert.equal(readme.match(/^# .*Estado actual \(versión ([\d.]+)\)/mu)?.[1], version, "Versión del README no sincronizada.");
     assert.equal(changelog.match(/^## \[([\d.]+)\] - \d{4}-\d{2}-\d{2}$/mu)?.[1], version, "Versión del changelog no sincronizada.");
 }

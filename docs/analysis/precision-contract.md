@@ -1936,7 +1936,7 @@ afirmar una aceleración global. Para comparar, usar el mismo equipo, versión
 de Node y carga similar, repetir la campaña y revisar las muestras lentas.
 Los tiempos no se usan como umbral de CI ni cambian la confianza matemática.
 
-En la revisión para la 3.0.0 se midieron las dos versiones alternándolas en el
+Al dejar de repetir trabajo se midieron las dos versiones alternándolas en el
 mismo equipo, tres veces cada una (mediana de las tres, en milisegundos):
 
 | Análisis de costos | Mediana | p95 |
@@ -1955,7 +1955,7 @@ Agotar ese presupuesto no elimina fórmulas: se renderizan sin almacenarlas.
 La caché no interviene en los cálculos, no persiste y no relaja las
 restricciones de KaTeX.
 
-## Revisión para la 3.0.0
+## Revisión en los dos sentidos
 
 La revisión buscó conclusiones falsas ejecutando programas en los dos sentidos
 de cada afirmación (ver [«Los dos sentidos de cada Θ»](complexity.md#generalización-variantes-transferencia-y-programas-aleatorios)).

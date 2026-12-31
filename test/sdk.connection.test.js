@@ -11,7 +11,7 @@ import { VSCodeSdkHost } from "../extension/adapters/VSCodeSdkHost.js";
 import { SDK_FOLDER_SETTING } from "../extension/config/ExtensionConfiguration.js";
 import { DebugConnection } from "../extension/sdk/DebugConnection.js";
 import { InstalledSdk } from "../extension/sdk/InstalledSdk.js";
-import { PREVIOUS_VERSION, SdkLocator, SdkProblem } from "../extension/sdk/SdkLocator.js";
+import { SdkLocator, SdkProblem } from "../extension/sdk/SdkLocator.js";
 import { SdkProgramRun } from "../extension/sdk/SdkProgramRun.js";
 import { SdkTrace } from "../extension/sdk/SdkTrace.js";
 import { MINIMUM_SDK_VERSION, checkVersion, compareVersions, readVersion } from "../extension/sdk/SdkVersion.js";
@@ -106,7 +106,7 @@ test("se busca donde lo deja el instalador y después en el PATH", async t => {
     const { root, home, environment, locator, install } = createComputer(t);
     const other = path.join(root, "otro sitio");
 
-    await assert.rejects(locator.find(), failsWith(SdkProblem.NOT_FOUND, /hace falta instalar CLRS SDK\. Desde la versión 4/u));
+    await assert.rejects(locator.find(), failsWith(SdkProblem.NOT_FOUND, /hace falta instalar CLRS SDK\.$/u));
 
     // Una carpeta relativa no cuenta, y otro programa que se llame igual, tampoco.
     install(path.join(root, "ajeno"), "clrs: otra cosa");
@@ -123,13 +123,13 @@ test("se busca donde lo deja el instalador y después en el PATH", async t => {
     assert.equal((await locator.find()).command, installed);
 });
 
-test("donde no hay un SDK se dice, y con qué versión se puede seguir", async t => {
+test("donde no hay un SDK se dice, y para qué sistemas existe", async t => {
     const { root, settings, locate, install } = createComputer(t);
     const system = async (platform, architecture) => {
         try {
             await locate({ platform, architecture }).find();
         } catch ({ code, publicMessage }) {
-            return [code, /no funciona en ([^,]+),/u.exec(publicMessage)?.[1] ?? null];
+            return [code, /no funciona en ([^:]+):/u.exec(publicMessage)?.[1] ?? null];
         }
     };
 
@@ -139,7 +139,6 @@ test("donde no hay un SDK se dice, y con qué versión se puede seguir", async t
     ]);
     // Windows para ARM abre los programas de x64.
     assert.deepEqual([await system("linux", "x64"), await system("win32", "arm64")], [[SdkProblem.NOT_FOUND, null], [SdkProblem.NOT_FOUND, null]]);
-    await assert.rejects(locate({ platform: "darwin" }).find(), failsWith(SdkProblem.UNSUPPORTED, new RegExp(`La versión ${PREVIOUS_VERSION} sí funciona aquí`, "u")));
 
     // Quien lo compiló por su cuenta puede usarlo.
     settings.folder = path.join(root, "propio");
@@ -354,11 +353,11 @@ test("cada problema ofrece su arreglo, y pulsarlo lo hace", async () => {
     assert.deepEqual(await offered(SdkProblem.WRONG_FOLDER), ["Indicar otra carpeta", "Abrir el ajuste", "Descargar CLRS SDK"]);
     // Uno más nuevo no se arregla descargando otro.
     assert.deepEqual(await offered(SdkProblem.NEW), ["Actualizar CLRS Kit", "Indicar otra carpeta"]);
-    assert.deepEqual(await offered(SdkProblem.UNSUPPORTED), [`Volver a la ${PREVIOUS_VERSION}`]);
+    assert.deepEqual(await offered(SdkProblem.UNSUPPORTED), ["Indicar su carpeta"]);
     for (const [code, order] of [
         [SdkProblem.NOT_FOUND, ["CLRS.downloadSdk"]], [SdkProblem.OLD, ["CLRS.downloadSdk"]], [SdkProblem.BROKEN, ["CLRS.downloadSdk"]],
         [SdkProblem.WRONG_FOLDER, ["CLRS.chooseSdkFolder"]], [SdkProblem.NEW, ["extension.open", extension]],
-        [SdkProblem.UNSUPPORTED, ["CLRS.installPreviousVersion"]]
+        [SdkProblem.UNSUPPORTED, ["CLRS.chooseSdkFolder"]]
     ]) {
         assert.deepEqual((await first(code)).done, [order], code);
     }
@@ -367,20 +366,18 @@ test("cada problema ofrece su arreglo, y pulsarlo lo hace", async () => {
     // Conectado a otro equipo, instalarlo en éste no sirve de nada.
     assert.match((await attend(SdkProblem.NOT_FOUND, undefined, { remoteName: "wsl" })).shown[0][0], /^Falta\. Instálalo en el equipo remoto/u);
     assert.equal((await attend(SdkProblem.OLD, undefined, { remoteName: "wsl" })).shown[0][0], "Falta.");
-    assert.deepEqual((await first(SdkProblem.UNSUPPORTED, { fail: "CLRS.installPreviousVersion" })).shown[1], [`No se pudo completar «Volver a la ${PREVIOUS_VERSION}».`, []]);
+    assert.deepEqual((await first(SdkProblem.NOT_FOUND, { fail: "CLRS.downloadSdk" })).shown[1], ["No se pudo completar «Descargar CLRS SDK».", []]);
 });
 
-test("la descarga es una página, la carpeta se elige y se guarda en el equipo, y se puede volver a la versión anterior", async () => {
-    const { host, done } = createSdkHost({ chosen: [{ fsPath: "C:/mi sdk" }], answer: "Volver a cargar la ventana" });
+test("la descarga es una página, y la carpeta se elige y se guarda en el equipo", async () => {
+    const { host, done } = createSdkHost({ chosen: [{ fsPath: "C:/mi sdk" }] });
 
     await host.openDownload();
     assert.equal(await host.askForFolder(), "C:/mi sdk");
     assert.equal(await createSdkHost().host.askForFolder(), null);
     await host.saveFolder("C:/mi sdk");
-    await host.installPreviousVersion();
     assert.deepEqual(done, [
-        ["abre", "https://ejemplo.test/descargar"], ["ajuste", "clrs.sdk.carpeta", "C:/mi sdk", true],
-        ["workbench.extensions.installExtension", `j-hernandez-dev.clrs-kit-esp@${PREVIOUS_VERSION}`], ["workbench.action.reloadWindow"]
+        ["abre", "https://ejemplo.test/descargar"], ["ajuste", "clrs.sdk.carpeta", "C:/mi sdk", true]
     ]);
 });
 

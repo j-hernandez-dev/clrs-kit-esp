@@ -10,7 +10,7 @@ extensión de VS Code, que lo [usa](../extension/sdk.md) y añade lo que se ve e
 | Lenguaje CLRS | Compilador, máquina virtual, ventanas y servidores para los editores. | [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md) |
 | Integración VS Code | Comandos, terminal y paso de las ayudas, los errores y las sesiones de depuración del SDK. | `extension/` |
 | Herramientas visuales | Diagrama, análisis e informe de complejidad y ventana de requisitos. | Cálculo en `src/`; Host en `extension/`; presentación en `frontend/` |
-| Pruebas CLRS | [Biblioteca `clrs.lib.tst`](../testing/library-3.0.md): ejecución aislada de cada caso, panel nativo, depuración y cobertura. | Las ejecuta el SDK; Testing API en `extension/testing/` |
+| Pruebas CLRS | [Biblioteca `clrs.lib.tst`](../testing/panel.md): ejecución aislada de cada caso, panel nativo, depuración y cobertura. | Las ejecuta el SDK; Testing API en `extension/testing/` |
 
 ```text
 Documento .clrs → Extension Host ⇄ CLRS SDK
@@ -51,7 +51,7 @@ clrs-kit-esp-gpt/
 ├── scripts/                # Empaquetado, ensayos opcionales, informes y mediciones
 ├── package.json            # Manifiesto de la extensión, comandos y archivos del VSIX
 ├── .vscode-test.mjs        # Configuración de pruebas reales en VS Code
-├── README.md               # Manual para usuarios
+├── README.md               # Presentación para usuarios
 └── docs/                   # Documentación técnica modular
 ```
 
@@ -148,7 +148,6 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.prue
 | `CLRS.createGuiProject` | `GettingStartedCommands` | Expone **Crear proyecto CLRS de GUI** y materializa el ejemplo gráfico con sus pruebas en una carpeta vacía. |
 | `CLRS.downloadSdk` | `SdkCommands` | Abre la página de descarga de [CLRS SDK](../extension/sdk.md#qué-se-dice-cuando-no-se-puede-usar). |
 | `CLRS.chooseSdkFolder` | `SdkCommands` | Pregunta en qué carpeta está CLRS SDK y la guarda si sirve. |
-| `CLRS.installPreviousVersion` | `SdkCommands` | Vuelve a la versión 3.0.0 de la extensión. En la paleta sólo aparece en macOS. |
 | `CLRS.openContextualStart` | `ContextualStartCommands` | Descubre el contexto local y presenta acciones nativas relevantes. |
 | `CLRS.installCopilotCliSupport` | `CopilotCommands` | Instala las [instrucciones de Copilot CLI](../editor/copilot.md). |
 

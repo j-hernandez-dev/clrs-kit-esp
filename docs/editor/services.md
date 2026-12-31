@@ -56,7 +56,7 @@ semántico decide a cuál se refiere cada uno; la marca se retira antes de prese
 
 ## La ayuda de las bibliotecas
 
-La ayuda de una función, un tipo, una estructura, un campo o un método dice qué hace en CLRS, igual en todas las bibliotecas. No nombra otros lenguajes: `Reservar` no menciona `malloc`. Quien viene de C, Rust o Go encuentra los equivalentes en la documentación, junto a la explicación de cada concepto; los de `clrs.lib.mem` están en [su guía](../memory/library-3.0.md#de-dónde-sale-cada-regla) y en el README. [`library.functions`](../../test/library.functions.test.js) comprueba la ayuda de todas las funciones, y [`library.names`](../../test/library.names.test.js), los fragmentos.
+La ayuda de una función, un tipo, una estructura, un campo o un método dice qué hace en CLRS, igual en todas las bibliotecas. No nombra otros lenguajes: `Reservar` no menciona `malloc`. Quien viene de C, Rust o Go encuentra los equivalentes en la documentación, junto a la explicación de cada concepto; los de `clrs.lib.mem` están en [su documento](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/memory-library.md#de-dónde-sale-cada-regla). [`library.functions`](../../test/library.functions.test.js) comprueba la ayuda de todas las funciones, y [`library.names`](../../test/library.names.test.js), los fragmentos.
 
 ## Integración declarativa
 

@@ -4,8 +4,6 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
-Work on 4.0.0 has started. The plan is in `docs/plan-4.0.md`.
-
 - The license changes from GPL-3.0-only to MIT. Versions 3.x and earlier keep their license.
 - **Run CLRS code now uses CLRS SDK**, which is installed separately, instead of Node.js. The extension looks for it in the folder of the new `clrs.sdk.carpeta` setting, then where its installer puts it and in the `PATH`, and recognizes it without restarting VS Code. If it is missing or its version does not work, it says why and offers to open the download page; it never downloads anything by itself. The flow diagram and the results of test files keep working as before.
 - **The help of the editor comes from CLRS SDK**: errors and warnings, completion, explanations, signatures, navigation, renaming, formatting, corrections and colors, with the same answers as 3.0.0. It also works in Restricted Mode, because it never runs a program. Without the SDK, VS Code keeps the basic colors, the snippets and the requirements.
@@ -14,13 +12,15 @@ Work on 4.0.0 has started. The plan is in `docs/plan-4.0.md`.
 - When a program with windows runs with the SDK, each answer to an event follows its own path in the flow diagram, and the dialog that waits for the person is marked, as in 3.0.0.
 - **Debugging and the Pruebas panel use CLRS SDK** instead of Node.js: running, debugging and coverage. The debugger waits without using the processor and answers each step in about a millisecond. A program is debugged in a terminal opened by VS Code. `launch.json` accepts `cwd`.
 - **Breaking change (4.0.0): Generar código JavaScript is gone**, with its command and its editor button. To deliver a program, `clrs exportar programa.clrs` creates one executable that needs nothing installed.
-- **CLRS Kit no longer needs Node.js or GTK.** The extension had its own JavaScript compiler, which read and ran programs until CLRS SDK replaced it piece by piece. Now that nothing uses it, it is gone, with its runtime, its debugger and its private copy of `node-gtk`. Version 3.0.0 remains on the `3.x` branch.
-- **macOS is no longer supported.** Version 4.0.0 is for Windows and Linux, 64-bit. Version 3.0.0 still works on macOS: there, the extension says so and offers a button that returns to it.
+- **CLRS Kit no longer needs Node.js or GTK.** The extension had its own JavaScript compiler, which read and ran programs until CLRS SDK replaced it piece by piece. Now that nothing uses it, it is gone, with its runtime, its debugger and its private copy of `node-gtk`.
+- **macOS is no longer supported.** Version 4.0.0 is for Windows and Linux, 64-bit. In any other system the extension says so.
 - **The guided start begins by installing CLRS SDK** and goes on until the first program runs. That step is marked by itself when the SDK is ready, and running or debugging are marked only when they really start. New files open beside the guide instead of covering it.
 - When CLRS SDK is missing or does not work, every notice offers a button that fixes that case, and the language status in the status bar keeps it in view, or shows the version in use. After installing it, the extension says that it is ready. New commands: **Descargar CLRS SDK** and **Indicar la carpeta de CLRS SDK**, which asks for the folder and saves it only if the SDK is there.
 - Fixed the form that inserts a call in the flow diagram: it offered `EstablecerModoTema` and `ObtenerModoTema`, which do not exist in the SDK, and not `SelectorColor`, `BotonMenu`, `BarraEstado` and `Medidor`.
 - When the flow diagram cannot be updated, the message is only the problem and its line, without a repeated title.
-- The README measures the memory of a program with CLRS SDK: one that does nothing takes 6 MB, where it took 44 with Node.js.
+- A program that does nothing takes 6 MB of memory, where it took 44 with Node.js.
+- **The README is now a short introduction**: what the extension needs, a quick start, what it can do, its buttons and its commands. The full documentation will be on the website of CLRS.
+- The rules of the language and of its libraries for windows, tests and memory are documented in the repository of CLRS SDK.
 - A test file that was deleted no longer comes back to the **Pruebas** panel when it is refreshed.
 - After running a program, the terminals of VS Code know the `clrs` command.
 - New logo, in the icon of the extension and in the header of its PDF files.

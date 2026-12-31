@@ -1,10 +1,9 @@
-import { EXTENSION_ID, SDK_FOLDER_SETTING } from "../config/ExtensionConfiguration.js";
-import { PREVIOUS_VERSION, SdkProblem } from "../sdk/SdkLocator.js";
+import { SDK_FOLDER_SETTING } from "../config/ExtensionConfiguration.js";
+import { SdkProblem } from "../sdk/SdkLocator.js";
 import { describeSdkProblem } from "../sdk/SdkRemedies.js";
 
 /** Lo usa el inicio guiado, para marcar su primer paso. */
 const READY_CONTEXT = "clrs.sdkReady";
-const RELOAD = "Volver a cargar la ventana";
 
 /** Lo que CLRS SDK necesita de VS Code: su ajuste, sus avisos y las terminales. */
 export class VSCodeSdkHost {
@@ -93,17 +92,6 @@ export class VSCodeSdkHost {
     /** Ya está el que hacía falta. */
     welcome({ version }) {
         void this.#vscode.window.showInformationMessage(`CLRS SDK ${version} está listo. Ya puedes ejecutar tus programas.`);
-    }
-
-    /** Vuelve a la última versión que no necesita el SDK. VS Code la deja fija: no la actualiza hasta que se le pida. */
-    async installPreviousVersion() {
-        const { commands, window } = this.#vscode;
-
-        await commands.executeCommand("workbench.extensions.installExtension", `${EXTENSION_ID}@${PREVIOUS_VERSION}`);
-
-        if (await window.showInformationMessage(`CLRS Kit ${PREVIOUS_VERSION} está instalado. Falta volver a cargar la ventana.`, RELOAD) === RELOAD) {
-            await commands.executeCommand("workbench.action.reloadWindow");
-        }
     }
 
     /** Pone `clrs` en las terminales que se abran desde ahora, aunque se instalara con VS Code abierto. */

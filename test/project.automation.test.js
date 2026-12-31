@@ -108,7 +108,7 @@ test("todos los documentos declaran la misma versión", () => {
     const { version } = manifest;
 
     assert.deepEqual([lockfile.version, lockfile.packages[""].version], [version, version]);
-    assert.ok(read("README.md").includes(`Estado actual (versión ${version})`));
-    assert.ok(read("docs/README.md").includes(`| Versión | **${version}** |`));
     assert.equal(/^## \[(\d[\d.]*)\] - /mu.exec(read("CHANGELOG.md"))?.[1], version);
+    // Al pasar a la 4.0.0 hay que quitar el aviso de «Estado actual», y con él esta línea.
+    assert.equal(read("README.md").includes("todavía no está publicada"), version === "3.0.0");
 });

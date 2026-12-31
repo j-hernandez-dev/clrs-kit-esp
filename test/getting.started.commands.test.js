@@ -12,7 +12,6 @@ import {
     createExtensionConfiguration,
     EXTENSION_ID
 } from "../extension/config/ExtensionConfiguration.js";
-import { PREVIOUS_VERSION } from "../extension/sdk/SdkLocator.js";
 import {
     createViewState
 } from "../extension/providers/ViewState.js";
@@ -117,7 +116,6 @@ test("el manifiesto publica los pasos de la guía, y todos llevan a algo", () =>
             step => step.id
         ),
         [
-            "unsupportedSystem",
             "installSdk",
             "createProgram",
             "runProgram",
@@ -174,22 +172,6 @@ test("el manifiesto publica los pasos de la guía, y todos llevan a algo", () =>
         // La acción principal va sola en su línea: así VS Code la muestra como un botón.
         assert.match(description, /^\[[^\]]+\]\(command:[^)]+\)$/mu, id);
     }
-});
-
-test("en macOS la guía sólo dice cómo volver a la versión anterior, salvo conectado a otro equipo", () => {
-    const { contributes } = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-    const { steps } = contributes.walkthroughs[0];
-    const visible = (isMac, remoteName) => steps
-        .filter(({ when }) => new Function("isMac", "remoteName", `return Boolean(${when});`)(isMac, remoteName))
-        .map(({ id }) => id);
-    const usual = steps.slice(1).map(({ id }) => id);
-
-    assert.deepEqual(visible(true, ""), ["unsupportedSystem"]);
-    assert.deepEqual([visible(false, ""), visible(true, "ssh-remote"), visible(false, "wsl")], [usual, usual, usual]);
-    assert.match(steps[0].description, new RegExp(`versión ${PREVIOUS_VERSION.replaceAll(".", "\\.")}\\]`, "u"));
-    // Fuera de macOS ese comando sobra en la paleta.
-    assert.deepEqual(contributes.menus.commandPalette, [{ command: "CLRS.installPreviousVersion", when: "isMac" }]);
-    assert.ok(contributes.commands.some(({ command, title }) => command === "CLRS.installPreviousVersion" && title.endsWith(PREVIOUS_VERSION)));
 });
 
 test("agrupa las acciones del editor y conserva su orden visual", () => {

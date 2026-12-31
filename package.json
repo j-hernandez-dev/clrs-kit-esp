@@ -77,22 +77,9 @@
         "description": "Instala lo que falta y haz tu primer programa.",
         "steps": [
           {
-            "id": "unsupportedSystem",
-            "title": "La versión 4 no funciona en macOS",
-            "description": "CLRS SDK, con el que lee y ejecuta tus programas, sólo existe para Windows y Linux. La versión 3.0.0 de la extensión sí funciona en macOS.\n[Volver a la versión 3.0.0](command:CLRS.installPreviousVersion)\nVS Code no la actualizará hasta que se lo pidas.",
-            "when": "isMac && !remoteName",
-            "completionEvents": [
-              "onCommand:CLRS.installPreviousVersion"
-            ],
-            "media": {
-              "markdown": "extension/getting-started/media/install-sdk.md"
-            }
-          },
-          {
             "id": "installSdk",
             "title": "Instala CLRS SDK",
-            "description": "Es el programa que lee y ejecuta tu código. Se instala una sola vez, aparte de la extensión, y no necesita nada más.\n[Descargar CLRS SDK](command:CLRS.downloadSdk)\nAl terminar de instalarlo, vuelve aquí: este paso se marca solo. Si ya lo tienes en otra carpeta, [indica cuál](command:CLRS.chooseSdkFolder).",
-            "when": "!isMac || remoteName",
+            "description": "Es el programa que lee y ejecuta tu código. Se instala una sola vez, aparte de la extensión, y no necesita nada más. Es para Windows y Linux, de 64 bits.\n[Descargar CLRS SDK](command:CLRS.downloadSdk)\nAl terminar de instalarlo, vuelve aquí: este paso se marca solo. Si ya lo tienes en otra carpeta, [indica cuál](command:CLRS.chooseSdkFolder).",
             "completionEvents": [
               "onContext:clrs.sdkReady"
             ],
@@ -104,7 +91,6 @@
             "id": "createProgram",
             "title": "Crea un programa",
             "description": "Se abre una plantilla que saluda. Cámbiala como quieras: el programa empieza por ``Principal``.\n[Crear programa CLRS](command:toSide:CLRS.createFirstProgram)\nSi ya tienes programas, [continúa donde estabas](command:CLRS.openContextualStart).",
-            "when": "!isMac || remoteName",
             "completionEvents": [
               "onCommand:CLRS.createFirstProgram",
               "onCommand:CLRS.openContextualStart"
@@ -117,7 +103,6 @@
             "id": "runProgram",
             "title": "Ejecuta el código",
             "description": "La primera vez eliges con qué nombre y en qué carpeta guardar el programa. Lo que escribe aparece abajo, en la terminal.\n[Ejecutar código CLRS](command:CLRS.runCode)\nTambién está en el menú **Ejecutar**, arriba a la derecha del programa.",
-            "when": "!isMac || remoteName",
             "completionEvents": [
               "onContext:clrs.hasRunProgram"
             ],
@@ -129,7 +114,6 @@
             "id": "openDiagram",
             "title": "Observa el diagrama de flujo",
             "description": "Cambia mientras escribes el programa. Pulsa una figura para ir a su código, o edita el programa desde el propio diagrama.\n[Mostrar diagrama de flujo](command:CLRS.toggleDiagram)",
-            "when": "!isMac || remoteName",
             "completionEvents": [
               "onCommand:CLRS.toggleDiagram"
             ],
@@ -141,7 +125,6 @@
             "id": "debugProgram",
             "title": "Depura paso a paso",
             "description": "El programa se detiene en su primera línea, y avanzas con los botones que aparecen arriba. Para que se detenga en otra, pulsa a la izquierda de su número.\n[Depurar código CLRS](command:CLRS.debugCode)",
-            "when": "!isMac || remoteName",
             "completionEvents": [
               "onContext:debugType == clrs"
             ],
@@ -153,7 +136,6 @@
             "id": "createTests",
             "title": "Comprueba el comportamiento",
             "description": "Una prueba es una función que afirma lo que esperas. Se escriben en un archivo aparte, como ``programa.prueba.clrs``, junto a tu programa.\n[Crear archivo de pruebas CLRS](command:toSide:CLRS.createTestFile)\n[Ejecuta el archivo](command:CLRS.runCode) como cualquier programa, o [abre el panel Pruebas](command:workbench.view.testing.focus) para depurarlas y medir su cobertura.",
-            "when": "!isMac || remoteName",
             "completionEvents": [
               "onCommand:CLRS.createTestFile"
             ],
@@ -177,12 +159,6 @@
       }
     ],
     "menus": {
-      "commandPalette": [
-        {
-          "command": "CLRS.installPreviousVersion",
-          "when": "isMac"
-        }
-      ],
       "editor/context": [
         {
           "command": "CLRS.formatDocument",
@@ -349,11 +325,6 @@
         "command": "CLRS.chooseSdkFolder",
         "title": "Indicar la carpeta de CLRS SDK",
         "icon": "$(folder-opened)"
-      },
-      {
-        "command": "CLRS.installPreviousVersion",
-        "title": "Volver a CLRS Kit 3.0.0",
-        "icon": "$(history)"
       }
     ],
     "breakpoints": [
