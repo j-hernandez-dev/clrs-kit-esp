@@ -1,4 +1,12 @@
-<img src="extension/images/icon.png" alt="CLRS" width="96">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/j-hernandez-dev/clrs-kit-esp/main/docs/images/wordmark-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/j-hernandez-dev/clrs-kit-esp/main/docs/images/wordmark-light.png">
+    <img src="docs/images/wordmark-panel.png" alt="CLRS" width="400">
+  </picture>
+</p>
+
+---
 
 # CLRS Kit Español
 

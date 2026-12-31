@@ -222,6 +222,11 @@ test("GUI costos: elegir o consultar el tema es constante", () => {
     assert.equal(notation(single('ObtenerTema()')), "O(1)");
 });
 
+test("GUI costos: elegir el icono depende de la imagen, y consultarlo es constante", () => {
+    assert.equal(notation(single('EstablecerIconoAplicacion("logo.png")')), "O(?)");
+    assert.equal(notation(single('ObtenerIconoAplicacion()')), "O(1)");
+});
+
 test("GUI costos: costo de argumentos anidados y regresión de programas sin GUI", () => {
     const report = single('Etiqueta("e", AMayusculas(texto))', "texto");
     assert.equal(notation(report), "O(?)");

@@ -171,9 +171,11 @@ const INITIAL_CONTENT = Object.freeze({
     [G.TOOLTIP]: [2], [G.CONTEXT_MENU]: [2]
 });
 
+const IMAGE_FILE = external("c + carga y decodificación de la imagen", "La longitud de la ruta no mide los bytes ni los píxeles decodificados; no se conoce ese costo desde el AST.");
+
 function factoryCost(name) {
     return name === G.IMAGE
-        ? external("c + carga y decodificación de la imagen", "La longitud de la ruta no mide los bytes ni los píxeles decodificados; no se conoce ese costo desde el AST.")
+        ? IMAGE_FILE
         : Object.hasOwn(INITIAL_CONTENT, name)
             ? volume(INITIAL_CONTENT[name], "Valida y transfiere el contenido inicial; las colecciones se recorren y copian.")
             : constant("Crea un componente con una cantidad acotada de campos.");
@@ -225,5 +227,7 @@ export const GUI_FUNCTIONS = Object.freeze({
     [G.CHOOSE_FOLDER]: dialog(UNKNOWN, state("c + volumen de la configuración + longitud de la ruta", "Convierte una ruta seleccionada; no recorre su contenido ni cuenta la espera humana.")),
     [G.CHOOSE_FOLDERS]: dialog(ARRAY, state("c + volumen de la configuración + volumen de las rutas", "Recorre las rutas seleccionadas, no sus contenidos ni la espera humana.")),
     [G.SET_THEME]: action(constant("Solicita un tema; no incluye volver a dibujar las ventanas.")),
-    [G.GET_THEME]: action(constant("Consulta un nombre."), STRING)
+    [G.GET_THEME]: action(constant("Consulta un nombre."), STRING),
+    [G.SET_ICON]: action(IMAGE_FILE),
+    [G.GET_ICON]: action(constant("Consulta un nombre."), UNKNOWN)
 });

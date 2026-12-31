@@ -153,6 +153,8 @@ const PARAMETERS = Object.freeze({
     [G.CHOOSE_FOLDERS]: "componente, ventana",
     [G.SET_THEME]: "nombre",
     [G.GET_THEME]: "",
+    [G.SET_ICON]: "archivo",
+    [G.GET_ICON]: "",
 
     // clrs.lib.tst
     [T.ASSERT_EQUAL]: "esperado, obtenido",

@@ -172,7 +172,9 @@ export const GuiFunctionName = Object.freeze({
     CHOOSE_FOLDER: "ElegirCarpeta",
     CHOOSE_FOLDERS: "ElegirCarpetas",
     SET_THEME: "EstablecerTema",
-    GET_THEME: "ObtenerTema"
+    GET_THEME: "ObtenerTema",
+    SET_ICON: "EstablecerIconoAplicacion",
+    GET_ICON: "ObtenerIconoAplicacion"
 });
 
 export const TestingFunctionName = Object.freeze({

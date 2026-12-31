@@ -27,6 +27,7 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - After running a program, the terminals of VS Code know the `clrs` command.
 - New logo, in the icon of the extension and in the header of its PDF files.
 - CLRS SDK lives in [its own repository](https://github.com/j-hernandez-dev/clrs-sdk), with [its own list of changes](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/CHANGELOG.md). The extension and the SDK share only the first number of their versions, which is the one of the language.
+- A program with windows can have its own icon: `EstablecerIconoAplicacion("logo.png")` chooses it, and `ObtenerIconoAplicacion` says which one is in use. The complexity report, the flow diagram and the basic colors know both.
 - `EstablecerTema` now takes `"sistema"` (the default), `"claro"` or `"oscuro"`, and `ObtenerTema` returns one of them. `EstablecerModoTema` and `ObtenerModoTema` do not exist in the SDK.
 - JavaScript names such as `parseInt`, `Math` or `process`, which worked in 3.0.0 only because programs ran on Node.js, do not exist in the SDK.
 
