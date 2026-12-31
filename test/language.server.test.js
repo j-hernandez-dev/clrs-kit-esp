@@ -389,13 +389,22 @@ test("cada ayuda llega con la forma que espera VS Code", async t => {
     const sum = items.find(({ label }) => label === "Sumar");
     assert.deepEqual([sum.kind, sum.insertText.value, sum.command.command], [2, "Sumar(${1:a}, ${2:b})", "editor.action.triggerParameterHints"]);
     assert.equal(items.find(({ label }) => label === "mientras").kind, 13);
+    // La firma va en la explicación. A la derecha del nombre sólo está la biblioteca que falta incluir.
+    assert.match(sum.documentation.value, /^```clrs-es\nFunción Sumar\(a, b\) → Número\n```\n/u);
+    assert.deepEqual([sum.detail, typeof sum.label], [undefined, "string"]);
+    assert.equal(items.find(({ label }) => label === "Longitud").detail, undefined);
+    assert.deepEqual(items.find(({ label }) => label.label === "Reservar").label, { label: "Reservar", description: "clrs.lib.mem" });
 
     const hover = await vscode.ask("Hover", "provideHover", document, at(8, 13));
-    assert.match(hover.contents.value, /^```clrs-es\nSumar\(a, b\)/u);
+    assert.equal(hover.contents.value,
+        "```clrs-es\nFunción Sumar(a, b) → Número\n```\n\nDevuelve: **Número**.\n\nDefinición: función definida en este documento, línea 5, columna 1.");
     assert.deepEqual([hover.range.start, hover.range.end], [at(8, 12), at(8, 17)]);
 
     const help = await vscode.ask("SignatureHelp", "provideSignatureHelp", document, at(8, 21));
-    assert.deepEqual([help.activeParameter, help.signatures[0].label, help.signatures[0].parameters.length], [1, "Sumar(a, b)", 2]);
+    const [{ label, parameters }] = help.signatures;
+
+    // Cada parámetro llega por su lugar: buscar «n» encontraría la de «Función».
+    assert.deepEqual([help.activeParameter, label, parameters.map(({ label: place }) => label.slice(...place))], [1, "Función Sumar(a, b) → Número", ["a", "b"]]);
 
     const hints = await vscode.ask("InlayHints", "provideInlayHints", document, everything);
     assert.deepEqual(hints.map(({ position, label, kind }) => [position.line, position.character, label, kind]), [[8, 18, "a:", 2], [8, 21, "b:", 2]]);

@@ -126,6 +126,30 @@ test("los campos de una estructura tienen su color, también los que se llaman c
         ["variable.other.property.clrs", "keyword.operator.logical.clrs", "variable.other.property.clrs"]);
 });
 
+test("la firma que enseña el editor distingue qué es, su nombre, sus parámetros y lo que devuelve", () => {
+    /** Cada palabra de una firma y su color. */
+    const colors = signature => {
+        const scopes = readScopes(signature);
+
+        return [...signature.matchAll(/[\p{L}_][\p{L}\p{N}_]*|→/gu)].map(({ 0: word, index }) => [word, scopes[index].join(" ").replaceAll(".clrs", "")]);
+    };
+    const [KIND, STRUCTURE, NAME_COLOR, PARAMETER, ARROW, TYPE, NULL] = ["storage.type.function", "entity.name.type.struct", "entity.name.function",
+        "variable.parameter", "keyword.operator.arrow", "support.type", "constant.language.null"];
+
+    assert.deepEqual(colors("Función Longitud(estructura) → Número"),
+        [["Función", KIND], ["Longitud", NAME_COLOR], ["estructura", PARAMETER], ["→", ARROW], ["Número", TYPE]]);
+    assert.deepEqual(colors("Procedimiento Llenar(A[], n)"), [["Procedimiento", KIND], ["Llenar", NAME_COLOR], ["A", PARAMETER], ["n", PARAMETER]]);
+    assert.deepEqual(colors("Método Cadena.Constructor(o, Valor, y) → Lógico"), [["Método", KIND], ["Cadena", STRUCTURE], ["Constructor", NAME_COLOR],
+        ["o", PARAMETER], ["Valor", PARAMETER], ["y", PARAMETER], ["→", ARROW], ["Lógico", TYPE]]);
+    assert.deepEqual(colors("Función F() → Número, Función o NULO").slice(3), [["Número", TYPE], ["Función", TYPE], ["o", ""], ["NULO", NULL]]);
+    // En un sitio estrecho ocupa varias líneas.
+    assert.deepEqual(colors("Función Reservar(\n    tipo,\n    o[]\n) → Puntero o NULO"), [["Función", KIND], ["Reservar", NAME_COLOR],
+        ["tipo", PARAMETER], ["o", PARAMETER], ["→", ARROW], ["Puntero", TYPE], ["o", ""], ["NULO", NULL]]);
+    assert.deepEqual(colors("Función Longitud(estructura)\n    → Número").slice(-2), [["→", ARROW], ["Número", TYPE]]);
+    // Cada línea es la firma de un método.
+    assert.deepEqual(colors("Método A.Ver()\nMétodo B.Ver() → Valor").slice(3), [["Método", KIND], ["B", STRUCTURE], ["Ver", NAME_COLOR], ["→", ARROW], ["Valor", TYPE]]);
+});
+
 test("unas comillas sin cerrar o una secuencia de escape no cambian el color de lo que sigue", () => {
     const at = (source, text) => readScopes(source)[source.lastIndexOf(text)];
 

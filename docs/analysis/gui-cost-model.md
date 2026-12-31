@@ -4,8 +4,8 @@
 
 `src/standard-library/gui/GuiCostCatalog.js` es la autoridad del costo directo
 de las funciones y las propiedades de los componentes públicos. Cada propiedad es de una
-clase, que dice lo que cuesta leerla y escribirla. La ayuda del editor, que da CLRS SDK,
-explica los mismos costos: lo exige `test/library.functions.test.js`.
+clase, que dice lo que cuesta leerla y escribirla. CLRS SDK no sabe de costos, y la ayuda
+del editor no los menciona.
 
 El análisis usa la resolución semántica existente, no coincidencias de texto:
 una función de usuario homónima conserva su propio costo. El resultado se

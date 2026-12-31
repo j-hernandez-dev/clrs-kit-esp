@@ -186,7 +186,10 @@ export class LanguageServer {
             rootUri: folders[0]?.uri.toString() ?? null,
             workspaceFolders: folders.map(({ name, uri }) => ({ name, uri: uri.toString() })),
             capabilities: {
-                textDocument: { completion: { completionItem: { snippetSupport: true } } },
+                textDocument: {
+                    completion: { completionItem: { snippetSupport: true } },
+                    signatureHelp: { signatureInformation: { parameterInformation: { labelOffsetSupport: true } } }
+                },
                 workspace: { didChangeWatchedFiles: { dynamicRegistration: true, relativePatternSupport: true } }
             },
             initializationOptions: { explanations: true, programChanges: true }

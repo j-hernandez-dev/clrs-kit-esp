@@ -32,8 +32,8 @@ export function readScopes(source) {
                 paint(names, match.index, after, [state.name, state.endName]);
                 stack = stack.slice(0, -1);
             } else {
-                paint(names, match.index, after, [state.name, rule.name, rule.beginCaptures?.[0].name]);
-                for (const [group, { name }] of Object.entries(rule.captures ?? {})) {
+                paint(names, match.index, after, [state.name, rule.name]);
+                for (const [group, { name }] of Object.entries(rule.captures ?? rule.beginCaptures ?? {})) {
                     if (match.indices[group] != null) { paint(names, ...match.indices[group], [name]); }
                 }
                 if (rule.begin != null) {

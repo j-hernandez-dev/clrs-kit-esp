@@ -3,6 +3,9 @@
   "scopeName": "source.clrs-es",
   "patterns": [
     {
+      "include": "#signature"
+    },
+    {
       "include": "#comments"
     },
     {
@@ -40,6 +43,86 @@
     }
   ],
   "repository": {
+    "signature": {
+      "comment": "La firma que enseña el editor: «Función Nombre(a, b) → Número». Puede ocupar varias líneas. Ningún programa se puede escribir así.",
+      "patterns": [
+        {
+          "begin": "^(Función|Procedimiento|Método)\\s+(?:([A-Za-z_][A-Za-z0-9_]*)(\\.))?([A-Za-z_][A-Za-z0-9_]*)(?=\\()",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.function.clrs"
+            },
+            "2": {
+              "name": "entity.name.type.struct.clrs"
+            },
+            "3": {
+              "name": "punctuation.accessor.clrs"
+            },
+            "4": {
+              "name": "entity.name.function.clrs"
+            }
+          },
+          "end": "$",
+          "patterns": [
+            {
+              "begin": "\\(",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.parens.begin.clrs"
+                }
+              },
+              "end": "\\)|^(?!\\s+[A-Za-z_][A-Za-z0-9_]*(?:\\[\\])*,?$|\\))",
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.parens.end.clrs"
+                }
+              },
+              "patterns": [
+                {
+                  "name": "variable.parameter.clrs",
+                  "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b"
+                },
+                {
+                  "include": "#punctuation"
+                }
+              ]
+            },
+            {
+              "include": "#returned"
+            }
+          ]
+        },
+        {
+          "include": "#returned"
+        }
+      ]
+    },
+    "returned": {
+      "patterns": [
+        {
+          "begin": "→",
+          "beginCaptures": {
+            "0": {
+              "name": "keyword.operator.arrow.clrs"
+            }
+          },
+          "end": "$",
+          "patterns": [
+            {
+              "name": "support.type.clrs",
+              "match": "(?<=→ |, | o )(Número|Cadena|Lógico|Arreglo|Función|Puntero|Valor)(?=,| o |$)"
+            },
+            {
+              "name": "constant.language.null.clrs",
+              "match": "(?<=→ |, | o )NULO(?=$)"
+            },
+            {
+              "include": "#punctuation"
+            }
+          ]
+        }
+      ]
+    },
     "comments": {
       "patterns": [
         {

@@ -24,22 +24,6 @@
         "description": "Declaración de función principal."
     },
 
-    "Leer": {
-        "prefix": "leer",
-        "body": [
-            "leer ${1:variable}"
-        ],
-        "description": "Lee un valor desde la entrada estándar."
-    },
-
-    "Escribir": {
-        "prefix": "escr",
-        "body": [
-            "escribir ${1:expresion}"
-        ],
-        "description": "Escribe una expresión en la salida estándar."
-    },
-
     "Asignacion": {
         "prefix": "asig",
         "body": [
@@ -142,14 +126,6 @@
             "${1:Nombre}(${2})"
         ],
         "description": "Invocación de una función."
-    },
-
-    "Retornar": {
-        "prefix": "reto",
-        "body": [
-            "retornar ${1:valor}"
-        ],
-        "description": "Retorna un valor desde una función."
     },
 
     "Arreglo": {

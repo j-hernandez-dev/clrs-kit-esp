@@ -35,7 +35,7 @@ test("el VSIX contiene todo lo que usa el manifiesto y nada que no se haya pedid
         .map(value => value.replace(/^\.\//u, ""))
         .filter(value => /^(?:copilot|extension|frontend|resources)\/\S+\.[\w-]+$/u.test(value));
 
-    assert.ok(resources.length >= 18, String(resources.length));
+    assert.ok(resources.length >= 14, String(resources.length));
     for (const file of resources) {
         assert.ok(existsSync(path.join(projectRoot, file)), `No existe ${file}`);
     }

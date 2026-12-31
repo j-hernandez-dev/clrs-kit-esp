@@ -46,15 +46,20 @@ los archivos incluidos del editor, si están abiertos, y los demás del disco.
 Los nombres públicos de las bibliotecas y la función de entrada `Principal` se definen una sola vez en
 `src/standard-library/LibraryNames.js`. El diagrama y el análisis de costo los obtienen de ahí; el código de la extensión los importa
 mediante `src/api/shared/standard-library.js`. `test/library.names.test.js` impide volver a escribir un nombre público como literal
-fuera de ese módulo, y `test/library.functions.test.js` exige que sean los de CLRS SDK. La gramática de colores y los fragmentos son
-archivos declarativos: `test/editor.library.names.test.js` comprueba que coincidan exactamente con la biblioteca.
+fuera de ese módulo, y `test/library.functions.test.js` exige que sean los de CLRS SDK. La gramática de colores es un
+archivo declarativo: `test/editor.library.names.test.js` comprueba que coincida exactamente con la biblioteca.
+
+Los fragmentos sólo escriben lo que el SDK no sugiere, como un ciclo o una prueba completos. Uno que repitiera una función saldría dos veces en
+la lista, y sin incluir su biblioteca: lo impide la misma prueba.
 
 Si un archivo declara una función con el nombre de una de biblioteca que ve, sus llamadas y las de los archivos que lo incluyen usan
 la del programa. Para el costo, `src/complex/FunctionNameIsolation.js` trabaja sobre una copia del árbol en la que los nombres que
 llevan a la función del programa tienen una marca invisible, de modo que el costo de la biblioteca no se aplique a la propia. El modelo
 semántico decide a cuál se refiere cada uno; la marca se retira antes de presentar el informe, el CodeLens y el costo en línea.
 
-## La ayuda de las bibliotecas
+## La ayuda de una función
+
+La arma [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editors.md#la-ayuda-de-una-función), y es la misma al pasar el puntero, en una sugerencia y al escribir la llamada. La extensión sólo le da color: la firma, `Función Longitud(estructura) → Número`, llega como código de CLRS, y la regla `signature` de la [gramática](../../extension/syntaxes/clrs.tmLanguage.json) distingue qué es, su nombre, sus parámetros y lo que devuelve. En la lista de sugerencias, a la derecha de un nombre sólo va la biblioteca que falta incluir.
 
 La ayuda de una función, un tipo, una estructura, un campo o un método dice qué hace en CLRS, igual en todas las bibliotecas. No nombra otros lenguajes: `Reservar` no menciona `malloc`. Quien viene de C, Rust o Go encuentra los equivalentes en la documentación, junto a la explicación de cada concepto; los de `clrs.lib.mem` están en [su documento](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/memory-library.md#de-dónde-sale-cada-regla). [`library.functions`](../../test/library.functions.test.js) comprueba la ayuda de todas las funciones, y [`library.names`](../../test/library.names.test.js), los fragmentos.
 

@@ -1003,7 +1003,7 @@ suite("CLRS Kit Extension Host", () => {
         assert.equal(
             signature.signatures[0]
                 .label,
-            "SUMA(a, b)"
+            "Función SUMA(a, b) → Número o Cadena"
         );
         assert.equal(
             signature.activeParameter,

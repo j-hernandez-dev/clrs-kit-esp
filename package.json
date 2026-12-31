@@ -413,34 +413,6 @@
       },
       {
         "language": "clrs-es",
-        "path": "./extension/snippets/clrs-math.code-snippets"
-      },
-      {
-        "language": "clrs-es",
-        "path": "./extension/snippets/clrs-file.code-snippets"
-      },
-      {
-        "language": "clrs-es",
-        "path": "./extension/snippets/clrs-string.code-snippets"
-      },
-      {
-        "language": "clrs-es",
-        "path": "./extension/snippets/clrs-array.code-snippets"
-      },
-      {
-        "language": "clrs-es",
-        "path": "./extension/snippets/clrs-type.code-snippets"
-      },
-      {
-        "language": "clrs-es",
-        "path": "./extension/snippets/clrs-error.code-snippets"
-      },
-      {
-        "language": "clrs-es",
-        "path": "./extension/snippets/clrs-gui.code-snippets"
-      },
-      {
-        "language": "clrs-es",
         "path": "./extension/snippets/clrs-requirements.code-snippets"
       },
       {

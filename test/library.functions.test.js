@@ -29,14 +29,16 @@ function ask(method, body, position) {
 }
 
 const SUGGESTIONS = ask("textDocument/completion", "", { character: 0 });
-/** Cada función de las bibliotecas: su firma, lo que devuelve y su ayuda. */
+/** Una firma en una sola línea: en las sugerencias, las largas ocupan varias. */
+const joinLines = signature => signature.replace(/\(\n +/u, "(").replace(/,\n +/gu, ", ").replace("\n)", ")").replace(/\n +→/u, " →");
+/** Cada función de las bibliotecas: qué es, su firma, lo que devuelve y su ayuda. */
 const FUNCTIONS = new Map(SUGGESTIONS
-    .map(({ label, detail = "", documentation }) => {
-        const [, signature, returned] = detail.match(/^(.*\)) → (.*)$/u) ?? [];
-        const help = documentation?.value ?? "";
+    .map(({ label, documentation }) => {
+        const [, written = "", help = ""] = documentation?.value.match(/^```clrs-es\n(.*?)\n```\n\n(.*)$/su) ?? [];
+        const [, kind, signature, returned = null] = joinLines(written).match(/^(\p{L}+) (\w+\([^)]*\))(?: → (.*))?$/u) ?? [];
         const [, library] = help.match(/Biblioteca: `(.+)`\.$/u) ?? [];
 
-        return [label, { signature, returned, help, library }];
+        return [label, { kind, signature, returned, help, library }];
     })
     .filter(([, { library, signature }]) => library !== undefined && signature !== undefined));
 const sorted = values => [...values].sort();
@@ -87,23 +89,26 @@ test("las palabras del lenguaje son las que el SDK no admite como nombre", () =>
 });
 
 test("lo que devuelve cada función es lo que dice el SDK", () => {
+    const { VOID, NEVER, NUMBER, STRING, BOOLEAN, ARRAY, POINTER, UNKNOWN } = StandardLibraryReturnType;
     const LABELS = {
-        [StandardLibraryReturnType.VOID]: /^sin valor$/u, [StandardLibraryReturnType.NEVER]: /^no retorna$/u,
-        [StandardLibraryReturnType.NUMBER]: /^Número$/u, [StandardLibraryReturnType.STRING]: /^(?:Cadena|"sistema", "claro", "oscuro")$/u,
-        [StandardLibraryReturnType.BOOLEAN]: /^Lógico$/u, [StandardLibraryReturnType.ARRAY]: /^Arreglo/u,
-        [StandardLibraryReturnType.POINTER]: /^Puntero(?: o NULO)?$/u
+        [NUMBER]: /^Número$/u, [STRING]: /^Cadena$/u, [BOOLEAN]: /^Lógico$/u, [ARRAY]: /^Arreglo$/u, [POINTER]: /^Puntero(?: o NULO)?$/u,
+        [UNKNOWN]: /^(?:Valor|Cadena o NULO)$/u
     };
     const catalog = { ...CLRS_STANDARD_LIBRARY, ...GUI_FUNCTIONS, ...TESTING_FUNCTIONS, ...MEMORY_FUNCTIONS };
+    const stopping = askSdk("clrs/catalog", null).libraries.flatMap(({ functions }) => functions).filter(({ neverReturns }) => neverReturns).map(({ name }) => name);
 
     assert.deepEqual(sorted(Object.keys(catalog)), sorted(FUNCTIONS.keys()));
+    assert.deepEqual(sorted(stopping), sorted(Object.keys(catalog).filter(name => catalog[name].returnType === NEVER)));
     for (const [name, { returnType }] of Object.entries(catalog)) {
-        if (returnType !== StandardLibraryReturnType.UNKNOWN) { assert.match(FUNCTIONS.get(name).returned, LABELS[returnType], name); }
-    }
-});
+        const { kind, returned, help } = FUNCTIONS.get(name);
 
-test("los costos de la biblioteca gráfica son los que explica el SDK", () => {
-    for (const [name, { cost }] of Object.entries(GUI_FUNCTIONS)) {
-        assert.ok(FUNCTIONS.get(name).help.includes(`Costo directo (modelo GUI): **${cost.formula}**. ${cost.detail}`), name);
+        if ([VOID, NEVER].includes(returnType)) {
+            assert.deepEqual([kind, returned, help.includes("Devuelve: ")], ["Procedimiento", null, false], name);
+        } else {
+            assert.equal(kind, "Función", name);
+            assert.match(returned, LABELS[returnType], name);
+            assert.ok(help.includes(`\n\nDevuelve: **${returned}**.`), name);
+        }
     }
 });
 
@@ -140,6 +145,8 @@ test("la ayuda de las bibliotecas habla sólo de CLRS", () => {
     for (const [name, text] of [...types, ...[...FUNCTIONS].map(([name, { help }]) => [name, help])]) {
         assert.ok(text.length > 0, name);
         assert.doesNotMatch(text, LANGUAGE, name);
+        // De lo que cuesta habla el informe de complejidad.
+        assert.doesNotMatch(text, /costo/iu, name);
     }
 });
 

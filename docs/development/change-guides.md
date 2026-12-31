@@ -17,7 +17,7 @@
 2. Su nombre en `src/standard-library/LibraryNames.js` y sus parámetros en `LibraryFunctions.js`, para el formulario de llamadas del
    diagrama. Uno que se puede omitir acaba en `?`.
 3. Qué devuelve y cuánto cuesta, en el catálogo de su biblioteca, en `src/standard-library/`.
-4. La gramática de colores, los fragmentos y `copilot/clrs.instructions.md`.
+4. La gramática de colores y `copilot/clrs.instructions.md`.
 
 `test/library.functions.test.js` compara todo eso con lo que dice el SDK, y `test/library.*.test.js` y `test/editor.library.names.test.js`
 comprueban que nada quede incompleto. Los ejemplos de código del README, de las plantillas y de Copilot deben incluir las bibliotecas
