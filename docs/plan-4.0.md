@@ -51,7 +51,7 @@ documento: [CLRS en un editor](https://github.com/j-hernandez-dev/clrs-sdk/blob/
 | 15 | `clrs.lib.gui` gana cuatro componentes: `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor` ([diseño](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/new-components.md)). Se añaden después de igualar los 44 actuales. |
 | 16 | Un solo diseño con dos juegos de colores. `EstablecerTema` admite `"sistema"`, `"claro"` y `"oscuro"`, y `ObtenerTema` da el que se eligió. Desaparecen `EstablecerModoTema` y `ObtenerModoTema`. |
 | 17 | La página de descarga va en el sitio propio, `clrs-lang.org`. Tiene que existir antes de publicar la extensión 4.0.0. |
-| 18 | `clrs.lib.std` pasa de 59 a 106 funciones ([bloques 24 a 34](#los-bloques-24-a-34-la-biblioteca-estándar)). Se hace antes de publicar la 4.0.0, porque quitar o renombrar una función después rompería los programas de quien ya la usa. |
+| 18 | `clrs.lib.std` tiene 106 funciones ([bloques 24 a 34](#los-bloques-24-a-34-la-biblioteca-estándar)). Se hace antes de publicar la 4.0.0, porque quitar o renombrar una función después rompería los programas de quien ya la usa. |
 
 ## 3. Reglas del trabajo
 
@@ -209,7 +209,7 @@ clrs-sdk/
 | 22 | **Documentos.** Un README breve, que presenta la extensión y pide instalar el SDK; documentación técnica y página de descarga. El manual completo irá en el sitio web | Todo describe la 4.0, sin hablar de versiones anteriores |
 | 23 | **Estructuras como tipo de un campo.** Un campo puede ser de otra estructura, también de la de un archivo incluido ([reglas](#el-bloque-23-estructuras-como-tipo-de-un-campo)) | Lo admiten el compilador, la memoria, el editor, el depurador, los diagramas y la complejidad |
 | 24 | **Reglas de la biblioteca estándar.** Qué recibe, qué devuelve y cuánto cuesta cada función nueva, y qué hace en los casos límite | El autor aprueba [el documento](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/standard-library.md) |
-| 25 | **Nombres.** Salen cuatro funciones y cambian de nombre otras tres ([cuáles](#qué-cambia)) | Ningún programa, prueba ni documento usa los anteriores |
+| 25 | **Las que ya están.** Las 55 funciones de la lista que ya existen, y `ElegirArchivo` y `ElegirArchivos` en la biblioteca de ventanas | Los programas, las pruebas y los documentos usan esta lista |
 | 26 | **Matemáticas y tipos.** 20 funciones | El analizador de complejidad entiende `Techo` y `Truncar` en ciclos y recurrencias |
 | 27 | **Cadenas.** 9 funciones | `Comparar` ordena igual que `Ordenar`, y `Lineas` entiende los archivos de Windows |
 | 28 | **Archivos.** 6 funciones | Dan lo mismo en Windows y Linux, con errores que dicen qué pasó |
@@ -256,7 +256,7 @@ Los aprobó el autor el 31 de diciembre de 2026. La lista salió de comparar `cl
 de otros lenguajes y quitar lo que en CLRS ya se hace de otra forma. Las reglas de cada función están en
 [su documento](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/standard-library.md).
 
-#### Qué cambia
+#### Las funciones
 
 | Grupo | Funciones | Nuevas |
 | --- | ---: | --- |
@@ -267,10 +267,8 @@ de otros lenguajes y quitar lo que en CLRS ya se hace de otra forma. Las reglas 
 | Tipos | 17 | `TipoDe`, `EsArreglo`, `EsEntero`, `EsFinito`, `CaracterDeCodigo`, `CodigoDeCaracter`, `ACadenaEnBase`, `LeerEnteroEnBase`, `CodificarUTF8`, `DecodificarUTF8` |
 | Errores | 6 | `Intentar`, `ObtenerError`, `Asegurar`, `TerminarPrograma`, `EscribirError` |
 
-- **Salen** `Suma`, `Promedio`, `Mediana` y `Varianza`: son ciclos cortos, y `Reducir` hace los dos primeros.
-- **`EscribirArchivo` pasa a ser `AnexarTexto`**, que dice lo que hace: añadir al final.
-- **`AbrirArchivo` y `AbrirArchivos`**, de `clrs.lib.gui`, pasan a ser `ElegirArchivo` y `ElegirArchivos`, como
-  `ElegirCarpeta`: devuelven una ruta y no abren nada.
+Las otras 55 ya están: `AnexarTexto`, por ejemplo, añade al final de un archivo. En `clrs.lib.gui`,
+`ElegirArchivo` y `ElegirArchivos` devuelven una ruta y no abren nada, como `ElegirCarpeta`.
 
 #### Cómo se trabaja
 
@@ -279,9 +277,7 @@ de otros lenguajes y quitar lo que en CLRS ya se hace de otra forma. Las reglas 
    Copilot, costo y pruebas.
 2. **El costo se comprueba.** Cada función cuenta lo que trabaja al ejecutarse, y se compara con lo que declara
    el analizador.
-3. **Los programas de referencia** que usan un nombre que cambia se actualizan. Los de las cuatro funciones que
-   salen se reescriben sin ellas o se retiran, si sólo servían para probarlas.
-4. **Lo más difícil es el 30 y el 31.** Hoy una función de biblioteca no puede llamar a una del programa, y el
+3. **Lo más difícil es el 30 y el 31.** Hoy una función de biblioteca no puede llamar a una del programa, y el
    analizador da `O(?)` a cualquier llamada a una función recibida como parámetro.
 
 #### Lo que quedó fuera

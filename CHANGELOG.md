@@ -30,7 +30,6 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - CLRS SDK lives in [its own repository](https://github.com/j-hernandez-dev/clrs-sdk), with [its own list of changes](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/CHANGELOG.md). The extension and the SDK share only the first number of their versions, which is the one of the language.
 - A program with windows can have its own icon: `EstablecerIconoAplicacion("logo.png")` chooses it, and `ObtenerIconoAplicacion` says which one is in use. The complexity report, the flow diagram and the basic colors know both.
 - `EstablecerTema` now takes `"sistema"` (the default), `"claro"` or `"oscuro"`, and `ObtenerTema` returns one of them. `EstablecerModoTema` and `ObtenerModoTema` do not exist in the SDK.
-- **Breaking change (4.0.0):** `EscribirArchivo` is now `AnexarTexto`, which says what it does, and `AbrirArchivo` and `AbrirArchivos`, of `clrs.lib.gui`, are `ElegirArchivo` and `ElegirArchivos`. `Suma`, `Promedio`, `Mediana` and `Varianza` are gone from `clrs.lib.std`: a program that needs them writes a short loop. The error of a program that uses one of the first three names says which one to use. The complexity report, the flow diagram, the basic colors and the instructions for Copilot know the new names.
 - JavaScript names such as `parseInt`, `Math` or `process`, which worked in 3.0.0 only because programs ran on Node.js, do not exist in the SDK.
 
 ## [3.0.0] - 2026-12-28
