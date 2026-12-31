@@ -21,7 +21,7 @@ const linesOf = text => text === "" ? [] : text.replace(/\n+$/u, "").split("\n")
  * @returns {Promise<{ status: number, output: string[], errors: string[] }>}
  */
 export async function runProgram(source, { files = {}, input = "" } = {}) {
-    const { run, errors } = await askTestingProgram("evaluar", { id: "", files: { "/p/programa.clrs": source, ...files }, input });
+    const { run, errors } = await askTestingProgram("evaluate", { id: "", files: { "/p/programa.clrs": source, ...files }, input });
 
     if (run === undefined) { throw new Error(`El programa no se puede ejecutar: ${errors}`); }
 

@@ -501,7 +501,7 @@ no se revisa.
 
 ## 10. Cómo encaja en el proyecto
 
-La ejecuta CLRS SDK: [cómo está hecha](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md#la-memoria) lo dice su documento. En la extensión:
+La ejecuta CLRS SDK: [cómo está hecha](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md#la-memoria) lo dice su documento. En la extensión:
 
 | Parte | Archivo |
 | --- | --- |

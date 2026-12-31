@@ -10,7 +10,7 @@ permissions:
 
 env:
   # El commit de CLRS SDK con el que se prueba. Se cambia junto con lo que lo necesite.
-  CLRS_SDK_REF: 1b1c25c9ad93d64e0d243cae6bd2e2421fb53ef2
+  CLRS_SDK_REF: a55cb0da3370e7f03e5c305f0aac1a9f07856bda
 
 # Un envío nuevo a la misma rama deja sin sentido la comprobación anterior.
 concurrency:
@@ -72,7 +72,7 @@ jobs:
         id: install
         run: npm ci && npm --prefix frontend ci
 
-      # Las pruebas leen y ejecutan los programas con él. `pruebas` es el de sus propias pruebas.
+      # Las pruebas leen y ejecutan los programas con él. `testkit` es el de sus propias pruebas.
       - name: Traer CLRS SDK
         id: source
         if: ${{ !cancelled() }}
@@ -88,7 +88,7 @@ jobs:
         working-directory: clrs-sdk
         run: |
           rustup toolchain install
-          cargo build --locked --package clrs --package pruebas
+          cargo build --locked --package clrs --package testkit
 
       - name: Pruebas unitarias
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.sdk.outcome == 'success' }}

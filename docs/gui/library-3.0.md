@@ -1,8 +1,8 @@
 # Biblioteca GUI 3.0.0 — diseño acordado
 
 Este documento reúne las decisiones de `clrs.lib.gui` para la versión 3.0.0. Siguen
-vigentes en la 4.0.0, que añade [cuatro componentes](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/componentes-nuevos.md) y cambia los
-[temas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/apariencia-gui.md#3-temas). Cada componente tiene su ficha en [api-catalog.md](api-catalog.md).
+vigentes en la 4.0.0, que añade [cuatro componentes](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/new-components.md) y cambia los
+[temas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/gui-appearance.md#3-temas). Cada componente tiene su ficha en [api-catalog.md](api-catalog.md).
 
 La meta es docente: el estudiante elige el componente por su función, consulta o
 modifica sus propiedades y conecta su comportamiento.

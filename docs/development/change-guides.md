@@ -4,16 +4,16 @@
 
 ### Cambiar la sintaxis del lenguaje
 
-1. En [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk): la [lectura](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md#lectura), el significado, la generación y la
+1. En [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk): la [lectura](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md#lectura), el significado, la generación y la
    máquina virtual, el depurador, y el árbol que recibe la extensión (`clrs/src/tree.rs`).
-2. También ahí, las ayudas del editor y el formato, en `servicio-lenguaje`.
+2. También ahí, las ayudas del editor y el formato, en `language-service`.
 3. En la extensión: los tipos de nodo (`src/ast/core/`), a qué se refiere cada nombre (`SemanticBinder`), el costo y el diagrama.
 4. La gramática de colores, los fragmentos y `src/language/ReservedWords.js`.
 5. `copilot/clrs.instructions.md`, el README y los programas de ejemplo.
 
 ### Añadir una función a una biblioteca
 
-1. En [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk): su firma y su ayuda, en `catalogo`, y lo que hace, en `clrs-vm/src/library/`.
+1. En [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk): su firma y su ayuda, en `catalog`, y lo que hace, en `clrs-vm/src/library/`.
 2. Su nombre en `src/standard-library/LibraryNames.js` y sus parámetros en `LibraryFunctions.js`, para el formulario de llamadas del
    diagrama. Uno que se puede omitir acaba en `?`.
 3. Qué devuelve y cuánto cuesta, en el catálogo de su biblioteca, en `src/standard-library/`.
@@ -32,7 +32,7 @@ que usan: lo mira `test/library.documentation.test.js`.
 
 ### Cambiar la biblioteca de memoria
 
-[Cómo está hecha](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md#la-memoria) lo dice el SDK. Además:
+[Cómo está hecha](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md#la-memoria) lo dice el SDK. Además:
 
 1. Una función nueva necesita también su costo (`MemoryCallContracts.js`) y quién puede ser dueño de lo que da (`OwnerFlow.js`, y
    `owners.rs` en el SDK).
@@ -42,9 +42,9 @@ que usan: lo mira `test/library.documentation.test.js`.
 
 ### Añadir una capacidad del editor
 
-Si trata del lenguaje, va en [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editores.md#cómo-está-hecho), para que valga en cualquier editor:
+Si trata del lenguaje, va en [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editors.md#cómo-está-hecho), para que valga en cualquier editor:
 
-1. Implementarla en `servicio-lenguaje` y contestarla en `clrs/src/editor/`.
+1. Implementarla en `language-service` y contestarla en `clrs/src/editor/`.
 2. Pedirla en `extension/language/LanguageFeatures.js` y dar forma a la respuesta en `LanguageShapes.js`.
 3. Probarla allí en `clrs/tests/editor.rs` y aquí en `test/language.server.test.js`.
 

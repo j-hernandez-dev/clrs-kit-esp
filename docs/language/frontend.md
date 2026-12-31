@@ -1,7 +1,7 @@
 # El lenguaje
 
 Las reglas de CLRS que hay que conservar al cambiar algo, y qué archivos las aplican. Quien lee, comprueba y ejecuta los programas es
-[CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md#cómo-analiza-un-programa-clrsc); la extensión [recibe sus árboles](../extension/sdk.md#los-diagramas-los-informes-y-los-requisitos).
+[CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md#cómo-analiza-un-programa-clrsc); la extensión [recibe sus árboles](../extension/sdk.md#los-diagramas-los-informes-y-los-requisitos).
 
 ## Sintaxis
 

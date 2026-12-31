@@ -1,5 +1,11 @@
 # Convenciones e invariantes
 
+## Nombres
+
+- **En inglés, lo que es desarrollo:** carpetas, archivos, clases, funciones, variables, comandos internos y guiones.
+- **En español, lo que lee o escribe quien usa CLRS:** mensajes, títulos, ajustes, el propio lenguaje y los programas CLRS de ejemplo,
+  con sus carpetas. También los comentarios, los documentos, los commits y lo que se cuenta en GitHub.
+
 ## Código
 
 - JavaScript ESM con `import` y `export`, y JSDoc donde ayuda a describir una frontera.

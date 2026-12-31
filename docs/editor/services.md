@@ -4,7 +4,7 @@
 
 | Ayuda | Quién la da |
 |---|---|
-| Errores y avisos, esquema, definiciones, referencias y llamadas, sugerencias, explicaciones, firmas, indicaciones, cambio de nombre, formato, correcciones y rutas de `incluir` | [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editores.md), con `clrs lsp`. Cómo llega a VS Code está en [CLRS SDK desde la extensión](../extension/sdk.md#las-ayudas-del-editor) |
+| Errores y avisos, esquema, definiciones, referencias y llamadas, sugerencias, explicaciones, firmas, indicaciones, cambio de nombre, formato, correcciones y rutas de `incluir` | [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editors.md), con `clrs lsp`. Cómo llega a VS Code está en [CLRS SDK desde la extensión](../extension/sdk.md#las-ayudas-del-editor) |
 | Colores según lo que es cada nombre | CLRS SDK, junto con los de los comentarios de requisitos |
 | [Requisitos](../language/requirements.md#editor): avisos, sugerencias, ayuda y navegación | La extensión: `CLRSRequirementDiagnosticsProvider` y `CLRSRequirementIntelligenceProvider` |
 | Costo sobre cada función y en cada línea | La extensión: `CodeLensProvider` y `DecoratorProvider`, con el análisis de `DocumentAnalysisService` |

@@ -380,21 +380,21 @@ test("las regiones de orígenes sobreviven a escrituras que respetan sus cotas",
         true
     );
 
-    const clave = context.assign(expression("clave"), expression("A[j]"));
+    const withKey = context.assign(expression("clave"), expression("A[j]"));
 
     assert.deepEqual(
-        clave.originOf(expression("clave")).lows,
+        withKey.originOf(expression("clave")).lows,
         [toAffine(expression("j"))]
     );
 
     // Escribir un valor de origen j dentro del prefijo rompe su cota j - 1...
-    const written = clave.assign(expression("A[0]"), expression("clave"));
+    const written = withKey.assign(expression("A[0]"), expression("clave"));
 
     assert.equal(written.entails(prefix), false);
     // ...pero no la de [0, j] si el contexto la guarda como región (así la
     // propone el invariante de un ciclo).
     const widened = FactContext.fromFacts(
-        [...clave.facts(), region("0", "j", "0", "j")],
+        [...withKey.facts(), region("0", "j", "0", "j")],
         isMeasure
     );
 

@@ -53,7 +53,7 @@ export async function compileMeasuredFunction(source, functionName, { maxDepth, 
             }
 
             const { lines, names } = writeCall(functionName, args);
-            const { status, steps, work, written, error } = await askTestingProgram("medir", {
+            const { status, steps, work, written, error } = await askTestingProgram("measure", {
                 source: `${text}\n${lines.join("\n")}\n`, budget, depth: maxDepth, marker
             });
             const counts = { steps: steps + work, locationSteps: steps, librarySteps: work };

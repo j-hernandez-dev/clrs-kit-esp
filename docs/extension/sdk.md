@@ -5,8 +5,8 @@ descarga. De él salen casi todas las funciones que tratan con el lenguaje:
 
 | Qué | De dónde sale |
 | --- | --- |
-| Errores y avisos, sugerencias, explicaciones, navegación, cambios de nombre, formato, correcciones y colores | [`clrs lsp`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editores.md) |
-| Ejecutar un programa | [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/depurador.md), sin depurar |
+| Errores y avisos, sugerencias, explicaciones, navegación, cambios de nombre, formato, correcciones y colores | [`clrs lsp`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editors.md) |
+| Ejecutar un programa | [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/debugger.md), sin depurar |
 | Depurar | `clrs dap`, con quien habla el propio VS Code |
 | El panel **Pruebas**: cuáles hay, ejecutarlas, depurarlas y su cobertura | `clrs lsp` y `clrs dap` |
 | Costo, informe de complejidad, diagramas y requisitos | La extensión, con [lo que lee `clrs lsp`](#los-diagramas-los-informes-y-los-requisitos) |
@@ -19,7 +19,7 @@ Sin el SDK quedan los colores básicos, los fragmentos y los requisitos, que no 
 
 1. La carpeta del ajuste `clrs.sdk.carpeta`. Vale la del SDK, su `bin` o el propio `clrs`. Si no está ahí, lo dice: no usa otro
    sin avisar.
-2. Donde lo dejan los [instaladores](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/descarga.md#dónde-queda).
+2. Donde lo dejan los [instaladores](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/distribution.md#dónde-queda).
 3. Las carpetas del `PATH`. Otro programa que se llame igual no cuenta.
 
 Mira al abrir VS Code, al volver a su ventana, al cambiar el ajuste, al ejecutar, depurar o probar y, si se dijo que falta, cada poco. Así reconoce el que se acaba de
@@ -79,7 +79,7 @@ no necesita el SDK. VS Code la deja fija: no vuelve a actualizarla hasta que se 
 VS Code ── clrs dap ── terminal: clrs dap --conectar …
 ```
 
-Se le pide a [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/depurador.md), sin depurar. La terminal muestra lo mismo que `clrs programa.clrs`, y además
+Se le pide a [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/debugger.md), sin depurar. La terminal muestra lo mismo que `clrs programa.clrs`, y además
 llegan los pasos y el resultado de cada prueba, que son los que usan el diagrama y el panel.
 
 - **La terminal es una normal.** Sigue abierta al terminar, con lo que escribió el programa. La siguiente ejecución la sustituye.
@@ -88,7 +88,7 @@ llegan los pasos y el resultado de cada prueba, que son los que usan el diagrama
 - **Los archivos que use el programa** parten de la carpeta abierta en VS Code o, si no hay ninguna, de la del programa.
 - **Detenerlo** cancela su traza en el momento y cierra la terminal un segundo después.
 - **Cada respuesta a un evento de una ventana** sigue su propio camino en el diagrama, y se ve cuál espera a la persona. Lo dicen
-  [los pasos](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/depurador.md#lo-que-no-está-en-dap), que `SdkTrace` traduce.
+  [los pasos](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/debugger.md#lo-que-no-está-en-dap), que `SdkTrace` traduce.
 
 | Archivo | Qué hace |
 | --- | --- |
@@ -120,7 +120,7 @@ mensajes que se usan.
 documento ── clrs/program ── árboles, errores y qué ve cada archivo ── a qué se refiere cada nombre ── costo, informe y diagrama
 ```
 
-- **`SdkProgramReader`** hace las [peticiones propias](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editores.md#lo-que-no-está-en-lsp). Cada una lleva su texto, así que la
+- **`SdkProgramReader`** hace las [peticiones propias](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editors.md#lo-que-no-está-en-lsp). Cada una lleva su texto, así que la
   respuesta es siempre de lo que se ve, y espera si el servidor se está abriendo. Guarda los árboles de los archivos incluidos para no
   volver a recibirlos con cada letra.
 - **`ProgramAnalysis`** da a la respuesta la forma que usan los demás. A qué se refiere cada nombre se calcula aquí, y sólo si hace
@@ -134,12 +134,12 @@ documento ── clrs/program ── árboles, errores y qué ve cada archivo �
 - **El PDF de un informe** pide también los colores del código de la función.
 
 Los resultados son los mismos que en la 3.0.0:
-[se compararon](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/programas-de-referencia.md#los-diagramas-y-los-informes) antes de retirar su compilador.
+[se compararon](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/reference-programs.md#los-diagramas-y-los-informes) antes de retirar su compilador.
 
 ## Depurar
 
 `CLRSDebugConfigurationProvider` completa la configuración y `CLRSDebugAdapterFactory` dice a VS Code qué ejecutar. Lo demás es entre
-VS Code y [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/depurador.md), que le pide una terminal para el programa.
+VS Code y [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/debugger.md), que le pide una terminal para el programa.
 
 ## El panel de pruebas
 
@@ -166,6 +166,6 @@ cierra, está en [`sdk.connection.test.js`](../../test/sdk.connection.test.js) y
 [`language.server.test.js`](../../test/language.server.test.js), que imitan sus respuestas:
 
 ```powershell
-cargo build --manifest-path ../clrs-sdk/Cargo.toml --package clrs --package pruebas
+cargo build --manifest-path ../clrs-sdk/Cargo.toml --package clrs --package testkit
 npm run test:extension
 ```

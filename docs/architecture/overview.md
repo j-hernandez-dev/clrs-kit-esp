@@ -7,7 +7,7 @@ extensión de VS Code, que lo [usa](../extension/sdk.md) y añade lo que se ve e
 
 | Sistema | Responsabilidad principal | Autoridad |
 |---|---|---|
-| Lenguaje CLRS | Compilador, máquina virtual, ventanas y servidores para los editores. | [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md) |
+| Lenguaje CLRS | Compilador, máquina virtual, ventanas y servidores para los editores. | [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md) |
 | Integración VS Code | Comandos, terminal y paso de las ayudas, los errores y las sesiones de depuración del SDK. | `extension/` |
 | Herramientas visuales | Diagrama, análisis e informe de complejidad y ventana de requisitos. | Cálculo en `src/`; Host en `extension/`; presentación en `frontend/` |
 | Pruebas CLRS | [Biblioteca `clrs.lib.tst`](../testing/library-3.0.md): ejecución aislada de cada caso, panel nativo, depuración y cobertura. | Las ejecuta el SDK; Testing API en `extension/testing/` |

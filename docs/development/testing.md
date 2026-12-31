@@ -31,17 +31,17 @@ indica el módulo:
 | Diagramador | `diagram.*` |
 | Depurador y pruebas de los usuarios | `debug.*`, `testing.*` |
 | Requisitos | `requirements.*` |
-| Conexión con CLRS SDK | `sdk.*`. Las del propio SDK están en Rust: [desarrollo del SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/desarrollo.md) |
+| Conexión con CLRS SDK | `sdk.*`. Las del propio SDK están en Rust: [desarrollo del SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md) |
 
 Casi todas leen o ejecutan programas con CLRS SDK. Usan el de la carpeta que diga `CLRS_SDK` o, si no,
 el compilado en `clrs-sdk`, una carpeta que está junto a ésta o dentro de ella:
 
 ```powershell
-cargo build --manifest-path ../clrs-sdk/Cargo.toml --package clrs --package pruebas
+cargo build --manifest-path ../clrs-sdk/Cargo.toml --package clrs --package testkit
 ```
 
-`pruebas` es el programa de las pruebas del SDK: ejecuta un programa sin terminal (`evaluar`) y cuenta los
-pasos de una llamada (`medir`), que es contra lo que se comprueba el análisis de complejidad. Las ayudas que
+`testkit` es el programa de las pruebas del SDK: ejecuta un programa sin terminal (`evaluate`) y cuenta los
+pasos de una llamada (`measure`), que es contra lo que se comprueba el análisis de complejidad. Las ayudas que
 lo usan están en `test/support/`. No hacen falta la red, un navegador ni una pantalla.
 
 ## Programas de ejemplo

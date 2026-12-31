@@ -48,9 +48,9 @@ test("el panel lista los archivos y sus pruebas sin ejecutar nada", async () => 
     ]);
     assert.deepEqual([tree.controller.id, tree.controller.label], ["clrs", "Pruebas CLRS"]);
 
-    const suma = find(tree, FILE, "Suma");
-    assert.deepEqual(suma.range.values, [4, 0, 4, 10]);
-    assert.deepEqual(suma.tags.map(tag => tag.id), ["lenta", "examen"]);
+    const sum = find(tree, FILE, "Suma");
+    assert.deepEqual(sum.range.values, [4, 0, 4, 10]);
+    assert.deepEqual(sum.tags.map(tag => tag.id), ["lenta", "examen"]);
     assert.equal(vscode.runs.length, 0);
 });
 
@@ -76,7 +76,7 @@ test("sin pruebas no se ocupa el panel, y aparece al crear la primera", async ()
 test("el árbol sigue lo que se escribe, y un error pasajero no lo vacía", async () => {
     const { vscode, tree } = await open(PROJECT);
     const uri = vscode.uris.get(FILE);
-    const suma = find(tree, FILE, "Suma");
+    const sum = find(tree, FILE, "Suma");
     let text = PROGRAM;
     const document = { uri, getText: () => text };
     const write = async value => { text = value; vscode.emit("edit", { document }); await settle(); };
@@ -87,8 +87,8 @@ test("el árbol sigue lo que se escribe, y un error pasajero no lo vacía", asyn
     await write(PROGRAM.replace("ProbarOmitida()", "ProbarNueva()").replace("\n\n/*", "\n\n\n\n/*"));
     assert.deepEqual(draw(tree.controller.items), [{ [FILE]: ["Suma", "Restar", "De mas", "Nueva"] }]);
     // El mismo elemento conserva su último resultado.
-    assert.equal(find(tree, FILE, "Suma"), suma);
-    assert.equal(suma.range.values[0], 6);
+    assert.equal(find(tree, FILE, "Suma"), sum);
+    assert.equal(sum.range.values[0], 6);
     await write("escribir 1");
     assert.equal(tree.controller.items.size, 0);
 

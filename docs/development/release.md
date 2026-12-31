@@ -1,6 +1,6 @@
 # Build, VSIX y publicación
 
-Esto es para la extensión. CLRS SDK se publica aparte: [cómo se crea y se publica](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/descarga.md#publicar-una-versión).
+Esto es para la extensión. CLRS SDK se publica aparte: [cómo se crea y se publica](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/distribution.md#publicar-una-versión).
 
 ## Compilar
 
