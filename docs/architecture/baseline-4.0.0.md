@@ -23,8 +23,9 @@ lockfile, el README y el CHANGELOG. Si un contrato cambia a propósito, el cambi
 Lo que es del lenguaje, como sus palabras y sus mensajes, lo comprueba el SDK con los
 [programas de referencia](../sdk/programas-de-referencia.md).
 
-Frente a la 3.0.0 desaparecen `CLRS.generateCode`, `EstablecerModoTema` y `ObtenerModoTema`; y entran el ajuste
-`clrs.sdk.carpeta` y [cuatro componentes](../sdk/componentes-nuevos.md).
+Frente a la 3.0.0 desaparecen `CLRS.generateCode`, `EstablecerModoTema` y `ObtenerModoTema`. Entran el ajuste
+`clrs.sdk.carpeta`, los [comandos del SDK](../extension/sdk.md#qué-se-dice-cuando-no-se-puede-usar) y
+[cuatro componentes](../sdk/componentes-nuevos.md).
 
 ## Mediciones
 

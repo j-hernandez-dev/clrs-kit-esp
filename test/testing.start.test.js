@@ -54,7 +54,10 @@ function createVSCode(files, { isTrusted = true, choose = () => undefined } = {}
             openTextDocument: async source => source.content == null ? { uri: source, text: contents.get(source.path) } : { text: source.content, ...source }
         },
         window: {
-            showTextDocument: async document => { seen.shown.push(document); },
+            showTextDocument: async (document, { viewColumn }) => {
+                assert.equal(viewColumn, 2);
+                seen.shown.push(document);
+            },
             showInformationMessage: message, showWarningMessage: message,
             showQuickPick: async (items, options) => { seen.choices = { items, options }; return choose(items); }
         }
@@ -64,7 +67,8 @@ function createVSCode(files, { isTrusted = true, choose = () => undefined } = {}
 async function create(files, options) {
     const { seen, contents, vscode } = createVSCode(files, options);
     const result = await createTestFile({
-        vscode, languageId: "clrs-es", capabilities: createWorkspaceCapabilities(vscode.workspace), document: options?.active ?? null
+        vscode, languageId: "clrs-es", capabilities: createWorkspaceCapabilities(vscode.workspace), document: options?.active ?? null,
+        viewColumn: 2
     });
 
     return { ...seen, contents, status: result.status, created: result.uri?.path ?? null };

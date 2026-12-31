@@ -3,15 +3,16 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 import {
-    CLRS_EXTENSION_ID,
     CLRS_FIRST_PROGRAM_SOURCE,
     CLRS_GETTING_STARTED_COMMANDS,
     CLRS_WALKTHROUGH_ID,
     registerGettingStartedCommands
 } from "../extension/commands/GettingStartedCommands.js";
 import {
-    createExtensionConfiguration
+    createExtensionConfiguration,
+    EXTENSION_ID
 } from "../extension/config/ExtensionConfiguration.js";
+import { PREVIOUS_VERSION } from "../extension/sdk/SdkLocator.js";
 import {
     createViewState
 } from "../extension/providers/ViewState.js";
@@ -23,7 +24,7 @@ test("registra el inicio guiado y abre el primer programa sin guardarlo", async 
             vscodeApi: fixture.vscode,
             lifecycle: fixture.lifecycle,
             languageId: "clrs-es",
-            documentResolver: { getDocument: () => null }
+            documentResolver: { getEditor: () => fixture.editor }
         });
 
     assert.equal(
@@ -52,7 +53,7 @@ test("registra el inicio guiado y abre el primer programa sin guardarlo", async 
             command:
                 "workbench.action.openWalkthrough",
             args: [
-                `${CLRS_EXTENSION_ID}#${CLRS_WALKTHROUGH_ID}`,
+                `${EXTENSION_ID}#${CLRS_WALKTHROUGH_ID}`,
                 false
             ]
         }]
@@ -81,9 +82,18 @@ test("registra el inicio guiado y abre el primer programa sin guardarlo", async 
                     .preserveFocus === false
         )
     );
+    assert.equal(fixture.shown[0].options.viewColumn, undefined);
+
+    // Desde la guía se abre donde está el último programa, para no taparla. Desde una pestaña cualquiera, ahí mismo.
+    fixture.editor = { document: { uri: { path: "/p/a.clrs" } }, viewColumn: 2 };
+    for (const [activeTab, column] of [[{ input: undefined }, 2], [{ input: {} }, undefined], [undefined, undefined]]) {
+        fixture.vscode.window.tabGroups.activeTabGroup.activeTab = activeTab;
+        await fixture.handlers.get(CLRS_GETTING_STARTED_COMMANDS.CREATE_PROGRAM)();
+        assert.equal(fixture.shown.at(-1).options.viewColumn, column);
+    }
 });
 
-test("el manifiesto publica cinco pasos nativos accionables", () => {
+test("el manifiesto publica los pasos de la guía, y todos llevan a algo", () => {
     const manifest = JSON.parse(
         fs.readFileSync(
             new URL(
@@ -102,12 +112,13 @@ test("el manifiesto publica cinco pasos nativos accionables", () => {
             );
 
     assert.ok(walkthrough);
-    assert.equal(walkthrough.steps.length, 5);
     assert.deepEqual(
         walkthrough.steps.map(
             step => step.id
         ),
         [
+            "unsupportedSystem",
+            "installSdk",
             "createProgram",
             "runProgram",
             "openDiagram",
@@ -129,9 +140,7 @@ test("el manifiesto publica cinco pasos nativos accionables", () => {
                 ) &&
                 step.completionEvents
                     .some(event =>
-                        event.startsWith(
-                            "onCommand:"
-                        )
+                        /^on(?:Command|Context):/u.test(event)
                     )
         )
     );
@@ -154,6 +163,33 @@ test("el manifiesto publica cinco pasos nativos accionables", () => {
             contributed.has(command)
         )
     );
+
+    for (const { id, description, completionEvents } of walkthrough.steps) {
+        const links = [...description.matchAll(/\]\(command:(?:toSide:)?([^)]+)\)/gu)].map(([, command]) => command);
+
+        assert.ok(links.length > 0, id);
+        for (const command of [...links, ...completionEvents.flatMap(event => event.startsWith("onCommand:") ? event.slice(10) : [])]) {
+            assert.ok(contributed.has(command) || command === "workbench.view.testing.focus", `${id}: ${command}`);
+        }
+        // La acción principal va sola en su línea: así VS Code la muestra como un botón.
+        assert.match(description, /^\[[^\]]+\]\(command:[^)]+\)$/mu, id);
+    }
+});
+
+test("en macOS la guía sólo dice cómo volver a la versión anterior, salvo conectado a otro equipo", () => {
+    const { contributes } = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    const { steps } = contributes.walkthroughs[0];
+    const visible = (isMac, remoteName) => steps
+        .filter(({ when }) => new Function("isMac", "remoteName", `return Boolean(${when});`)(isMac, remoteName))
+        .map(({ id }) => id);
+    const usual = steps.slice(1).map(({ id }) => id);
+
+    assert.deepEqual(visible(true, ""), ["unsupportedSystem"]);
+    assert.deepEqual([visible(false, ""), visible(true, "ssh-remote"), visible(false, "wsl")], [usual, usual, usual]);
+    assert.match(steps[0].description, new RegExp(`versión ${PREVIOUS_VERSION.replaceAll(".", "\\.")}\\]`, "u"));
+    // Fuera de macOS ese comando sobra en la paleta.
+    assert.deepEqual(contributes.menus.commandPalette, [{ command: "CLRS.installPreviousVersion", when: "isMac" }]);
+    assert.ok(contributes.commands.some(({ command, title }) => command === "CLRS.installPreviousVersion" && title.endsWith(PREVIOUS_VERSION)));
 });
 
 test("agrupa las acciones del editor y conserva su orden visual", () => {
@@ -253,6 +289,8 @@ test("deja sólo como comando el inicio, los costos y los Inlay Hints", () => {
     for (const command of [
         "CLRS.openWalkthrough",
         "CLRS.openContextualStart",
+        "CLRS.downloadSdk",
+        "CLRS.chooseSdkFolder",
         "CLRS.installCopilotCliSupport",
         "CLRS.toggleCost",
         "CLRS.toggleInlayHints"
@@ -324,6 +362,7 @@ function createFixture() {
             }
         },
         window: {
+            tabGroups: { activeTabGroup: { activeTab: undefined } },
             async showTextDocument(
                 document,
                 options
@@ -342,6 +381,8 @@ function createFixture() {
 
     return {
         vscode,
+        /** El del último programa. */
+        editor: null,
         lifecycle,
         handlers,
         executions,

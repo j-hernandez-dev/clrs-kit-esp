@@ -14,11 +14,11 @@
 
 Los programas los lee y los ejecuta **CLRS SDK**, que se instala aparte, para Windows 10 u 11 y para Linux, de 64 bits. No necesita nada más: ni Node.js ni bibliotecas gráficas.
 
-Si falta, la extensión lo dice la primera vez que abres un programa y ofrece descargarlo. Si ya lo tienes en otra carpeta, indícala en el ajuste `clrs.sdk.carpeta`. Mientras tanto quedan los colores básicos, los fragmentos y los requisitos.
+Si falta, la extensión lo dice la primera vez que abres un programa y ofrece descargarlo. Al terminar de instalarlo lo reconoce sola. Si ya lo tienes en otra carpeta, usa **Paleta de comandos → `Indicar la carpeta de CLRS SDK`**. Mientras tanto quedan los colores básicos, los fragmentos y los requisitos.
 
 ## **Comenzar a programar**
 
-Si es tu primera vez con CLRS Kit Español, abre la guía interactiva para conocer las herramientas principales paso a paso:
+Al instalar la extensión se abre una guía que empieza por instalar CLRS SDK y termina con tu primer programa, su diagrama y sus pruebas. Para volver a abrirla:
 
 * **Paleta de comandos → `Abrir inicio guiado CLRS`**
 
@@ -184,8 +184,10 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 | Mostrar diagrama de flujo | Abre visualizador de diagrama de flujo del código activo. |
 | Depurar código CLRS | Inicia la sesión DAP del código activo. |
 | Formatear documento CLRS | Normaliza la indentación y los espacios del documento activo. |
-| Abrir inicio guiado CLRS | Abre el recorrido nativo por las herramientas principales. |
+| Abrir inicio guiado CLRS | Abre la guía: instalar CLRS SDK, el primer programa y las herramientas principales. |
 | Abrir inicio contextual de CLRS | Sugiere las siguientes acciones según los archivos y el editor actual. |
+| Descargar CLRS SDK | Abre la página de descarga del programa que lee y ejecuta tu código. |
+| Indicar la carpeta de CLRS SDK | Para cuando no está donde lo deja su instalador. |
 | Crear programa CLRS | Abre una plantilla inicial sin guardarla. Al ejecutarla, VS Code pide dónde. |
 | Crear archivo de pruebas CLRS | Crea un archivo `.prueba.clrs` junto al programa, o lo abre si ya existe. |
 | Crear proyecto CLRS de CLI | Genera un programa de CLI y sus pruebas. |

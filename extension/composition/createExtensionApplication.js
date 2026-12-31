@@ -55,7 +55,7 @@ export function createExtensionApplication(options = {}) {
             stopDocument: execution.stopDocument,
             sourceResolver
         }, options);
-        const onboarding = createOnboardingCapability(host, { clrsDocumentResolver: language.clrsDocumentResolver });
+        const onboarding = createOnboardingCapability(host, { sdk, clrsDocumentResolver: language.clrsDocumentResolver });
 
         const application = Object.freeze({
             config,

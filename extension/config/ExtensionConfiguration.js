@@ -1,5 +1,9 @@
 import { ApplicationError } from "../../src/api/shared/application.js";
 
+export const EXTENSION_ID = "j-hernandez-dev.clrs-kit-esp";
+/** El único ajuste de la persona: dónde está CLRS SDK, si no está donde lo deja su instalador. */
+export const SDK_FOLDER_SETTING = "clrs.sdk.carpeta";
+
 const isText = value => typeof value === "string" && value.length > 0;
 const isDelay = value => Number.isFinite(value) && value >= 0;
 const isCount = value => Number.isInteger(value) && value > 0;

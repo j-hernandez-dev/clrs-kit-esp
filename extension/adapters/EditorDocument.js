@@ -18,8 +18,11 @@ export class EditorDocument {
     /** @returns {Promise<boolean>} false si no se guardó */
     async save() {
         if (this.isUntitled) {
-            // Desde el inicio guiado no se ve el programa que se va a guardar.
-            await this.vscode.window.showTextDocument(this.document, { preview: false, preserveFocus: false });
+            const { window } = this.vscode;
+            // Desde el inicio guiado puede no verse el programa que se va a guardar. Si se ve al lado, ahí se queda.
+            const viewColumn = window.visibleTextEditors.find(({ document }) => document === this.document)?.viewColumn;
+
+            await window.showTextDocument(this.document, { viewColumn, preview: false, preserveFocus: false });
         }
 
         const saved = await saveDocument(this.vscode, this.document);

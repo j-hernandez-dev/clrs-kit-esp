@@ -11,8 +11,12 @@ export const SdkProblem = Object.freeze({
     WRONG_FOLDER: "CLRS_SDK_WRONG_FOLDER",
     OLD: "CLRS_SDK_OLD",
     NEW: "CLRS_SDK_NEW",
-    BROKEN: "CLRS_SDK_BROKEN"
+    BROKEN: "CLRS_SDK_BROKEN",
+    UNSUPPORTED: "CLRS_SDK_UNSUPPORTED"
 });
+
+/** La última versión de CLRS Kit que no necesita el SDK: la que sirve en los equipos para los que no lo hay. */
+export const PREVIOUS_VERSION = "3.0.0";
 
 const CODES = new Set(Object.values(SdkProblem));
 
@@ -38,22 +42,24 @@ export class SdkLocator {
 
     /**
      * @param {{
-     *   readFolder: () => string, platform?: string, environment?: NodeJS.ProcessEnv, home?: string,
+     *   readFolder: () => string, platform?: string, architecture?: string, environment?: NodeJS.ProcessEnv, home?: string,
      *   ask?: (command: string) => Promise<string>
      * }} options `readFolder` da la carpeta que eligió la persona, o un texto vacío.
      */
-    constructor({ readFolder, platform = process.platform, environment = process.env, home = homedir(), ask = askVersion }) {
+    constructor({ readFolder, platform = process.platform, architecture = process.arch, environment = process.env, home = homedir(), ask = askVersion }) {
         this.readFolder = readFolder;
         this.platform = platform;
+        this.architecture = architecture;
         this.environment = environment;
         this.home = home;
         this.ask = ask;
     }
 
-    /** @returns {Promise<Sdk>} Si no hay ninguno que sirva, falla con uno de los códigos de `SdkProblem`. */
-    async find() {
-        const chosen = this.readFolder();
-
+    /**
+     * @param {string} [chosen] dónde buscarlo; si está vacía, donde suele estar
+     * @returns {Promise<Sdk>} Si no hay ninguno que sirva, falla con uno de los códigos de `SdkProblem`.
+     */
+    async find(chosen = this.readFolder()) {
         if (chosen !== "") {
             const command = this.#lookIn(chosen);
 
@@ -77,7 +83,21 @@ export class SdkLocator {
             if (command != null && (await this.#read(command).catch(() => null))?.version != null) { return this.#check(command); }
         }
 
-        throw problem(SdkProblem.NOT_FOUND, "Para leer y ejecutar tus programas hace falta CLRS SDK, que se instala aparte.");
+        const system = this.#unsupportedSystem;
+
+        throw system == null
+            ? problem(SdkProblem.NOT_FOUND, "Para leer y ejecutar tus programas hace falta instalar CLRS SDK. Desde la versión 4, CLRS Kit ya no lo hace por su cuenta.")
+            : problem(SdkProblem.UNSUPPORTED, `Esta versión de CLRS Kit no funciona en ${system}, porque necesita CLRS SDK, que sólo existe para Windows y Linux de 64 bits (x64). La versión ${PREVIOUS_VERSION} sí funciona aquí.`);
+    }
+
+    /** El sistema de este equipo, si no hay un SDK para él. Windows para ARM abre los programas de x64. */
+    get #unsupportedSystem() {
+        switch (this.platform) {
+            case "win32": return null;
+            case "linux": return this.architecture === "x64" ? null : `Linux para ${this.architecture}`;
+            case "darwin": return "macOS";
+            default: return "este sistema";
+        }
     }
 
     /** Donde lo dejan los instaladores. */
@@ -143,7 +163,7 @@ export class SdkLocator {
             case null:
                 throw problem(SdkProblem.BROKEN, `El programa «clrs» que está en ${path.dirname(command)} no es el de CLRS SDK.`);
             case "old":
-                throw problem(SdkProblem.OLD, `CLRS Kit necesita CLRS SDK ${MINIMUM_SDK_VERSION} o posterior, y el instalado es el ${version}. Actualízalo para poder usarlo.`);
+                throw problem(SdkProblem.OLD, `CLRS Kit necesita CLRS SDK ${MINIMUM_SDK_VERSION} o posterior, y el instalado es el ${version}. Para actualizarlo, descarga el nuevo e instálalo encima.`);
             case "new":
                 throw problem(SdkProblem.NEW, `Esta versión de CLRS Kit no conoce CLRS SDK ${version}. Actualiza la extensión para poder usarlo.`);
             default:

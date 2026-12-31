@@ -125,6 +125,7 @@ test("ejecuta la acción elegida para el contexto activo", async () => {
     registerContextualStartCommands({
         vscodeApi: fixture.vscode,
         lifecycle: fixture.lifecycle,
+        sdk: fixture.sdk,
         documentResolver: fixture.documentResolver
     });
     const result = await fixture.handlers.get(
@@ -161,6 +162,7 @@ test("abre el programa encontrado sin ejecutar una acción distinta", async () =
     registerContextualStartCommands({
         vscodeApi: fixture.vscode,
         lifecycle: fixture.lifecycle,
+        sdk: fixture.sdk,
         documentResolver: fixture.documentResolver
     });
     const result = await fixture.handlers.get(
@@ -189,6 +191,7 @@ test("la cancelación no ejecuta comandos ni abre documentos", async () => {
     registerContextualStartCommands({
         vscodeApi: fixture.vscode,
         lifecycle: fixture.lifecycle,
+        sdk: fixture.sdk,
         documentResolver: fixture.documentResolver
     });
     const result = await fixture.handlers.get(
@@ -201,6 +204,33 @@ test("la cancelación no ejecuta comandos ni abre documentos", async () => {
     });
     assert.equal(fixture.executions.length, 0);
     assert.equal(fixture.shown.length, 0);
+});
+
+test("si no hay un CLRS SDK que sirva, lo primero que se ofrece es arreglarlo", async () => {
+    const start = async code => {
+        const offered = [];
+        const fixture = createFixture({
+            sdkProblem: { code },
+            select(actions) {
+                offered.push(...actions);
+                return actions[0];
+            }
+        });
+
+        registerContextualStartCommands({
+            vscodeApi: fixture.vscode, lifecycle: fixture.lifecycle, sdk: fixture.sdk, documentResolver: fixture.documentResolver
+        });
+        await fixture.handlers.get(CLRS_CONTEXTUAL_START_COMMAND)();
+
+        return { offered, executions: fixture.executions };
+    };
+    const { offered, executions } = await start("CLRS_SDK_NOT_FOUND");
+
+    assert.deepEqual([offered[0].label, offered[0].description], ["$(warning) Descargar CLRS SDK", "Falta instalar CLRS SDK."]);
+    // Lo de siempre sigue detrás.
+    assert.equal(offered[1].commandId, "CLRS.createExampleProject");
+    assert.deepEqual(executions, ["CLRS.downloadSdk"]);
+    assert.deepEqual((await start("CLRS_SDK_NEW")).executions, [["extension.open", "j-hernandez-dev.clrs-kit-esp"]]);
 });
 
 function createFixture(options = {}) {
@@ -223,8 +253,8 @@ function createFixture(options = {}) {
                     dispose() {}
                 };
             },
-            async executeCommand(command) {
-                executions.push(command);
+            async executeCommand(...command) {
+                executions.push(command.length === 1 ? command[0] : command);
             }
         },
         workspace: {
@@ -267,6 +297,7 @@ function createFixture(options = {}) {
         vscode,
         lifecycle,
         documentResolver: { getDocument: () => options.activeDocument ?? null },
+        sdk: { async find() { if (options.sdkProblem) { throw options.sdkProblem; } } },
         handlers,
         executions,
         shown,

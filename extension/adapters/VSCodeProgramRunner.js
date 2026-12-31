@@ -6,6 +6,8 @@ import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 
 // Lo que se deja una terminal antes de cerrarla, para que el programa termine.
 const FAREWELL_MS = 1000;
+/** Lo usa el inicio guiado, para marcar su paso. */
+const RAN_CONTEXT = "clrs.hasRunProgram";
 
 /** Ejecuta programas con CLRS SDK en la terminal de VS Code. Sólo hay uno a la vez. */
 export class VSCodeProgramRunner {
@@ -71,6 +73,7 @@ export class VSCodeProgramRunner {
         this.#current = current;
         await current.run.start();
         current.isOpen = true;
+        void this.#vscode.commands.executeCommand("setContext", RAN_CONTEXT, true);
     }
 
     /** Detiene el programa de ese archivo, o el que haya. Dice si había alguno. */

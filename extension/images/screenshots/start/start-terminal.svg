@@ -105,7 +105,7 @@
 
   <!-- Salida -->
   <text x="56" y="207"
-        class="mono terminal">Hola, CLRS</text>
+        class="mono terminal">¡Hola mundo!</text>
 
   <!-- Separador de texto -->
   <text x="56" y="236"

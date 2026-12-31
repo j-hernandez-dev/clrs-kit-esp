@@ -254,4 +254,4 @@ Se vuelven a medir en los bloques 6, 8 y 14.
 
 | Pregunta | Propuesta | Antes del bloque |
 | --- | --- | ---: |
-| ¿Qué ve quien tiene macOS cuando se le actualice la extensión? | Un aviso claro de que la 4.0 no lo admite y de cómo quedarse en la 3.0 | 21 |
+| ¿Se publica la 4.0 sólo para Windows y Linux? | Sí. El Marketplace admite un paquete por sistema, aunque los tres (Windows, Windows para ARM y Linux) tengan lo mismo dentro. Así, a quien tiene macOS no se le actualiza y sigue con la 3.0. El [aviso](../extension/sdk.md#qué-se-dice-cuando-no-se-puede-usar) del bloque 21 queda para quien la instale a mano | 24 |

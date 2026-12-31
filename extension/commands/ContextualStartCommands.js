@@ -6,6 +6,7 @@ import { TEST_FILE_SUFFIX } from "../../src/api/shared/standard-library.js";
 import {
     resolveCLRSContextualStart
 } from "../getting-started/CLRSContextualStart.js";
+import { describeSdkProblem } from "../sdk/SdkRemedies.js";
 
 export const CLRS_CONTEXTUAL_START_COMMAND =
     "CLRS.openContextualStart";
@@ -28,6 +29,7 @@ export function registerContextualStartCommands(
     );
     const languageId =
         options.languageId ?? "clrs-es";
+    const sdk = requirePort(options.sdk, "sdk", ["find"]);
     const documentResolver = requirePort(options.documentResolver, "clrsDocumentResolver", ["getDocument"]);
     const registration =
         vscode.commands.registerCommand(
@@ -35,6 +37,7 @@ export function registerContextualStartCommands(
             () => openContextualStart({
                 vscode,
                 languageId,
+                sdk,
                 activeDocument: documentResolver.getDocument()
             })
         );
@@ -50,9 +53,10 @@ export function registerContextualStartCommands(
 async function openContextualStart({
     vscode,
     languageId,
+    sdk,
     activeDocument
 }) {
-    const [programUris, testUris] =
+    const [programUris, testUris, sdkProblem] =
         await Promise.all([
             vscode.workspace.findFiles(
                 "**/*.clrs",
@@ -63,14 +67,16 @@ async function openContextualStart({
                 TEST_FILES,
                 IGNORED_FOLDERS,
                 1
-            )
+            ),
+            sdk.find().then(() => null, describeSdkProblem)
         ]);
     const contextualStart =
         resolveCLRSContextualStart({
             activeDocument,
             programUris,
             testUris,
-            languageId
+            languageId,
+            sdkProblem
         });
     const selected =
         await vscode.window.showQuickPick(
@@ -106,7 +112,8 @@ async function openContextualStart({
         );
     } else {
         await vscode.commands.executeCommand(
-            selected.commandId
+            selected.commandId,
+            ...selected.arguments
         );
     }
 

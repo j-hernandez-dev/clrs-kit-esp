@@ -31,7 +31,7 @@
 
       <text x="54" y="267" fill="#667084">2</text>
       <text x="216" y="267">
-        <tspan fill="#c277dd">escribir</tspan><tspan fill="#c9ced8"> </tspan><tspan fill="#9fce73">&quot;Hola, CLRS&quot;</tspan>
+        <tspan fill="#c277dd">escribir</tspan><tspan fill="#c9ced8"> </tspan><tspan fill="#9fce73">&quot;¡Hola mundo!&quot;</tspan>
       </text>
     </g>
   </g>

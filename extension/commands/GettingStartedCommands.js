@@ -7,7 +7,8 @@ import {
     CLRS_CLI_PROJECT,
     CLRS_GUI_PROJECT
 } from "../getting-started/CLRSExampleProject.js";
-import { targetUri } from "./CommandTarget.js";
+import { EXTENSION_ID } from "../config/ExtensionConfiguration.js";
+import { columnForNewFile, targetUri } from "./CommandTarget.js";
 import { createTestFile } from "./CreateTestFile.js";
 import {
     createWorkspaceCapabilities,
@@ -16,8 +17,6 @@ import {
 
 export const CLRS_WALKTHROUGH_ID =
     "clrsGettingStarted";
-export const CLRS_EXTENSION_ID =
-    "j-hernandez-dev.clrs-kit-esp";
 
 export const CLRS_GETTING_STARTED_COMMANDS =
     Object.freeze({
@@ -52,14 +51,11 @@ export function registerGettingStartedCommands(
         "extensionLifecycle",
         ["add"]
     );
-    const extensionId =
-        options.extensionId ??
-        CLRS_EXTENSION_ID;
     const languageId =
         options.languageId ??
         "clrs-es";
     const capabilities = options.capabilities ?? createWorkspaceCapabilities(vscode.workspace);
-    const documentResolver = requirePort(options.documentResolver, "clrsDocumentResolver", ["getDocument"]);
+    const documentResolver = requirePort(options.documentResolver, "clrsDocumentResolver", ["getEditor"]);
     lifecycle.add(
         vscode.commands.registerCommand(
             CLRS_GETTING_STARTED_COMMANDS
@@ -68,7 +64,7 @@ export function registerGettingStartedCommands(
                 vscode.commands
                     .executeCommand(
                         "workbench.action.openWalkthrough",
-                        `${extensionId}#${CLRS_WALKTHROUGH_ID}`,
+                        `${EXTENSION_ID}#${CLRS_WALKTHROUGH_ID}`,
                         false
                     )
         )
@@ -80,6 +76,7 @@ export function registerGettingStartedCommands(
             () => openStarterDocument({
                 vscode,
                 language: languageId,
+                viewColumn: columnForNewFile(vscode, documentResolver.getEditor()),
                 content:
                     CLRS_FIRST_PROGRAM_SOURCE
             })
@@ -89,12 +86,15 @@ export function registerGettingStartedCommands(
         vscode.commands.registerCommand(
             CLRS_GETTING_STARTED_COMMANDS
                 .CREATE_TEST_FILE,
-            target => createTestFile({
-                vscode,
-                languageId,
-                capabilities,
-                document: documentResolver.getDocument(targetUri(target))
-            })
+            target => {
+                const editor = documentResolver.getEditor(targetUri(target));
+
+                return createTestFile({
+                    vscode, languageId, capabilities,
+                    document: editor?.document ?? null,
+                    viewColumn: columnForNewFile(vscode, editor)
+                });
+            }
         )
     );
     lifecycle.add(
@@ -244,6 +244,7 @@ function projectRestricted(vscode, error) {
 async function openStarterDocument({
     vscode,
     language,
+    viewColumn,
     content
 }) {
     const document =
@@ -256,6 +257,7 @@ async function openStarterDocument({
     await vscode.window.showTextDocument(
         document,
         {
+            viewColumn,
             preview: false,
             preserveFocus: false
         }

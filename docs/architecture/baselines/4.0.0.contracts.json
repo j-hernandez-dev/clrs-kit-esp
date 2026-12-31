@@ -85,9 +85,27 @@
       {
         "command": "CLRS.installCopilotCliSupport",
         "title": "Instalar soporte para Copilot CLI"
+      },
+      {
+        "command": "CLRS.downloadSdk",
+        "title": "Descargar CLRS SDK"
+      },
+      {
+        "command": "CLRS.chooseSdkFolder",
+        "title": "Indicar la carpeta de CLRS SDK"
+      },
+      {
+        "command": "CLRS.installPreviousVersion",
+        "title": "Volver a CLRS Kit 3.0.0"
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "CLRS.installPreviousVersion",
+          "when": "isMac"
+        }
+      ],
       "editor/context": [
         {
           "command": "CLRS.formatDocument",
@@ -232,7 +250,22 @@
         "id": "clrsGettingStarted",
         "steps": [
           {
+            "id": "unsupportedSystem",
+            "when": "isMac && !remoteName",
+            "completionEvents": [
+              "onCommand:CLRS.installPreviousVersion"
+            ]
+          },
+          {
+            "id": "installSdk",
+            "when": "!isMac || remoteName",
+            "completionEvents": [
+              "onContext:clrs.sdkReady"
+            ]
+          },
+          {
             "id": "createProgram",
+            "when": "!isMac || remoteName",
             "completionEvents": [
               "onCommand:CLRS.createFirstProgram",
               "onCommand:CLRS.openContextualStart"
@@ -240,24 +273,28 @@
           },
           {
             "id": "runProgram",
+            "when": "!isMac || remoteName",
             "completionEvents": [
-              "onCommand:CLRS.runCode"
+              "onContext:clrs.hasRunProgram"
             ]
           },
           {
             "id": "openDiagram",
+            "when": "!isMac || remoteName",
             "completionEvents": [
               "onCommand:CLRS.toggleDiagram"
             ]
           },
           {
             "id": "debugProgram",
+            "when": "!isMac || remoteName",
             "completionEvents": [
-              "onCommand:CLRS.debugCode"
+              "onContext:debugType == clrs"
             ]
           },
           {
             "id": "createTests",
+            "when": "!isMac || remoteName",
             "completionEvents": [
               "onCommand:CLRS.createTestFile"
             ]

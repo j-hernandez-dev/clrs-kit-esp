@@ -40,7 +40,7 @@ test("crea los proyectos CLI y GUI con programa.clrs y sin README", async () => 
         registerGettingStartedCommands({
             vscodeApi: fixture.vscode,
             lifecycle: fixture.lifecycle,
-            documentResolver: { getDocument: () => null }
+            documentResolver: { getEditor: () => null }
         });
 
         const result = await fixture.handlers.get(
@@ -83,7 +83,7 @@ test("no sobrescribe una carpeta ocupada y respeta la cancelación", async () =>
     registerGettingStartedCommands({
         vscodeApi: occupied.vscode,
         lifecycle: occupied.lifecycle,
-        documentResolver: { getDocument: () => null }
+        documentResolver: { getEditor: () => null }
     });
 
     const occupiedResult =
@@ -106,7 +106,7 @@ test("no sobrescribe una carpeta ocupada y respeta la cancelación", async () =>
     registerGettingStartedCommands({
         vscodeApi: cancelled.vscode,
         lifecycle: cancelled.lifecycle,
-        documentResolver: { getDocument: () => null }
+        documentResolver: { getEditor: () => null }
     });
 
     const cancelledResult =

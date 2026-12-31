@@ -22,7 +22,7 @@ Sin el SDK quedan los colores básicos, los fragmentos y los requisitos, que no 
 2. Donde lo dejan los [instaladores](../sdk/descarga.md#dónde-queda).
 3. Las carpetas del `PATH`. Otro programa que se llame igual no cuenta.
 
-Mira al abrir VS Code, al volver a su ventana, al cambiar el ajuste y al ejecutar, depurar o probar. Así reconoce el que se acaba de
+Mira al abrir VS Code, al volver a su ventana, al cambiar el ajuste, al ejecutar, depurar o probar y, si se dijo que falta, cada poco. Así reconoce el que se acaba de
 instalar, actualizar o quitar, y cambia de servidor si hace falta. Sólo le pregunta la versión la primera vez y cuando su archivo
 cambia.
 
@@ -39,20 +39,39 @@ Desde `MINIMUM_SDK_VERSION`, en [`SdkVersion.js`](../../extension/sdk/SdkVersion
 `4.0.0-beta.1` sirven todas las 4.x posteriores. VS Code actualiza la extensión sola, y el SDK lo actualiza cada persona. Por eso
 sólo se sube cuando la extensión necesita algo que las anteriores no tienen.
 
+## Qué se dice cuando no se puede usar
+
 | Qué ocurre | Código | Qué se ofrece |
 | --- | --- | --- |
 | No hay ninguno | `CLRS_SDK_NOT_FOUND` | Descargarlo o indicar su carpeta |
-| La carpeta del ajuste no lo tiene | `CLRS_SDK_WRONG_FOLDER` | Lo mismo |
-| Es anterior | `CLRS_SDK_OLD` | Lo mismo |
+| La carpeta del ajuste no lo tiene | `CLRS_SDK_WRONG_FOLDER` | Indicar otra, abrir el ajuste o descargarlo |
+| Es anterior | `CLRS_SDK_OLD` | Descargar el nuevo, que se instala encima, o indicar otra carpeta |
 | No se puede abrir | `CLRS_SDK_BROKEN` | Lo mismo, con el motivo que da el sistema |
 | Es de una serie posterior | `CLRS_SDK_NEW` | Actualizar la extensión, o indicar otra carpeta |
+| No existe para este equipo: macOS, o Linux para ARM | `CLRS_SDK_UNSUPPORTED` | Volver a la versión 3.0.0 de la extensión |
 
-Si falta al abrir un programa se dice una vez. Después, sólo cuando se pide algo que lo necesita. El diagrama y el informe se abren
-igualmente, dicen qué falta y se hacen solos en cuanto lo hay.
+`SdkRemedies` dice qué se ofrece en cada caso. Son órdenes de VS Code, así que valen igual en estos cuatro sitios:
 
-**Descargar CLRS SDK** abre `sdkDownloadUrl`, en
+- **Un aviso.** Si falta al abrir un programa se dice una vez. Después, sólo cuando se pide algo que lo necesita. El diagrama y el
+  informe se abren igualmente, dicen qué falta y se hacen solos en cuanto lo hay.
+- **La barra de estado**, en el `{ }` que hay junto a «CLRS Español». Ahí sigue cuando el aviso se cierra. Si hay un SDK, dice su
+  versión.
+- **El [inicio guiado](getting-started.md)**, cuyo primer paso es instalarlo.
+- **El inicio contextual**, que lo pone lo primero de su lista.
+
+Después de decir que falta, `InstalledSdk` mira cada tres segundos si ya está, durante veinte minutos como mucho, y entonces avisa. Así
+se nota también si se instala desde una terminal de VS Code o con la guía a la vista. No lo hace si el que hay no se puede abrir, porque
+tendría que intentar abrirlo cada vez.
+
+**Descargar CLRS SDK** (`CLRS.downloadSdk`) abre `sdkDownloadUrl`, en
 [`ExtensionConfiguration.js`](../../extension/config/ExtensionConfiguration.js). Esa página tiene que existir antes de publicar
-la extensión 4.0.0.
+la extensión 4.0.0. **Indicar la carpeta de CLRS SDK** (`CLRS.chooseSdkFolder`) la pregunta, y sólo la guarda en el ajuste si ahí hay
+uno que sirva.
+
+Con WSL, SSH o un contenedor, los programas se ejecutan en el otro equipo: el aviso dice que hay que instalarlo allí.
+
+**Volver a la 3.0.0** (`CLRS.installPreviousVersion`) pide a VS Code que instale esa versión de la extensión, que es la última que
+no necesita el SDK. VS Code la deja fija: no vuelve a actualizarla hasta que se le pida.
 
 ## Cómo ejecuta un programa
 
@@ -75,7 +94,8 @@ llegan los pasos y el resultado de cada prueba, que son los que usan el diagrama
 | --- | --- |
 | `extension/sdk/SdkLocator.js`, `SdkVersion.js` | Encuentran el SDK y deciden si sirve |
 | `extension/sdk/SdkProgramRun.js`, `SdkTrace.js` | La conversación para ejecutar un programa, y sus pasos como los entiende el diagrama |
-| `extension/adapters/VSCodeSdkHost.js` | El ajuste, los avisos y el `PATH` de las terminales |
+| `extension/sdk/SdkRemedies.js`, `extension/commands/SdkCommands.js` | Qué se ofrece cuando no se puede usar, y sus órdenes |
+| `extension/adapters/VSCodeSdkHost.js` | El ajuste, los avisos, la barra de estado y el `PATH` de las terminales |
 | `extension/adapters/VSCodeProgramRunner.js` | La terminal, y el programa en marcha |
 
 ## Las ayudas del editor

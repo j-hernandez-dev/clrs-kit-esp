@@ -15,11 +15,12 @@ const EXCLUDED = `{**/{node_modules,.git,.clrs}/**,**/*${TEST_FILE_SUFFIX}}`;
  * El programa es el que está en uso o, si no hay ninguno, uno del espacio de
  * trabajo. Nunca reemplaza un archivo: si ya existe, sólo lo abre.
  *
- * @param {{ vscode: any, languageId: string, capabilities: any, document: any }} request
- *   `document` es el del botón que se pulsó o el que está en uso, si lo hay
+ * @param {{ vscode: any, languageId: string, capabilities: any, document: any, viewColumn?: number }} request
+ *   `document` es el del botón que se pulsó o el que está en uso, si lo hay; `viewColumn`, dónde se abre
  * @returns {Promise<{ status: string, uri?: any }>}
  */
-export async function createTestFile({ vscode, languageId, capabilities, document }) {
+export async function createTestFile({ vscode, languageId, capabilities, document, viewColumn }) {
+    const show = opened => vscode.window.showTextDocument(opened, { viewColumn, preview: false, preserveFocus: false });
     const isProgram = document != null && !isTestFile(document.uri.path);
 
     if (isProgram && document.uri.scheme !== "file") {
@@ -31,7 +32,7 @@ export async function createTestFile({ vscode, languageId, capabilities, documen
     const program = isProgram ? document.uri : await chooseProgram(vscode);
 
     if (program === null) {
-        await show(vscode, await vscode.workspace.openTextDocument({ language: languageId, content: CLRS_STANDALONE_TEST_SOURCE }));
+        await show(await vscode.workspace.openTextDocument({ language: languageId, content: CLRS_STANDALONE_TEST_SOURCE }));
         return result("standalone");
     }
     if (program === undefined) { return result("cancelled"); }
@@ -40,7 +41,7 @@ export async function createTestFile({ vscode, languageId, capabilities, documen
     const uri = vscode.Uri.joinPath(program, "..", `${removeExtension(name)}${TEST_FILE_SUFFIX}`);
 
     if (await exists(vscode, uri)) {
-        await show(vscode, await vscode.workspace.openTextDocument(uri));
+        await show(await vscode.workspace.openTextDocument(uri));
         void vscode.window.showInformationMessage(`«${path.posix.basename(uri.path)}» ya existe. Agrega ahí las pruebas que falten.`);
         return result("exists", uri);
     }
@@ -53,7 +54,7 @@ export async function createTestFile({ vscode, languageId, capabilities, documen
     }
 
     await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(createTestSource(name)));
-    await show(vscode, await vscode.workspace.openTextDocument(uri));
+    await show(await vscode.workspace.openTextDocument(uri));
 
     return result("created", uri);
 }
@@ -91,10 +92,6 @@ async function exists(vscode, uri) {
     } catch {
         return false;
     }
-}
-
-function show(vscode, document) {
-    return vscode.window.showTextDocument(document, { preview: false, preserveFocus: false });
 }
 
 function result(status, uri) {

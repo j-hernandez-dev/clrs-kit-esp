@@ -15,7 +15,8 @@ const HOST_PORTS = {
         "registerDefinitionProvider", "registerReferenceProvider", "registerCallHierarchyProvider",
         "registerCompletionItemProvider", "registerHoverProvider", "registerSignatureHelpProvider",
         "registerInlayHintsProvider", "registerDocumentSemanticTokensProvider", "registerRenameProvider",
-        "registerDocumentFormattingEditProvider", "registerCodeActionsProvider", "registerDocumentLinkProvider"
+        "registerDocumentFormattingEditProvider", "registerCodeActionsProvider", "registerDocumentLinkProvider",
+        "createLanguageStatusItem"
     ],
     window: [
         "showInformationMessage", "showErrorMessage", "createWebviewPanel", "createTextEditorDecorationType",

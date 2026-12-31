@@ -112,7 +112,7 @@ clrs-kit-esp-gpt/
 
 ## Activación y composición
 
-La extensión se activa al abrir un archivo CLRS, al usar un comando o al iniciar una sesión de depuración `clrs`. VS Code deduce las dos primeras de `contributes`, así que `activationEvents` sólo declara la última y los archivos de pruebas. El código fuente comienza en [`extension/extension.js`](../../extension/extension.js) y es empaquetado como la entrada pública `extension-dist/extension.js`:
+La extensión se activa al abrir un archivo CLRS, al usar un comando, al abrir su inicio guiado o al iniciar una sesión de depuración `clrs`. VS Code deduce las tres primeras de `contributes`, así que `activationEvents` sólo declara la última y los archivos de pruebas. El código fuente comienza en [`extension/extension.js`](../../extension/extension.js) y es empaquetado como la entrada pública `extension-dist/extension.js`:
 
 1. recibe `ExtensionContext`;
 2. llama a `createExtensionApplication`;
@@ -147,10 +147,13 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.prue
 | `CLRS.createTestFile` | `GettingStartedCommands` | Expone **Crear archivo de pruebas CLRS** y escribe `nombre.prueba.clrs` junto al programa. |
 | `CLRS.createExampleProject` | `GettingStartedCommands` | Expone **Crear proyecto CLRS de CLI** y materializa `programa.clrs` con sus pruebas en una carpeta vacía. |
 | `CLRS.createGuiProject` | `GettingStartedCommands` | Expone **Crear proyecto CLRS de GUI** y materializa el ejemplo gráfico con sus pruebas en una carpeta vacía. |
+| `CLRS.downloadSdk` | `SdkCommands` | Abre la página de descarga de [CLRS SDK](../extension/sdk.md#qué-se-dice-cuando-no-se-puede-usar). |
+| `CLRS.chooseSdkFolder` | `SdkCommands` | Pregunta en qué carpeta está CLRS SDK y la guarda si sirve. |
+| `CLRS.installPreviousVersion` | `SdkCommands` | Vuelve a la versión 3.0.0 de la extensión. En la paleta sólo aparece en macOS. |
 | `CLRS.openContextualStart` | `ContextualStartCommands` | Descubre el contexto local y presenta acciones nativas relevantes. |
 | `CLRS.installCopilotCliSupport` | `CopilotCommands` | Instala las [instrucciones de Copilot CLI](../editor/copilot.md). |
 
-`editor/title` muestra, en este orden, los submenús **Crear** y **Ejecutar** y los comandos **Depurar**, **Diagrama de flujo**, **Complejidad algorítmica** y **Requisitos**. Los nombres breves salen de `shortTitle`; la paleta conserva el título completo. El inicio guiado y contextual, el soporte para Copilot CLI, el costo en línea y los Inlay Hints sólo tienen comando. La exportación SVG no tiene comando: se solicita desde el diagramador.
+`editor/title` muestra, en este orden, los submenús **Crear** y **Ejecutar** y los comandos **Depurar**, **Diagrama de flujo**, **Complejidad algorítmica** y **Requisitos**. Los nombres breves salen de `shortTitle`; la paleta conserva el título completo. Los de CLRS SDK, el inicio guiado y contextual, el soporte para Copilot CLI, el costo en línea y los Inlay Hints sólo tienen comando. La exportación SVG no tiene comando: se solicita desde el diagramador.
 
 `CLRS.explainCorrection` no se contribuye: lo usa la bombilla del editor.
 

@@ -62,7 +62,7 @@
 
   <text x="252" y="326.16" dominant-baseline="middle"
         font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
-        font-size="52" font-weight="400" letter-spacing="0.78"><tspan fill="#c277dd">escribir</tspan><tspan fill="#c9ced8"> </tspan><tspan fill="#9fce73">&quot;Hola, CLRS&quot;</tspan></text>
+        font-size="52" font-weight="400" letter-spacing="0.78"><tspan fill="#c277dd">escribir</tspan><tspan fill="#c9ced8"> </tspan><tspan fill="#9fce73">&quot;¡Hola mundo!&quot;</tspan></text>
 
   <!-- Barra de depuración -->
   <rect x="329" y="0.5" width="562" height="91" rx="28" fill="url(#toolbarBg)" stroke="#ffffff" stroke-opacity=".035" filter="url(#toolbarShadow)"/>

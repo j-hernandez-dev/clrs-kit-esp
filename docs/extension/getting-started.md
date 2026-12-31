@@ -2,13 +2,28 @@
 
 La experiencia de incorporación utiliza superficies nativas de VS Code y no introduce un Webview adicional.
 
-### Walkthrough
+### Inicio guiado
 
-`package.json` contribuye `clrsGettingStarted` mediante `contributes.walkthroughs`. Sus cinco pasos enlazan comandos existentes para crear un programa, ejecutar, abrir el diagrama, depurar y crear sus pruebas. Cada paso declara un `completionEvent` basado en el comando correspondiente. Sus ilustraciones son los SVG de `extension/images/screenshots/start/`, que van dentro del VSIX: se ven sin conexión y son las de la versión instalada. El recorrido no conserva estado persistente propio.
+VS Code abre esta guía al instalar la extensión. Está hecha para que se llegue a ejecutar un programa sin leer nada más:
 
-Mientras el recorrido ocupa el editor no hay un programa activo, así que los pasos usan [el último que se abrió](../architecture/extension-composition.md#el-programa-en-uso). En las descripciones, VS Code muestra como código lo que va entre dos comillas invertidas.
+| Paso | Qué hace su botón | Cuándo se marca |
+|---|---|---|
+| Instala CLRS SDK | Abre la página de descarga | Cuando se encuentra uno que sirve, lo haya abierto o no el botón |
+| Crea un programa | Abre una plantilla al lado | Al crearlo |
+| Ejecuta el código | Guarda el programa y lo ejecuta | Cuando el programa empieza. Si falta algo, no |
+| Observa el diagrama de flujo | Abre el diagrama | Al abrirlo |
+| Depura paso a paso | Empieza a depurar | Cuando la sesión empieza |
+| Comprueba el comportamiento | Crea sus pruebas al lado | Al crearlas |
 
-Las versiones hasta la 2.2.0 piden esas mismas ilustraciones a la rama `main` de GitHub, y también `start-broker95.png`. Por eso no se mueven ni se borran mientras alguien las use.
+En macOS sólo aparece un paso, **La versión 4 no funciona en macOS**, con el botón para [volver a la 3.0.0](sdk.md#qué-se-dice-cuando-no-se-puede-usar). Si VS Code está conectado a otro equipo, se ven los de siempre, porque ahí es donde se ejecutan los programas.
+
+La guía es `contributes.walkthroughs`, en `package.json`:
+
+- **Los pasos que se marcan solos** usan `onContext`, con dos claves que pone la extensión: `clrs.sdkReady` (`VSCodeSdkHost`) y `clrs.hasRunProgram` (`VSCodeProgramRunner`). El de depurar usa `debugType`, de VS Code. Los demás, `onCommand`.
+- **Un botón** es un enlace solo en su línea. Lo que va entre dos comillas invertidas se muestra como código.
+- **Nada tapa la guía.** `command:toSide:` abre al lado, pero sólo si la guía ocupa toda la ventana. Cuando ya está a un lado, lo nuevo se abre donde está el último programa (`columnForNewFile`, en `extension/commands/CommandTarget.js`), y al guardar un programa se queda donde estaba.
+- **El programa en uso.** Mientras la guía tiene el foco no hay un programa activo, así que los pasos usan [el último que se abrió](../architecture/extension-composition.md#el-programa-en-uso).
+- **Sus ilustraciones** son los SVG de `extension/images/screenshots/start/`, que van dentro del VSIX: se ven sin conexión y son las de la versión instalada.
 
 `GettingStartedCommands` registra las acciones auxiliares:
 
@@ -44,7 +59,9 @@ La definición fuente vive en `extension/getting-started/CLRSExampleProject.js`.
 | `tests-active` | Ejecutar o depurar las pruebas, abrir el panel Pruebas o regresar al programa. |
 | `tested-project` | Abrir programa, abrir Pruebas o consultar el walkthrough. |
 
-La clasificación es neutral y se prueba sin VS Code en `test/getting.started.context.test.js`. `ContextualStartCommands` adapta el resultado a `showQuickPick`, abre únicamente el documento seleccionado o ejecuta el comando elegido. No muestra avisos de inicio automáticos, no modifica progreso, no almacena telemetría y no escribe archivos por sí mismo.
+Si no hay un [CLRS SDK](sdk.md) que sirva, lo primero de la lista es arreglarlo, sea cual sea el estado.
+
+La clasificación es neutral y se prueba sin VS Code en `test/getting.started.context.test.js`. `ContextualStartCommands` adapta el resultado a `showQuickPick`, abre únicamente el documento seleccionado o ejecuta el comando elegido. No modifica el progreso de la guía, no almacena telemetría y no escribe archivos por sí mismo.
 
 ---
 

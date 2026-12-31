@@ -406,6 +406,9 @@ function createFakeVSCode() {
                 registerCodeActionsProvider() {
                     return disposable();
                 },
+                createLanguageStatusItem() {
+                    return disposable();
+                },
                 createDiagnosticCollection() {
                     const collection =
                         disposable();
@@ -600,6 +603,7 @@ function createFakeVSCode() {
                     return controller;
                 }
             },
+            LanguageStatusSeverity: { Information: 0, Warning: 1, Error: 2 },
             env: {
                 clipboard: {
                     async writeText() {}

@@ -34,7 +34,7 @@ export async function collectPublicContracts(root) {
             configurationDefaults,
             walkthroughs: walkthroughs.map(({ id, steps }) => ({
                 id,
-                steps: steps.map(({ id: stepId, completionEvents }) => ({ id: stepId, completionEvents }))
+                steps: steps.map(({ id: stepId, when, completionEvents }) => ({ id: stepId, when, completionEvents }))
             })),
             chatInstructions,
             breakpoints,

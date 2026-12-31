@@ -25,9 +25,26 @@ const COMMANDS = Object.freeze({
     TESTING: "workbench.view.testing.focus"
 });
 
-export function resolveCLRSContextualStart(
-    options = {}
-) {
+/**
+ * Qué se puede hacer ahora. Si no hay un CLRS SDK que sirva, lo primero es arreglarlo.
+ *
+ * @param {any} [options] `sdkProblem` es lo que da `describeSdkProblem`
+ */
+export function resolveCLRSContextualStart(options = {}) {
+    const start = resolveByDocuments(options);
+    const { sdkProblem = null } = options;
+
+    if (sdkProblem == null) { return start; }
+
+    const { summary, remedies: [remedy] } = sdkProblem;
+
+    return Object.freeze({
+        ...start,
+        actions: Object.freeze([command(`$(warning) ${remedy.title}`, `${summary}.`, remedy.command, remedy.arguments), ...start.actions])
+    });
+}
+
+function resolveByDocuments(options) {
     const activeDocument =
         options.activeDocument ?? null;
     const programUris = normalizeUris(
@@ -215,12 +232,13 @@ function context(
     });
 }
 
-function command(label, description, commandId) {
+function command(label, description, commandId, args = []) {
     return Object.freeze({
         kind: "command",
         label,
         description,
-        commandId
+        commandId,
+        arguments: args
     });
 }
 

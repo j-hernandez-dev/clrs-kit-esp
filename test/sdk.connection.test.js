@@ -7,10 +7,11 @@ import { PassThrough } from "node:stream";
 import test from "node:test";
 
 import { VSCodeProgramRunner } from "../extension/adapters/VSCodeProgramRunner.js";
-import { SDK_FOLDER_SETTING, VSCodeSdkHost } from "../extension/adapters/VSCodeSdkHost.js";
+import { VSCodeSdkHost } from "../extension/adapters/VSCodeSdkHost.js";
+import { SDK_FOLDER_SETTING } from "../extension/config/ExtensionConfiguration.js";
 import { DebugConnection } from "../extension/sdk/DebugConnection.js";
 import { InstalledSdk } from "../extension/sdk/InstalledSdk.js";
-import { SdkLocator, SdkProblem } from "../extension/sdk/SdkLocator.js";
+import { PREVIOUS_VERSION, SdkLocator, SdkProblem } from "../extension/sdk/SdkLocator.js";
 import { SdkProgramRun } from "../extension/sdk/SdkProgramRun.js";
 import { SdkTrace } from "../extension/sdk/SdkTrace.js";
 import { MINIMUM_SDK_VERSION, checkVersion, compareVersions, readVersion } from "../extension/sdk/SdkVersion.js";
@@ -63,8 +64,18 @@ function createComputer(t) {
 
     t.after(() => rmSync(root, { recursive: true, force: true }));
 
+    const locate = system => new SdkLocator({
+        readFolder: () => settings.folder, environment, home: path.join(root, "home"), ...system,
+        async ask(command) {
+            asked.push(command);
+            if (answers.get(command) instanceof Error) { throw answers.get(command); }
+
+            return answers.get(command);
+        }
+    });
+
     return {
-        root, asked, settings, environment,
+        root, asked, settings, environment, locate,
         /** Donde lo dejan los instaladores en este sistema. */
         home: process.platform === "win32" ? path.join(root, "local", "Programs", "CLRS SDK") : path.join(root, "home", ".local", "share", "clrs-sdk"),
         install(folder, answer = CURRENT) {
@@ -79,15 +90,8 @@ function createComputer(t) {
 
             return command;
         },
-        locator: new SdkLocator({
-            readFolder: () => settings.folder, environment, home: path.join(root, "home"),
-            async ask(command) {
-                asked.push(command);
-                if (answers.get(command) instanceof Error) { throw answers.get(command); }
-
-                return answers.get(command);
-            }
-        })
+        // Las pruebas no dependen del procesador del equipo.
+        locator: locate({ architecture: "x64" })
     };
 }
 
@@ -102,7 +106,7 @@ test("se busca donde lo deja el instalador y después en el PATH", async t => {
     const { root, home, environment, locator, install } = createComputer(t);
     const other = path.join(root, "otro sitio");
 
-    await assert.rejects(locator.find(), failsWith(SdkProblem.NOT_FOUND, /hace falta CLRS SDK/u));
+    await assert.rejects(locator.find(), failsWith(SdkProblem.NOT_FOUND, /hace falta instalar CLRS SDK\. Desde la versión 4/u));
 
     // Una carpeta relativa no cuenta, y otro programa que se llame igual, tampoco.
     install(path.join(root, "ajeno"), "clrs: otra cosa");
@@ -119,14 +123,49 @@ test("se busca donde lo deja el instalador y después en el PATH", async t => {
     assert.equal((await locator.find()).command, installed);
 });
 
+test("donde no hay un SDK se dice, y con qué versión se puede seguir", async t => {
+    const { root, settings, locate, install } = createComputer(t);
+    const system = async (platform, architecture) => {
+        try {
+            await locate({ platform, architecture }).find();
+        } catch ({ code, publicMessage }) {
+            return [code, /no funciona en ([^,]+),/u.exec(publicMessage)?.[1] ?? null];
+        }
+    };
+
+    assert.deepEqual([await system("darwin", "arm64"), await system("darwin", "x64"), await system("linux", "arm64"), await system("freebsd", "x64")], [
+        [SdkProblem.UNSUPPORTED, "macOS"], [SdkProblem.UNSUPPORTED, "macOS"],
+        [SdkProblem.UNSUPPORTED, "Linux para arm64"], [SdkProblem.UNSUPPORTED, "este sistema"]
+    ]);
+    // Windows para ARM abre los programas de x64.
+    assert.deepEqual([await system("linux", "x64"), await system("win32", "arm64")], [[SdkProblem.NOT_FOUND, null], [SdkProblem.NOT_FOUND, null]]);
+    await assert.rejects(locate({ platform: "darwin" }).find(), failsWith(SdkProblem.UNSUPPORTED, new RegExp(`La versión ${PREVIOUS_VERSION} sí funciona aquí`, "u")));
+
+    // Quien lo compiló por su cuenta puede usarlo.
+    settings.folder = path.join(root, "propio");
+    install(settings.folder);
+    assert.equal((await locate({ architecture: "arm64" }).find()).version, MINIMUM_SDK_VERSION);
+});
+
+/** El SDK de un equipo de mentira, y lo que se ve en VS Code. `chosen` es la carpeta que se elige al preguntar. */
+function createInstalled(t, { chosen = null } = {}) {
+    const computer = createComputer(t);
+    const seen = { explained: [], inTerminals: [], shown: [], welcomed: [], downloads: 0 };
+    const sdk = new InstalledSdk(computer.locator, /** @type {any} */ ({
+        explain: ({ code }) => seen.explained.push(code), addToTerminals: ({ version }) => seen.inTerminals.push(version),
+        show: (found, error) => seen.shown.push(found?.version ?? error.code), welcome: ({ version }) => seen.welcomed.push(version),
+        openDownload: async () => { seen.downloads += 1; }, askForFolder: async () => typeof chosen === "function" ? chosen(computer) : chosen,
+        saveFolder: async folder => { computer.settings.folder = folder; }
+    }));
+
+    t.after(() => sdk.dispose());
+
+    return { ...computer, sdk, seen, folder: path.join(computer.home, "bin") };
+}
+
 test("quien encuentra un SDK distinto se lo cuenta a los demás, también si es el mismo y se actualizó", async t => {
-    const { home, locator, install } = createComputer(t);
-    const folder = path.join(home, "bin");
-    const inTerminals = [], told = [];
-    const explained = [];
-    const sdk = new InstalledSdk(locator, {
-        explain: ({ code }) => explained.push(code), addToTerminals: ({ version }) => inTerminals.push(version)
-    });
+    const { sdk, install, folder, seen: { explained, inTerminals, shown } } = createInstalled(t);
+    const told = [];
     const listener = sdk.onDidChange(({ version }) => told.push(version));
 
     await assert.rejects(sdk.find());
@@ -143,6 +182,80 @@ test("quien encuentra un SDK distinto se lo cuenta a los demás, también si es 
     install(folder, "clrs 4.1.0 (bytecode 1)");
     await sdk.find();
     assert.equal(told.length, 2);
+    // Se enseña cada cambio, y sólo los cambios.
+    assert.deepEqual(shown, [SdkProblem.NOT_FOUND, MINIMUM_SDK_VERSION, "4.0.0", "4.1.0"]);
+});
+
+test("después de decir que falta se mira cada poco, y se avisa una vez cuando está", async t => {
+    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
+
+    const pass = async ms => { t.mock.timers.tick(ms); await settle(); await settle(); };
+    const { sdk, install, folder, asked, seen } = createInstalled(t);
+
+    // Buscarlo no es esperarlo: quien no lo ha pedido no recibe avisos.
+    await assert.rejects(sdk.find());
+    install(folder);
+    await pass(10_000);
+    assert.deepEqual([asked.length, seen.welcomed], [0, []]);
+
+    rmSync(folder, { recursive: true });
+    await sdk.explainIfMissing();
+    await pass(6000);
+    assert.deepEqual([seen.explained, seen.welcomed], [[SdkProblem.NOT_FOUND], []]);
+    install(folder);
+    await pass(3000);
+    assert.deepEqual([seen.explained.length, seen.welcomed], [1, [MINIMUM_SDK_VERSION]]);
+    await pass(60_000);
+    await sdk.find();
+    assert.equal(seen.welcomed.length, 1);
+
+    // Volver a descargarlo, para actualizarlo, no es que falte.
+    await sdk.download();
+    await pass(3000);
+    assert.deepEqual([seen.downloads, seen.welcomed.length], [1, 1]);
+
+    // Tampoco se mira para siempre: después basta con volver a la ventana.
+    rmSync(folder, { recursive: true });
+    await assert.rejects(sdk.find());
+    await sdk.download();
+    await pass(21 * 60_000);
+    install(folder, "clrs 4.0.0 (bytecode 1)");
+    await pass(3000);
+    assert.equal(seen.welcomed.length, 1);
+    await sdk.find();
+    assert.deepEqual(seen.welcomed, [MINIMUM_SDK_VERSION, "4.0.0"]);
+});
+
+test("un programa que no se puede abrir no se intenta abrir cada poco", async t => {
+    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
+
+    const { sdk, install, folder, asked, seen } = createInstalled(t);
+
+    install(folder, new Error("Falta una biblioteca."));
+    await sdk.explainIfMissing();
+    t.mock.timers.tick(30_000);
+    await settle();
+    assert.deepEqual([seen.explained, asked.length], [[SdkProblem.BROKEN], 1]);
+});
+
+test("la carpeta que se elige sólo se guarda si ahí está el SDK", async t => {
+    const other = ({ root }) => path.join(root, "mi sdk");
+    const { sdk, root, install, settings, seen } = createInstalled(t, { chosen: other });
+
+    await sdk.chooseFolder();
+    assert.deepEqual([settings.folder, seen.explained], ["", [SdkProblem.WRONG_FOLDER]]);
+
+    install(path.join(other({ root }), "bin"));
+    await sdk.chooseFolder();
+    assert.deepEqual([settings.folder, seen.welcomed], [other({ root }), [MINIMUM_SDK_VERSION]]);
+    // Si ya se usaba ése, también se confirma.
+    await sdk.chooseFolder();
+    assert.equal(seen.welcomed.length, 2);
+
+    const cancelled = createInstalled(t);
+
+    await cancelled.sdk.chooseFolder();
+    assert.deepEqual([cancelled.settings.folder, cancelled.seen.explained, cancelled.seen.shown], ["", [], []]);
 });
 
 test("la carpeta que indica la persona manda, y vale la del SDK, la de sus programas o el propio clrs", async t => {
@@ -175,7 +288,7 @@ test("sólo se pregunta la versión cuando el programa cambia, y se explica por 
     assert.equal(asked.length, 1);
 
     install(folder, "clrs 3.9.10 (bytecode 1)");
-    await assert.rejects(locator.find(), failsWith(SdkProblem.OLD, /necesita CLRS SDK 4\.0\.0-beta\.1 o posterior, y el instalado es el 3\.9\.10/u));
+    await assert.rejects(locator.find(), failsWith(SdkProblem.OLD, /necesita CLRS SDK 4\.0\.0-beta\.1 o posterior, y el instalado es el 3\.9\.10\. Para actualizarlo, descarga el nuevo e instálalo encima/u));
     install(folder, "clrs 5.0.0 (bytecode 20)");
     await assert.rejects(locator.find(), failsWith(SdkProblem.NEW, /no conoce CLRS SDK 5\.0\.0\. Actualiza la extensión/u));
     install(folder, "otro programa cualquiera");
@@ -191,40 +304,96 @@ test("sólo se pregunta la versión cuando el programa cambia, y se explica por 
 
 // Lo que se dice en VS Code --------------------------------------------------------------------------------
 
-function createSdkHost({ answer, folder = "" } = {}) {
+/** `answer` es el botón que se pulsa, y `fail`, la orden que no se puede cumplir. */
+function createSdkHost({ answer, folder = "", remoteName, chosen, fail } = {}) {
     const shown = [], done = [];
     const variables = new Map();
+    const status = { isDisposed: false, dispose() { status.isDisposed = true; } };
     const terminalEnvironment = {
         get: name => variables.get(name),
         prepend(name, value, options) { variables.set(name, { value, options }); done.push(name); }
     };
-    const host = new VSCodeSdkHost({
-        workspace: { getConfiguration: () => ({ get: name => name === SDK_FOLDER_SETTING ? folder : undefined }) },
-        window: { async showErrorMessage(message, ...buttons) { shown.push([message, buttons]); return answer; } },
-        env: { async openExternal(uri) { done.push(["abre", uri]); } },
-        Uri: { parse: text => text },
-        commands: { async executeCommand(...args) { done.push(args); } }
-    }, { downloadUrl: "https://ejemplo.test/descargar", terminalEnvironment });
+    const show = async (message, ...buttons) => {
+        shown.push([message, buttons]);
 
-    return { host, shown, done, terminalEnvironment };
+        return typeof answer === "function" ? answer(buttons) : answer;
+    };
+    const host = new VSCodeSdkHost({
+        workspace: { getConfiguration: () => ({
+            get: name => name === SDK_FOLDER_SETTING ? folder : undefined,
+            async update(...change) { done.push(["ajuste", ...change]); }
+        }) },
+        window: { showErrorMessage: show, showInformationMessage: show, async showOpenDialog() { return chosen; } },
+        languages: { createLanguageStatusItem(id, selector) { return Object.assign(status, { id, selector }); } },
+        LanguageStatusSeverity: { Information: 0, Error: 2 },
+        env: { remoteName, async openExternal(uri) { done.push(["abre", uri]); } },
+        Uri: { parse: text => text },
+        commands: { async executeCommand(...args) {
+            done.push(args);
+            if (args[0] === fail) { throw new Error("sin conexión"); }
+        } }
+    }, { languageId: "clrs-es", downloadUrl: "https://ejemplo.test/descargar", terminalEnvironment, logger: { error() {} } });
+
+    return { host, shown, done, status, terminalEnvironment };
 }
 
-test("si falta el SDK se ofrece descargarlo o decir dónde está; no se descarga nada solo", async () => {
-    const error = { code: SdkProblem.NOT_FOUND, publicMessage: "Falta." };
-    const attend = async (answer, own = error) => {
-        const { host, shown, done } = createSdkHost({ answer });
+test("cada problema ofrece su arreglo, y pulsarlo lo hace", async () => {
+    const attend = async (code, answer, options) => {
+        const { host, shown, done } = createSdkHost({ answer, ...options });
 
-        host.explain(own);
+        host.explain({ code, publicMessage: "Falta." });
         await settle();
 
         return { shown, done };
     };
+    const offered = async code => (await attend(code)).shown[0][1];
+    const first = async (code, options) => attend(code, buttons => buttons[0], options);
+    const extension = "j-hernandez-dev.clrs-kit-esp";
 
-    assert.deepEqual(await attend(undefined), { shown: [["Falta.", ["Descargar CLRS SDK", "Indicar su carpeta"]]], done: [] });
-    assert.deepEqual((await attend("Descargar CLRS SDK")).done, [["abre", "https://ejemplo.test/descargar"]]);
-    assert.deepEqual((await attend("Indicar su carpeta")).done, [["workbench.action.openSettings", "clrs.sdk.carpeta"]]);
+    assert.deepEqual(await attend(SdkProblem.NOT_FOUND), { shown: [["Falta.", ["Descargar CLRS SDK", "Indicar su carpeta"]]], done: [] });
+    assert.deepEqual(await offered(SdkProblem.WRONG_FOLDER), ["Indicar otra carpeta", "Abrir el ajuste", "Descargar CLRS SDK"]);
     // Uno más nuevo no se arregla descargando otro.
-    assert.deepEqual((await attend(undefined, { ...error, code: SdkProblem.NEW })).shown, [["Falta.", ["Indicar su carpeta"]]]);
+    assert.deepEqual(await offered(SdkProblem.NEW), ["Actualizar CLRS Kit", "Indicar otra carpeta"]);
+    assert.deepEqual(await offered(SdkProblem.UNSUPPORTED), [`Volver a la ${PREVIOUS_VERSION}`]);
+    for (const [code, order] of [
+        [SdkProblem.NOT_FOUND, ["CLRS.downloadSdk"]], [SdkProblem.OLD, ["CLRS.downloadSdk"]], [SdkProblem.BROKEN, ["CLRS.downloadSdk"]],
+        [SdkProblem.WRONG_FOLDER, ["CLRS.chooseSdkFolder"]], [SdkProblem.NEW, ["extension.open", extension]],
+        [SdkProblem.UNSUPPORTED, ["CLRS.installPreviousVersion"]]
+    ]) {
+        assert.deepEqual((await first(code)).done, [order], code);
+    }
+    assert.deepEqual((await attend(SdkProblem.WRONG_FOLDER, "Abrir el ajuste")).done, [["workbench.action.openSettings", "clrs.sdk.carpeta"]]);
+
+    // Conectado a otro equipo, instalarlo en éste no sirve de nada.
+    assert.match((await attend(SdkProblem.NOT_FOUND, undefined, { remoteName: "wsl" })).shown[0][0], /^Falta\. Instálalo en el equipo remoto/u);
+    assert.equal((await attend(SdkProblem.OLD, undefined, { remoteName: "wsl" })).shown[0][0], "Falta.");
+    assert.deepEqual((await first(SdkProblem.UNSUPPORTED, { fail: "CLRS.installPreviousVersion" })).shown[1], [`No se pudo completar «Volver a la ${PREVIOUS_VERSION}».`, []]);
+});
+
+test("la descarga es una página, la carpeta se elige y se guarda en el equipo, y se puede volver a la versión anterior", async () => {
+    const { host, done } = createSdkHost({ chosen: [{ fsPath: "C:/mi sdk" }], answer: "Volver a cargar la ventana" });
+
+    await host.openDownload();
+    assert.equal(await host.askForFolder(), "C:/mi sdk");
+    assert.equal(await createSdkHost().host.askForFolder(), null);
+    await host.saveFolder("C:/mi sdk");
+    await host.installPreviousVersion();
+    assert.deepEqual(done, [
+        ["abre", "https://ejemplo.test/descargar"], ["ajuste", "clrs.sdk.carpeta", "C:/mi sdk", true],
+        ["workbench.extensions.installExtension", `j-hernandez-dev.clrs-kit-esp@${PREVIOUS_VERSION}`], ["workbench.action.reloadWindow"]
+    ]);
+});
+
+test("la barra de estado y la guía saben si hay un SDK", () => {
+    const { host, done, status } = createSdkHost();
+
+    host.show(null, { code: SdkProblem.NOT_FOUND });
+    assert.deepEqual([status.selector, status.text, status.severity, status.command.command], [{ language: "clrs-es" }, "Falta instalar CLRS SDK", 2, "CLRS.downloadSdk"]);
+    host.show(INSTALLED_SDK);
+    assert.deepEqual([status.text, status.severity, status.command], [`CLRS SDK ${INSTALLED_SDK.version}`, 0, undefined]);
+    assert.deepEqual(done, [["setContext", "clrs.sdkReady", false], ["setContext", "clrs.sdkReady", true]]);
+    host.dispose();
+    assert.equal(status.isDisposed, true);
 });
 
 test("las terminales de VS Code encuentran clrs, y no se cambia dos veces lo mismo", () => {
@@ -382,11 +551,12 @@ test("el resultado de cada prueba llega con sus pasos", () => {
 
 /** VS Code con un SDK que contesta lo que se le diga. */
 function createRunner({ folder = null } = {}) {
-    const terminals = [], servers = [], problems = [], later = [];
+    const terminals = [], servers = [], problems = [], later = [], orders = [];
     const service = new ExecutionTraceService();
     let onClose;
     const vscode = {
         Uri: { file: fsPath => ({ fsPath }) },
+        commands: { async executeCommand(...order) { orders.push(order); } },
         workspace: { getWorkspaceFolder: () => folder == null ? undefined : { uri: { fsPath: folder } } },
         window: {
             onDidCloseTerminal(listener) { onClose = listener; return { dispose() {} }; },
@@ -423,7 +593,7 @@ function createRunner({ folder = null } = {}) {
     const document = { filePath: path.resolve("/p/a.clrs"), version: 8 };
 
     return {
-        runner, terminals, servers, problems, later, service, document, close: terminal => onClose(terminal),
+        runner, terminals, servers, problems, later, orders, service, document, close: terminal => onClose(terminal),
         /** Ejecuta un programa hasta que está en la terminal. */
         async begin(own = document) {
             const running = runner.run(INSTALLED_SDK, own);
@@ -441,9 +611,12 @@ function createRunner({ folder = null } = {}) {
 }
 
 test("un programa se ejecuta en una terminal normal, que sigue abierta al terminar", async () => {
-    const { begin, terminals, service, document, problems } = createRunner();
+    const { begin, terminals, orders, service, document, problems } = createRunner();
     const server = await begin();
     const [terminal] = terminals;
+
+    // Marca su paso en el inicio guiado.
+    assert.deepEqual(orders, [["setContext", "clrs.hasRunProgram", true]]);
 
     assert.equal(server.command, INSTALLED_SDK.command);
     assert.deepEqual(server.requests.map(([name]) => name), ["initialize", "launch", "configurationDone"]);
@@ -525,14 +698,14 @@ test("ejecutar otra vez antes de que se abra la terminal deja sólo el último p
 });
 
 test("si no se puede ejecutar se dice por qué, una sola vez", async () => {
-    const { runner, begin, servers, service, document, problems } = createRunner();
+    const { runner, begin, servers, orders, service, document, problems } = createRunner();
     const running = runner.run(INSTALLED_SDK, document);
 
     // Lo que contesta `clrs dap` si no se abre la terminal: el motivo y, enseguida, que terminó.
     servers[0].launching.reject(Object.assign(new Error("interno"), { publicMessage: "No se pudo abrir la terminal." }));
     servers[0].tell("terminated", {});
     await assert.rejects(running, { publicMessage: "No se pudo abrir la terminal." });
-    assert.deepEqual([service.getSnapshot().status, problems], ["error", []]);
+    assert.deepEqual([service.getSnapshot().status, problems, orders], ["error", [], []]);
 
     // Una vez en la terminal, ya nadie espera: se avisa aparte.
     const server = await begin();

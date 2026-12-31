@@ -180,6 +180,48 @@ suite("CLRS Kit Extension Host", () => {
         }
     });
 
+    test("desde el inicio guiado, el programa y sus pruebas se abren y se guardan al lado, sin taparlo", async () => {
+        const { tabGroups } = vscode.window;
+        const focusGuide = () => vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup");
+        /** Qué hay a la vista en cada lado. De la guía, VS Code no dice nada. */
+        const sides = () => tabGroups.all.map(({ activeTab }) => activeTab?.input?.uri == null ? "guía" : path.basename(activeTab.input.uri.path));
+        const created = [];
+
+        await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+        await vscode.commands.executeCommand("CLRS.openWalkthrough");
+        await waitUntil(() => tabGroups.activeTabGroup.activeTab != null, "No se abrió el inicio guiado.");
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(sourceUri), { preview: false, viewColumn: vscode.ViewColumn.Two });
+        try {
+            await focusGuide();
+            await waitUntil(() => tabGroups.activeTabGroup.activeTab?.input === undefined, "El inicio guiado no recibió el foco.");
+            await vscode.commands.executeCommand("CLRS.createFirstProgram");
+            assert.equal(sides()[0], "guía");
+            assert.equal(vscode.window.activeTextEditor.viewColumn, vscode.ViewColumn.Two);
+
+            await focusGuide();
+            let result = null;
+
+            void vscode.commands.executeCommand("CLRS.runCode").then(value => { result = value; });
+            await waitUntil(async () => {
+                await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+
+                return result != null;
+            }, "El programa no se guardó.");
+            created.push(vscode.Uri.file(result.value.sourcePath));
+            assert.deepEqual(sides(), ["guía", path.basename(result.value.sourcePath)]);
+            await waitUntil(() => application.executionTraceService.getSnapshot().status === "correct", "El programa no terminó.");
+
+            await focusGuide();
+            const tests = await vscode.commands.executeCommand("CLRS.createTestFile");
+
+            created.push(tests.uri);
+            assert.deepEqual([tests.status, sides()], ["created", ["guía", path.basename(tests.uri.path)]]);
+        } finally {
+            await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+            for (const uri of created) { await vscode.workspace.fs.delete(uri); }
+        }
+    });
+
     test("un programa se ejecuta con CLRS SDK, y el diagrama recibe sus pasos y sus pruebas", async () => {
         const program = await createMultiFileProgram();
         const folder = path.basename(path.dirname(program.mainUri.fsPath));
