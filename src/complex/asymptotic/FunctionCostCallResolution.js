@@ -1,5 +1,5 @@
 import { CALLING } from "../../standard-library/ArrayFunctions.js";
-import { functionOfCost } from "../algebra/CostName.js";
+import { withoutInternalMark } from "../algebra/InternalNameMark.js";
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
 import { callProfile, selectsLinearDescent } from "./CallProfile.js";
 import { asCeiling, constantOrder, createUnknownOrder, isTight } from "./AsymptoticOrder.js";
@@ -27,7 +27,7 @@ import {
     firstUnknownReplacement
 } from "./FunctionOrderComposition.js";
 import { argumentsOutsideDomain, keyOfSmall, losesWork, smallParameters } from "./ArgumentDomain.js";
-import { costNameOf } from "../algebra/CostName.js";
+import { costNameOf, functionOfCost } from "../algebra/CostName.js";
 import { resolveMutualScenario } from "./MutualRecurrenceResolution.js";
 
 // Cada análisis tiene su propia caché, pila de llamadas y cadena de proveniencia.
@@ -153,6 +153,11 @@ function lowerBoundSummary({ definition, functions, resolveBest }) {
     return best != null && isTight(best) ? best : constantOrder();
 }
 
+/** Por qué no se sabe lo que cuesta llamar a una función que no es ni del programa ni de una biblioteca: la tiene una variable. */
+const explainUnknownCallee = name => CALLING.has(name)
+    ? `El costo de ${name} es el de la función que recibe, con cada elemento, y aquí no se sabe cuál es.`
+    : `No se sabe lo que cuesta «${withoutInternalMark(name)}» aquí: puede ser otra función cada vez, o cambiar variables de la que la contiene.`;
+
 function resolveFunctionCost({
     classifier,
     recurrenceSolver,
@@ -191,9 +196,7 @@ function resolveFunctionCost({
     if (definition == null) {
         const order = createUnknownOrder(
             "CLRS_ASYMPTOTIC_CALL_UNRESOLVED",
-            CALLING.has(functionOfCost(name))
-                ? `El costo de ${functionOfCost(name)} es el de la función que recibe, con cada elemento, y aquí no se conoce.`
-                : `No se encontró una definición para la función de costo ${name}.`
+            explainUnknownCallee(functionOfCost(name))
         );
 
         state.provenance.complete(

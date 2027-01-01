@@ -25,6 +25,7 @@ El módulo `src/complex/` no es un único clasificador: construye y transforma e
 | [Representación intermedia](precision-contract.md#representación-intermedia-y-normalización-semántica--bloque-6) | `ir/SemanticExpression` y `ir/FunctionIR`: condiciones equivalentes, temporales de uso único y ciclos de conteo. Las pruebas usan esta vista; los costos y las ubicaciones se obtienen del AST original. |
 | Flujo de control y estado abstracto | `soundness/FunctionControlFlowPaths`, `control-flow/`, `abstract-domain/` |
 | [Memoria y alias](precision-contract.md#memoria-abstracta-y-análisis-de-alias--bloque-7) | `abstract-domain/ReferenceMemory`, `control-flow/ReferenceAnalysis` y `ArrayRanks`: referencias por sitio, filas y copias, niveles de cada arreglo según su uso, retornos y obligaciones de escritura a través de parámetros. |
+| [Funciones que reciben otras](#funciones-que-reciben-otras) | `received/`: `ReceivedFunctions` cambia cada función recibida por la que es, `ArrayWalks` escribe en CLRS las que recorren un arreglo, como `Mapear`, y `FunctionScopes` dice qué variables usa de fuera una función declarada dentro de otra. |
 | [Punteros y estructuras](#programas-con-punteros) | `memory/`: `MemoryProgram` escribe la memoria de `clrs.lib.mem` con variables, arreglos y funciones; `FieldVariables` decide qué campos se comportan como variables, y `ReleaseFlow`, qué se libera; `MemoryCallContracts` da el costo de cada función, y `MemoryExplanations`, por qué no se conoce uno. A qué estructuras y métodos lleva un puntero lo dicen `PointedStructures` y `CallTargets`, en `src/semantic`. |
 | [Efectos y estabilidad de medidas](precision-contract.md#efectos-de-mutación-y-estabilidad-de-medidas--bloque-8) | `iteration/MeasureStability`: diferencia longitudes actuales y capturas escalares, invalida hechos por mutación y calcula el máximo estable para escrituras en índices fijos. |
 | [Dominio relacional](precision-contract.md#dominio-abstracto-relacional-avanzado--bloque-11) | `abstract-domain/Octagon`: combina cotas de sumas y diferencias, proyecta variables y conserva relaciones comunes al unir caminos del CFG y de los escenarios. |
@@ -420,6 +421,24 @@ Las pruebas de [`asymptotic.algebra.test.js`](../../test/asymptotic.algebra.test
 Un literal de arreglo pertenece a la expresión que lo contiene y no crea por sí mismo una dimensión asintótica variable: su cantidad de elementos está escrita en la fuente. `CostAnalysisVisitor` conserva el costo local de la instrucción y recorre el literal completo para incorporar llamadas anidadas, incluidas las ubicadas dentro de matrices. Cuando el dominio no puede demostrar la relación entre una colección y una medida de entrada, mantiene el valor simbólico desconocido en lugar de inferir una complejidad a partir de su forma visual.
 
 En un recorrido completo de una matriz, la complejidad distingue el número de filas del total de celdas. Por ejemplo, si se recorre cada fila hasta `Longitud(M[i]) - 1` y se hace trabajo constante por celda, el orden es Θ(n + m), donde n cuenta filas y m suma sus longitudes. La forma cuadrada no se deduce de `M[][]`. La medida interna `celdas` se explica en el informe; no es una función de la biblioteca. El ancho de una fila se escribe `Longitud(M[i])`.
+
+### Funciones que reciben otras
+
+El motor sabe lo que cuesta llamar a una función por su nombre. Si alguna se pasa a otra, [`ReceivedFunctions.js`](../../src/complex/received/ReceivedFunctions.js) escribe antes el programa sin ellas, y el motor lo analiza como cualquier otro. Cada función que se añade tiene sus propios nodos; el árbol del documento no cambia.
+
+| En el programa | Para el motor |
+|---|---|
+| `Mapear(A, Doble)` | Una función con su ciclo, que llama a `Doble` con cada elemento ([`ArrayWalks.js`](../../src/complex/received/ArrayWalks.js)). Lo mismo `Filtrar`, `Reducir`, `Alguno`, `Todos` e `IndiceSi`; las tres últimas pueden terminar antes. |
+| `Aplicar(Doble, n)`, con `Aplicar(f, x)` | Una versión de `Aplicar` en la que `f(x)` es `Doble(x)`. Hay una por cada función que recibe, también si la pasa a otra o se llama a sí misma. |
+| Una función declarada dentro de otra | Una más, que recibe también las variables de la otra que usa: `Mayores(x)` pasa a ser `Mayores(x, k)`, y así se ve en el informe. |
+| `g = Doble`, si es lo único que se asigna a `g` | `g` es `Doble`. |
+
+- **Ante la duda no se afirma nada.** Un parámetro que cambia, una variable que puede tener una función u otra, o una función de dentro que cambia con `leer` una variable de fuera se quedan como están: su costo es desconocido, y también lo que puedan cambiar.
+- **Lo que mide el resultado.** El de `Mapear` mide lo mismo que el arreglo que recibe, y el de `Filtrar`, como mucho eso. Lo segundo sólo da cotas superiores: `Longitud(B) < Longitud(A)` no se decide.
+- **Un límite.** Una recursión puede envolver en cada llamada la función que recibe, y habría infinitas versiones: a partir de ocho niveles no se siguen más.
+- **En el informe** las que se añaden no se listan. Quien las llama las nombra, `Mapear con Doble`, y el grafo de llamadas va directamente a `Doble`.
+
+Está probado en [`complexity.received.test.js`](../../test/complexity.received.test.js).
 
 ### Programas con punteros
 

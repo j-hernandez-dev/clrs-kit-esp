@@ -278,6 +278,7 @@ export class FieldVariables {
         const functions = this.targets.of(call);
 
         scope.calls.push(call);
+        this.targets.receivedBy(call).forEach(declaration => scope.called.add(declaration));
         for (const declaration of functions ?? call.arguments.map(argument => argument.type === N.IDENTIFIER ? this.targets.named(argument) : undefined)) {
             if (declaration !== undefined) { scope.called.add(declaration); }
         }

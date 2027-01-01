@@ -251,7 +251,12 @@ export function listLibraryFunctions(library) {
     return FUNCTIONS.get(library) ?? [];
 }
 
-const FUNCTIONS = Map.groupBy(Object.entries(PARAMETERS).map(([name, written]) => {
+/** Cuántos argumentos recibe una función de las bibliotecas; null si no es una o si admite varias cantidades. */
+export function libraryArity(name) {
+    return ARITIES.get(name) ?? null;
+}
+
+const DESCRIBED = Object.entries(PARAMETERS).map(([name, written]) => {
     const parameters = written === "" ? [] : written.split(", ");
 
     return Object.freeze({
@@ -259,4 +264,6 @@ const FUNCTIONS = Map.groupBy(Object.entries(PARAMETERS).map(([name, written]) =
         parameters: Object.freeze(parameters.map(parameter => parameter.replace("?", ""))),
         minimum: parameters.filter(parameter => !parameter.endsWith("?")).length
     });
-}), ({ name }) => libraryModuleOf(name));
+});
+const FUNCTIONS = Map.groupBy(DESCRIBED, ({ name }) => libraryModuleOf(name));
+const ARITIES = new Map(DESCRIBED.map(({ name, parameters, minimum }) => [name, parameters.length === minimum ? minimum : null]));

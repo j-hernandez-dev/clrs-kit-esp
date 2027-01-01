@@ -127,6 +127,10 @@ export class PointedStructures {
                     if (this.targets.of(node) === null && STORED.has(node.identifier.name)) {
                         flows.push({ site: POINTERS, value: node.arguments[STORED.get(node.identifier.name)] });
                     }
+                    // De lo que hay en un arreglo no se sabe a qué lleva.
+                    for (const { parameters } of this.targets.receivedBy(node)) {
+                        parameters.forEach(({ identifier }) => flows.push({ site: this.model.getSymbol(identifier), value: ANYTHING }));
+                    }
                     for (const declaration of this.targets.of(node) ?? []) {
                         const values = node.type === N.METHOD_CALL ? [node.object, ...node.arguments] : node.arguments;
 

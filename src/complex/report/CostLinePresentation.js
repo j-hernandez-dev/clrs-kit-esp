@@ -58,7 +58,7 @@ const LOOP_TYPES = new Set([
 export function presentCostLines(costReport) {
     const lines = [];
     const functions = new Map(
-        [...costReport?.statementsCost ?? [], ...costReport?.methodChoices ?? []]
+        [...costReport?.statementsCost ?? [], ...costReport?.addedFunctions ?? []]
             .filter(node =>
                 node.type === "FunctionDeclaration" &&
                 node.functionCostSummary?.name != null

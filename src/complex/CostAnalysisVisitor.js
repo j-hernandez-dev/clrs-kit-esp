@@ -6,7 +6,7 @@ import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.j
 import { simplifyCostExpression } from "./algebra/CostExpressionSimplifier.js";
 import { costNameOf } from "./algebra/CostName.js";
 import { COST_UNIT } from "./algebra/CostUnit.js";
-import { isMethodChoice } from "./algebra/InternalNameMark.js";
+import { isAddedFunction } from "./algebra/InternalNameMark.js";
 import { AsymptoticAnalysisService } from "./asymptotic/AsymptoticAnalysisService.js";
 import { BlockCostNode } from "./BlockCostNode.js";
 import { analyzeReferences } from "./control-flow/ReferenceAnalysis.js";
@@ -33,6 +33,7 @@ import { RecurrenceInputAnalysisService } from "./recurrence/RecurrenceInputAnal
 import { explainLoop } from "./memory/MemoryExplanations.js";
 import { MemoryName } from "./memory/MemoryNames.js";
 import { describeMemory } from "./memory/MemoryProgram.js";
+import { followReceivedFunctions } from "./received/ReceivedFunctions.js";
 import { ReportNode } from "./ReportNode.js";
 import {
     bindOracle,
@@ -153,6 +154,9 @@ export class CostAnalysisVisitor extends ASTVisitor {
         // Una función del usuario con nombre de biblioteca gana en CLRS: el
         // motor la analiza con su cuerpo y nunca con la regla incorporada.
         ast = isolateFunctionNames(ast, semanticModel);
+        // Cada función que se recibe, o que se declara dentro de otra, es una
+        // más a la que se llama por su nombre.
+        ast = followReceivedFunctions(ast);
 
         this.guiCostAnalysis = analyzeGuiCosts(
             ast,
@@ -274,12 +278,12 @@ export class CostAnalysisVisitor extends ASTVisitor {
         this.unknownComplexityAnalyzer
             .analyze(report);
 
-        // La función que elige entre varios métodos no es del programa: sólo la muestra quien la llama.
-        const [choices, own] = [true, false].map(isChoice => nodes.filter(node =>
-            isMethodChoice(node.functionName ?? "") === isChoice
+        // Las que añade el análisis no son del programa: sólo las muestra quien las llama.
+        const [added, own] = [true, false].map(isAdded => nodes.filter(node =>
+            isAddedFunction(node.functionName ?? "") === isAdded
         ));
 
-        attach(report, "methodChoices", choices);
+        attach(report, "addedFunctions", added);
         report.statementsCost = own;
 
         return report;

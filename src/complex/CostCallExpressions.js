@@ -2,8 +2,9 @@ import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.j
 import { substituteCostExpression } from "./algebra/CostExpressionSubstitution.js";
 import { expressionSymbols } from "./algebra/CostExpressionSymbols.js";
 import { CostExpressionKind } from "./algebra/CostExpression.js";
-import { calledFunctionName, programPoint, readValueName, unknownValueName } from "./algebra/InternalNameMark.js";
+import { calledFunctionName, programPoint, readValueName, receivingFunction, unknownValueName } from "./algebra/InternalNameMark.js";
 import { evaluatedCalls } from "./ir/ExpressionEvaluation.js";
+import { COST_UNIT } from "./algebra/CostUnit.js";
 import { LENGTH_VALUE } from "./LibraryCallContracts.js";
 import { StandardFunctionName as S } from "../standard-library/LibraryNames.js";
 import { costNameOf } from "./algebra/CostName.js";
@@ -57,14 +58,16 @@ function buildCallArguments(
         const resolved = resolvedArguments?.[index] ?? context.callArgumentResolver.resolve(argument);
         const gui = context.guiCostAnalysis?.argumentValue?.(statement, index, resolved);
         if (gui && gui !== resolved) return gui;
-        const { size = null, changed = false } = sizes?.[index] ?? {};
+        const { size = null, bound = null, changed = false } = sizes?.[index] ?? {};
+        if (bound) return Cost.call(LENGTH_VALUE, [bound]);
         if (changed) {
             return size == null
                 ? withUnknownValues(resolved, programPoint(argument))
                 : Cost.call(LENGTH_VALUE, [size]);
         }
         if (size && (size.kind === "constant" || resolved.kind === "unknown" ||
-            (resolved.kind === "call" && [S.COPY, S.REVERSE, S.SORT, S.SUBSTRING].includes(calledFunctionName(resolved.name))))) {
+            (resolved.kind === "call" && ([S.COPY, S.REVERSE, S.SORT, S.SUBSTRING].includes(calledFunctionName(resolved.name)) ||
+                receivingFunction(calledFunctionName(resolved.name)) === S.MAP)))) {
             return Cost.call(LENGTH_VALUE, [size]);
         }
         return resolved.kind === CostExpressionKind.UNKNOWN ? readValue() ?? resolved : resolved;
@@ -90,7 +93,9 @@ export function callTerms(statement, context) {
         .map(({ node, guards }) => ({
             node,
             expression: buildCallCostExpression(node, context),
-            contract: context.library?.get(node),
+            // Con un arreglo que mide como mucho algo, la llamada cuesta como mucho eso.
+            contract: context.library?.get(node) ?? (context.argumentSizes?.get(node)?.some(({ bound }) => bound)
+                ? { low: COST_UNIT, high: buildCallCostExpression(node, context) } : undefined),
             guards
         }));
 }

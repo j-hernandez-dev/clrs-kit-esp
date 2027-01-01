@@ -440,7 +440,18 @@ export class ReleaseFlow {
     #call(node, state) {
         const functions = this.targets.of(node);
 
-        return functions === null ? this.#libraryCall(node, state) : this.#programCall(node, functions, state);
+        if (functions !== null) { return this.#programCall(node, functions, state); }
+
+        const received = this.targets.receivedBy(node);
+
+        // `Mapear(A, Cambia)` también llama a `Cambia`.
+        if (received.length > 0) {
+            const filled = this.fields.filledBy(received);
+
+            state.forget(path => filled === null || path.some(field => filled.has(field)));
+        }
+
+        return this.#libraryCall(node, state);
     }
 
     #programCall(node, functions, state) {

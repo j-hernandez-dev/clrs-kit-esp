@@ -87,9 +87,36 @@ export function isMethodChoice(name) {
     return name.startsWith(CHOICE);
 }
 
+/** Separa el nombre de una función del de las que recibe. Ningún nombre del programa lo lleva. */
+const RECEIVING = "·";
+
+/** La función que es otra cuando recibe unas funciones, como `Mapear` con `Doble`. No es del programa. */
+export function receivingFunctionName(name, received) {
+    return [INTERNAL_NAME_MARK + name, ...received].join(RECEIVING);
+}
+
+/** Cuántas funciones lleva una dentro de otra, como la que recibe una que ya recibió otra. */
+export const receivedDepth = name => name.split(RECEIVING).length - 1;
+
+/** La función del programa o de la biblioteca de la que es una versión, o null. */
+export function receivingFunction(name) {
+    const end = name.indexOf(RECEIVING);
+
+    return end === -1 ? null : name.slice(INTERNAL_NAME_MARK.length, end);
+}
+
+/** Si una función la añade el análisis y no es ninguna de las que se ven en el programa. */
+export function isAddedFunction(name) {
+    return isMethodChoice(name) || name.includes(RECEIVING);
+}
+
 /** Cómo se presenta el nombre de una función. */
 export function presentedFunctionName(name) {
-    return isMethodChoice(name) ? `${name.slice(CHOICE.length)}, según la estructura` : name;
+    if (isMethodChoice(name)) { return `${name.slice(CHOICE.length)}, según la estructura`; }
+
+    const [own, ...received] = name.split(RECEIVING);
+
+    return received.length === 0 ? name : `${own} con ${received.join(" y ")}`;
 }
 
 /** Dónde nace un valor desconocido, en la función que lo usa. */

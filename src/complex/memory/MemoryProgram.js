@@ -7,6 +7,7 @@ import { PointedStructures } from "../../semantic/PointedStructures.js";
 import { createSemanticModel } from "../../semantic/createSemanticModel.js";
 import { ValueType } from "../../semantic/ValueTypes.js";
 import { INTERNAL_NAME_MARK, methodChoiceName } from "../algebra/InternalNameMark.js";
+import { access, call, identifier, number, parameter, withChanges } from "../ir/SyntaxNodes.js";
 import { LibraryModule, MemoryFunctionName as M, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { describePath, FieldVariables, givenArguments, SIZE } from "./FieldVariables.js";
 import { givesNewBlock, givesSameBlock, MemoryName } from "./MemoryNames.js";
@@ -170,7 +171,7 @@ class MemoryProgram {
         });
 
         return withChanges(node, {
-            method: null, parameters: [...parameters, ...this.fields.neededBy([node]).map(field => parameterOf(field, node.identifier))], body: this.#rebuild(node.body, node)
+            method: null, parameters: [...parameters, ...this.fields.neededBy([node]).map(field => parameter(field, node.identifier))], body: this.#rebuild(node.body, node)
         });
     }
 
@@ -190,7 +191,7 @@ class MemoryProgram {
     #place(found, text, node, owner) {
         return found === null ? null
             : found.indexes.length === 0 ? identifier(found.name, node)
-                : { ...access(found.name, this.#rebuild(found.indexes, owner), node), text };
+                : { ...position(found.name, this.#rebuild(found.indexes, owner), node), text };
     }
 
     #describeGiven(argument, path) {
@@ -218,8 +219,8 @@ class MemoryProgram {
 
         return withChanges(node, variable !== null ? { left: variable, right }
             // Un campo no es ninguna posición de `nombre[índice]`, así que nada de lo que se sabe cambia.
-            : this.fields.isApart(left) ? { left: access(MemoryName.STORED, this.#parts(left, owner), left), right }
-                : { left: access(MemoryName.STORED, [], left), right: call(MemoryName.WRITE, [...this.#written(left, owner), right], node) });
+            : this.fields.isApart(left) ? { left: position(MemoryName.STORED, this.#parts(left, owner), left), right }
+                : { left: position(MemoryName.STORED, [], left), right: call(MemoryName.WRITE, [...this.#written(left, owner), right], node) });
     }
 
     /** El bloque que cambia una escritura, y después lo demás que se calcula para llegar a él. */
@@ -233,7 +234,7 @@ class MemoryProgram {
     #target(target, owner) {
         if (target.type === N.IDENTIFIER || target.type === N.ACCESS) { return this.#copy(target, owner); }
 
-        return this.#variable(target, owner) ?? access(MemoryName.STORED, this.fields.isApart(target)
+        return this.#variable(target, owner) ?? position(MemoryName.STORED, this.fields.isApart(target)
             ? this.#parts(target, owner)
             : [call(MemoryName.WRITE, this.#written(target, owner), target)], target);
     }
@@ -301,10 +302,10 @@ class MemoryProgram {
         const count = Math.max(...functions.map(declaration => receivedParameters(declaration).length));
         const own = Array.from({ length: count }, (_, index) => `${INTERNAL_NAME_MARK}${index === 0 ? "este" : `dato ${index}`}`);
         const parameters = [
-            ...own.map((name, index) => parameterOf({
+            ...own.map((name, index) => parameter({
                 name, dimensions: Math.max(...functions.map(declaration => this.#dimensionsAt(declaration, index)))
             }, method)),
-            ...needed.map(field => parameterOf(field, method))
+            ...needed.map(field => parameter(field, method))
         ];
         const callTo = declaration => ({
             type: N.RETURN_STATEMENT, location, expression: {
@@ -338,21 +339,8 @@ class MemoryProgram {
     }
 }
 
-const withChanges = (node, changes) => Object.assign(Object.create(Object.getPrototypeOf(node)), node, changes);
-
-const identifier = (name, { location }) => ({ type: N.IDENTIFIER, name, location });
-
-const number = (value, { location }) => ({ type: N.NUMBER_LITERAL, value, location });
-
-const access = (name, indexes, node) => ({
-    type: N.ACCESS, identifier: identifier(name, node), indexes: indexes.length === 0 ? [number(0, node)] : indexes, location: node.location
-});
-
 /** Lo que se lee con un puntero. `text`: cómo está escrito. */
-const contents = (parts, node, text) => ({ ...access(MemoryName.CONTENTS, parts, node), text });
+const contents = (parts, node, text) => ({ ...position(MemoryName.CONTENTS, parts, node), text });
 
-const call = (name, values, node) => ({ type: N.FUNCTION_CALL, identifier: identifier(name, node), arguments: values, location: node.location });
-
-const parameterOf = ({ name, dimensions }, node) => ({
-    type: N.PARAMETER, identifier: identifier(name, node), dimensions: Array(dimensions).fill(null), location: node.location
-});
+/** Una posición de uno de los arreglos con los que se escribe la memoria. */
+const position = (name, indexes, node) => access(name, indexes.length === 0 ? [number(0, node)] : indexes, node);

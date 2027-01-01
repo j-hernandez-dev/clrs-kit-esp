@@ -1,6 +1,6 @@
 import { arrayDrain } from "./ArrayDrain.js";
 import { evaluatedCalls, evaluatedEntries } from "../ir/ExpressionEvaluation.js";
-import { libraryCallContract, resultLength, writesNewLength } from "../LibraryCallContracts.js";
+import { gathersElements, libraryCallContract, resultBound, resultLength, writesNewLength } from "../LibraryCallContracts.js";
 import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { someCostPart } from "../algebra/CostExpressionParts.js";
@@ -49,6 +49,9 @@ function integer(source, lookup, length = () => null, depth = 0) {
     const a = integer(node.left, lookup, length, depth + 1);
     const b = integer(node.right, lookup, length, depth + 1);
     if (!a || !b || a.size + b.size > 64) return null;
+    // Restar algo que mide como mucho b no da como mucho a - b.
+    const atMost = a.atMost || b.atMost;
+    if (atMost && (node.operator === "-" && b.atMost || [a, b].some(({ cost }) => cost.kind === "constant" && cost.value < 0))) return null;
     let cost;
     switch (node.operator) {
         case "+": cost = Cost.sum([a.cost, b.cost]); break;
@@ -58,7 +61,7 @@ function integer(source, lookup, length = () => null, depth = 0) {
             if (b.cost.kind !== "constant" || b.cost.value < 0 || b.cost.value > 16) return null;
             cost = Cost.power(a.cost, b.cost);
     }
-    return { cost: simplifyCostExpression(cost), size: a.size + b.size, changed: a.changed || b.changed };
+    return { cost: simplifyCostExpression(cost), size: a.size + b.size, changed: a.changed || b.changed, atMost };
 }
 
 function expanded(initial, indexes) {
@@ -68,7 +71,7 @@ function expanded(initial, indexes) {
     const limits = indexes.map(({ cost }) => simplifyCostExpression(Cost.sum([cost, ONE])));
     return {
         cost: simplifyCostExpression(Cost.maximum([initial.cost, ...limits])),
-        size, changed: true
+        size, changed: true, atMost: initial.atMost || indexes.some(({ atMost }) => atMost)
     };
 }
 
@@ -88,7 +91,7 @@ function afterTurns({ loop, entry, effects, written }, analysis, name, functions
         (call === statement || call === statement.right) && loop.body.statements.includes(statement);
     if (!own.every(isAddition)) return null;
     const added = own.length === 1 ? analysis.iterations : Cost.product([Cost.constant(own.length), analysis.iterations]);
-    return { cost: simplifyCostExpression(Cost.sum([initial.cost, added])), changed: true, size: initial.size + 1 };
+    return { cost: simplifyCostExpression(Cost.sum([initial.cost, added])), changed: true, size: initial.size + 1, atMost: initial.atMost };
 }
 
 // Un push, una inserción, una extracción o un relleno ya ejecutados dicen
@@ -98,7 +101,7 @@ function afterResizing(initial, effect, name, valueOf) {
     if (!initial || initial.size >= 64 || !effect.definite.has(name)) return null;
     const call = effect.call;
     if (!call || call !== effect.statement && call !== effect.statement.right) return null;
-    const after = cost => ({ cost: simplifyCostExpression(cost), changed: true, size: initial.size + 1 });
+    const after = cost => ({ cost: simplifyCostExpression(cost), changed: true, size: initial.size + 1, atMost: initial.atMost });
     switch (call.identifier.name) {
         case S.APPEND:
         case S.INSERT:
@@ -152,6 +155,9 @@ function helperIndex(functions, references, call, position, lookup, path = [], d
     }
     return index;
 }
+
+/** Lo que vale, si no es sólo lo que vale como mucho. */
+const exactly = value => value == null || value.atMost ? null : value.cost;
 
 function hasCall(node) {
     return node != null && typeof node === "object" &&
@@ -317,7 +323,7 @@ export class MeasureStability {
         const isStale = source => [...lengthsIn(source)].some(name => isUnstable(name) || lengths.get(name) === null || lengths.get(name)?.changed) ||
             [...collectIdentifierNames(source)].some(name => values.get(name) === null || values.get(name)?.changed);
         const amountOf = (source, call) => isStale(source)
-            ? integer(source, name => values.get(name), name => isUnstable(name) ? null : lengths.get(name))?.cost ?? null
+            ? exactly(integer(source, name => values.get(name), name => isUnstable(name) ? null : lengths.get(name)))
             : this.valueOf(source, call);
         const sizes = {
             structuralLengths: this.structuralMeasures?.lengths,
@@ -326,11 +332,12 @@ export class MeasureStability {
             isArray: (call, position) => this.references.isArray(call, position),
             valueOf: amountOf,
             rows: name => this.stableRows.get(name),
-            length: name => isUnstable(name) ? null : lengths.get(name)?.cost ?? null,
+            length: name => isUnstable(name) || lengths.get(name)?.atMost ? null : lengths.get(name)?.cost ?? null,
+            bound: name => isUnstable(name) ? null : lengths.get(name)?.cost ?? null,
             number: source => {
                 const node = unwrapGroup(source);
                 const negative = node?.type === T.UNARY && node.operator === "-";
-                const value = integer(negative ? node.operand : node, key => values.get(key))?.cost;
+                const value = exactly(integer(negative ? node.operand : node, key => values.get(key)));
                 return value?.kind === "constant" ? (negative ? -value.value : value.value) : null;
             }
         };
@@ -344,10 +351,14 @@ export class MeasureStability {
                 const changed = name => isUnstable(name) || lengths.get(name) === null ||
                     lengths.get(name)?.changed === true;
 
-                this.argumentSizes.set(node, node.arguments.map(argument => ({
-                    size: resultLength(argument, sizes),
-                    changed: [...collectIdentifierNames(argument)].some(changed)
-                })));
+                this.argumentSizes.set(node, node.arguments.map(argument => {
+                    const size = resultLength(argument, sizes);
+
+                    return {
+                        size, bound: size ? null : resultBound(argument, sizes),
+                        changed: [...collectIdentifierNames(argument)].some(changed)
+                    };
+                }));
             }
             // Una llamada anterior de la misma expresión puede cambiar el
             // argumento que recibirá la siguiente (incluso a través de alias).
@@ -398,6 +409,11 @@ export class MeasureStability {
         if (lengths.has(original)) lengths.set(name, lengths.get(original));
         else if (writesNewLength(source) && source.arguments.slice(1).some(isStale)) {
             lengths.set(name, result && { cost: result, size: 1, changed: true });
+        } else if (gathersElements(source)) {
+            const cost = result ?? resultBound(source, sizes);
+            const known = lengths.get(unwrapGroup(source.arguments[0]).name);
+
+            lengths.set(name, cost && { cost, size: 1, changed: !result || known === null || known?.changed === true, atMost: !result });
         } else if (result) lengths.set(name, { cost: result, size: 1, changed: false });
         else lengths.delete(name);
     }
@@ -535,6 +551,7 @@ function countWithLimit(loop, analysis, guard, name, captures, limit, messages) 
     });
     return createIterationAnalysis({
         ...result,
+        ...(limit.atMost ? { exact: false, boundKind: "upper" } : {}),
         termination: createTerminationAnalysis({
             ...result.termination,
             evidence: [...messages, ...result.termination.evidence]

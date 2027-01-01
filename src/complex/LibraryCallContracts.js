@@ -6,6 +6,7 @@ import { someCostPart } from "./algebra/CostExpressionParts.js";
 import { unwrapGroup } from "./ir/SemanticExpression.js";
 import { LibraryModule, StandardFunctionName as S, libraryModuleOf } from "../standard-library/LibraryNames.js";
 import { COST_UNIT } from "./algebra/CostUnit.js";
+import { receivingFunction } from "./algebra/InternalNameMark.js";
 import { memoryCallContract } from "./memory/MemoryCallContracts.js";
 import { isMemoryCall } from "./memory/MemoryNames.js";
 
@@ -57,6 +58,8 @@ export function resultLength(source, facts, depth = 0) {
             const proven = facts.structuralLengths?.get(node);
             if (proven) return proven;
             const name = node.identifier.name;
+            // `Mapear` da un elemento por cada uno de los que había.
+            if (receivingFunction(name) === S.MAP) return resultLength(node.arguments[0], facts, depth + 1);
             if (![S.COPY, S.SORT, S.REVERSE, S.SUBSTRING, S.APPEND, S.INSERT, S.FILL, S.REPEAT, S.PAD_START, S.PAD_END].includes(name)) return null;
             const size = resultLength(node.arguments[0], facts, depth + 1);
             if (!size) return null;
@@ -69,6 +72,19 @@ export function resultLength(source, facts, depth = 0) {
         }
         default: return null;
     }
+}
+
+const SAME_LENGTH = new Set([S.COPY, S.SORT, S.REVERSE]);
+
+/** Cuánto puede medir como mucho un arreglo, si no se sabe exactamente: el que da `Filtrar`. `facts.bound`: lo mismo de una variable. */
+export function resultBound(source, facts) {
+    const known = resultLength(source, facts);
+    if (known) return known;
+    const node = unwrapGroup(source);
+    if (node?.type === T.IDENTIFIER) return facts.bound?.(node.name) ?? null;
+    return node?.type === T.FUNCTION_CALL &&
+        (SAME_LENGTH.has(node.identifier.name) || [S.MAP, S.FILTER].includes(receivingFunction(node.identifier.name)))
+        ? resultBound(node.arguments[0], facts) : null;
 }
 
 function relativeToEnd(source, array, facts) {
@@ -129,6 +145,9 @@ const WRITTEN_LENGTH = Object.freeze({
 /** Si lo que da una llamada mide lo que diga una cantidad, y no lo que medía algo que recibe. */
 export const writesNewLength = node => node.type === T.FUNCTION_CALL && Object.hasOwn(WRITTEN_LENGTH, node.identifier.name);
 
+/** Si da un arreglo nuevo con los elementos de otro: todos, o sólo algunos. */
+export const gathersElements = node => node.type === T.FUNCTION_CALL && [S.MAP, S.FILTER].includes(receivingFunction(node.identifier.name));
+
 function repeated(size, times) {
     const known = [size, times].find(part => part.kind === "constant");
     const other = known === size ? times : size;
@@ -168,6 +187,15 @@ function fillCost(call, facts) {
     if (!row) return { low: only, high: Cost.sum([count, unknownRows(S.FILL)]) };
     const [low, high] = [row.low, row.high].map(size => scaledLibraryCost(Model.LINEAR_K, withRows(count, size)));
     return isArray === null ? { low: only, high } : row.low === row.high ? exact(high) : { low, high };
+}
+
+const GROWS_WITH_LENGTH = new Set([Model.LINEAR_N, Model.N_LOG_N, Model.LOG_N]);
+
+/** De un arreglo que mide como mucho algo se sabe lo que cuesta recorrerlo como mucho. */
+function boundedContract(call, model, facts) {
+    const bound = GROWS_WITH_LENGTH.has(model) && !(call.identifier.name === S.COPY && facts.holdsArrays(call))
+        ? resultBound(call.arguments[0], facts) : null;
+    return bound && { low: C, high: scaledLibraryCost(model, bound) };
 }
 
 const isConstant = (expression, value) => expression?.kind === "constant" && expression.value === value;
@@ -241,7 +269,7 @@ export function libraryCallContract(call, facts) {
     const arg = call.arguments[model === Model.LINEAR_M ? 1 : 0];
     const size = resultLength(arg, facts);
     if (name === S.SUBSTRING) return sliceCost(call, size, facts);
-    if (!size) return exact(unknown(name));
+    if (!size) return boundedContract(call, model, facts) ?? exact(unknown(name));
     if (WRITTEN_LENGTH[name]) {
         const length = writtenLength(call, size, facts);
         return exact(length ? scaledLibraryCost(Model.LINEAR_N, length) : unknown(name));

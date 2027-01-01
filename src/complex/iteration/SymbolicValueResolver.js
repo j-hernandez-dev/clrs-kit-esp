@@ -30,7 +30,7 @@ import {
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { calledValueName, programPoint } from "../algebra/InternalNameMark.js";
 import { givesSameBlock } from "../memory/MemoryNames.js";
-import { LENGTH_VALUE, resultLength, writesNewLength } from "../LibraryCallContracts.js";
+import { gathersElements, LENGTH_VALUE, resultLength, writesNewLength } from "../LibraryCallContracts.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { scaleAffine, subtractAffine, symbolAffine } from "../algebra/AffineForm.js";
 import { toAffine } from "../scenario/AffineReading.js";
@@ -409,7 +409,7 @@ export class SymbolicValueResolver {
         }
         // De una cadena o un arreglo nuevos se sabe lo que miden, que es lo que
         // importa a un ciclo que los recorre. Si cambian después lo dice MeasureStability.
-        const size = writesNewLength(node) ? resultLength(node, this.lengthFacts(node)) : null;
+        const size = gathersElements(node) || writesNewLength(node) ? resultLength(node, this.lengthFacts(node)) : null;
         if (size) return unknownAbstractValue(Cost.call(LENGTH_VALUE, [simplifyCostExpression(size)]));
         const args = (node.arguments ?? [])
             .map(argument =>

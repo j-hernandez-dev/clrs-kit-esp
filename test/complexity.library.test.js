@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
-import { ComplexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 
 function analyze(source) {
     const { summary, report } = analyzeCoverageCase({ source, functionName: "F", scenario: "both" });
@@ -278,27 +277,4 @@ test("cada fila que pone Rellenar es otra, y la que da Ultimo es la misma", asyn
     f = Ultimo(M)
     para i = 0 hasta Longitud(f) - 1
         Agregar(Ultimo(M), i)`).worst.outcome === "exact", false);
-});
-
-test("lo que cuesta una función que llama a otra no se supone, y lo que ésta pueda cambiar tampoco", () => {
-    const doubled = "Doble(n)\n    retornar 2 * n\nEsPar(n)\n    retornar n % 2 == 0\nSumar(a, b)\n    retornar a + b\n";
-
-    for (const call of ["Mapear(A, Doble)", "Filtrar(A, EsPar)", "Reducir(A, Sumar, 0)", "Alguno(A, EsPar)", "Todos(A, EsPar)", "IndiceSi(A, EsPar)"]) {
-        const { worst, best } = analyze(doubled + returns(call, "A[]"));
-
-        assert.deepEqual([worst.outcome, best.outcome], ["unknown", "unknown"], call);
-    }
-    // La función puede no terminar, o vaciar el arreglo que se recorre después.
-    for (const source of [
-        "Siempre(n)\n    mientras VERDAD\n        n = n + 1\nF(A[])\n    Mapear(A, Siempre)",
-        "F(A[])\n    Quitar(x)\n        ExtraerUltimo(A)\n    Mapear(A, Quitar)\n    para i = 0 hasta Longitud(A) - 1\n        escribir i"
-    ]) {
-        const { worst, best } = analyze(source);
-
-        assert.deepEqual([worst.outcome, best.outcome], ["unknown", "unknown"], source);
-    }
-
-    const { report } = analyzeCoverageCase({ source: doubled + returns("Mapear(A, Doble)"), functionName: "F", scenario: "both" });
-
-    assert.match(JSON.stringify(new ComplexityReportBuilder().build(report)), /El costo de Mapear es el de la función que recibe/u);
 });
