@@ -10,9 +10,9 @@ sus identificadores y su orden visual.
 
 | Capacidad | Posee | Recibe de otras capacidades |
 |---|---|---|
-| [CLRS SDK](../../extension/composition/createSdk.js) | Dónde está el [SDK instalado](../extension/sdk.md) y qué se dice si falta. | |
+| [CLRS SDK](../../extension/composition/createSdk.js) | Dónde está el [SDK instalado](sdk.md) y qué se dice si falta. | |
 | [Lenguaje y editor](../../extension/composition/createLanguageCapability.js) | Las ayudas de `clrs lsp`, la lectura de los programas, su análisis documental, el documento activo y la presentación del costo. | CLRS SDK y el análisis de costos. |
-| [Requisitos](../../extension/composition/createRequirementsCapability.js) | [Proyectos de requisitos](../language/requirements.md), sus avisos y la ayuda para escribirlos. | Resolutor de archivos fuente y la lectura de los programas, para saber de qué función es cada enlace. |
+| [Requisitos](../../extension/composition/createRequirementsCapability.js) | [Proyectos de requisitos](../tools/requirements.md), sus avisos y la ayuda para escribirlos. | Resolutor de archivos fuente y la lectura de los programas, para saber de qué función es cada enlace. |
 | [Ejecución](../../extension/composition/createExecutionCapability.js) | Comandos de código, la terminal de cada programa y sus pasos, y la configuración de las sesiones de depuración. Registra el CodeLens de costo y los eventos que actualizan sus decoraciones. | CLRS SDK, documento activo y presentación del costo del editor. |
 | [Testing](../../extension/composition/createTestingCapability.js) | El árbol de los archivos `.prueba.clrs`, los perfiles Ejecutar, Depurar y Cobertura, y la última cobertura y los últimos resultados de cada archivo. | CLRS SDK, las ayudas del editor, que dicen qué pruebas hay, y la traza de ▶, por la que llegan sus resultados. |
 | [Visualización](../../extension/composition/createVisualizationCapability.js) | Comandos y sesiones del diagrama y del informe de complejidad. | Análisis y documento, cobertura y resultados de Testing, y puertos de ejecución y traza. |
@@ -74,7 +74,7 @@ los puertos que necesita y devuelve sólo los servicios que otros módulos
 deban consumir. Cada registro se adopta al crearse, antes de solicitar el
 siguiente. Conserva los objetos que realmente son compartidos en su ámbito
 dueño y evita que dos módulos registren su disposición. Las reglas de
-[dependencias](module-boundaries.md) siguen aplicándose a todas las fábricas.
+[dependencias](boundaries.md) siguen aplicándose a todas las fábricas.
 
 Para verificar el ciclo de vida de forma enfocada:
 

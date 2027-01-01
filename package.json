@@ -1,7 +1,7 @@
 {
   "name": "clrs-kit-esp",
-  "displayName": "CLRS Kit Español",
-  "description": "Soporte y herramientas del lenguaje de programación tipo pseudocódigo CLRS.",
+  "displayName": "CLRS Kit",
+  "description": "Escribe algoritmos en español con la forma del libro CLRS: diagramas de flujo, análisis de complejidad, depurador y pruebas.",
   "version": "3.0.0",
   "publisher": "j-hernandez-dev",
   "icon": "./extension/images/icon.png",
@@ -73,7 +73,7 @@
     "walkthroughs": [
       {
         "id": "clrsGettingStarted",
-        "title": "Comienza con CLRS Kit Español",
+        "title": "Comienza con CLRS Kit",
         "description": "Instala lo que falta y haz tu primer programa.",
         "steps": [
           {

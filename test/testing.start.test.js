@@ -191,7 +191,7 @@ test("nada de lo que se ofrece para empezar menciona ya los archivos anteriores"
     const offered = [
         "extension/commands/GettingStartedCommands.js", "extension/commands/ContextualStartCommands.js",
         "extension/getting-started/CLRSContextualStart.js", "extension/getting-started/CLRSExampleProject.js",
-        "extension/images/screenshots/start/start-test.svg", "copilot/clrs.instructions.md", "docs/extension/getting-started.md", "README.md"
+        "extension/images/screenshots/start/start-test.svg", "copilot/clrs.instructions.md", "docs/tools/getting-started.md", "README.md"
     ].map(name => [name, read(name)]);
 
     offered.push(["package.json", JSON.stringify([manifest.contributes.walkthroughs, manifest.contributes.commands])]);

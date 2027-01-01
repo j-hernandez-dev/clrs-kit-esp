@@ -1,6 +1,6 @@
 # Integración con GitHub Copilot
 
-CLRS Kit Español aporta contexto normativo del lenguaje a GitHub Copilot sin
+CLRS Kit aporta contexto normativo del lenguaje a GitHub Copilot sin
 convertir Copilot en una dependencia de la extensión. La especificación
 canónica para modelos está en
 [`copilot/clrs.instructions.md`](../../copilot/clrs.instructions.md): se

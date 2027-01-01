@@ -1,8 +1,8 @@
 # Las pruebas en VS Code
 
-Qué es una prueba, qué funciones hay y cómo se ejecutan está en [la biblioteca de pruebas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/testing-library.md) de CLRS SDK,
+Qué es una prueba, qué funciones hay y cómo se ejecutan está en [la biblioteca de pruebas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/libraries/testing.md) de CLRS SDK,
 que es quien las ejecuta. Aquí está lo que hace la extensión con ellas: el panel, la cobertura y el diagrama. Cómo le llegan los
-resultados lo explica [CLRS SDK desde la extensión](../extension/sdk.md#el-panel-de-pruebas).
+resultados lo explica [CLRS SDK desde la extensión](../architecture/sdk.md#el-panel-de-pruebas).
 
 - **Crear archivo de pruebas CLRS** escribe `orden.prueba.clrs` junto a `orden.clrs`, con una prueba
   de ejemplo que pasa, y lo abre. Si ya existe, sólo lo abre.

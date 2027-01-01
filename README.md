@@ -8,7 +8,7 @@
 
 ---
 
-# CLRS Kit Español
+# CLRS Kit
 
 Escribe algoritmos en español, con la forma del pseudocódigo del libro *Introducción a los algoritmos* (CLRS), y ejecútalos, obsérvalos y analízalos sin salir de Visual Studio Code.
 
@@ -18,7 +18,7 @@ Escribe algoritmos en español, con la forma del pseudocódigo del libro *Introd
 
 La extensión necesita **CLRS SDK**, el programa que lee, ejecuta y depura tu código. Se instala una sola vez, aparte, y no hace falta nada más.
 
-**[Descargar CLRS SDK](https://clrs-lang.org/descargar)**
+**[Descargar CLRS SDK](https://clrs-lang.org/descargar/)**
 
 | Sistema | Versiones |
 |---------|-----------|
@@ -57,34 +57,37 @@ La extensión lo encuentra sola al terminar de instalarlo. Si está en otra carp
 
 La guía que se abre al instalar la extensión hace este mismo recorrido. Para volver a ella, ejecuta **Abrir inicio guiado CLRS** desde la paleta de comandos (`Ctrl` + `Mayús` + `P`).
 
-## ✨ Qué puedes hacer
+## ✨ Herramientas
 
-### Ver cómo crece el costo
+### Diagrama de flujo
 
-El informe de complejidad da el mejor y el peor caso de cada función, con su gráfica, y explica cómo se llega a ellos. También puedes ver el costo de cada línea junto al código.
+Se dibuja solo a partir del código y cambia mientras escribes. Recorre una ejecución figura por figura, permite editar el programa desde el propio diagrama y se exporta a SVG.
+
+### Complejidad algorítmica
+
+El informe da el mejor y el peor caso de cada función, con su gráfica, y explica cómo se llega a ellos. También puedes ver el costo de cada línea junto al código.
 
 <img src="docs/images/complexity.png" alt="Informe de complejidad del ordenamiento por inserción: mejor caso Θ(n), con su explicación y su gráfica" width="640">
 
-### Depurar paso a paso
+### Depurador
 
 Detén el programa donde quieras y mira cuánto vale cada variable. Admite puntos de interrupción con condición y expresiones escritas en CLRS.
 
 ![El depurador detenido en una línea del ciclo, con los valores del arreglo y de las variables](docs/images/debugger.png)
 
-### Comprobar tus algoritmos
+### Pruebas
 
-Las pruebas se escriben en CLRS, en un archivo `.prueba.clrs`, y aparecen en el panel **Pruebas**. Si una falla, dice qué esperaba, qué obtuvo y en qué se diferencian.
+Se escriben en CLRS, en un archivo `.prueba.clrs`, y aparecen en el panel **Pruebas**. Si una falla, dice qué esperaba, qué obtuvo y en qué se diferencian. También miden qué parte del código se probó.
 
 ![El panel Pruebas con tres casos correctos, junto al archivo donde están escritos](docs/images/tests.png)
 
-### Y además
+### Requisitos
 
-- **Editor:** sugerencias, errores explicados en español, correcciones rápidas, navegación y cambio de nombres.
-- **Diagrama:** se actualiza mientras escribes, permite editar el código desde sus figuras y se exporta a SVG.
-- **Bibliotecas:** matemáticas, cadenas, arreglos y archivos; ventanas con 48 componentes; pruebas; y memoria, con punteros, propiedad y préstamos.
-- **Requisitos:** se escriben en los comentarios, se enlazan con las funciones y se exportan a PDF y Markdown.
-- **Ejecutables:** `clrs exportar programa.clrs` crea uno que funciona en un equipo sin nada instalado.
-- **Copilot:** recibe las reglas de CLRS para ayudarte con el lenguaje.
+Se escriben en los comentarios del programa, se enlazan con las funciones que los cumplen y se exportan a PDF y Markdown.
+
+### Ayudas al escribir
+
+Sugerencias, errores explicados en español, correcciones rápidas, navegación, cambio de nombres y formato. Si usas Copilot, recibe las reglas de CLRS.
 
 ## 🔘 Botones del editor
 
@@ -117,11 +120,19 @@ Los más usados de la paleta de comandos:
 | Crear archivo de pruebas CLRS | Lo crea junto al programa |
 | Abrir inicio guiado CLRS | Vuelve a la guía de instalación y primeros pasos |
 
+## 📚 Documentación
+
+| Qué buscas | Dónde está |
+|------------|------------|
+| El lenguaje, sus cuatro bibliotecas y el comando `clrs` | [Documentación de CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/README.md) |
+| Cómo está hecha la extensión y cómo se desarrolla | [Documentación de CLRS Kit](https://github.com/j-hernandez-dev/clrs-kit-esp/blob/main/docs/README.md) |
+| Qué cambió en cada versión | [Historial](CHANGELOG.md) |
+
 ## ⚙️ Estado actual
 
-La versión 4.0 está en desarrollo y todavía no está publicada. El lenguaje, sus cuatro bibliotecas y las herramientas que se describen aquí ya están terminados; faltan la publicación y el sitio web, [clrs-lang.org](https://clrs-lang.org), que tendrá la documentación completa.
+La versión 4.0 está en desarrollo y todavía no está publicada. El lenguaje, sus bibliotecas y las herramientas que se describen aquí ya están terminados; falta publicar CLRS SDK en [clrs-lang.org](https://clrs-lang.org) y, con él, la extensión.
 
-Los cambios se anotan en el [historial](CHANGELOG.md). Si encuentras un error o tienes una idea, [cuéntalo aquí](https://github.com/j-hernandez-dev/clrs-kit-esp/issues).
+Si encuentras un error o tienes una idea, [cuéntalo aquí](https://github.com/j-hernandez-dev/clrs-kit-esp/issues).
 
 ## 📖 Filosofía
 
@@ -137,15 +148,8 @@ El proyecto está diseñado bajo los siguientes principios:
 
 En una época donde la construcción de código se delega cada vez más a la inteligencia artificial, el trabajo del humano evoluciona hacia la orquestación estratégica de la toma de decisiones guiada por el criterio y el ingenio.
 
-CLRS Kit Español busca hacer accesible, ejecutable y observable el razonamiento computacional, para que el estudiante no sólo escriba una solución, sino que pueda comprenderla, comprobarla, analizarla y justificarla.
+CLRS Kit busca hacer accesible, ejecutable y observable el razonamiento computacional, para que el estudiante no sólo escriba una solución, sino que pueda comprenderla, comprobarla, analizarla y justificarla.
 
 ## 📄 Licencia
 
-CLRS Kit Español es de código abierto, con la [licencia MIT](LICENSE). Tus programas son tuyos: puedes distribuir los ejecutables que crees con la licencia que prefieras. Las partes de CLRS que llevan dentro conservan su aviso de licencia.
-
-## 🎨 Recomendado
-
-Recursos opcionales que pueden mejorar tu experiencia con la extensión.
-
-[![Extension - One Dark Pro](https://img.shields.io/badge/extension-One_Dark_Pro-2979ff?style=flat-square&logo=react&logoColor=white)](https://marketplace.visualstudio.com/items?itemName=zhuangtongfa.Material-theme)
-[![Font - JetBrains Mono](https://img.shields.io/badge/font-JetBrains_Mono-f42f7d?style=flat-square&logo=jetbrains&logoColor=white)](https://www.jetbrains.com/es-es/lp/mono/)
+CLRS Kit es de código abierto, con la [licencia MIT](LICENSE). Tus programas son tuyos.

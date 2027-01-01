@@ -1,12 +1,14 @@
-# Servicios del editor
+# El editor y los errores
+
+Quién da cada ayuda del editor, qué se guarda de cada documento y cómo se presentan los errores.
 
 ## Quién da cada ayuda
 
 | Ayuda | Quién la da |
 |---|---|
-| Errores y avisos, esquema, definiciones, referencias y llamadas, sugerencias, explicaciones, firmas, indicaciones, cambio de nombre, formato, correcciones y rutas de `incluir` | [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editors.md), con `clrs lsp`. Cómo llega a VS Code está en [CLRS SDK desde la extensión](../extension/sdk.md#las-ayudas-del-editor) |
+| Errores y avisos, esquema, definiciones, referencias y llamadas, sugerencias, explicaciones, firmas, indicaciones, cambio de nombre, formato, correcciones y rutas de `incluir` | [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/tools/editors.md), con `clrs lsp`. Cómo llega a VS Code está en [CLRS SDK desde la extensión](sdk.md#las-ayudas-del-editor) |
 | Colores según lo que es cada nombre | CLRS SDK, junto con los de los comentarios de requisitos |
-| [Requisitos](../language/requirements.md#editor): avisos, sugerencias, ayuda y navegación | La extensión: `CLRSRequirementDiagnosticsProvider` y `CLRSRequirementIntelligenceProvider` |
+| [Requisitos](../tools/requirements.md#editor): avisos, sugerencias, ayuda y navegación | La extensión: `CLRSRequirementDiagnosticsProvider` y `CLRSRequirementIntelligenceProvider` |
 | Costo sobre cada función y en cada línea | La extensión: `CodeLensProvider` y `DecoratorProvider`, con el análisis de `DocumentAnalysisService` |
 
 ## Sesión documental compartida
@@ -59,9 +61,9 @@ semántico decide a cuál se refiere cada uno; la marca se retira antes de prese
 
 ## La ayuda de una función
 
-La arma [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editors.md#la-ayuda-de-una-función), y es la misma al pasar el puntero, en una sugerencia y al escribir la llamada. La extensión sólo le da color: la firma, `Función Longitud(estructura) → Número`, llega como código de CLRS, y la regla `signature` de la [gramática](../../extension/syntaxes/clrs.tmLanguage.json) distingue qué es, su nombre, sus parámetros y lo que devuelve. En la lista de sugerencias, a la derecha de un nombre sólo va la biblioteca que falta incluir.
+La arma [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/tools/editors.md#la-ayuda-de-una-función), y es la misma al pasar el puntero, en una sugerencia y al escribir la llamada. La extensión sólo le da color: la firma, `Función Longitud(estructura) → Número`, llega como código de CLRS, y la regla `signature` de la [gramática](../../extension/syntaxes/clrs.tmLanguage.json) distingue qué es, su nombre, sus parámetros y lo que devuelve. En la lista de sugerencias, a la derecha de un nombre sólo va la biblioteca que falta incluir.
 
-La ayuda de una función, un tipo, una estructura, un campo o un método dice qué hace en CLRS, igual en todas las bibliotecas. No nombra otros lenguajes: `Reservar` no menciona `malloc`. Quien viene de C, Rust o Go encuentra los equivalentes en la documentación, junto a la explicación de cada concepto; los de `clrs.lib.mem` están en [su documento](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/memory-library.md#de-dónde-sale-cada-regla). [`library.functions`](../../test/library.functions.test.js) comprueba la ayuda de todas las funciones, y [`library.names`](../../test/library.names.test.js), los fragmentos.
+La ayuda de una función, un tipo, una estructura, un campo o un método dice qué hace en CLRS, igual en todas las bibliotecas. No nombra otros lenguajes: `Reservar` no menciona `malloc`. Quien viene de C, Rust o Go encuentra los equivalentes en la documentación, junto a la explicación de cada concepto; los de `clrs.lib.mem` están en [su documento](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/libraries/memory.md#de-dónde-sale-cada-regla). [`library.functions`](../../test/library.functions.test.js) comprueba la ayuda de todas las funciones, y [`library.names`](../../test/library.names.test.js), los fragmentos.
 
 ## Integración declarativa
 
@@ -77,5 +79,24 @@ cadenas, ninguna regla depende de lo que la rodea. `y`, `o` y `no` van con las p
 antes que los nombres. [`syntax.colors`](../../test/syntax.colors.test.js) escribe piezas al azar y
 exige que su color corresponda a lo que son, también en programas completos que lee el SDK.
 
----
+## Los errores de un programa
 
+[Los da CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/language.md#errores), con un código que no cambia, su texto y su lugar. El editor los publica
+[según llegan](sdk.md#las-ayudas-del-editor), y el diagrama y el informe muestran los mismos. Los avisos que no impiden
+ejecutar un programa sólo aparecen en el editor.
+
+`CLRS_LIBRARY_NOT_INCLUDED` está en cada uso de una función cuya biblioteca no ve el archivo. Dice cuál falta, y eso usa la corrección
+rápida.
+
+## Los errores de la extensión
+
+La jerarquía de `src/errors/` separa fase, código, lugar y a quién le sirve cada error:
+
+| Familia | Uso |
+|---|---|
+| `ApplicationError` | Lo que se pidió no se puede hacer, o falta algo para hacerlo |
+| `DiagramEditingError` | Una edición del diagrama que no se puede aplicar, con lo que hay que cambiar |
+| `ComplexAnalysisError`, `DiagramGenerationError`, `ASTVisitorError` | Fallos internos |
+
+Un fallo interno muestra un mensaje en español sin detalles; lo que hace falta para corregirlo va al registro de la extensión, con sus
+causas ([`ErrorFormatter.js`](../../src/errors/ErrorFormatter.js)).

@@ -4,6 +4,7 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+- **The extension is now called CLRS Kit.** Its identifier, `j-hernandez-dev.clrs-kit-esp`, does not change, so it updates as usual.
 - The license changes from GPL-3.0-only to MIT. Versions 3.x and earlier keep their license.
 - **Run CLRS code now uses CLRS SDK**, which is installed separately, instead of Node.js. The extension looks for it in the folder of the new `clrs.sdk.carpeta` setting, then where its installer puts it and in the `PATH`, and recognizes it without restarting VS Code. If it is missing or its version does not work, it says why and offers to open the download page; it never downloads anything by itself. The flow diagram and the results of test files keep working as before.
 - **The help of the editor comes from CLRS SDK**: errors and warnings, completion, explanations, signatures, navigation, renaming, formatting, corrections and colors, with the same answers as 3.0.0 except in the help of functions, described below. It also works in Restricted Mode, because it never runs a program. Without the SDK, VS Code keeps the basic colors, the snippets and the requirements.
@@ -19,17 +20,17 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - **A field can be another structure**, also one of an included file: `nacimiento: Fecha`. It goes inside, and its fields and methods are used at once: `p.nacimiento.dia = 5`, `p.nacimiento.Mostrar()`. The editor offers the structures that fit when writing the type of a field, and then only what each one has. The debugger opens what goes inside, a structure of the flow diagram accepts such fields, and the complexity report treats them as any other field.
 - **The snippets that repeated a suggestion are gone**: those of the functions of `clrs.lib.std`, those of `clrs.lib.gui`, which began with `gui`, and `leer`, `escr` and `reto`. Each function appears once in the list, and choosing it also includes its library. The snippets that write a whole block, such as `para`, `func`, `estructura` or `prueba`, stay.
 - When CLRS SDK is missing or does not work, every notice offers a button that fixes that case, and the language status in the status bar keeps it in view, or shows the version in use. After installing it, the extension says that it is ready. New commands: **Descargar CLRS SDK** and **Indicar la carpeta de CLRS SDK**, which asks for the folder and saves it only if the SDK is there.
-- Fixed the form that inserts a call in the flow diagram: it offered `EstablecerModoTema` and `ObtenerModoTema`, which do not exist in the SDK, and not `SelectorColor`, `BotonMenu`, `BarraEstado` and `Medidor`.
+- Fixed the form that inserts a call in the flow diagram: it offers the same functions as the SDK, also `SelectorColor`, `BotonMenu`, `BarraEstado` and `Medidor`.
 - When the flow diagram cannot be updated, the message is only the problem and its line, without a repeated title.
 - A program that does nothing takes 6 MB of memory, where it took 44 with Node.js.
 - **The README is now a short introduction**: what the extension needs, a quick start, what it can do, its buttons and its commands. The full documentation will be on the website of CLRS.
-- The rules of the language and of its libraries for windows, tests and memory are documented in the repository of CLRS SDK.
+- The rules of the language and of its libraries are documented in the repository of CLRS SDK. The technical documentation of the extension has a new order: its tools, how it is made and how to work on it.
 - A test file that was deleted no longer comes back to the **Pruebas** panel when it is refreshed.
 - After running a program, the terminals of VS Code know the `clrs` command.
 - New logo, in the icon of the extension and in the header of its PDF files.
 - CLRS SDK lives in [its own repository](https://github.com/j-hernandez-dev/clrs-sdk), with [its own list of changes](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/CHANGELOG.md). The extension and the SDK share only the first number of their versions, which is the one of the language.
 - A program with windows can have its own logo: `EstablecerLogo("logo.png")` chooses it, and `ObtenerLogo` says which one is in use. The complexity report, the flow diagram and the basic colors know both.
-- `EstablecerTema` now takes `"sistema"` (the default), `"claro"` or `"oscuro"`, and `ObtenerTema` returns one of them. `EstablecerModoTema` and `ObtenerModoTema` do not exist in the SDK.
+- `EstablecerTema` now takes `"sistema"` (the default), `"claro"` or `"oscuro"`, and `ObtenerTema` returns one of them.
 - The complexity report, the flow diagram, the basic colors and the instructions for Copilot know the 51 new functions of `clrs.lib.std` for mathematics, files, texts, types, arrays and errors. The cost of `Repetir(s, n)` is the length of what it writes, so printing a triangle of asterisks costs Θ(n²); `BuscarBinario` costs Θ(log n), and a loop that empties an array with `ExtraerUltimo`, Θ(n).
 - The complexity report knows the length of an array filled by a loop: adding n elements and then sorting them costs O(n log n). It also knows the length of what `Rellenar` and `Repetir` create, so a loop up to `Longitud(T)` has its cost.
 - **The complexity analyzer follows the functions that are passed to others.** `Mapear(A, Doble)` costs Θ(n), and with a linear function, whatever corresponds. It works too with the functions of the program that receive another, such as sorting with a given order, and with functions declared inside others, which now have their own cost.

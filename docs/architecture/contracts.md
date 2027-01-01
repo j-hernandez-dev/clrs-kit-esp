@@ -1,4 +1,4 @@
-# Contratos públicos y mediciones de la 4.0.0
+# Contratos públicos y mediciones
 
 Qué no debe cambiar sin querer y cuánto tarda cada parte.
 
@@ -20,7 +20,7 @@ lockfile y el CHANGELOG. Si un contrato cambia a propósito, el cambio se anota 
 `npm run write:release-contracts`, en el mismo commit.
 
 Lo que es del lenguaje, como sus palabras y sus mensajes, lo comprueba el SDK con los
-[programas de referencia](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/reference-programs.md).
+[programas de referencia](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development/reference-programs.md).
 
 ## Mediciones
 

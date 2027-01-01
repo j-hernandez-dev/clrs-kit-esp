@@ -113,7 +113,7 @@ errores. No resuelve nada entre comentarios: eso corresponde al
 | `RequirementWarnings.js` | Códigos y mensajes. |
 | `RequirementProjectLoader.js` | Qué archivos forman el proyecto. |
 | `RequirementProject.js` | Orden, identificadores repetidos y enlaces. |
-| `LinkTargets.js` | Código al que apunta un enlace. De qué función es lo dice [CLRS SDK](../extension/sdk.md#los-diagramas-los-informes-y-los-requisitos). |
+| `LinkTargets.js` | Código al que apunta un enlace. De qué función es lo dice [CLRS SDK](../architecture/sdk.md#los-diagramas-los-informes-y-los-requisitos). |
 | `RequirementSource.js` | Archivo ya leído, y su caché mientras no cambie el texto. |
 | `RequirementProjectService.js` | Entrada del Extension Host: proyectos con caché compartida. |
 | `RequirementTokens.js` | Colores de las marcas. |
@@ -150,7 +150,7 @@ puede enviar a una Webview.
 - **Sin guardar:** sólo el documento, con el título de su `#proyecto` si lo
   tiene.
 
-Los archivos se leen con el [`SourceResolver`](trees.md#varios-archivos)
+Los archivos se leen con el [`SourceResolver`](../architecture/trees.md#varios-archivos)
 del enlazador, cuyo método `listDirectory` recorre las carpetas. `readIfChanged`
 los lee sin detener la extensión, y del disco sólo los que cambiaron desde la carga
 anterior, por su fecha y su tamaño. En el editor, los documentos abiertos se leen de su
@@ -200,7 +200,7 @@ crea el servicio y publica los avisos. Entra al núcleo por
 
 `marks` contiene sólo lo que el lector reconoce. `getRequirementTokens` lo
 convierte en tokens semánticos y `LanguageFeatures` los une a los del
-código, que da [CLRS SDK](../extension/sdk.md#las-ayudas-del-editor). Se usan tipos estándar de VS Code, a los que cualquier tema da color:
+código, que da [CLRS SDK](../architecture/sdk.md#las-ayudas-del-editor). Se usan tipos estándar de VS Code, a los que cualquier tema da color:
 
 | Marca | Tipo |
 |---|---|
@@ -340,7 +340,7 @@ guardarlo por primera vez.
 | `closed` | El documento se cerró sin guardarse. |
 | `unreadable` | No se pudo leer su archivo ni queda su proyecto. |
 
-Los dos últimos usan la [pantalla de error común](../webviews/frontend.md#pantallas-de-carga-y-de-error).
+Los dos últimos usan la [pantalla de error común](../architecture/webviews.md#pantallas-de-carga-y-de-error).
 
 ### Ancho y teclado
 
@@ -353,7 +353,7 @@ abajo` o `Entrar` pasan al resultado y `Escape` lo vacía.
 ## Exportación a PDF
 
 El botón **PDF** exporta los requisitos que muestra la ventana, con el formato del informe
-de complejidad. Usa la [base común](../webviews/frontend.md#exportación-del-informe-en-pdf)
+de complejidad. Usa la [base común](../architecture/webviews.md#exportación-del-informe-en-pdf)
 y el mismo recorrido: la vista genera el archivo, el Host lo comprueba y lo
 guarda. Se propone la carpeta raíz del proyecto y el nombre `<título>-requisitos.pdf`.
 

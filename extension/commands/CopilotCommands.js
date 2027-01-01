@@ -119,7 +119,7 @@ async function confirmInstallation(
             .showInformationMessage(
                 isUpdate
                     ? "Ya existen instrucciones de CLRS para Copilot CLI con contenido diferente."
-                    : "CLRS Kit Español puede instalar instrucciones personales para Copilot CLI.",
+                    : "CLRS Kit puede instalar instrucciones personales para Copilot CLI.",
                 {
                     modal: true,
                     detail:

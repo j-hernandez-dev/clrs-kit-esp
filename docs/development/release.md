@@ -1,6 +1,6 @@
 # Build, VSIX y publicación
 
-Esto es para la extensión. CLRS SDK se publica aparte: [cómo se crea y se publica](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/distribution.md#publicar-una-versión).
+Esto es para la extensión. CLRS SDK se publica aparte: [cómo se crea y se publica](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development/releases.md#publicar-una-versión).
 
 ## Compilar
 
@@ -31,7 +31,7 @@ CLRS SDK no se publican.
 npm run release:check
 ```
 
-Compara los [contratos públicos](../architecture/baseline-4.0.0.md#contratos-públicos) y las
+Compara los [contratos públicos](../architecture/contracts.md#contratos-públicos) y las
 versiones, y ejecuta `npm run test:all`: arquitectura, estilo, pruebas unitarias, builds y
 pruebas dentro de VS Code. La [integración continua](testing.md#integración-continua) hace lo
 mismo en cada sistema.
@@ -67,7 +67,3 @@ instalado en Windows o la descarga de `@vscode/test-electron`.
 
 Subirlo al Marketplace es un paso aparte, que da quien mantiene el proyecto. Sólo se declara
 comprobada una plataforma en la que de verdad se ejecutaron los ensayos.
-
----
-
-Las pruebas se describen en [Pruebas del repositorio](testing.md).

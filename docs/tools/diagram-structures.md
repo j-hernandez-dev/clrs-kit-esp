@@ -96,7 +96,7 @@ el motivo:
 - Se llama como un campo de la estructura o como otro de sus métodos.
 
 Tampoco se puede desenlazar un método si ya hay algo que se llama como él. Un método sigue sus propias
-[reglas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/memory-library.md#métodos): con propiedad no recibe el bloque, así que una función que lo libera o lo transfiere deja de poder hacerlo.
+[reglas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/libraries/memory.md#métodos): con propiedad no recibe el bloque, así que una función que lo libera o lo transfiere deja de poder hacerlo.
 
 Al eliminar la figura, lo que use la estructura, como `Reservar(Persona)` o un campo de otra que sea una `Persona`, queda señalado como error en el código, igual que
 al eliminar una función que se llama desde otra. Lo mismo al cambiarle el nombre: **Cambiar nombre** (`F2`) en el editor sí

@@ -1,6 +1,6 @@
 # Depurar programas CLRS
 
-Quien depura es [CLRS SDK](../extension/sdk.md), con [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/debugger.md): ahí está qué ofrece, cómo se comunica con el
+Quien depura es [CLRS SDK](../architecture/sdk.md), con [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/tools/debugger.md): ahí está qué ofrece, cómo se comunica con el
 editor y cómo está hecho por dentro. Aquí, lo que se configura en VS Code y las reglas con las que se detiene un programa.
 
 ## En VS Code
@@ -24,14 +24,14 @@ El tipo de depuración contribuido es `clrs`. La configuración inicial equivale
 | `cwd` | La carpeta de la que parten los archivos que usa el programa. Si falta, la abierta en VS Code o, sin ninguna, la del programa |
 
 - **Ejecutar sin depurar** (`noDebug`) inicia el mismo programa sin detenerse en ningún sitio.
-- **En un archivo de pruebas**, F5 y **Depurar código CLRS** depuran las suyas desde el [panel](../testing/panel.md#panel-de-pruebas).
+- **En un archivo de pruebas**, F5 y **Depurar código CLRS** depuran las suyas desde el [panel](tests.md#panel-de-pruebas).
 - **Puede haber varias sesiones a la vez**, también del mismo archivo. Cada una tiene su terminal, y detener una no afecta a las demás.
 - **Los pasos de un programa que se depura no llegan al diagrama.** Los de unas pruebas sí, al terminar cada una.
 
 ## Dónde se detiene
 
 - Cada instrucción es una parada, antes de ejecutarla. Una decisión y un `mientras` se detienen al comprobar su condición.
-- Un `para` se detiene una vez por vuelta, al comprobar su límite: la variable ya tiene el valor de esa vuelta, así que `i == 3` sirve como condición de un punto en su línea. Preparar y actualizar la variable no son otras paradas, como en el [diagrama](../visualization/flow-diagrams.md#contrato-de-recorrido-visual).
+- Un `para` se detiene una vez por vuelta, al comprobar su límite: la variable ya tiene el valor de esa vuelta, así que `i == 3` sirve como condición de un punto en su línea. Preparar y actualizar la variable no son otras paradas, como en el [diagrama](diagrams.md#contrato-de-recorrido-visual).
 - Un punto puesto donde no hay ninguna instrucción (un comentario, un `sino`, un encabezado de función o el interior de un arreglo de varias líneas) pasa a la instrucción que ocupa esa línea o a la siguiente. VS Code lo muestra ya movido. Si después no hay ninguna, no se verifica y se dice.
 - Los impactos y los mensajes de registro cuentan todas las veces que se llega a la línea, también si el programa se detiene en ella por otro motivo.
 - Mientras el programa espera un dato con `leer`, una pausa se aplica al recibirlo.

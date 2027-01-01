@@ -59,7 +59,7 @@ export function createHostEnvironment(options) {
             terminalEnvironment: context.environmentVariableCollection ?? null
         }),
         product: Object.freeze({
-            name: manifest?.displayName ?? "CLRS Kit Español",
+            name: manifest?.displayName ?? "CLRS Kit",
             version: manifest?.version ?? "0.0.0"
         }),
         config,

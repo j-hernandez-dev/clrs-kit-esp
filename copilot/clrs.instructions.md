@@ -1,6 +1,6 @@
 ---
-name: "Lenguaje CLRS Español"
-description: "Sintaxis, semántica y bibliotecas públicas de CLRS Kit Español."
+name: "Lenguaje CLRS"
+description: "Sintaxis, semántica y bibliotecas públicas de CLRS Kit."
 applyTo: "**/*.clrs"
 ---
 
@@ -8,7 +8,7 @@ applyTo: "**/*.clrs"
 
 ## Identidad de CLRS
 
-CLRS es el lenguaje educativo en español implementado por CLRS Kit Español.
+CLRS es el lenguaje educativo en español implementado por CLRS Kit.
 Cuando trabajes con un archivo `.clrs`, conserva CLRS: no lo conviertas a
 JavaScript, Python, C#, Java, Pascal ni a otro pseudocódigo, salvo que el
 usuario lo solicite expresamente. La sintaxis descrita aquí es normativa para
@@ -163,7 +163,7 @@ y la cláusula opcional `paso` (by) al final del encabezado. Los límites son
 inclusivos y el límite sólo se visita si el paso lo alcanza. El paso es un
 número mayor que cero: la dirección la da `hasta` o `bajahasta`, así que no
 escribas un paso negativo (usa `bajahasta … paso 2`, no `hasta … paso -2`).
-No existe `bajando`. No agregues `hacer`, `do`, `end while`, `fin para`,
+No agregues `hacer`, `do`, `end while`, `fin para`,
 `break`, `continue` ni recorridos `para cada`.
 
 ## Arreglos
@@ -489,7 +489,7 @@ nunca a la barra: `Funcion(id, indice, texto)`.
 `ruta` de `MigasPan` es un arreglo de textos no vacíos desde la raíz y `actual`, de
 sólo lectura, el último. `elemento_activado`, `Funcion(id, indice, texto)`, ocurre
 al elegir un elemento anterior y no cambia la ruta: hazlo con `Establecer`.
-`BarraHerramientas` sólo admite `Boton`, `BotonAlternable`, `Enlace` y `Separador`,
+`BarraHerramientas` sólo admite `Boton`, `BotonAlternable`, `BotonMenu`, `Enlace` y `Separador`,
 con `Anexar` o `Preponer`; conecta los eventos a cada uno, no a la barra.
 `datos` de `ListaJerarquica` es un arreglo de `[clave, padre, texto]`: claves únicas
 no vacías y `padre`, la clave de un elemento anterior o `NULO`. `seleccion` es una
@@ -510,7 +510,7 @@ tiene `texto`.
 `"mover"`, `"prohibido"` o `NULO`.
 
 Temas: `EstablecerTema(nombre)` y `ObtenerTema()`. El nombre es `"sistema"`,
-`"claro"` u `"oscuro"`. `EstablecerModoTema` y `ObtenerModoTema` no existen.
+`"claro"` u `"oscuro"`.
 Logo del programa, que es su icono: `EstablecerLogo(archivo)`, con la ruta de una
 imagen PNG, JPEG, GIF, BMP, ICO o SVG, o `NULO` para el de CLRS. Escribe la ruta
 directamente en la llamada: así lo lleva también el ejecutable. `ObtenerLogo()`
@@ -544,8 +544,6 @@ Principal()
     Conectar("saludar", "clic", AlPulsar)
     Mostrar("ventana")
 ```
-
-`VIDEO` no forma parte de la API pública de CLRS.
 
 ## Biblioteca de pruebas
 

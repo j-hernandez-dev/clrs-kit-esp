@@ -8,7 +8,7 @@ import { getDiagramNodes, getDiagramEdges, restoreDiagramModel } from "../src/ap
 import { decodeVisualizationMessage, MAX_DIAGRAM_SVG_UNITS } from "../src/api/shared/webview.js";
 
 const readBaseline = name => JSON.parse(readFileSync(
-    new URL(`../docs/visualization/baselines/${name}.json`, import.meta.url), "utf8"));
+    new URL(`../docs/tools/baselines/${name}.json`, import.meta.url), "utf8"));
 const baseline = readBaseline("diagram.v1");
 const stress = readBaseline("diagram-stress.v1");
 

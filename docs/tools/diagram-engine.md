@@ -1,8 +1,8 @@
 # Motor del diagrama
 
 El diagrama de flujo se dibuja con código propio, sin una biblioteca de diagramas. Esta guía explica cómo se
-construye, qué garantiza y cómo se comprueba. El [comportamiento para quien lo usa](flow-diagrams.md), el
-[rendimiento](diagram-performance.md) y los [contratos de los Webviews](../webviews/frontend.md) están aparte.
+construye, qué garantiza y cómo se comprueba. El [comportamiento para quien lo usa](diagrams.md), el
+[rendimiento](diagram-performance.md) y los [contratos de los Webviews](../architecture/webviews.md) están aparte.
 
 **CLRS decide qué existe, qué significa y qué se puede editar.** El motor sólo decide dónde situarlo y cómo se ve, y
 devuelve la identidad del objeto sobre el que actúa el usuario.
@@ -306,7 +306,7 @@ paso, o el último visible hasta ese momento.
 
 ### Pruebas
 
-En un archivo `.prueba.clrs` la barra es de una prueba, y una lista permite [cambiar a otra](../testing/panel.md#diagrama-de-flujo).
+En un archivo `.prueba.clrs` la barra es de una prueba, y una lista permite [cambiar a otra](tests.md#diagrama-de-flujo).
 [`DiagramTests`](../../extension/controllers/DiagramTests.js), en el Host, conserva los pasos de todas y elige cuál se ve; la
 vista sólo recibe los de esa, en `diagram-tests`, y pide otra con `select-test`. La secuencia se calcula igual que la de un
 programa, con dos diferencias:
@@ -322,7 +322,7 @@ opción.
 
 `findDiagramNodeAtLocation` relaciona cada línea con su figura: manda la instrucción que **empieza** en ella. Con un error
 de sintaxis se conserva el último dibujo válido o, si no hay ninguno, se muestra la
-[pantalla de error](../webviews/frontend.md#pantallas-de-carga-y-de-error), y
+[pantalla de error](../architecture/webviews.md#pantallas-de-carga-y-de-error), y
 [`DiagramRevisionDrift`](../../src/diagram/model/DiagramRevisionDrift.js) traduce el error y el cursor a sus figuras. Los
 formularios explican por qué no pueden aplicar cambios. La cobertura corresponde a la revisión que se probó.
 

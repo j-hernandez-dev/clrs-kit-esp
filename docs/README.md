@@ -1,58 +1,49 @@
-# CLRS Kit Español — documentación técnica
+# Documentación de CLRS Kit
 
-Esta carpeta es para quien desarrolla la extensión. Quien la usa tiene su presentación en el
-[README](../README.md) y los cambios de cada versión en el [historial](../CHANGELOG.md).
+Para quien desarrolla la extensión. Quien la usa tiene su presentación en el [README](../README.md).
 
-| Dato | Valor actual |
-|---|---|
-| Paquete | `clrs-kit-esp` |
-| Lenguaje de VS Code | `clrs-es` |
-| Entrada publicada | `extension-dist/extension.js` |
-| Frontend compartido | React + Vite, en `frontend/` |
+El lenguaje, sus bibliotecas, el comando `clrs` y las ventanas son de [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk), que tiene
+[su propia documentación](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/README.md).
 
-## Mapa de documentación
+## Las herramientas
 
-| Ámbito | Documento |
-|---|---|
-| Arquitectura, repositorio, activación y composición | [architecture/overview.md](architecture/overview.md) |
-| Contratos públicos y mediciones de la 4.0.0 | [architecture/baseline-4.0.0.md](architecture/baseline-4.0.0.md) |
-| APIs internas y límites entre módulos | [architecture/module-boundaries.md](architecture/module-boundaries.md) |
-| Composición y ciclo de vida de las capacidades | [architecture/extension-composition.md](architecture/extension-composition.md) |
-| El árbol de un programa y qué hace la extensión con él | [language/trees.md](language/trees.md) |
-| La memoria en la extensión y sus programas de ejemplo | [language/memory.md](language/memory.md) |
-| Códigos, fases y presentación de diagnósticos | [language/diagnostics.md](language/diagnostics.md) |
-| Requisitos en comentarios: sintaxis, proyecto, ayuda del editor, ventana, exportaciones y avisos | [language/requirements.md](language/requirements.md) |
-| Quién da cada ayuda del editor, y la sesión documental | [editor/services.md](editor/services.md) |
-| Contexto de lenguaje para Copilot Chat y Copilot CLI | [editor/copilot.md](editor/copilot.md) |
-| Modelo de costos y análisis asintótico | [analysis/complexity.md](analysis/complexity.md) |
-| Precisión del análisis: qué se demuestra y cómo se comprueba | [analysis/precision-contract.md](analysis/precision-contract.md) |
-| Costo de las funciones gráficas | [analysis/gui-cost-model.md](analysis/gui-cost-model.md) |
-| Diagramas de flujo y sincronización con el editor | [visualization/flow-diagrams.md](visualization/flow-diagrams.md) |
-| Las estructuras en el diagrama y cómo se enlazan sus métodos | [visualization/structures.md](visualization/structures.md) |
-| Motor del diagrama: distribución, dibujo SVG, límites y criterios de aceptación | [visualization/diagram-engine.md](visualization/diagram-engine.md) |
-| Rendimiento del diagrama y cómo medirlo | [visualization/diagram-performance.md](visualization/diagram-performance.md) |
-| Sesiones de depuración DAP | [tooling/debugger.md](tooling/debugger.md) |
-| Las pruebas en VS Code: panel, depuración, cobertura y diagrama | [testing/panel.md](testing/panel.md) |
-| Plan de la versión 4.0.0, del SDK y de la extensión: piezas, decisiones y bloques | [plan-4.0.md](plan-4.0.md) |
-| CLRS SDK desde la extensión: dónde lo busca, qué versiones sirven y cómo ejecuta | [extension/sdk.md](extension/sdk.md) |
-| Integración técnica del inicio guiado y contextual | [extension/getting-started.md](extension/getting-started.md) |
-| Frontend React, Webviews y bridge | [webviews/frontend.md](webviews/frontend.md) |
-| Persistencia de datos | [platform/persistence.md](platform/persistence.md) |
-| CSP, protocolo, secretos y logs | [platform/security.md](platform/security.md) |
-| Confianza de VS Code y capacidades de ejecución | [platform/workspace-trust.md](platform/workspace-trust.md) |
-| Dependencias y entorno de desarrollo | [development/environment.md](development/environment.md) |
-| Estrategia y comandos de pruebas | [development/testing.md](development/testing.md) |
-| Build, release y VSIX | [development/release.md](development/release.md) |
-| Guías para cambios frecuentes | [development/change-guides.md](development/change-guides.md) |
-| Convenciones e invariantes | [development/conventions.md](development/conventions.md) |
-| Diagnóstico operativo | [development/troubleshooting.md](development/troubleshooting.md) |
-| Licencia y contribución | [community/license-and-contributing.md](community/license-and-contributing.md) |
+| Documento | Qué dice |
+| --- | --- |
+| [Diagramas de flujo](tools/diagrams.md) | De qué sale un diagrama, cómo se edita el código desde él y cómo se recorre una ejecución |
+| ↳ [Las estructuras en el diagrama](tools/diagram-structures.md) | Su figura, su formulario y cómo se enlazan los métodos |
+| ↳ [Motor del diagrama](tools/diagram-engine.md) | Cómo se distribuye y se dibuja, sus límites y sus criterios de aceptación |
+| ↳ [Rendimiento del diagrama](tools/diagram-performance.md) | Cuánto tarda y cómo medirlo |
+| [Análisis de complejidad](tools/complexity.md) | Cómo se calcula lo que cuesta cada función, y el informe |
+| ↳ [Qué sabe demostrar](tools/complexity-proofs.md) | Las reglas de cada razonamiento y sus límites |
+| ↳ [Validación](tools/complexity-validation.md) | Qué significa cada conclusión y cómo se comprueba |
+| ↳ [Costo de las funciones gráficas](tools/complexity-gui.md) | Qué se cuenta en un programa con ventanas |
+| [Requisitos en comentarios](tools/requirements.md) | Su sintaxis, el proyecto, la ventana, las exportaciones y los avisos |
+| [Pruebas](tools/tests.md) | El panel, la cobertura y el recorrido de una prueba en el diagrama |
+| [Depurador](tools/debugger.md) | Cómo se configura y dónde se detiene un programa |
+| [Inicio guiado y contextual](tools/getting-started.md) | La guía que se abre al instalar, las plantillas y los proyectos |
+| [GitHub Copilot](tools/copilot.md) | Las instrucciones del lenguaje que recibe |
 
-El lenguaje, sus bibliotecas, el comando `clrs`, los servidores para los editores y las ventanas son de
-[CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk), que tiene [su propia documentación](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/README.md).
+## Cómo está hecha
 
-## Criterio editorial
+| Documento | Qué dice |
+| --- | --- |
+| [Arquitectura](architecture/overview.md) | Las partes, el mapa del repositorio, la activación y los comandos |
+| [CLRS SDK desde la extensión](architecture/sdk.md) | Dónde lo busca, qué versiones sirven y cómo habla con él |
+| [Composición y ciclo de vida](architecture/composition.md) | Cómo se conectan las capacidades y cómo se cierran |
+| [Límites entre módulos](architecture/boundaries.md) | Qué puede usar cada parte, y cómo se comprueba |
+| [El editor y los errores](architecture/editor.md) | Quién da cada ayuda y qué se guarda de cada documento |
+| [El árbol de un programa](architecture/trees.md) | Qué forma tiene y qué hace la extensión con él |
+| [Las vistas](architecture/webviews.md) | React, el protocolo con la extensión y los PDF |
+| [Seguridad](architecture/security.md) | Espacios restringidos, vistas aisladas y qué se guarda |
+| [Contratos públicos y mediciones](architecture/contracts.md) | Qué no debe cambiar sin querer, y cuánto tarda cada parte |
 
-Cada cambio debe actualizar el documento responsable de su contrato, ruta,
-esquema o proceso. No se crean resúmenes paralelos cuando una fuente canónica
-ya existe; se enlaza la autoridad correspondiente.
+## Cómo se trabaja en ella
+
+| Documento | Qué dice |
+| --- | --- |
+| [Guía de desarrollo](development/guide.md) | Preparar el equipo, cambios frecuentes, convenciones y problemas habituales |
+| [Pruebas del repositorio](development/testing.md) | Qué ejecutar, los programas de ejemplo y los ensayos opcionales |
+| [Compilar y publicar](development/release.md) | El VSIX, qué se publica y los pasos de una versión |
+| [Plan de la 4.0.0](plan-4.0.md) | El plan del SDK y de la extensión, con sus decisiones |
+
+Cada cosa se explica en un solo documento, y los demás lo enlazan. Al cambiar algo, se actualiza el suyo en el mismo commit.

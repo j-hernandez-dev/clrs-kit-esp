@@ -1,12 +1,12 @@
 # CLRS SDK desde la extensión
 
-La extensión usa el [CLRS SDK](../plan-4.0.md) que cada persona instala aparte. El VSIX no lo incluye, ni la extensión lo
+La extensión usa el [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk) que cada persona instala aparte. El VSIX no lo incluye, ni la extensión lo
 descarga. De él salen casi todas las funciones que tratan con el lenguaje:
 
 | Qué | De dónde sale |
 | --- | --- |
-| Errores y avisos, sugerencias, explicaciones, navegación, cambios de nombre, formato, correcciones y colores | [`clrs lsp`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editors.md) |
-| Ejecutar un programa | [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/debugger.md), sin depurar |
+| Errores y avisos, sugerencias, explicaciones, navegación, cambios de nombre, formato, correcciones y colores | [`clrs lsp`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/tools/editors.md) |
+| Ejecutar un programa | [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/tools/debugger.md), sin depurar |
 | Depurar | `clrs dap`, con quien habla el propio VS Code |
 | El panel **Pruebas**: cuáles hay, ejecutarlas, depurarlas y su cobertura | `clrs lsp` y `clrs dap` |
 | Costo, informe de complejidad, diagramas y requisitos | La extensión, con [lo que lee `clrs lsp`](#los-diagramas-los-informes-y-los-requisitos) |
@@ -19,7 +19,7 @@ Sin el SDK quedan los colores básicos, los fragmentos y los requisitos, que no 
 
 1. La carpeta del ajuste `clrs.sdk.carpeta`. Vale la del SDK, su `bin` o el propio `clrs`. Si no está ahí, lo dice: no usa otro
    sin avisar.
-2. Donde lo dejan los [instaladores](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/distribution.md#dónde-queda).
+2. Donde lo dejan los [instaladores](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/tools/installation.md#dónde-queda).
 3. Las carpetas del `PATH`. Otro programa que se llame igual no cuenta.
 
 Mira al abrir VS Code, al volver a su ventana, al cambiar el ajuste, al ejecutar, depurar o probar y, si se dijo que falta, cada poco. Así reconoce el que se acaba de
@@ -30,7 +30,7 @@ VS Code no se entera de los cambios del `PATH` hasta que se reinicia. Sólo afec
 indicó en el ajuste.
 
 El ajuste es del equipo (`"scope": "machine"`): un proyecto no puede decir qué programa se ejecuta. Por eso las ayudas funcionan
-también en [modo restringido](../platform/workspace-trust.md): `clrs lsp` lee los programas, pero no los ejecuta. Los servidores se
+también en [modo restringido](security.md): `clrs lsp` lee los programas, pero no los ejecuta. Los servidores se
 abren desde la carpeta del SDK y no desde la del proyecto.
 
 ## Qué versiones sirven
@@ -56,16 +56,15 @@ sólo se sube cuando la extensión necesita algo que las anteriores no tienen.
   informe se abren igualmente, dicen qué falta y se hacen solos en cuanto lo hay.
 - **La barra de estado**, en el `{ }` que hay junto a «CLRS Español». Ahí sigue cuando el aviso se cierra. Si hay un SDK, dice su
   versión.
-- **El [inicio guiado](getting-started.md)**, cuyo primer paso es instalarlo.
+- **El [inicio guiado](../tools/getting-started.md)**, cuyo primer paso es instalarlo.
 - **El inicio contextual**, que lo pone lo primero de su lista.
 
 Después de decir que falta, `InstalledSdk` mira cada tres segundos si ya está, durante veinte minutos como mucho, y entonces avisa. Así
 se nota también si se instala desde una terminal de VS Code o con la guía a la vista. No lo hace si el que hay no se puede abrir, porque
 tendría que intentar abrirlo cada vez.
 
-**Descargar CLRS SDK** (`CLRS.downloadSdk`) abre `sdkDownloadUrl`, en
-[`ExtensionConfiguration.js`](../../extension/config/ExtensionConfiguration.js). Esa página tiene que existir antes de publicar
-la extensión 4.0.0. **Indicar la carpeta de CLRS SDK** (`CLRS.chooseSdkFolder`) la pregunta, y sólo la guarda en el ajuste si ahí hay
+**Descargar CLRS SDK** (`CLRS.downloadSdk`) abre la página de descarga de [clrs-lang.org](https://clrs-lang.org/descargar/), que está en
+[`ExtensionConfiguration.js`](../../extension/config/ExtensionConfiguration.js). **Indicar la carpeta de CLRS SDK** (`CLRS.chooseSdkFolder`) la pregunta, y sólo la guarda en el ajuste si ahí hay
 uno que sirva.
 
 Con WSL, SSH o un contenedor, los programas se ejecutan en el otro equipo: el aviso dice que hay que instalarlo allí.
@@ -76,7 +75,7 @@ Con WSL, SSH o un contenedor, los programas se ejecutan en el otro equipo: el av
 VS Code ── clrs dap ── terminal: clrs dap --conectar …
 ```
 
-Se le pide a [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/debugger.md), sin depurar. La terminal muestra lo mismo que `clrs programa.clrs`, y además
+Se le pide a [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/tools/debugger.md), sin depurar. La terminal muestra lo mismo que `clrs programa.clrs`, y además
 llegan los pasos y el resultado de cada prueba, que son los que usan el diagrama y el panel.
 
 - **La terminal es una normal.** Sigue abierta al terminar, con lo que escribió el programa. La siguiente ejecución la sustituye.
@@ -85,7 +84,7 @@ llegan los pasos y el resultado de cada prueba, que son los que usan el diagrama
 - **Los archivos que use el programa** parten de la carpeta abierta en VS Code o, si no hay ninguna, de la del programa.
 - **Detenerlo** cancela su traza en el momento y cierra la terminal un segundo después.
 - **Cada respuesta a un evento de una ventana** sigue su propio camino en el diagrama, y se ve cuál espera a la persona. Lo dicen
-  [los pasos](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/debugger.md#lo-que-no-está-en-dap), que `SdkTrace` traduce.
+  [los pasos](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/tools/debugger.md#lo-que-no-está-en-dap), que `SdkTrace` traduce.
 
 | Archivo | Qué hace |
 | --- | --- |
@@ -117,7 +116,7 @@ mensajes que se usan.
 documento ── clrs/program ── árboles, errores y qué ve cada archivo ── a qué se refiere cada nombre ── costo, informe y diagrama
 ```
 
-- **`SdkProgramReader`** hace las [peticiones propias](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editors.md#lo-que-no-está-en-lsp). Cada una lleva su texto, así que la
+- **`SdkProgramReader`** hace las [peticiones propias](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/tools/editors.md#lo-que-no-está-en-lsp). Cada una lleva su texto, así que la
   respuesta es siempre de lo que se ve, y espera si el servidor se está abriendo. Guarda los árboles de los archivos incluidos para no
   volver a recibirlos con cada letra.
 - **`ProgramAnalysis`** da a la respuesta la forma que usan los demás. A qué se refiere cada nombre se calcula aquí, y sólo si hace
@@ -133,7 +132,7 @@ documento ── clrs/program ── árboles, errores y qué ve cada archivo �
 ## Depurar
 
 `CLRSDebugConfigurationProvider` completa la configuración y `CLRSDebugAdapterFactory` dice a VS Code qué ejecutar. Lo demás es entre
-VS Code y [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/debugger.md), que le pide una terminal para el programa.
+VS Code y [`clrs dap`](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/tools/debugger.md), que le pide una terminal para el programa.
 
 ## El panel de pruebas
 

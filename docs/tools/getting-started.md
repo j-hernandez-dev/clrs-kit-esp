@@ -2,7 +2,7 @@
 
 La experiencia de incorporación utiliza superficies nativas de VS Code y no introduce un Webview adicional.
 
-### Inicio guiado
+## Inicio guiado
 
 VS Code abre esta guía al instalar la extensión. Está hecha para que se llegue a ejecutar un programa sin leer nada más:
 
@@ -20,7 +20,7 @@ La guía es `contributes.walkthroughs`, en `package.json`:
 - **Los pasos que se marcan solos** usan `onContext`, con dos claves que pone la extensión: `clrs.sdkReady` (`VSCodeSdkHost`) y `clrs.hasRunProgram` (`VSCodeProgramRunner`). El de depurar usa `debugType`, de VS Code. Los demás, `onCommand`.
 - **Un botón** es un enlace solo en su línea. Lo que va entre dos comillas invertidas se muestra como código.
 - **Nada tapa la guía.** `command:toSide:` abre al lado, pero sólo si la guía ocupa toda la ventana. Cuando ya está a un lado, lo nuevo se abre donde está el último programa (`columnForNewFile`, en `extension/commands/CommandTarget.js`), y al guardar un programa se queda donde estaba.
-- **El programa en uso.** Mientras la guía tiene el foco no hay un programa activo, así que los pasos usan [el último que se abrió](../architecture/extension-composition.md#el-programa-en-uso).
+- **El programa en uso.** Mientras la guía tiene el foco no hay un programa activo, así que los pasos usan [el último que se abrió](../architecture/composition.md#el-programa-en-uso).
 - **Sus ilustraciones** son los SVG de `extension/images/screenshots/start/`, que van dentro del VSIX: se ven sin conexión y son las de la versión instalada.
 
 `GettingStartedCommands` registra las acciones auxiliares:
@@ -45,7 +45,7 @@ Ambos proyectos exigen una carpeta vacía y nunca sobrescriben archivos: materia
 
 La definición fuente vive en `extension/getting-started/CLRSExampleProject.js`. `test/testing.start.test.js` ejecuta de verdad las pruebas de los dos proyectos, la que crea el comando, los fragmentos `prueba`, `pruebacasos` y `archivopruebas`, y los ejemplos del README y de Copilot.
 
-### Inicio contextual
+## Inicio contextual
 
 `CLRS.openContextualStart` consulta como máximo un programa y un archivo de pruebas del workspace, además del programa en uso. `resolveCLRSContextualStart` clasifica cinco estados inmutables:
 
@@ -57,9 +57,7 @@ La definición fuente vive en `extension/getting-started/CLRSExampleProject.js`.
 | `tests-active` | Ejecutar o depurar las pruebas, abrir el panel Pruebas o regresar al programa. |
 | `tested-project` | Abrir programa, abrir Pruebas o consultar el walkthrough. |
 
-Si no hay un [CLRS SDK](sdk.md) que sirva, lo primero de la lista es arreglarlo, sea cual sea el estado.
+Si no hay un [CLRS SDK](../architecture/sdk.md) que sirva, lo primero de la lista es arreglarlo, sea cual sea el estado.
 
 La clasificación es neutral y se prueba sin VS Code en `test/getting.started.context.test.js`. `ContextualStartCommands` adapta el resultado a `showQuickPick`, abre únicamente el documento seleccionado o ejecuta el comando elegido. No modifica el progreso de la guía, no almacena telemetría y no escribe archivos por sí mismo.
-
----
 

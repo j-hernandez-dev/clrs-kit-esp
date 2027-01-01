@@ -240,7 +240,7 @@ function createHost() {
         projectService: new RequirementProjectService({ readFunctions: source => programReader.readFunctions(source), sourceResolver: resolver }),
         changeMonitor: { onDidChange(listener) { notify = listener; return none(); } },
         capabilities: trustedTestCapabilities,
-        product: { name: "CLRS Kit Español", version: "9.9.9" }
+        product: { name: "CLRS Kit", version: "9.9.9" }
     });
 
     return {

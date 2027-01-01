@@ -1,7 +1,7 @@
 # Límites entre módulos
 
 El código se divide en módulos con puntos de entrada internos y comprobaciones automáticas. Los
-[contratos públicos](baseline-4.0.0.md#contratos-públicos) se registran aparte. Los puntos de entrada organizan el código del
+[contratos públicos](contracts.md#contratos-públicos) se registran aparte. Los puntos de entrada organizan el código del
 repositorio; no son una API pública del VSIX.
 
 ## Entradas por capacidad
@@ -54,7 +54,7 @@ directorios de reportes; los archivos fuente bajo `frontend/src/coverage/` deben
 
 Este control describe dependencias de **nuestro código**, no el interior de cada paquete de terceros. No sustituye la compilación de
 los bundles ni la validación del protocolo Host/Webview. Los límites entre las piezas del SDK los comprueban
-[sus propias pruebas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md#piezas).
+[sus propias pruebas](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/internals/architecture.md#piezas).
 
 ## Comprobación y ampliación
 

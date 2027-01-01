@@ -196,7 +196,7 @@ function resolveByDocuments(options) {
 
     return context(
         CLRS_CONTEXTUAL_START_STATE.EMPTY,
-        "Comienza con CLRS Kit Español",
+        "Comienza con CLRS Kit",
         "Crea un proyecto completo o abre un documento CLRS.",
         [
             command(

@@ -49,7 +49,7 @@ function exportFunction(name, options = {}) {
 
     return createReportPdf({
         report: REPORT, item, source: highlightFunctionSource(SOURCE, item.location, WORDS),
-        product: { name: "CLRS Kit Español", version: "9.9.9" }, icon: ICON, fonts: FONTS,
+        product: { name: "CLRS Kit", version: "9.9.9" }, icon: ICON, fonts: FONTS,
         measureFormula: () => null, created: new Date(2026, 0, 2, 3, 4, 5), ...options
     });
 }
@@ -86,8 +86,8 @@ test("el PDF es un documento completo con encabezado, icono, datos y numeración
     pages.forEach((page, index) => {
         assert.match(page, /\/I1 Do Q/u, "El icono va en el encabezado de cada página.");
         for (const expected of [
-            "CLRS Kit Español", "Informe de complejidad algorítmica", "orden.clrs", "MERGE_SORT(A, p, r)",
-            "Generado con CLRS Kit Español 9.9.9", `Página ${index + 1} de ${pages.length}`
+            "CLRS Kit", "Informe de complejidad algorítmica", "orden.clrs", "MERGE_SORT(A, p, r)",
+            "Generado con CLRS Kit 9.9.9", `Página ${index + 1} de ${pages.length}`
         ]) { assert.ok(all[index].includes(expected), `${index + 1}: ${expected}`); }
     });
     const document = all.join("\n");
