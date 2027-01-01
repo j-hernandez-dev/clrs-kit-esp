@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 34 terminados. Del 16 falta publicar la primera beta. Cómo se
+**Estado:** en marcha, con los bloques 1 a 34 terminados. La primera beta se publica en el 35. Cómo se
 compila y se prueba está en [desarrollo del SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md); cómo se compara con la 3.0.0, en
 [programas de referencia](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/reference-programs.md), y cómo se instala y se publica, en [descarga](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/distribution.md).
 
@@ -34,7 +34,7 @@ documento: [CLRS en un editor](https://github.com/j-hernandez-dev/clrs-sdk/blob/
 
 | N.º | Decisión |
 | ---: | --- |
-| 1 | Dos repositorios desde el 30 de diciembre de 2026: [`clrs-sdk`](https://github.com/j-hernandez-dev/clrs-sdk) y el de la extensión, donde `main` es la 4.0. Hasta el bloque 21 el SDK estuvo en la carpeta `sdk/` de la extensión. |
+| 1 | Tres repositorios: [`clrs-sdk`](https://github.com/j-hernandez-dev/clrs-sdk), el de la extensión, donde `main` es la 4.0, y [`clrs-website`](https://github.com/j-hernandez-dev/clrs-website), el sitio web. Hasta el bloque 21 el SDK estuvo en la carpeta `sdk/` de la extensión. |
 | 2 | El SDK no usa nada de la extensión. Una comprobación lo asegura. |
 | 3 | clrsc y CLRS VM sólo comparten el bytecode y el catálogo de las bibliotecas. |
 | 4 | Primero se termina el SDK; después se adapta la extensión. |
@@ -43,14 +43,14 @@ documento: [CLRS en un editor](https://github.com/j-hernandez-dev/clrs-sdk/blob/
 | 7 | La extensión declara qué versiones del SDK admite, porque cada parte se actualiza por separado. Sólo comparten el primer número, que es el del lenguaje. |
 | 8 | Licencia MIT desde la 4.0. Las versiones anteriores siguen siendo GPL. |
 | 9 | Los programas que alguien exporta llevan dentro CLRS VM y salen sin firma. |
-| 10 | La firma de SignPath Foundation se pide cuando haya una beta publicada. La 4.0.0 no depende de ella. |
+| 10 | La firma de SignPath Foundation se pide después de la 4.0.0. Sólo firma programas con una reputación que pueda comprobar, y el SDK todavía no tiene publicaciones ni descargas. |
 | 11 | Sólo se da soporte a VS Code, pero nada del SDK depende de él. |
 | 12 | No hay soporte para la 3.0 ni guía para pasar de ella: la 4.0 es el punto de partida del lenguaje. Éste queda congelado en la 3.0.0 (etiqueta `v3.0.0`), con sus cuatro bibliotecas. El SDK lo iguala en Rust: no quita ni cambia nada, con cuatro excepciones: los cuatro componentes de la decisión 15, los temas de la 16, las estructuras como tipo de un campo ([bloque 23](#el-bloque-23-estructuras-como-tipo-de-un-campo)) y la biblioteca estándar de la 18. |
 | 13 | Desaparece **Generar código JavaScript**. clrsc genera sólo bytecode, y para entregar un programa se exporta un ejecutable. |
 | 14 | Las ventanas se hacen con egui, que superó el [ensayo](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/windowing-trial.md) ([sección 6](#6-ventanas-egui)). |
 | 15 | `clrs.lib.gui` gana cuatro componentes: `SelectorColor`, `BotonMenu`, `BarraEstado` y `Medidor` ([diseño](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/new-components.md)). Se añaden después de igualar los 44 actuales. |
 | 16 | Un solo diseño con dos juegos de colores. `EstablecerTema` admite `"sistema"`, `"claro"` y `"oscuro"`, y `ObtenerTema` da el que se eligió. Desaparecen `EstablecerModoTema` y `ObtenerModoTema`. |
-| 17 | La página de descarga va en el sitio propio, `clrs-lang.org`. Tiene que existir antes de publicar la extensión 4.0.0. |
+| 17 | El sitio propio, `clrs-lang.org`, tiene la descarga del SDK y de la extensión, la guía del lenguaje, las bibliotecas y la arquitectura. La descarga tiene que existir antes de publicar la extensión 4.0.0. |
 | 18 | `clrs.lib.std` tiene 106 funciones ([bloques 24 a 34](#los-bloques-24-a-34-la-biblioteca-estándar)). Se hace antes de publicar la 4.0.0, porque quitar o renombrar una función después rompería los programas de quien ya la usa. |
 
 ## 3. Reglas del trabajo
@@ -219,8 +219,8 @@ clrs-sdk/
 | 32 | **Errores.** `Intentar`, `ObtenerError`, `Asegurar`, `TerminarPrograma` y `EscribirError` | Un programa sigue después de un fallo sin perder memoria, también con ventanas, en las pruebas y exportado |
 | 33 | **Complejidad de los errores** | El analizador sabe que lo que va después de `LanzarError` o `TerminarPrograma` no se ejecuta, y cuenta lo que llama `Intentar` |
 | 34 | **Cierre de la biblioteca.** Costo declarado contra trabajo medido, programas al azar, rapidez y documentos | Las 106 funciones pasan todas las comprobaciones |
-| 35 | **Solicitud a SignPath Foundation**, con su página «Code signing policy» | La solicitud está enviada; no hay que esperar la respuesta |
-| 36 | **4.0.0** | La versión está publicada |
+| 35 | **El sitio web y la primera beta.** Inicio y descarga en `clrs-lang.org`, con el dominio y el servidor configurados, y la 4.0.0-beta.1 publicada | Desde el sitio se descarga e instala la beta, en Windows y en Linux |
+| 36 | **4.0.0**, con el manual en el sitio: guía del lenguaje, bibliotecas y arquitectura | La versión está publicada |
 
 ### El bloque 23: estructuras como tipo de un campo
 
@@ -332,11 +332,11 @@ Se vuelven a medir en los bloques 6, 8 y 14.
 | El editor cuenta las columnas de otra forma que Rust cuando hay acentos o emojis | Se prueba desde el bloque 4 |
 | Un `clrs` compilado en un Linux reciente no abre en uno anterior | Se compila en el más antiguo que se admita y se prueba en otro |
 | La complejidad tarda más por recibir el árbol de otro proceso | Medido en el bloque 14: recibirlo tarda [menos](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/editors.md#rapidez) que leer el programa en JavaScript |
-| SignPath Foundation no acepta el proyecto | Se publica sin firma y se vuelve a pedir |
+| Windows avisa al abrir el instalador, porque no lleva firma | La página de descarga explica el aviso y cómo comprobar el archivo con su suma SHA-256. Más adelante se pide la firma ([decisión 10](#2-decisiones)) |
 | Alguien instala la extensión y no entiende que falta el SDK | El primer uso es un bloque propio (21) y se prueba en un equipo limpio |
 
 ## 12. Decisiones pendientes
 
 | Pregunta | Propuesta | Antes del bloque |
 | --- | --- | ---: |
-| ¿Se publica la 4.0 sólo para Windows y Linux? | Sí. El Marketplace admite un paquete por sistema, aunque los tres (Windows, Windows para ARM y Linux) tengan lo mismo dentro. Así no se ofrece en macOS, donde no puede funcionar. El [aviso](extension/sdk.md#qué-se-dice-cuando-no-se-puede-usar) del bloque 21 queda para quien la instale a mano | 25 |
+| ¿Se publica la 4.0 sólo para Windows y Linux? | Sí. El Marketplace admite un paquete por sistema, aunque los tres (Windows, Windows para ARM y Linux) tengan lo mismo dentro. Así no se ofrece en macOS, donde no puede funcionar. El [aviso](extension/sdk.md#qué-se-dice-cuando-no-se-puede-usar) del bloque 21 queda para quien la instale a mano | 36 |
