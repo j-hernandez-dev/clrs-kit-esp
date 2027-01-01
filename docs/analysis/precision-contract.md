@@ -234,15 +234,15 @@ pero su costo no se atribuye a la función.
   elemento de entrada para `Copiar`, `Invertir`, `Unir` y `Ordenar`, que suma también
   sus comparaciones.
   `Contiene` e `IndiceDe` cuentan las posiciones consultadas; `Insertar` y `Eliminar`,
-  las desplazadas. En cadenas se usa la longitud de la entrada para
-  conversiones de mayúsculas/minúsculas, recorte, sustitución, división y comprobación
-  numérica; la del patrón para prefijo/sufijo y la del resultado para
-  `Subcadena`. Son unidades de trabajo CLRS, no instrucciones de la CPU. Las primitivas constantes como `Longitud` no añaden recorridos.
+  las desplazadas. En cadenas se cuentan los caracteres leídos y los escritos: la longitud
+  de la entrada para conversiones de mayúsculas/minúsculas, recorte, división y comprobación
+  numérica; además, lo que se escribe nuevo en una sustitución; hasta el primer carácter
+  distinto para prefijo/sufijo, y la longitud del resultado para `Subcadena`. Son unidades de trabajo CLRS, no instrucciones de la CPU. Las primitivas constantes como `Longitud` no añaden recorridos.
 - El costo es la suma. El presupuesto predeterminado es de 3 000 000 por
   invocación. Sólo `returned` permite medir. `exhausted` y `error` no
   demuestran no terminación ni refutan por sí mismos una cota. Es un banco
   para casos locales controlados, no un entorno de ejecución arbitraria.
-  No se simulan archivos, entrada interactiva ni GUI.
+  No se simulan la entrada interactiva ni la GUI.
 
 ### Qué decide una serie
 
@@ -681,12 +681,14 @@ asignada ni el costo de todas las operaciones internas de V8.
 | `Mapear`, `Filtrar`, `Reducir`, `Alguno`, `Todos`, `IndiceSi` | Lo que cuesta la función que reciben, con cada elemento ([cómo](complexity.md#funciones-que-reciben-otras)). Si no se sabe cuál es, el costo es desconocido, y tampoco se supone que no cambie un arreglo ni que termine. |
 | `Asegurar`, `ObtenerError`, `EscribirError`, `LanzarError`, `TerminarPrograma` | Constante. Las dos últimas, y `Asegurar` si su condición no se cumple, salen además de la función y de quien la llamó ([cómo](complexity.md#errores)). |
 | `Intentar` | Lo que cuesta la función que recibe, también si falla. Si no se sabe cuál es o con qué se la llama, el costo es desconocido, y tampoco se supone que no cambie un arreglo ni que termine. |
+| `EmpiezaCon`, `TerminaCon` | Como mucho, la longitud del texto que se busca: paran en el primer carácter distinto. Con un texto escrito ahí, constante. |
+| `Reemplazar`, `ReemplazarPrimero` | La longitud de la cadena, y la del texto nuevo cada vez que se escribe. Con uno escrito ahí, Θ(n). Con uno que también varía, O(n·m) y O(n + m): cuántas veces aparece el viejo depende de los datos. |
 | `IndiceDe`, `Contiene` | Prefijo examinado: desde una posición hasta el arreglo completo. Los testigos uniformes sin escrituras permiten demostrar coincidencia inmediata o ausencia. |
 | `UltimoIndiceDe` | Sufijo examinado: lo mismo, desde el final. |
 | `Insertar`, `Eliminar` | Sufijo desplazado según el índice, incluidos índices negativos. Una posición desconocida no demuestra un recorrido completo. |
 | `Ordenar` | Para tamaño variable, recorrido lineal y cota superior del catálogo n log n. No se supone el mismo número de comparaciones para todas las entradas. |
 | `Subcadena` | Longitud del resultado de `slice`, con final exclusivo, ajuste de índices y recorte. Un rango acotado puede ser constante sin conocer su longitud exacta. |
-| Demás recorridos de texto | Longitud de la entrada, salvo `EmpiezaCon` y `TerminaCon`, que miden el patrón. Se cuentan unidades UTF-16 después de interpretar los escapes. |
+| Demás recorridos de texto | Longitud de la entrada. Se cuentan unidades UTF-16 después de interpretar los escapes. |
 | `Comparar` | Las longitudes de las dos cadenas. |
 | `Repetir`, `RellenarInicio`, `RellenarFin` | La longitud del resultado: la de la cadena por la cantidad, o la mayor entre la cadena y el ancho. La cantidad es lo que vale justo antes de la llamada; si depende de un dato, el costo queda desconocido. |
 | `LeerEnteroEnBase`, `CodificarUTF8`, `DecodificarUTF8` | Longitud de la cadena o del arreglo de bytes. |
@@ -707,8 +709,14 @@ ancho de una fila a partir del número de filas: una matriz literal estable
 permite usar un índice fijo o un ancho uniforme demostrado. Sin evidencia
 suficiente se conserva una cota o un resultado desconocido.
 
+Convertir un valor, compararlo o escribirlo cuenta 1, también si es un arreglo:
+`ACadena(A)`, `ANumero(s)` y `escribir A` son operaciones elementales.
+
 Las [pruebas de contratos](../../test/complexity.library.test.js) contrastan
-también `Unir`, `Copiar` e `Invertir` con lo que cuenta CLRS VM al ejecutarlas.
+también `Unir`, `Copiar` e `Invertir` con lo que cuenta CLRS VM al ejecutarlas, y
+[otra prueba](../../test/library.costs.test.js) lo hace con las 106 funciones: ninguna
+entrada cuesta más que el peor caso ni menos que el mejor, y alguna los alcanza. Que ese
+trabajo crece como el tiempo de verdad lo comprueba el SDK.
 
 ### Contraste con el bloque 9
 

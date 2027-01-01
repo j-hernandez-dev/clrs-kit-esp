@@ -698,9 +698,11 @@ Con las variables elegidas en ramas aparecieron tres defectos más, anteriores a
 
 [`memory.extremes`](../../test/memory.extremes.test.js) hace lo mismo con las seis familias de [`RandomMemoryPrograms.js`](../../test/support/RandomMemoryPrograms.js): punteros y campos que se cambian por un camino y se usan por otro, bloques que se liberan solos, métodos que se llaman igual, posiciones que pasan a llevar a otra estructura, funciones que trabajan con varios elementos y recursiones por un bloque. `Probar` prepara la memoria, y sólo se mide lo que hace `F`.
 
+[`library.extremes`](../../test/library.extremes.test.js) usa las cuatro familias de [`RandomLibraryPrograms.js`](../../test/support/RandomLibraryPrograms.js): cadenas que se escriben con cantidades que cambian, arreglos que se llenan y se vacían, funciones que se pasan a otras y funciones que fallan. Ahí sólo se comprueba que nada se salga de las cotas, porque las entradas no buscan los extremos. De una ejecución que termina con un error del programa también se mide lo que costó.
+
 Con dos medidas se prueban también `m = n²/2` y `n = m²/2`. Si siempre fueran proporcionales, `n + m` crecería como `n` y no se notaría la diferencia.
 
-`npm run report:complexity-differential -- --family extremos --count 500` explora más semillas, y `--family memoria`, las de la memoria.
+`npm run report:complexity-differential -- --family extremos --count 500` explora más semillas; `--family biblioteca`, las de la biblioteca estándar, y `--family memoria`, las de la memoria.
 
 Un hallazgo es un aviso, no una demostración. Con tamaños pequeños aún pesan los términos menores, y la entrada más barata puede no estar entre las que se prueban: de 3400 programas nuevos salieron cuatro avisos y los cuatro eran falsos. Antes de cambiar una conclusión hay que medir el programa con tamaños mayores y ver si el cociente entre los pasos y el orden se estabiliza.
 

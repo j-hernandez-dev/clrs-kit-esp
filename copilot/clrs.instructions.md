@@ -348,7 +348,7 @@ argumentos documentados. Funciones principales disponibles, agrupadas por
 dominio:
 
 - Archivos: `LeerArchivo(ruta)`, `ExisteArchivo(ruta)`,
-  `PesoArchivo(ruta)`, `CrearArchivo(ruta)`,
+  `PesoArchivo(ruta)`, `CrearArchivo(ruta)` (si ya existe, lo vacía),
   `AnexarTexto(ruta, contenido)`, `SobrescribirArchivo(ruta, contenido)`,
   `EliminarArchivo(ruta)`, `UltimaModificacion(ruta)` (un texto como
   `"2026-12-31 14:50:24"`, o `NULO` si no existe), `MoverArchivo(origen, destino)`

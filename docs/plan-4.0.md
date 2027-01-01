@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 33 terminados. Del 16 falta publicar la primera beta. Cómo se
+**Estado:** en marcha, con los bloques 1 a 34 terminados. Del 16 falta publicar la primera beta. Cómo se
 compila y se prueba está en [desarrollo del SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md); cómo se compara con la 3.0.0, en
 [programas de referencia](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/reference-programs.md), y cómo se instala y se publica, en [descarga](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/distribution.md).
 
@@ -260,10 +260,10 @@ de otros lenguajes y quitar lo que en CLRS ya se hace de otra forma. Las reglas 
 
 | Grupo | Funciones | Nuevas |
 | --- | ---: | --- |
-| Arreglos | 20 | `Rellenar`, `Ultimo`, `ExtraerUltimo`, `UltimoIndiceDe`, `BuscarBinario`, `Mapear`, `Filtrar`, `Reducir`, `Alguno`, `Todos`, `IndiceSi` |
+| Arreglos | 21 | `Rellenar`, `Ultimo`, `ExtraerUltimo`, `UltimoIndiceDe`, `BuscarBinario`, `Mapear`, `Filtrar`, `Reducir`, `Alguno`, `Todos`, `IndiceSi` |
 | Matemáticas | 31 | `Techo`, `Truncar`, `Arcotangente`, `Arcotangente2`, `SenoHiperbolico`, `CosenoHiperbolico`, `TangenteHiperbolica`, `ArcosenoHiperbolico`, `ArcocosenoHiperbolico`, `ArcotangenteHiperbolica` |
 | Archivos | 12 | `SobrescribirArchivo`, `MoverArchivo`, `CopiarArchivo`, `UltimaModificacion`, `LeerBytes`, `EscribirBytes` |
-| Cadenas | 20 | `Comparar`, `RecortarInicio`, `RecortarFin`, `ReemplazarPrimero`, `RellenarInicio`, `RellenarFin`, `Repetir`, `Lineas`, `Formatear` |
+| Cadenas | 19 | `Comparar`, `RecortarInicio`, `RecortarFin`, `ReemplazarPrimero`, `RellenarInicio`, `RellenarFin`, `Repetir`, `Lineas`, `Formatear` |
 | Tipos | 17 | `TipoDe`, `EsArreglo`, `EsEntero`, `EsFinito`, `CaracterDeCodigo`, `CodigoDeCaracter`, `ACadenaEnBase`, `LeerEnteroEnBase`, `CodificarUTF8`, `DecodificarUTF8` |
 | Errores | 6 | `Intentar`, `ObtenerError`, `Asegurar`, `TerminarPrograma`, `EscribirError` |
 

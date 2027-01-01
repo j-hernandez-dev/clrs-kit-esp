@@ -130,10 +130,13 @@ test("texto, patrones y archivos usan el argumento pertinente; un nombre de arch
         exact(returns(expr, "s"), "n");
     }
     for (const name of ["EmpiezaCon", "TerminaCon", "AnexarTexto", "SobrescribirArchivo", "EscribirBytes"]) {
-        const { expression } = exact(returns(name + "(ruta, texto)", "ruta, texto"), "n");
+        const { worst: { outcome, notation }, expression } = analyze(returns(name + "(ruta, texto)", "ruta, texto"));
+        // Las dos primeras paran en el primer carácter distinto.
+        assert.deepEqual([outcome, notation], [/Con$/u.test(name) ? "upper-bound" : "exact", "O(n)"], name);
         assert.match(expression, /Longitud\(texto\)/u);
         assert.doesNotMatch(expression, /Longitud\(ruta\)/u);
     }
+    exact('F(A[], n)\n    para i = 1 hasta n\n        escribir EmpiezaCon(A[i], "ab")', "n");
     assert.equal(analyze(returns("Subcadena(s, i, j)", "s, i, j")).worst.outcome, "upper-bound");
     for (const expr of ['LeerArchivo("x")', 'LeerBytes("x")', 'CopiarArchivo("x", "y")', 'MoverArchivo("x", "y")', 'Ordenar(LeerBytes("x"))']) {
         assert.equal(analyze(returns(expr, "")).worst.outcome, "unknown", expr);
@@ -183,11 +186,20 @@ test("lo que cuesta escribir una cadena depende de lo que mide el resultado", as
     exact("F(s, n)\n    k = n * n\n    retornar AMayusculas(Repetir(s, k))", "n^2 m");
     exact("F(n)\n    k = n\n    s = Repetir(\"a\", k)\n    k = 1\n    retornar Recortar(s)", "n");
     assert.equal(analyze(returns("Repetir(s, A[0])", "s, A[]")).worst.outcome, "unknown");
+    // `Reemplazar` escribe el texto nuevo cada vez que encuentra el viejo.
+    exact(returns('Reemplazar(s, "a", "xy")', "s"), "n");
+    for (const [expression, notation] of [["Reemplazar(s, \"a\", t)", "O(n m)"], ["ReemplazarPrimero(s, \"a\", t)", "O(n + m)"]]) {
+        const { best, worst } = analyze(returns(expression, "s, t"));
+        assert.deepEqual([worst.outcome, worst.notation, best.outcome], ["upper-bound", notation, "upper-bound"], expression);
+    }
+    assert.equal(analyze(returns("Reemplazar(s, \"a\", A[0])", "s, A[]")).worst.outcome, "unknown");
 
     for (const [expression, expected, steps] of [
         ["Comparar(s, \"abcd\")", -1, 6], ["Repetir(s, 3)", "ababab", 6], ["Repetir(s, 0)", "", 0],
         ["RellenarInicio(s, 5, \"-\")", "---ab", 5], ["RellenarFin(s, 1, \"-\")", "ab", 2], ["Lineas(s)", ["ab"], 2],
-        ["RecortarInicio(s)", "ab", 2], ["RecortarFin(s)", "ab", 2], ["ReemplazarPrimero(s, \"a\", \"xyz\")", "xyzb", 2]
+        ["RecortarInicio(s)", "ab", 2], ["RecortarFin(s)", "ab", 2], ["ReemplazarPrimero(s, \"a\", \"xyz\")", "xyzb", 5],
+        ["Reemplazar(s, \"\", \"-\")", "-a-b-", 5], ["IndiceDe(s, \"b\")", 1, 2], ["UltimoIndiceDe(s, \"b\")", 1, 1], ["IndiceDe(s, \"c\")", -1, 2],
+        ["EmpiezaCon(s, \"ax\")", false, 2], ["EmpiezaCon(s, \"xa\")", false, 1], ["TerminaCon(s, \"abc\")", false, 0]
     ]) {
         const compiled = await compileMeasuredFunction(returns(expression, "s"), "F");
         const measured = await compiled.invoke(["ab"]);

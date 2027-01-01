@@ -2,7 +2,7 @@
 //
 // Uso:
 //   node scripts/complexity/differential-random-programs.mjs [--count 200] [--seed 1]
-//       [--family ciclos|recursion|extremos|memoria|todas]
+//       [--family ciclos|recursion|extremos|biblioteca|memoria|todas]
 //
 // Genera programas con semillas consecutivas, compara lo que afirma el
 // analizador con la ejecución real y muestra cada contradicción con su
@@ -14,7 +14,9 @@
 //   parámetros reasignados, recursiones que cambian sus datos de nivel a nivel y
 //   trabajo que sólo existe en las primeras vueltas o en los últimos niveles
 //   (test/support/ExtremeCases.js y RandomCallPrograms.js);
-// - `memoria`: lo mismo, con punteros, estructuras, métodos y bloques que se
+// - `biblioteca`: como los dos primeros, con cadenas, arreglos, funciones que se
+//   pasan a otras y errores (test/support/RandomLibraryPrograms.js);
+// - `memoria`: lo mismo que `extremos`, con punteros, estructuras, métodos y bloques que se
 //   liberan solos (test/support/RandomMemoryPrograms.js).
 import { ARRAY_INPUTS, contrastExtremes, PAIR_INPUTS } from "../../test/support/ExtremeCases.js";
 import {
@@ -25,6 +27,7 @@ import {
     generateSharedArrayProgram,
     generateSizeCallProgram
 } from "../../test/support/RandomCallPrograms.js";
+import { contrastLibraryProgram, LIBRARY_FAMILIES } from "../../test/support/RandomLibraryPrograms.js";
 import { contrastMemoryProgram, MEMORY_FAMILIES } from "../../test/support/RandomMemoryPrograms.js";
 import {
     checkRandomProgram,
@@ -48,6 +51,7 @@ const FAMILIES = {
         ["primeras vueltas y últimos niveles", generateFinalLevelProgram, extremes(PAIR_INPUTS)],
         ["argumentos de toda clase", generateArgumentProgram, extremes(PAIR_INPUTS)]
     ],
+    biblioteca: LIBRARY_FAMILIES.map(family => [family.name, family.generate, program => contrastLibraryProgram(family, program)]),
     memoria: MEMORY_FAMILIES.map(family => [family.name, family.generate, program => contrastMemoryProgram(family, program)])
 };
 

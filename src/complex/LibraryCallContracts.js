@@ -234,6 +234,16 @@ function sliceCost(call, size, facts) {
     return { low: C, high: size ?? unknown(S.SUBSTRING) };
 }
 
+/** `Reemplazar` lee la cadena y escribe el texto nuevo cada vez que encuentra el viejo, o una sola `ReemplazarPrimero`. */
+function replaceCost(call, size, facts) {
+    const low = scaledLibraryCost(Model.LINEAR_N, size);
+    const added = resultLength(call.arguments[2], facts);
+    if (!added) return { low, high: unknown(call.identifier.name) };
+    if (added.kind === "constant") return exact(low);
+    const times = call.identifier.name === S.REPLACE ? withRows(size, added) : added;
+    return { low, high: Cost.sum([size, times]) };
+}
+
 /** Las que leen un archivo entero: su costo es lo que mida, y no se sabe sin abrirlo. */
 const READS_WHOLE_FILE = new Set([S.READ_FILE, S.READ_BYTES, S.COPY_FILE, S.MOVE_FILE]);
 
@@ -288,8 +298,11 @@ export function libraryCallContract(call, facts) {
         return { low: nested.low === nested.high ? high : scaledLibraryCost(model, nested.low), high };
     }
     if (name === S.INSERT || name === S.REMOVE) return spliceCost(call, size, facts);
+    if (name === S.REPLACE || name === S.REPLACE_FIRST) return replaceCost(call, size, facts);
     const high = scaledLibraryCost(model, size);
     if (size.kind === "constant") return exact(high);
+    // Paran en el primer carácter distinto.
+    if (name === S.STARTS_WITH || name === S.ENDS_WITH) return { low: C, high };
     if ([S.INDEX_OF, S.LAST_INDEX_OF, S.CONTAINS].includes(name)) {
         return {
             low: C, high,

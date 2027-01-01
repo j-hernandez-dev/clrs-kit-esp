@@ -71,6 +71,29 @@ export const MATRIX_INPUTS = Object.freeze({
     }])
 });
 
+/** Cadenas que miden lo mismo, con el texto buscado al principio, al final, en todas partes o en ninguna. */
+const TEXTS = Object.freeze({
+    "todas iguales": size => "a".repeat(size),
+    "sólo la primera": size => "a" + "b".repeat(size - 1),
+    "sólo la última": size => "b".repeat(size - 1) + "a",
+    ninguna: size => "b".repeat(size),
+    alterna: size => "ab".repeat(size).slice(0, size),
+    espacios: size => " ".repeat(size),
+    cifras: size => "1".repeat(size),
+    líneas: size => "b\n".repeat(size).slice(0, size)
+});
+
+/** Entradas de `F(s, t)`: una cadena y un texto corto. */
+export const TEXT_INPUTS = Object.freeze({
+    sizes: Object.freeze([16, 32, 64, 128]),
+    dimensions: ["n"],
+    series: Object.freeze([{
+        name: "cadenas",
+        variables: size => ({ n: size }),
+        inputs: size => Object.values(TEXTS).flatMap(text => ["", "a", "b", "ab", "zz"].map(part => [text(size), part]))
+    }])
+});
+
 /** Entradas de `F(n)`: valores cercanos, por los redondeos y la paridad. */
 export const SIZE_INPUTS = Object.freeze({
     sizes: Object.freeze([20, 60, 180, 540]),
@@ -128,19 +151,28 @@ export const PAIR_INPUTS = Object.freeze({
     })
 });
 
+/** Entradas de `F(n, m)` si las dos son cantidades: nunca son negativas. */
+export const AMOUNT_INPUTS = Object.freeze({
+    sizes: PAIR_INPUTS.sizes,
+    dimensions: PAIR_INPUTS.dimensions,
+    series: Object.freeze(PAIR_INPUTS.series.map(series => ({ ...series, inputs: size => series.inputs(size).slice(0, 1) })))
+});
+
 /** Un factor sostenido mayor entre tamaños consecutivos no lo explica una constante. */
 const TOLERANCE = Math.log(1.6);
 
 /**
  * @param {string} source Programa con una función `F`.
  * @param {typeof ARRAY_INPUTS|typeof PAIR_INPUTS} plan
- * @param {{ budget?: number, driver?: string, marker?: string, names?: Record<string, string> }} [options]
+ * @param {{ budget?: number, driver?: string, marker?: string, names?: Record<string, string>, isReached?: boolean, ownError?: RegExp }} [options]
  * `driver`: la función que recibe las entradas y llama a `F`, si no es ella misma. Entonces se mide lo
  * que ocurre entre las dos llamadas a `marker`. `names`: qué medida del plan es cada una que tiene otro nombre
- * en las conclusiones, como `v.cantidad`.
+ * en las conclusiones, como `v.cantidad`. `isReached`: si las entradas del plan incluyen la más cara y la más barata. Si no, sólo
+ * se comprueba que ninguna se salga de las cotas. `ownError`: el mensaje de los errores con los que el programa termina a propósito,
+ * que también se miden. Entonces las entradas que fallan por otra cosa no cuentan, porque las cotas no hablan de ellas.
  * @returns {Promise<{ text: string, checked: number, findings: string[] }>}
  */
-export async function contrastExtremes(source, plan, { budget = 400000, driver = "F", marker, names = {} } = {}) {
+export async function contrastExtremes(source, plan, { budget = 400000, driver = "F", marker, names = {}, isReached = true, ownError } = {}) {
     const { text: conclusion, bounds: concluded, node } = analyzeSource(source).F;
     const renamed = claim => ({
         ...claim, notation: Object.entries(names).reduce((notation, [own, measure]) => notation.replaceAll(own, measure), claim.notation)
@@ -166,7 +198,7 @@ export async function contrastExtremes(source, plan, { budget = 400000, driver =
         const points = [];
 
         for (const size of sizes) {
-            const steps = await costsOf(compiled, inputs(size), budget);
+            const steps = await costsOf(compiled, inputs(size), { budget, ownError });
 
             if (steps == null) {
                 break;
@@ -192,9 +224,9 @@ export async function contrastExtremes(source, plan, { budget = 400000, driver =
             const label = `${name === "best" ? "mejor" : "peor"} caso ${claim.notation} con ${serie}: ` +
                 `${points.map(point => point[name]).join(", ")} pasos`;
 
-            if (drift > 0 && claim.operator !== "Ω") {
+            if (drift > 0 && claim.operator !== "Ω" && (isReached || name === "worst")) {
                 findings.push(`${label}, crece más`);
-            } else if (drift < 0 && claim.operator !== "O" && !isConstant(claim)) {
+            } else if (drift < 0 && claim.operator !== "O" && !isConstant(claim) && (isReached || name === "best")) {
                 findings.push(`${label}, crece menos`);
             }
         }
@@ -203,24 +235,28 @@ export async function contrastExtremes(source, plan, { budget = 400000, driver =
     return { text, checked, findings };
 }
 
-async function costsOf(compiled, inputs, budget) {
+async function costsOf(compiled, inputs, { budget, ownError }) {
     const steps = [];
 
     for (const input of inputs) {
         const result = await compiled.invoke(input, { budget });
 
-        if (result.status === "error") {
-            throw result.error;
+        if (result.status === "error" && !ownError?.test(result.error.message)) {
+            if (ownError == null) {
+                throw result.error;
+            }
+
+            continue;
         }
 
-        if (result.status !== "returned") {
+        if (result.status === "exhausted") {
             return null;
         }
 
         steps.push(result.steps);
     }
 
-    return steps;
+    return steps.length > 0 ? steps : null;
 }
 
 /** Una cota sin condiciones escrita sólo con las medidas del plan. */
