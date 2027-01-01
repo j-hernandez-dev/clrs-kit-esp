@@ -1,3 +1,5 @@
+import { CALLING } from "../../standard-library/ArrayFunctions.js";
+import { functionOfCost } from "../algebra/CostName.js";
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
 import { callProfile, selectsLinearDescent } from "./CallProfile.js";
 import { asCeiling, constantOrder, createUnknownOrder, isTight } from "./AsymptoticOrder.js";
@@ -189,7 +191,9 @@ function resolveFunctionCost({
     if (definition == null) {
         const order = createUnknownOrder(
             "CLRS_ASYMPTOTIC_CALL_UNRESOLVED",
-            `No se encontró una definición para la función de costo ${name}.`
+            CALLING.has(functionOfCost(name))
+                ? `El costo de ${functionOfCost(name)} es el de la función que recibe, con cada elemento, y aquí no se conoce.`
+                : `No se encontró una definición para la función de costo ${name}.`
         );
 
         state.provenance.complete(

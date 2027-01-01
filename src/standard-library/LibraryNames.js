@@ -95,6 +95,14 @@ export const StandardFunctionName = Object.freeze({
     FILL: "Rellenar",
     BINARY_SEARCH: "BuscarBinario",
 
+    // Arreglos, con una función que se llama con cada elemento
+    MAP: "Mapear",
+    FILTER: "Filtrar",
+    REDUCE: "Reducir",
+    ANY: "Alguno",
+    ALL: "Todos",
+    INDEX_WHERE: "IndiceSi",
+
     // Tipos y errores
     TYPE_OF: "TipoDe",
     IS_NUMBER: "EsNumero",

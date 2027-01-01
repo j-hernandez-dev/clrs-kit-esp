@@ -10,7 +10,7 @@ permissions:
 
 env:
   # El commit de CLRS SDK con el que se prueba. Se cambia junto con lo que lo necesite.
-  CLRS_SDK_REF: e81ccaf3728489963f0f9f9056820dce3cca07d8
+  CLRS_SDK_REF: 1cbe3b41bd6ad97a55ac28da72e933bd4d4704fd
 
 # Un envío nuevo a la misma rama deja sin sentido la comprobación anterior.
 concurrency:

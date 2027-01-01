@@ -383,6 +383,13 @@ dominio:
   primeras posiciones y alarga el arreglo si hace falta (`Rellenar([], 0, n)` da `n`
   ceros; si el valor es un arreglo, cada posición recibe su copia), y
   `BuscarBinario(arreglo, valor)`, que necesita el arreglo ordenado.
+- Arreglos con una función, que se pasa por su nombre, sin paréntesis:
+  `Mapear(arreglo, funcion)`, `Filtrar(arreglo, funcion)`,
+  `Reducir(arreglo, funcion, inicial)`, `Alguno(arreglo, funcion)`,
+  `Todos(arreglo, funcion)` e `IndiceSi(arreglo, funcion)`. La función recibe el
+  elemento; en `Reducir`, lo acumulado y el elemento. En `Filtrar`, `Alguno`,
+  `Todos` e `IndiceSi` tiene que devolver `VERDAD` o `FALSO`. No hay funciones sin
+  nombre: decláralas antes.
 - Tipos: `TipoDe(valor)`, que da `"numero"`, `"cadena"`, `"logico"`, `"nulo"`,
   `"arreglo"`, `"funcion"` o `"puntero"`; `EsNumero(valor)`, `EsCadena(valor)`,
   `EsLogico(valor)`, `EsArreglo(valor)`, `EsEntero(valor)`, `EsFinito(valor)`,

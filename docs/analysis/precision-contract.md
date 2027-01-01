@@ -678,6 +678,7 @@ asignada ni el costo de todas las operaciones internas de V8.
 | `Invertir`, `Unir` | Longitud exterior del primer argumento. `Longitud` consulta la longitud en tiempo constante. |
 | `BuscarBinario` | Logaritmo de la longitud, en el mejor y en el peor caso: siempre llega hasta donde estaría el primero. |
 | `Rellenar` | La cantidad. Si el valor es un arreglo, cada posición recibe una copia, y se suman los elementos de todos sus niveles. De un parámetro que puede ser un arreglo o no, sólo se afirma la cantidad como cota inferior. |
+| `Mapear`, `Filtrar`, `Reducir`, `Alguno`, `Todos`, `IndiceSi` | Las de la función que reciben, que todavía no se siguen: el costo de quien las usa queda desconocido. Esa función también puede cambiar cualquier arreglo o no terminar, y no se supone lo contrario. |
 | `IndiceDe`, `Contiene` | Prefijo examinado: desde una posición hasta el arreglo completo. Los testigos uniformes sin escrituras permiten demostrar coincidencia inmediata o ausencia. |
 | `UltimoIndiceDe` | Sufijo examinado: lo mismo, desde el final. |
 | `Insertar`, `Eliminar` | Sufijo desplazado según el índice, incluidos índices negativos. Una posición desconocida no demuestra un recorrido completo. |

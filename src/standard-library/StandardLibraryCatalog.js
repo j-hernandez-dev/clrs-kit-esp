@@ -7,6 +7,8 @@ export const StandardLibraryCost =
         LINEAR_K: "linear-k",
         N_LOG_N: "n-log-n",
         LOG_N: "log-n",
+        // Lo que cueste la función que recibe, con cada elemento.
+        RECEIVED: "received",
         // Las longitudes de los dos primeros argumentos.
         N_PLUS_M: "n-plus-m",
         // La longitud por la cantidad, y la mayor de las dos.
@@ -48,6 +50,7 @@ const {
     LINEAR_K,
     N_LOG_N,
     LOG_N,
+    RECEIVED,
     N_PLUS_M,
     N_TIMES_K,
     N_OR_K
@@ -571,6 +574,36 @@ export const CLRS_STANDARD_LIBRARY =
                 LOG_N,
                 NUMBER
             ),
+        [S.MAP]:
+            definition(
+                RECEIVED,
+                ARRAY
+            ),
+        [S.FILTER]:
+            definition(
+                RECEIVED,
+                ARRAY
+            ),
+        [S.REDUCE]:
+            definition(
+                RECEIVED,
+                UNKNOWN
+            ),
+        [S.ANY]:
+            definition(
+                RECEIVED,
+                BOOLEAN
+            ),
+        [S.ALL]:
+            definition(
+                RECEIVED,
+                BOOLEAN
+            ),
+        [S.INDEX_WHERE]:
+            definition(
+                RECEIVED,
+                NUMBER
+            ),
 
         // Types
         [S.TYPE_OF]:
@@ -665,13 +698,16 @@ export const CLRS_STANDARD_LIBRARY =
             )
     });
 
+/**
+ * Lo que sabe el análisis de una función de la biblioteca. De las que llaman a otra con cada elemento, como `Mapear`, nada: cuestan
+ * lo que cueste la que reciben, que además puede cambiar cualquier arreglo. Para él son funciones que no conoce.
+ */
 export function getStandardLibraryDefinition(
     name
 ) {
-    return (
-        CLRS_STANDARD_LIBRARY[name] ??
-        null
-    );
+    const known = CLRS_STANDARD_LIBRARY[name];
+
+    return known == null || known.cost === RECEIVED ? null : known;
 }
 
 function definition(

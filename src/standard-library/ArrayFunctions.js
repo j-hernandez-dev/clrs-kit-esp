@@ -20,6 +20,9 @@ export const READING = new Set([S.LENGTH, S.INDEX_OF, S.LAST_INDEX_OF, S.BINARY_
 /** Devuelven el mismo que reciben. */
 export const GIVING_SAME = new Set([S.APPEND, S.INSERT, S.REMOVE, S.FILL, S.SORT, S.REVERSE]);
 
+/** Llaman con cada elemento a la función que reciben: cuestan lo que cueste ella, que además puede cambiar cualquier arreglo. */
+export const CALLING = new Set([S.MAP, S.FILTER, S.REDUCE, S.ANY, S.ALL, S.INDEX_WHERE]);
+
 /** Devuelven uno de sus elementos, que puede ser otro arreglo. */
 export const GIVING_ELEMENT = new Set([S.LAST, S.TAKE_LAST]);
 
