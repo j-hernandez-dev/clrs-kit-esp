@@ -362,8 +362,12 @@ dominio:
   `Aleatorio(minimo, maximo)`.
 - Cadenas: `Longitud(estructura)`, `CaracterEn(cadena, posicion)`,
   `Subcadena(cadena, inicio, fin)`, `AMayusculas(cadena)`, `AMinusculas(cadena)`,
-  `Recortar(cadena)`, `Reemplazar(cadena, viejo, nuevo)`,
-  `Dividir(cadena, separador)`, `EsCadenaNumerica(cadena)`, `EsVacia(cadena)`,
+  `Recortar(cadena)`, `RecortarInicio(cadena)`, `RecortarFin(cadena)`,
+  `Reemplazar(cadena, viejo, nuevo)`, `ReemplazarPrimero(cadena, viejo, nuevo)`,
+  `Dividir(cadena, separador)`, `Lineas(cadena)`, `Comparar(a, b)`, que da `-1`,
+  `0` o `1` por orden alfabético, `Repetir(cadena, veces)`,
+  `RellenarInicio(cadena, ancho, relleno)`, `RellenarFin(cadena, ancho, relleno)`,
+  `Formatear(numero, decimales)`, `EsCadenaNumerica(cadena)`, `EsVacia(cadena)`,
   `EmpiezaCon(cadena, texto)`, `TerminaCon(cadena, texto)`.
 - Arreglos: `Agregar(arreglo, valor)`, `Eliminar(arreglo, indice)`,
   `Insertar(arreglo, indice, valor)`, `IndiceDe(arreglo, valor)`,

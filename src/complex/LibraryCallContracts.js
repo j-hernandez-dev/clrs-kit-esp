@@ -2,6 +2,7 @@ import { NodeTypes as T } from "../ast/core/NodeTypes.js";
 import { decodeLanguageStringLiteral } from "../language/StringLiteralSemantics.js";
 import { StandardLibraryCost as Model, getStandardLibraryDefinition } from "../standard-library/StandardLibraryCatalog.js";
 import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.js";
+import { someCostPart } from "./algebra/CostExpressionParts.js";
 import { unwrapGroup } from "./ir/SemanticExpression.js";
 import { LibraryModule, StandardFunctionName as S, libraryModuleOf } from "../standard-library/LibraryNames.js";
 import { COST_UNIT } from "./algebra/CostUnit.js";
@@ -55,9 +56,10 @@ export function resultLength(source, facts, depth = 0) {
             const proven = facts.structuralLengths?.get(node);
             if (proven) return proven;
             const name = node.identifier.name;
-            if (![S.COPY, S.SORT, S.REVERSE, S.SUBSTRING, S.APPEND, S.INSERT].includes(name)) return null;
+            if (![S.COPY, S.SORT, S.REVERSE, S.SUBSTRING, S.APPEND, S.INSERT, S.REPEAT, S.PAD_START, S.PAD_END].includes(name)) return null;
             const size = resultLength(node.arguments[0], facts, depth + 1);
             if (!size) return null;
+            if (WRITTEN_LENGTH[name]) return writtenLength(node, size, facts);
             if (name === S.SUBSTRING) return sliceExtent(node.arguments, size, facts);
             if (name === S.APPEND || name === S.INSERT) {
                 return size.kind === "constant" ? Cost.constant(size.value + 1) : Cost.sum([size, Cost.constant(1)]);
@@ -115,6 +117,34 @@ function spliceCost(call, size, facts) {
     return exact(scaledLibraryCost(Model.LINEAR_N, size));
 }
 
+/** Cuánto mide la cadena que escriben estas funciones, con la longitud de la que reciben y su segundo argumento. */
+const WRITTEN_LENGTH = Object.freeze({
+    [S.REPEAT]: repeated,
+    [S.PAD_START]: longest,
+    [S.PAD_END]: longest
+});
+
+function repeated(size, times) {
+    const known = [size, times].find(part => part.kind === "constant");
+    const other = known === size ? times : size;
+    if (known == null) return Cost.product([size, times]);
+    if (other.kind === "constant") return Cost.constant(known.value * other.value);
+    return known.value === 0 ? known : known.value === 1 ? other : Cost.product([known, other]);
+}
+
+function longest(size, width) {
+    return size.kind === "constant" && width.kind === "constant"
+        ? Cost.constant(Math.max(size.value, width.value)) : Cost.maximum([size, width]);
+}
+
+function writtenLength(call, size, facts) {
+    const amount = facts.valueOf?.(call.arguments[1], call);
+    // Una cantidad que no es un entero desde cero es un error al ejecutar.
+    if (amount == null || someCostPart(amount, part => part.kind === "unknown") ||
+        amount.kind === "constant" && !(Number.isSafeInteger(amount.value) && amount.value >= 0)) return null;
+    return WRITTEN_LENGTH[call.identifier.name](size, amount.kind === "constant" ? amount : Cost.maximum([Cost.constant(0), amount]));
+}
+
 // Un límite conocido para la salida no es necesariamente un tamaño exacto.
 // En particular, slice(s, 0, 3) puede devolver menos de tres caracteres.
 function sliceCost(call, size, facts) {
@@ -162,6 +192,16 @@ export function libraryCallContract(call, facts) {
     const size = resultLength(arg, facts);
     if (name === S.SUBSTRING) return sliceCost(call, size, facts);
     if (!size) return exact(unknown(name));
+    if (WRITTEN_LENGTH[name]) {
+        const length = writtenLength(call, size, facts);
+        return exact(length ? scaledLibraryCost(Model.LINEAR_N, length) : unknown(name));
+    }
+    if (model === Model.N_PLUS_M) {
+        const other = resultLength(call.arguments[1], facts);
+        if (!other) return exact(unknown(name));
+        return exact(size.kind === "constant" && other.kind === "constant"
+            ? scaledLibraryCost(Model.LINEAR_N, Cost.constant(size.value + other.value)) : Cost.sum([size, other]));
+    }
     // Si dentro no hay otros arreglos, la copia recorre sólo la longitud exterior.
     if (name === S.COPY && facts.holdsArrays(call)) {
         const nested = facts.structuralSizes?.get(arg);

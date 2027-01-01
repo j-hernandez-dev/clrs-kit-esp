@@ -5,7 +5,12 @@ export const StandardLibraryCost =
         LINEAR_N: "linear-n",
         LINEAR_M: "linear-m",
         LINEAR_K: "linear-k",
-        N_LOG_N: "n-log-n"
+        N_LOG_N: "n-log-n",
+        // Las longitudes de los dos primeros argumentos.
+        N_PLUS_M: "n-plus-m",
+        // La longitud por la cantidad, y la mayor de las dos.
+        N_TIMES_K: "n-times-k",
+        N_OR_K: "n-or-k"
     });
 
 export const StandardLibraryReturnType =
@@ -40,7 +45,10 @@ const {
     LINEAR_N,
     LINEAR_M,
     LINEAR_K,
-    N_LOG_N
+    N_LOG_N,
+    N_PLUS_M,
+    N_TIMES_K,
+    N_OR_K
 } = StandardLibraryCost;
 const {
     UNKNOWN,
@@ -384,7 +392,22 @@ export const CLRS_STANDARD_LIBRARY =
                 LINEAR_N,
                 STRING
             ),
+        [S.TRIM_START]:
+            definition(
+                LINEAR_N,
+                STRING
+            ),
+        [S.TRIM_END]:
+            definition(
+                LINEAR_N,
+                STRING
+            ),
         [S.REPLACE]:
+            definition(
+                LINEAR_N,
+                STRING
+            ),
+        [S.REPLACE_FIRST]:
             definition(
                 LINEAR_N,
                 STRING
@@ -393,6 +416,36 @@ export const CLRS_STANDARD_LIBRARY =
             definition(
                 LINEAR_N,
                 ARRAY
+            ),
+        [S.LINES]:
+            definition(
+                LINEAR_N,
+                ARRAY
+            ),
+        [S.COMPARE]:
+            definition(
+                N_PLUS_M,
+                NUMBER
+            ),
+        [S.REPEAT]:
+            definition(
+                N_TIMES_K,
+                STRING
+            ),
+        [S.PAD_START]:
+            definition(
+                N_OR_K,
+                STRING
+            ),
+        [S.PAD_END]:
+            definition(
+                N_OR_K,
+                STRING
+            ),
+        [S.FORMAT]:
+            definition(
+                CONSTANT,
+                STRING
             ),
         [S.IS_NUMERIC_STRING]:
             definition(

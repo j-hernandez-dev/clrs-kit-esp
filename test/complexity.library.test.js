@@ -161,3 +161,30 @@ test("el medidor independiente confirma el recorrido de las funciones que miran 
         exact(returns(expression, "n"), "1");
     }
 });
+
+test("lo que cuesta escribir una cadena depende de lo que mide el resultado", async () => {
+    exact(returns("Comparar(s, t)", "s, t"), "n + m");
+    exact(returns('Comparar(s, "abc")', "s"), "n");
+    exact(returns('Comparar("a", "bc")', ""), "1");
+    exact(returns("Repetir(s, n)", "s, n"), "n m");
+    exact(returns("Repetir(s, 5)", "s"), "n");
+    exact(returns('Repetir("-", 5)', ""), "1");
+    exact(returns('RellenarInicio(s, n, "0")', "s, n"), "n + m");
+    exact(returns('RellenarFin(s, 8, "0")', "s"), "n");
+    exact(returns("Formatear(n, 2)", "n"), "1");
+    // La cantidad es lo que vale en ese momento, y la longitud pasa a la siguiente función.
+    exact("F(n)\n    para i = 1 hasta n\n        escribir Repetir(\" \", n - i) + Repetir(\"*\", 2 * i - 1)", "n^2");
+    exact("F(s, n)\n    k = n * n\n    retornar AMayusculas(Repetir(s, k))", "n^2 m");
+    exact("F(n)\n    k = n\n    s = Repetir(\"a\", k)\n    k = 1\n    retornar Recortar(s)", "n");
+    assert.equal(analyze(returns("Repetir(s, A[0])", "s, A[]")).worst.outcome, "unknown");
+
+    for (const [expression, expected, steps] of [
+        ["Comparar(s, \"abcd\")", -1, 6], ["Repetir(s, 3)", "ababab", 6], ["Repetir(s, 0)", "", 0],
+        ["RellenarInicio(s, 5, \"-\")", "---ab", 5], ["RellenarFin(s, 1, \"-\")", "ab", 2], ["Lineas(s)", ["ab"], 2],
+        ["RecortarInicio(s)", "ab", 2], ["RecortarFin(s)", "ab", 2], ["ReemplazarPrimero(s, \"a\", \"xyz\")", "xyzb", 2]
+    ]) {
+        const compiled = await compileMeasuredFunction(returns(expression, "s"), "F");
+        const measured = await compiled.invoke(["ab"]);
+        assert.deepEqual([measured.value, measured.librarySteps], [expected, steps], expression);
+    }
+});
