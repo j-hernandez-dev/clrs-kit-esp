@@ -117,6 +117,22 @@ function requireScenarioCost(
     return value;
 }
 
+/** Si un costo es cero: el de lo que añade el análisis, que no es trabajo del programa. */
+export const isZeroCost = ({ kind, value }) => kind === CostExpressionKind.CONSTANT && value === 0;
+
+/** Lo que cuesta algo de verdad. Si nada cuesta, un cero. */
+export function withoutZeros(costs) {
+    const found = costs.filter(cost => !isZeroCost(cost));
+
+    return found.length === 0 ? costs.slice(0, 1) : found;
+}
+
+function totalOf(costs) {
+    const found = withoutZeros(costs);
+
+    return isZeroCost(found[0]) ? found[0] : Cost.sum(found);
+}
+
 export function sumScenarioCosts(
     scenarios
 ) {
@@ -139,14 +155,14 @@ export function sumScenarioCosts(
 
     return createScenarioCost({
         best:
-            Cost.sum(
+            totalOf(
                 scenarios.map(
                     scenario =>
                         scenario.best
                 )
             ),
         worst:
-            Cost.sum(
+            totalOf(
                 scenarios.map(
                     scenario =>
                         scenario.worst

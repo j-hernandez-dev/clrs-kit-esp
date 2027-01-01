@@ -37,6 +37,7 @@ export function normalizeEarlyReturns(statements) {
                 })),
                 elseBlock: extend(statement.elseBlock),
                 location: statement.location,
+                isFree: statement.isFree,
                 normalizedFrom: statement
             }
         ];

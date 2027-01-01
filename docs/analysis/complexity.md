@@ -26,6 +26,7 @@ El módulo `src/complex/` no es un único clasificador: construye y transforma e
 | Flujo de control y estado abstracto | `soundness/FunctionControlFlowPaths`, `control-flow/`, `abstract-domain/` |
 | [Memoria y alias](precision-contract.md#memoria-abstracta-y-análisis-de-alias--bloque-7) | `abstract-domain/ReferenceMemory`, `control-flow/ReferenceAnalysis` y `ArrayRanks`: referencias por sitio, filas y copias, niveles de cada arreglo según su uso, retornos y obligaciones de escritura a través de parámetros. |
 | [Funciones que reciben otras](#funciones-que-reciben-otras) | `received/`: `ReceivedFunctions` cambia cada función recibida por la que es, `ArrayWalks` escribe en CLRS las que recorren un arreglo, como `Mapear`, y `FunctionScopes` dice qué variables usa de fuera una función declarada dentro de otra. |
+| [Errores](#errores) | `errors/`: `EndingFunctions` busca qué funciones pueden fallar y cuándo; `ErrorFlow` escribe cada error como una salida de la función, y `ErrorConditions` pasa una condición de una función a quien la llama. `received/AttemptedCalls` sigue lo que llama `Intentar`. |
 | [Punteros y estructuras](#programas-con-punteros) | `memory/`: `MemoryProgram` escribe la memoria de `clrs.lib.mem` con variables, arreglos y funciones; `FieldVariables` decide qué campos se comportan como variables, y `ReleaseFlow`, qué se libera; `MemoryCallContracts` da el costo de cada función, y `MemoryExplanations`, por qué no se conoce uno. A qué estructuras y métodos lleva un puntero lo dicen `PointedStructures` y `CallTargets`, en `src/semantic`. |
 | [Efectos y estabilidad de medidas](precision-contract.md#efectos-de-mutación-y-estabilidad-de-medidas--bloque-8) | `iteration/MeasureStability`: diferencia longitudes actuales y capturas escalares, invalida hechos por mutación y calcula el máximo estable para escrituras en índices fijos. |
 | [Dominio relacional](precision-contract.md#dominio-abstracto-relacional-avanzado--bloque-11) | `abstract-domain/Octagon`: combina cotas de sumas y diferencias, proyecta variables y conserva relaciones comunes al unir caminos del CFG y de los escenarios. |
@@ -440,6 +441,26 @@ El motor sabe lo que cuesta llamar a una función por su nombre. Si alguna se pa
 
 Está probado en [`complexity.received.test.js`](../../test/complexity.received.test.js).
 
+### Errores
+
+El motor sabe lo que es salir de una función con `retornar`. Si en un programa algo puede fallar, [`ErrorFlow.js`](../../src/complex/errors/ErrorFlow.js) escribe antes cada error así, sin que cueste nada más ni se vea en el informe.
+
+| En el programa | Para el motor |
+|---|---|
+| `LanzarError("…")` y `TerminarPrograma(1)` | Después se sale de la función. Lo que sale no es un valor: nadie lo recibe. |
+| `Asegurar(n > 0, "…")` | Después se sale, si `n <= 0`. |
+| `Validar(k)`, si `Validar(n)` falla al empezar con `n < 0` | Antes se sale, si `k < 0`. |
+| `Revisar(A)`, si puede fallar a mitad | Después se sale, con una condición que no se conoce: sólo se afirma lo que vale en los dos casos. |
+| `Intentar(Retirar, [a, b])` | Una función que llama a `Retirar(a, b)`. El error no sale de ella: da `NULO`. El de `TerminarPrograma`, sí. |
+
+- **Una llamada que no puede fallar no cambia nada.** Con `Asegurar(n >= 0, "…")`, la llamada `F(n - 1)` que va después de `si n == 0`, `retornar` no falla nunca, y la recursión cuesta lo mismo que sin comprobar nada. Se supone que todas las funciones sólo fallan al empezar y se busca una llamada en la que no se pueda demostrar; las que la tienen se quitan, hasta que no cambia ninguna.
+- **La clase de los datos se da por hecha.** `EsEntero(n)` y las demás comprobaciones sobre lo que recibe una función se dan por cumplidas, como que un tamaño es un entero. De `Asegurar(EsEntero(n) y n >= 0, "…")` queda `n >= 0`.
+- **Sólo cuentan los errores que lanza el programa.** Con un índice que no es válido, o con un archivo que no existe, también se sale antes, y el informe no lo tiene en cuenta. Lo que da `Intentar` con una función de la biblioteca sí puede ser `NULO`.
+- **La memoria.** Al fallar se libera lo que tenían las funciones a medias. No es más de lo que costó reservarlo, salvo que lo hubieran sacado de fuera: entonces no se sabe cuánto es, y el costo de `Intentar` queda desconocido.
+- **Cuándo no se sigue `Intentar`.** Si la función la tiene un parámetro o una variable que cambia, o si sus argumentos no están escritos ahí, en un arreglo.
+
+Está probado en [`complexity.errors.test.js`](../../test/complexity.errors.test.js).
+
 ### Programas con punteros
 
 El motor razona con variables, arreglos y funciones. Si un programa incluye `clrs.lib.mem`, [`MemoryProgram.js`](../../src/complex/memory/MemoryProgram.js) lo escribe antes con ellos. No añade ningún costo, y las líneas y el árbol del documento son los mismos.
@@ -667,6 +688,7 @@ Con las variables elegidas en ramas aparecieron tres defectos más, anteriores a
 
 - **La negación de una comparación.** Suponer falsa una condición intercambiaba los operandos en lugar de negarla: `a < b` falso se guardaba como `a > b` y `m == 2` falso como `m == 2`. Con `m ∈ {0, 1}`, la rama falsa de `si m == 2` era imposible. El resto del cuerpo de un ciclo quedaba inalcanzable, el ciclo no daba una segunda vuelta y un `para` interno desaparecía del costo: se afirmaba O(n) para un ciclo Θ(n²).
 - **Restricciones viejas.** Cuando las ramas de un `si` dejaban valores distintos en una variable, su nuevo valor desconocido reusaba el símbolo `m`, y las restricciones sobre el `m` anterior (`m == 2`) pasaban a hablar del nuevo. Ahora cada valor desconocido tiene su propio nombre (ver «Valores que cambian y nombres internos»).
+- **Un arreglo u otro.** `B = A o []` es el mismo arreglo que `A`, si no es `NULO`. No se seguía, y un ciclo que sacaba elementos de `A` y los ponía en `B` parecía terminar.
 - **La unión después de `si`/`sino`.** Los hechos después de un `si` con `sino` omitían el final de la rama `sino`. Así se suponían los valores de las otras ramas: `si x > 0: m = 0 sino: m = 5` dejaba `m = 0`, y un ciclo bajo `si m == 0` daba un mejor caso Θ(n) que es Θ(1).
 
 **Los dos sentidos de cada Θ.** Las pruebas anteriores comprueban que ninguna entrada cueste más que el techo ni menos que el piso. [`ExtremeCases.js`](../../test/support/ExtremeCases.js) busca además la entrada más cara y la más barata de cada tamaño: el peor caso debe alcanzarse y debe existir un mejor caso tan barato como se afirma. [`complexity.extremes`](../../test/complexity.extremes.test.js) lo aplica a dos grupos de programas:

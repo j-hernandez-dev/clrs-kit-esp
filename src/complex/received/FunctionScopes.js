@@ -101,6 +101,9 @@ export const changesParameter = ({ body, parameters }, index) => singleValues(bo
 
 const TAKES_ARRAY = new Set([...CHANGING, ...READING, ...CALLING, ...GIVING_ELEMENT]);
 
+/** Si una función de la biblioteca recibe primero un arreglo. */
+export const takesArray = name => TAKES_ARRAY.has(name);
+
 /** Cuántos niveles de arreglos tiene al menos una variable de una función, por cómo se declara y cómo se usa. */
 export function arrayRank(declaration, name) {
     let rank = declaration?.parameters.find(({ identifier }) => identifier.name === name)?.dimensions.length ?? 0;

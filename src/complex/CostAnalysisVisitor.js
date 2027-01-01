@@ -13,8 +13,9 @@ import { analyzeReferences } from "./control-flow/ReferenceAnalysis.js";
 import { conditionalCost } from "./cost-tree/ConditionalCost.js";
 import { attach, attachExecutionBounds } from "./cost-tree/CostNodeMetadata.js";
 import { functionCost } from "./cost-tree/FunctionCost.js";
+import { followErrors } from "./errors/ErrorFlow.js";
 import { loopCost } from "./cost-tree/LoopCost.js";
-import { callTerms, expressionCost } from "./CostCallExpressions.js";
+import { callTerms, expressionCost, NO_COST } from "./CostCallExpressions.js";
 import { CostNode } from "./CostNode.js";
 import { FunctionSemanticSummaryService } from "./function-semantics/index.js";
 import { shapeContracts } from "./function-semantics/ResultShape.js";
@@ -33,6 +34,7 @@ import { RecurrenceInputAnalysisService } from "./recurrence/RecurrenceInputAnal
 import { explainLoop } from "./memory/MemoryExplanations.js";
 import { MemoryName } from "./memory/MemoryNames.js";
 import { describeMemory } from "./memory/MemoryProgram.js";
+import { followAttempts } from "./received/AttemptedCalls.js";
 import { followReceivedFunctions } from "./received/ReceivedFunctions.js";
 import { ReportNode } from "./ReportNode.js";
 import {
@@ -46,7 +48,7 @@ import { FactContext } from "./scenario/FactContext.js";
 import { createFactEnvironment } from "./scenario/FactTransfer.js";
 import { createScenarioCost, createUniformScenarioCost, ScenarioCostConfidence, ScenarioCostModel, sumScenarioCosts } from "./scenario/index.js";
 import { createInputWitnessOracles } from "./scenario/InputWitness.js";
-import { combineConfidence } from "./scenario/ScenarioCost.js";
+import { combineConfidence, isZeroCost } from "./scenario/ScenarioCost.js";
 import { ComplexityControlFlowAnalysisService } from "./soundness/index.js";
 import { UnknownComplexityAnalysisService } from "./unknown/index.js";
 import { analyzeFunctionInputs, functionInputs, READ_ONLY_CALL_NAMES } from "./scenario/FunctionInputs.js";
@@ -150,6 +152,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
     }
 
     analyzeProgram(ast, semanticModel) {
+        ast = followAttempts(ast, semanticModel);
         ast = describeMemory(ast, semanticModel);
         // Una función del usuario con nombre de biblioteca gana en CLRS: el
         // motor la analiza con su cuerpo y nunca con la regla incorporada.
@@ -157,6 +160,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
         // Cada función que se recibe, o que se declara dentro de otra, es una
         // más a la que se llama por su nombre.
         ast = followReceivedFunctions(ast);
+        // Un error sale de la función, y de quien la llamó, hasta que se atrapa.
+        ast = followErrors(ast, program => this.flowOf(program));
 
         this.guiCostAnalysis = analyzeGuiCosts(
             ast,
@@ -289,6 +294,25 @@ export class CostAnalysisVisitor extends ASTVisitor {
         return report;
     }
 
+    /** Si una condición se cumple al llegar a una instrucción de un programa, por su flujo. */
+    flowOf(program) {
+        const flow = this.controlFlowAnalyzer.analyze(program, {
+            functionSummaryResolver: this.functionSemanticSummaryAnalyzer.analyze(program)
+        });
+
+        const environment = createFactEnvironment({ readOnlyCalls: this.readOnlyCalls });
+        const contexts = new Map();
+
+        for (const { type, body } of program.statements) {
+            if (type === NodeTypes.FUNCTION_DECLARATION) {
+                environment.visitSites(body.statements, environment.empty(), (statement, context) => contexts.set(statement, context));
+            }
+        }
+
+        return (node, condition) => flow.isReachable(node)
+            ? flow.createResolverBefore(node)?.flowTruth(condition) ?? contexts.get(node)?.comparison(condition) ?? null : false;
+    }
+
     /** Valor conocido de una condición, por el flujo del programa. */
     knownTruth(node) {
         return this.controlFlowAnalysis?.createResolverBefore(node)?.flowTruth(node) ?? null;
@@ -345,6 +369,14 @@ export class CostAnalysisVisitor extends ASTVisitor {
     }
 
     returnStatement(statement) {
+        if (statement.isFree) {
+            return attachImplicit(this.costNode(statement, NO_COST));
+        }
+        // Un error cuesta lo que cuesta llamar a lo que lo produce.
+        if (statement.isAbrupt) {
+            return this.costNode(statement, this.buildInstructionExpression(statement.expression, this.factContext, null));
+        }
+
         return this.instructionNode(statement, [statement.expression, statement.released]);
     }
 
@@ -419,7 +451,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
      * de salida.
      */
     advanceFacts(statement) {
-        if ([NodeTypes.IF_STATEMENT, NodeTypes.WHILE_STATEMENT, NodeTypes.FOR_STATEMENT].includes(statement?.type)) {
+        if (!statement?.isImplicit && [NodeTypes.IF_STATEMENT, NodeTypes.WHILE_STATEMENT, NodeTypes.FOR_STATEMENT].includes(statement?.type)) {
             return;
         }
 
@@ -455,7 +487,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
         const instructions = this.buildInstructions(statements);
         const condition = this.expressionScenario(prefix);
         const body = sumScenarioCosts(instructions.map(node => node.scenarioCost));
-        const total = side => Cost.sum([condition[side], Cost.group(body[side])]);
+        const total = side => isZeroCost(condition[side]) ? body[side] : Cost.sum([condition[side], Cost.group(body[side])]);
         const confidence = side => combineConfidence([condition.confidence[side], body.confidence[side]]);
         const cost = createScenarioCost({
             best: total("best"),
@@ -511,6 +543,13 @@ export class CostAnalysisVisitor extends ASTVisitor {
 
         return sequenceExecutionBounds(this.oracles, null, items);
     }
+}
+
+/** Lo que añade el análisis no está escrito en ninguna línea. */
+function attachImplicit(node) {
+    attach(node, "implicit", true);
+
+    return node;
 }
 
 function attachScenarioCostModel(report, roots) {

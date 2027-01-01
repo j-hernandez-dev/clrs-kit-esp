@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 32 terminados. Del 16 falta publicar la primera beta. Cómo se
+**Estado:** en marcha, con los bloques 1 a 33 terminados. Del 16 falta publicar la primera beta. Cómo se
 compila y se prueba está en [desarrollo del SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md); cómo se compara con la 3.0.0, en
 [programas de referencia](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/reference-programs.md), y cómo se instala y se publica, en [descarga](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/distribution.md).
 

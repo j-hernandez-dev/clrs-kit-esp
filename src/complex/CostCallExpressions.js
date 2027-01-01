@@ -102,6 +102,11 @@ export function callTerms(statement, context) {
 
 // El oráculo sin testigo acota todas las entradas. Cada testigo conserva
 // sus propias decisiones, también en prefijos de ramas y cabeceras de ciclo.
+/** Lo que cuesta lo que añade el análisis. */
+export const NO_COST = Object.freeze({
+    low: Cost.constant(0), high: Cost.constant(0), at: () => ({ low: Cost.constant(0), high: Cost.constant(0) })
+});
+
 export function expressionCost(base, terms, oracles) {
     function sum(parts) {
         if (base == null && parts.length === 1) return parts[0];

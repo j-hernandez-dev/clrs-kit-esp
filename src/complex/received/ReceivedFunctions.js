@@ -2,10 +2,12 @@ import { NodeTypes as N } from "../../ast/core/NodeTypes.js";
 import { unwrapGroup } from "../../ast/expressions/unwrapGroup.js";
 import { CALLING } from "../../standard-library/ArrayFunctions.js";
 import { libraryArity } from "../../standard-library/LibraryFunctions.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { INTERNAL_NAME_MARK, isAddedFunction, receivedDepth, receivingFunctionName } from "../algebra/InternalNameMark.js";
 import { copyOf, identifier, parameter, withChanges } from "../ir/SyntaxNodes.js";
 import { argumentsGiven, arrayWalk } from "./ArrayWalks.js";
-import { arrayRank, changedOutside, changesParameter, freeNames, innerFunctions, ownNames, singleValues } from "./FunctionScopes.js";
+import { attemptedCall } from "./AttemptedCalls.js";
+import { arrayRank, changedOutside, changesParameter, freeNames, innerFunctions, ownNames, singleValues, takesArray } from "./FunctionScopes.js";
 
 /** Con más, las que faltan se quedan sin seguir: cada una se analiza entera. */
 const MAXIMUM_FUNCTIONS = 200;
@@ -35,6 +37,7 @@ const MAXIMUM_DEPTH = 8;
  *
  * - `Mapear(A, Doble)` pasa a llamar a una función con su ciclo, que llama a `Doble` con cada elemento. Lo mismo las demás que
  *   recorren un arreglo (ver `ArrayWalks.js`).
+ * - Lo que llama `Intentar` lo llama una función, que da NULO si falla (ver `AttemptedCalls.js`).
  * - Una función del programa que recibe otra tiene una versión por cada una que recibe: en la de `Aplicar(f, x)` que recibe
  *   `Doble`, `f(x)` es `Doble(x)`.
  * - Una función que se declara dentro de otra es una más, que recibe también las variables de la otra que usa. No, si cambia alguna.
@@ -59,7 +62,7 @@ function usesFunctionValues(ast) {
     const visit = (node, parent, isInside) => Array.isArray(node) ? node.some(item => visit(item, parent, isInside))
         : node !== null && typeof node === "object" && (
             isValue(node, parent) || isInside && isFunction(node) ||
-            node.type === N.FUNCTION_CALL && (CALLING.has(nameOf(node)) || node.arguments.some(argument => isValue(unwrapGroup(argument), node.arguments))) ||
+            node.type === N.FUNCTION_CALL && (CALLING.has(nameOf(node)) || node.isAttempt || node.arguments.some(argument => isValue(unwrapGroup(argument), node.arguments))) ||
             Object.entries(node).some(([key, value]) => key !== "location" && visit(value, node, isInside || isFunction(node))));
 
     return visit(ast.statements, null, false);
@@ -297,6 +300,8 @@ class ReceivedFunctions {
     }
 
     #call(node, scope) {
+        if (node.isAttempt) { return this.#attempt(node, scope); }
+
         const written = nameOf(node);
         const value = scope.values.get(written);
         const isKnown = value !== undefined || !scope.variables.has(written) && !this.#globals.has(written);
@@ -343,6 +348,27 @@ class ReceivedFunctions {
 
         return name === null ? this.#callTo(node, walker, this.#rewrite(node.arguments, scope))
             : this.#callTo(node, name, [...this.#rewrite([array, ...rest], scope), ...variablesIn(value.extra, node)]);
+    }
+
+    /** Una llamada que hace `Intentar`: a la función que se conoce la llama otra, que da lo mismo que ella o NULO. */
+    #attempt(node, scope) {
+        const found = this.#call(withChanges(node, { isAttempt: false }), scope);
+        const name = nameOf(found);
+        const isVariable = scope.variables.has(name) || this.#globals.has(name);
+
+        if (isVariable || !this.#names.has(name) && libraryArity(name) === null) { return found; }
+
+        const parameters = this.#sources.get(name)?.declaration.parameters;
+        const ranks = found.arguments.map((argument, index) => {
+            const source = unwrapGroup(argument);
+
+            return Math.max(parameters?.[index]?.dimensions.length ?? 0, index === 0 && takesArray(name) ? 1 : 0,
+                source.type === N.IDENTIFIER ? arrayRank(scope.declaration, source.name) : source.type === N.ARRAY_EXPRESSION ? 1 : 0);
+        });
+        const attempt = this.#add(JSON.stringify([S.TRY, name, ranks]), () => this.#newName(receivingFunctionName(S.TRY, [name])), own =>
+            attemptedCall({ name: own, received: name, ranks, location: node.location }));
+
+        return withChanges(found, { identifier: withChanges(found.identifier, { name: attempt ?? S.TRY }) });
     }
 
     #callTo(node, name, values) {

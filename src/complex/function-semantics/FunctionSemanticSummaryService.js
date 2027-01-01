@@ -14,6 +14,7 @@ import {
 import {
     FunctionSemanticSummaryModel
 } from "./FunctionSemanticSummaryModel.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { inferReturnRange } from "./ReturnRange.js";
 
 /**
@@ -104,7 +105,7 @@ export class FunctionSemanticSummaryService {
             returns,
             calls,
             effectKinds,
-            complete: states.every(state =>
+            complete: states.length > 0 && states.every(state =>
                 state.status === "returned"
             ),
             returnRange: inferReturnRange(node),
@@ -147,6 +148,9 @@ export class FunctionSemanticSummaryService {
                     parameters
                 )];
             case NodeTypes.RETURN_STATEMENT:
+                // Un error no devuelve nada a quien llama.
+                if (statement.isAbrupt) { return []; }
+
                 return [{
                     ...state,
                     status: "returned",
@@ -174,6 +178,9 @@ export class FunctionSemanticSummaryService {
                     "output"
                 )];
             case NodeTypes.FUNCTION_CALL:
+                // Si falla no devuelve nada, y si no, no cambia nada.
+                if (statement.identifier.name === S.ENSURE) { return [state]; }
+
                 return [this.withEffect(
                     state,
                     "standalone-call"

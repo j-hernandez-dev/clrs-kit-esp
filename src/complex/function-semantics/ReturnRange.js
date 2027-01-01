@@ -168,7 +168,7 @@ function collectReturns(statements, initial, environment, returns) {
 
         switch (statement?.type) {
             case NodeTypes.RETURN_STATEMENT:
-                returns.push({ context, expression: statement.expression ?? null });
+                if (!statement.isAbrupt) { returns.push({ context, expression: statement.expression ?? null }); }
                 return FactContext.unreachable();
             case NodeTypes.IF_STATEMENT:
                 for (const branch of environment.branchContexts(statement, context)) {
@@ -220,6 +220,9 @@ function returnsScalarAffine(functionNode, arrays) {
             return;
         }
 
+        if (value.type === NodeTypes.RETURN_STATEMENT && value.isAbrupt) {
+            return;
+        }
         if (value.type === NodeTypes.RETURN_STATEMENT) {
             const expression = value.expression;
 

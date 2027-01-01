@@ -3,11 +3,11 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import { COST_UNIT, COST_UNIT_NAME } from "../algebra/CostUnit.js";
 import { haveUniformTightOrder } from "../asymptotic/UniformOrder.js";
 import { BlockCostNode } from "../BlockCostNode.js";
-import { expressionCost } from "../CostCallExpressions.js";
+import { expressionCost, NO_COST } from "../CostCallExpressions.js";
 import { staticTruth } from "../ir/ExpressionEvaluation.js";
 import { alternativeExecutionBounds } from "../scenario/ExecutionBounds.js";
 import { joinContexts } from "../scenario/FactContext.js";
-import { combineConfidence, createScenarioCost, ScenarioCostConfidence } from "../scenario/ScenarioCost.js";
+import { combineConfidence, createScenarioCost, isZeroCost, ScenarioCostConfidence, withoutZeros } from "../scenario/ScenarioCost.js";
 import { attach, attachExecutionBounds } from "./CostNodeMetadata.js";
 import { branchesMayReturn, containsReturn } from "./EarlyReturns.js";
 import { calledNames } from "../algebra/CostExpressionParts.js";
@@ -34,8 +34,10 @@ export function conditionalCost(visitor, statement) {
     // Con una condición cierta no se llega a las siguientes ni al `sino`.
     const selected = truths.indexOf(true);
     const reachable = index => (selected < 0 || index <= selected) && truths[index] !== false;
-    const calls = visitor.getFunctionCalls(statement.condition);
-    const firstPrefix = conditionsCost(1, calls, oracles);
+    // Una condición que añade el análisis no cuesta nada.
+    const costOf = count => statement.isFree ? NO_COST : conditionsCost(count, calls, oracles);
+    const calls = statement.isFree ? [] : visitor.getFunctionCalls(statement.condition);
+    const firstPrefix = costOf(1);
     const facts = visitor.factEnvironment.branchContexts(statement, factsBefore);
     const nextBranch = visitor.measures.branch();
     const branches = [];
@@ -49,7 +51,7 @@ export function conditionalCost(visitor, statement) {
 
         const prefix = index === 0
             ? firstPrefix
-            : conditionsCost(Math.min(index + 1, conditions.length), calls, oracles);
+            : costOf(Math.min(index + 1, conditions.length));
 
         if (index > 0) {
             nextBranch(false);
@@ -60,7 +62,7 @@ export function conditionalCost(visitor, statement) {
 
         const node = visitor.buildBlockNode(type, location, prefix, reachable(index) ? statements : []);
 
-        if (implicit) {
+        if (implicit || statement.isFree && index === 0) {
             // Rama `sino` que el código no escribe (ver EarlyReturns.js): no
             // corresponde a ninguna línea.
             attach(node, "implicit", true);
@@ -76,7 +78,7 @@ export function conditionalCost(visitor, statement) {
 
     const hasElse = statement.elseBlock != null;
     const fallthrough = !hasElse && selected < 0
-        ? conditionsCost(conditions.length, calls, oracles)
+        ? costOf(conditions.length)
         : null;
 
     // Los hechos después del `si` también vienen del `sino`, aunque no se escriba.
@@ -97,6 +99,9 @@ export function conditionalCost(visitor, statement) {
     visitor.factContext = joinContexts(ends, factsBefore.measures);
     visitor.oracleFacts = joinOracleFacts(visitor, conditions, ownBefore, factsBefore, ends, ownEnds);
 
+    if (statement.isFree) {
+        attach(block, "implicit", true);
+    }
     attach(block, "callBranches", [
         ...branches.map((branch, index) => ({
             condition: conditions[index] ?? null,
@@ -175,16 +180,18 @@ function conditionsCost(count, calls, oracles) {
     );
 }
 
+const withoutRepeatedZeros = costs => costs.every(isZeroCost) ? costs.slice(0, 1) : costs;
+
 /** El mejor y el peor caso de las ramas a las que se puede llegar. */
 function alternativesCost({ active, fallthrough, lastReachable, sharedContinuation }) {
     const skipped = fallthrough == null ? [] : [fallthrough];
     const costs = active.map(branch => branch.scenarioCost);
-    const best = [...costs.map(cost => cost.best), ...skipped.map(cost => cost.low)];
+    const best = withoutRepeatedZeros([...costs.map(cost => cost.best), ...skipped.map(cost => cost.low)]);
     // La última rama ya cuenta todas las condiciones: cuesta al menos lo que no entrar en ninguna.
-    const worst = [
+    const worst = withoutZeros([
         ...active.map(branch => branch.costExpression),
         ...(lastReachable ? [] : skipped.map(cost => cost.high))
-    ];
+    ]);
     // Si ninguna rama sale de la función, todas continúan con las mismas
     // instrucciones; y si además todas tienen el mismo orden ajustado, el
     // máximo y el mínimo conservan ese orden sin importar qué rama se

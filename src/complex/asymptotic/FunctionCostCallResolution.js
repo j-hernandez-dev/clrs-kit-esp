@@ -157,7 +157,7 @@ function lowerBoundSummary({ definition, functions, resolveBest }) {
 const explainUnknownCallee = name => CALLING.has(name)
     ? `El costo de ${name} es el de la función que recibe, con cada elemento, y aquí no se sabe cuál es.`
     : receivedArgument(name) !== null
-    ? `El costo de ${name} es el de la función que recibe, que no se sigue.`
+    ? `El costo de ${name} es el de la función que recibe, y aquí no se sabe cuál es, con qué se la llama o cuánta memoria libera si falla.`
     : `No se sabe lo que cuesta «${withoutInternalMark(name)}» aquí: puede ser otra función cada vez, o cambiar variables de la que la contiene.`;
 
 function resolveFunctionCost({

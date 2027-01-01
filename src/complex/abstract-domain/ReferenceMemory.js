@@ -315,6 +315,9 @@ class ReferenceMemory {
                 // Con `p + 1` se llega al bloque de `p`, pero no a la misma posición.
                 return node.movesPointer && [node.left, node.right]
                     .some(side => [...this.value(state, side, summaries)].some(Boolean)) ? UNKNOWN : NONE;
+            case T.LOGICAL_EXPRESSION:
+                // `A o []` da uno de los dos.
+                return union(this.value(state, node.left, summaries), this.value(state, node.right, summaries));
             case T.ACCESS: {
                 // Lo que se lee con un puntero puede ser otro a cualquier bloque.
                 if (node.identifier.name === MemoryName.CONTENTS) return UNKNOWN;
@@ -504,7 +507,7 @@ export function analyzeReferenceFlow(graph, summaries, scope) {
     let returns = new Set();
     for (const block of graph.blocks) {
         if (!incoming.has(block.id)) continue;
-        if (block.node?.type === T.RETURN_STATEMENT) {
+        if (block.node?.type === T.RETURN_STATEMENT && !block.node.isAbrupt) {
             const state = new Map(incoming.get(block.id));
             returns = union(returns, memory.value(state, block.node.expression, summaries));
         }
