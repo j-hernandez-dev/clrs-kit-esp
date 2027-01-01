@@ -2,7 +2,7 @@ import { costExpressionKey, CostExpressionKind } from "../algebra/CostExpression
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.js";
-import { isFloorOrCeiling } from "../algebra/InternalCall.js";
+import { isRounding } from "../algebra/RoundingCall.js";
 import { nameTable } from "../algebra/NameTable.js";
 import {
     asymptoticOrderVariables,
@@ -27,7 +27,7 @@ export const EPSILON = 1e-10;
 
 export function withoutRounding(node) {
     return node.kind === CostExpressionKind.CALL &&
-        isFloorOrCeiling(node.name) &&
+        isRounding(node.name) &&
         node.args.length === 1
         ? withoutRounding(node.args[0])
         : node;

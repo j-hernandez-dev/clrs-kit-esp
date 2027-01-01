@@ -10,7 +10,7 @@ import {
     sumOrders,
     withOrderMetadata
 } from "./AsymptoticOrder.js";
-import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { roundingOf } from "../../standard-library/Rounding.js";
 import { isCostUnit } from "../algebra/CostUnit.js";
 import { affineOfCost } from "../algebra/CostAffineForm.js";
 import { symbolAffine } from "../algebra/AffineForm.js";
@@ -132,17 +132,12 @@ function isPositiveConstant(node) {
  * un valor y su redondeo (n - ⌊n/2⌋ = ⌈n/2⌉) se deciden en las
  * esquinas como los valores de salida. Llamadas iguales comparten la caja.
  */
-const ROUNDING_BOXES = Object.freeze({
-    [S.FLOOR]: [-1, 0],
-    [S.ROUND]: [-0.5, 0.5]
-});
-
 export function eliminateRoundingBoxes(expression, options) {
     const boxes = new Map();
     const boxed = transform(expression, node => {
         if (
             node.kind !== CostExpressionKind.CALL ||
-            !Object.hasOwn(ROUNDING_BOXES, node.name) ||
+            roundingOf(node.name) == null ||
             node.args?.length !== 1 ||
             containsExit(node)
         ) {
@@ -155,7 +150,7 @@ export function eliminateRoundingBoxes(expression, options) {
             boxes.set(key, `__redondeo${boxes.size}`);
         }
 
-        const [low, high] = ROUNDING_BOXES[node.name];
+        const { low, high } = roundingOf(node.name);
         const argument = node.args[0];
 
         return exitValueExpression(boxes.get(key), shiftBy(argument, low), shiftBy(argument, high));

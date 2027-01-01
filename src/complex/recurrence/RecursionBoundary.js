@@ -5,6 +5,7 @@ import { semanticGuard } from "../ir/SemanticExpression.js";
 import { toAffine } from "../scenario/AffineReading.js";
 import { FactContext } from "../scenario/FactContext.js";
 import { addAffine, scaleAffine } from "./AffineExpression.js";
+import { reachesBase } from "./IntegerDescent.js";
 import {
     affineFromAst,
     conditionAtScale,
@@ -103,6 +104,45 @@ export function hasEqualityGuard(sites, measure) {
         site.constraints.some(c => contains(guardOf(c))));
 }
 
+/** Si una guarda del camino hasta la llamada no se cumple cuando la medida vale `size`. */
+const isBlocked = (path, size) => path.some(({ test, truth }) => {
+    const value = test(size);
+    return value != null && value !== truth;
+});
+
+const guardsOf = (site, measure, roots) => site.constraints.map(item => ({
+    truth: item.truth, test: boundaryPredicate(guardOf(item), measure, roots)
+}));
+
+/**
+ * Una llamada que redondea puede dar el mismo valor que recibe, como `Techo(1 / 2)`, y una raíz se acerca a 1 sin bajar de ahí.
+ * En esos casos el caso base se comprueba con los valores enteros, y no con su aproximación.
+ */
+export function needsIntegerProof(transitions) {
+    return transitions.some(step => step?.kind === "power" || step?.kind === "division" && step.rounded);
+}
+
+export function roundedBoundary(sites, transitions, measure) {
+    if (measure?.affine == null) return false;
+
+    const isStopped = callGuards(sites, measure);
+
+    return transitions.every(step => step?.kind !== "power" || step.rounded || isStopped(1, null)) &&
+        (!transitions.some(step => step?.rounded) || reachesBase({
+            calls: transitions.map(transition => ({ from: "", to: "", transition })),
+            isStopped: (name, size, node) => isStopped(size, node)
+        }));
+}
+
+/** Dice si con un valor de la medida no se llega a una llamada; sin ella, si no se llega a ninguna. */
+export function callGuards(sites, measure) {
+    const guards = new Map(sites.map(site => [site.node, guardsOf(site, measure, new Set())]));
+
+    return (size, node) => guards.has(node)
+        ? isBlocked(guards.get(node), size)
+        : [...guards.values()].every(path => isBlocked(path, size));
+}
+
 // Todas las rutas deben detenerse en una franja de enteros al menos
 // tan ancha como el mayor salto posible, incluso tras unir alternativas.
 export function integerBoundary(sites, transitions, measure) {
@@ -111,13 +151,8 @@ export function integerBoundary(sites, transitions, measure) {
     if (!steps.every(step => Number.isSafeInteger(step.amount) &&
         step.amount > 0)) return null;
     const roots = new Set();
-    const guards = sites.map(site => site.constraints.map(item => ({
-        truth: item.truth, test: boundaryPredicate(guardOf(item), measure, roots)
-    })));
-    const stops = n => guards.every(path => path.some(({ test, truth }) => {
-        const value = test(n);
-        return value != null && value !== truth;
-    }));
+    const guards = sites.map(site => guardsOf(site, measure, roots));
+    const stops = n => guards.every(path => isBlocked(path, n));
     // Piso(r·n) con 0 < r < 1 llega a cero y no puede salir de él.
     // Un umbral exclusivamente negativo no basta para esta transición.
     if (steps.length !== transitions.length && !stops(0)) return null;

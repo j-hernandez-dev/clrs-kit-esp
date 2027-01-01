@@ -681,6 +681,7 @@ asignada ni el costo de todas las operaciones internas de V8.
 | `Ordenar` | Para tamaño variable, recorrido lineal y cota superior del catálogo n log n. No se supone el mismo número de comparaciones para todas las entradas. |
 | `Subcadena` | Longitud del resultado de `slice`, con final exclusivo, ajuste de índices y recorte. Un rango acotado puede ser constante sin conocer su longitud exacta. |
 | Demás recorridos de texto | Longitud de la entrada, salvo `EmpiezaCon` y `TerminaCon`, que miden el patrón. Se cuentan unidades UTF-16 después de interpretar los escapes. |
+| `LeerEnteroEnBase`, `CodificarUTF8`, `DecodificarUTF8` | Longitud de la cadena o del arreglo de bytes. |
 | Archivos | `AnexarTexto` mide el contenido. `LeerArchivo` no usa la ruta como sustituto del tamaño externo ni abre el archivo durante el análisis. |
 
 Los nombres cortos n, m, … sólo se asignan al presentar el orden. La

@@ -383,6 +383,10 @@ function proveCallCondition(kind, expression, context) {
         if (kind === AsymptoticConditionKind.INTEGRAL) {
             return true;
         }
+        // `Techo(x)` es al menos 1 si `x` es positivo.
+        if (kind === AsymptoticConditionKind.POSITIVE && effect.direction === "ceiling") {
+            return proveCondition(kind, argument, context);
+        }
 
         return kind ===
             AsymptoticConditionKind.NON_NEGATIVE &&

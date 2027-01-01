@@ -13,7 +13,9 @@ import {
     hasEqualityGuard,
     integerBoundary,
     isBoundaryCompatible,
-    pathBoundaryKind
+    needsIntegerProof,
+    pathBoundaryKind,
+    roundedBoundary
 } from "./RecursionBoundary.js";
 
 export const RecurrenceBestStrategy =
@@ -131,11 +133,14 @@ export function analyzeRecurrenceScenarios({
     const integerProof = discrete
         ? integerBoundary(recursiveSites, transitions, measure) : null;
     const boundaryCompatible = discrete ? integerProof != null :
-        isBoundaryCompatible(
+        // Las de una recursión mutua se comprueban juntas (`MutualRecurrenceSolver.js`).
+        (normalizedNames.size > 1 || !needsIntegerProof(transitions) ||
+            roundedBoundary(recursiveSites, transitions, measure)) &&
+        (normalizedNames.size === 1 && transitions.length > 0 && transitions.every(step => step?.rounded) || isBoundaryCompatible(
             basePaths,
             transitions,
             measure
-        );
+        ));
     const unboundedRecursivePaths =
         recursivePaths.filter(path =>
             path.scale ===
@@ -209,7 +214,8 @@ export function analyzeRecurrenceScenarios({
             measureWellFounded,
             boundaryCompatible,
             callsGuardedByMeasure,
-            guardSeparatesBase
+            guardSeparatesBase,
+            isRounded: transitions.some(step => step?.rounded && step.floor !== true)
         });
 
     return Object.freeze({
@@ -295,7 +301,8 @@ function terminationFailure({
     measureWellFounded,
     boundaryCompatible,
     callsGuardedByMeasure,
-    guardSeparatesBase
+    guardSeparatesBase,
+    isRounded
 }) {
     if (!hasReachableBaseCase) {
         return {
@@ -328,8 +335,9 @@ function terminationFailure({
         return {
             code:
                 "CLRS_RECURRENCE_BASE_LATTICE_UNPROVEN",
-            message:
-                `No se demostró que las transiciones de ${name} alcancen la frontera exacta del caso base sin saltarla.`
+            message: isRounded
+                ? `Al redondear, ${name} puede volver a llamarse con el mismo valor antes de llegar al caso base. Comprueba qué recibe con valores pequeños, como 1 y 2.`
+                : `No se demostró que las transiciones de ${name} alcancen la frontera exacta del caso base sin saltarla.`
         };
     }
 

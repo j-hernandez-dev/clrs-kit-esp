@@ -4,6 +4,7 @@ import {
     StandardLibrarySymbolicEffect,
     getStandardLibraryDefinition
 } from "../../standard-library/StandardLibraryCatalog.js";
+import { roundedConstant, roundingOf } from "../../standard-library/Rounding.js";
 import { numericValue } from "./LoopCostValues.js";
 import { nameTable } from "../algebra/NameTable.js";
 
@@ -156,10 +157,16 @@ function unwrapAffineCall(
             variables
         );
 
-    return affine == null
+    // Con coeficientes enteros el redondeo es exacto: `Piso(i - 0.5)` es `i - 1`.
+    const rounding = roundingOf(expression.name);
+    const isExact = rounding != null && affine != null && Object.values(affine.coefficients).every(Number.isInteger);
+    const constant = isExact ? roundedConstant(rounding, affine.constant) : affine?.constant;
+
+    return affine == null || constant == null
         ? null
         : {
             ...affine,
+            constant,
             rounded:
                 affine.rounded ||
                 effect ===

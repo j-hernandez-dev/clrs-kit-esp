@@ -381,7 +381,7 @@ La regla es estrecha:
 - El logaritmo de un término sube un nivel desde el primer exponente no nulo: `log(n / log n) = Θ(log n)` y `log(log n · log m) = Θ(log log n + log log m)`. Si ese exponente es negativo, sólo queda una cota superior.
 - Σ i^a log^b i (log log i)^c = Θ(n^{a+1} log^b n (log log n)^c) con `a > -1` y `c ≥ 0`, siempre que el límite inferior deje definido el logaritmo iterado.
 
-**Redondeos** ([`ExitValueElimination.js`](../../src/complex/asymptotic/ExitValueElimination.js)). `Piso(x)` está en `[x - 1, x]` y `Redondear(x)` en `[x - 1/2, x + 1/2]`. Las cancelaciones entre un valor y su redondeo se deciden en las esquinas de esa caja, como los valores de salida de los ciclos. Por ejemplo, `n - Piso(n/2)` es Θ(n), mientras que `n - 2·Piso(n/2)` (que vale 0 para `n` par) es sólo O(1). Redondear un argumento que no crece (`Piso(1/n)`) puede dar 0, así que deja una cota superior.
+**Redondeos** ([`ExitValueElimination.js`](../../src/complex/asymptotic/ExitValueElimination.js)). `Piso(x)` está en `[x - 1, x]`, `Techo(x)` en `[x, x + 1]`, `Redondear(x)` en `[x - 1/2, x + 1/2]` y `Truncar(x)` en `[x - 1, x + 1]`. Esas cajas, y cómo redondea cada función, están en un solo sitio, [`Rounding.js`](../../src/standard-library/Rounding.js). Las cancelaciones entre un valor y su redondeo se deciden en las esquinas de esa caja, como los valores de salida de los ciclos. Por ejemplo, `n - Piso(n/2)` es Θ(n), mientras que `n - 2·Piso(n/2)` (que vale 0 para `n` par) es sólo O(1). Redondear un argumento que no crece (`Piso(1/n)`) puede dar 0, así que deja una cota superior.
 
 La comprobación de esquinas, también para los valores de salida, no se conforma con que todas tengan el mismo orden: cada una debe ser ajustada y no negativa. Si el orden es constante, cada esquina debe ser además una constante positiva, porque el clasificador también llama Θ(1) al 0.
 
@@ -460,15 +460,26 @@ Lo que sigue sin conocerse: cuántos nodos tiene una lista, y lo que vale un cam
 
 ### Semántica entera y no terminación
 
-`Piso` y `Redondear` producen enteros. La aproximación real de una actualización (`i · 0.5`) no distingue `Piso(i / 2)`, que alcanza 0, de `Redondear(i / 2)`, que se detiene en el punto fijo 1. Por eso las actualizaciones redondeadas se deciden con aritmética entera exacta en [`IntegerProgression.js`](../../src/complex/iteration/IntegerProgression.js):
+`Piso`, `Techo`, `Truncar` y `Redondear` producen enteros. La aproximación real de una actualización (`i · 0.5`) no distingue `Piso(i / 2)`, que alcanza 0, de `Techo(i / 2)`, que se detiene en el punto fijo 1. Por eso las actualizaciones redondeadas se deciden con aritmética entera exacta en [`IntegerProgression.js`](../../src/complex/iteration/IntegerProgression.js):
 
-- `LoopControlUpdates` conserva la expresión que cada camino asigna a la variable de control. `createControlUpdateFunction` evalúa cada expresión distinta con la semántica del runtime y le calcula una envolvente afín: `g(v) = k · v + e(v)`, con `e` acotado, para expresiones monótonas formadas por sumas, productos y cocientes por constantes, `Piso` y `Redondear`. Esto incluye composiciones anidadas como `Piso(Piso(i / 2) / 2)`.
+- `LoopControlUpdates` conserva la expresión que cada camino asigna a la variable de control. `createControlUpdateFunction` evalúa cada expresión distinta con la semántica del runtime y le calcula una envolvente afín: `g(v) = k · v + e(v)`, con `e` acotado, para expresiones monótonas formadas por sumas, productos y cocientes por constantes y redondeos. Esto incluye composiciones anidadas como `Piso(Piso(i / 2) / 2)`.
+- Restar menos de una unidad puede no cambiar nada. Con coeficientes enteros el redondeo es exacto: `Piso(i - 0.5)` es `i - 1`, y `Techo(i - 0.5)`, `i`. `Truncar` sólo lo es si la constante es entera, porque por debajo de cero redondea hacia arriba.
 - Con inicio y límite numéricos, el ciclo se recorre exactamente. Con un extremo simbólico, la envolvente da un umbral a partir del cual la actualización avanza al menos una unidad, y se recorren los enteros por debajo de él. Si todos salen de la guarda, el ciclo termina. Si todos quedan en un ciclo dentro de ella, no termina. En cualquier otro caso, el resultado queda condicionado.
 - Si los caminos aplican actualizaciones redondeadas distintas, el ciclo termina sólo cuando ninguna elección de camino puede repetir un valor dentro de la guarda. El número de iteraciones se acota con el factor más lento.
 - La no terminación sólo se afirma con un testigo, que la evidencia publica: un punto fijo o ciclo dentro de la guarda (`i >= 0` con `Piso`), un valor límite que cumple la guarda (`i > -1` con `i / 2`) o un inicio que no puede avanzar (`i = 0` con `i · 2`). Una división real que se acerca a 0 sin alcanzarlo produce `CLRS_ITERATION_LIMIT_UNREACHABLE`: en el programa sólo terminaría por el límite de precisión del punto flotante. Superar el límite de simulación no se presenta como no terminación.
 - La suposición de positividad se omite cuando el extremo fijo es un número positivo y el simbólico crece con las entradas.
 
 En recurrencias, una llamada `F(Piso(m / b))` con b > 1 lleva cualquier entero positivo a otro menor y no negativo. Por eso un caso base exacto `m == 0` es compatible con la medida, como ya lo era con `F(m - 1)`. Una guarda de residuo `m % c == d`, con 0 ≤ d < c, se cumple tanto como su negación para medidas arbitrariamente grandes y no acota la recursión. Esto resuelve, por ejemplo, la exponenciación rápida.
+
+Con los demás redondeos, la medida puede volver a sí misma antes del caso base: `F(Techo(n / 2))` con base `n <= 0` no termina nunca, y `F(Piso(n / 2) + 1)` con base `n <= 1` se queda en 2. [`IntegerDescent.js`](../../src/complex/recurrence/IntegerDescent.js) lo comprueba con los valores enteros:
+
+- Calcula cada llamada con sus redondeos, tal como está escrita. Con un intervalo, `m = Techo((a + b) / 2)`, prueba además orígenes por encima y por debajo de cero.
+- Desde un umbral toda llamada resta al menos una unidad. Por debajo sólo quedan unos pocos valores, y se siguen todos hasta que una guarda los detiene. Si alguno vuelve a sí mismo o baja sin fin, no hay cota.
+- En una recursión mutua recorre a la vez los valores de todas las funciones del componente.
+- Una raíz se acerca a 1 sin bajar de ahí, así que su caso base tiene que incluir el 1; con `Techo`, también el 2.
+- Una llamada que no se puede calcular o que da decimales no demuestra nada.
+
+[`complexity.rounding`](../../test/complexity.rounding.test.js) contrasta cientos de ciclos y recursiones con su ejecución: lo que se afirma que termina tiene que terminar.
 
 Dos expresiones idénticas sólo prueban igualdad si denotan un valor definido (`denotesDefiniteValue`). Dos lecturas desconocidas de un arreglo (`A[i] == A[j]`), dos llamadas a `Aleatorio` o dos resultados de funciones del usuario no se consideran iguales. Sin esta regla, un ciclo anidado con `si A[i] == A[j] retornar` se contaría como una sola iteración.
 

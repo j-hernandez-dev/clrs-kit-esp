@@ -1,3 +1,5 @@
+import { roundingToward } from "../../standard-library/Rounding.js";
+
 /** Intervalos `[lower, upper]` de números, con extremos que pueden ser infinitos. */
 
 export const AbstractSign =
@@ -201,9 +203,7 @@ export function powerInterval(left, right) {
 }
 
 export function roundInterval(interval, direction) {
-    const round = direction === "floor"
-        ? Math.floor
-        : Math.round;
+    const { round } = roundingToward(direction);
 
     return createAbstractInterval(
         roundBound(interval.lower, round),

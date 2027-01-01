@@ -1,6 +1,7 @@
 import {
     CostExpressionKind
 } from "../algebra/CostExpression.js";
+import { withoutNoise } from "../algebra/ExactNumber.js";
 import {
     StandardLibrarySymbolicEffect,
     getStandardLibraryDefinition
@@ -144,5 +145,5 @@ function normalized(value) {
 
     return Math.abs(value - nearest) < EPSILON
         ? nearest
-        : Number(value.toPrecision(12));
+        : withoutNoise(value);
 }

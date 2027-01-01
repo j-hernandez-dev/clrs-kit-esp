@@ -1,3 +1,4 @@
+import { withoutNoise } from "./ExactNumber.js";
 import {
     CostExpressionKind,
     costExpressionKey,
@@ -566,7 +567,7 @@ function normalizeNumber(value) {
     return Math.abs(value - nearest) <
         EPSILON
         ? nearest
-        : Number(value.toPrecision(12));
+        : withoutNoise(value);
 }
 
 function nearZero(value) {

@@ -9,6 +9,8 @@ import {
     createAffine,
     substituteAffine
 } from "./AffineExpression.js";
+import { integerStep, reachesBase, roundsMeasure } from "./IntegerDescent.js";
+import { callGuards } from "./RecursionBoundary.js";
 import {
     RecurrenceSolver
 } from "./RecurrenceSolver.js";
@@ -19,6 +21,11 @@ import { analyzeRecurrenceScenarios } from "./RecurrenceScenarioAnalysis.js";
 import { hasEffectiveMeasureGuard } from "./RecurrencePathScaleAnalysis.js";
 
 const MAX_MEASURE_COMBINATIONS = 256;
+
+export const UNPROVEN_MUTUAL_DESCENT = Object.freeze({
+    code: "CLRS_RECURRENCE_WELL_FOUNDEDNESS_UNPROVEN",
+    message: "Existe una vuelta del componente recursivo que puede continuar sin atravesar una guarda base efectiva."
+});
 
 export class MutualRecurrenceSolver {
 
@@ -101,6 +108,11 @@ export class MutualRecurrenceSolver {
             !hasUnguardedCycle(
                 names,
                 relations
+            ) &&
+            roundedCyclesEnd(
+                relations,
+                measures,
+                definitions
             );
 
         return Object.freeze({
@@ -209,10 +221,7 @@ export class MutualRecurrenceSolver {
             return result;
         }
 
-        const code =
-            "CLRS_RECURRENCE_WELL_FOUNDEDNESS_UNPROVEN";
-        const message =
-            "Existe una vuelta del componente recursivo que puede seguir disminuyendo sin atravesar una guarda base efectiva.";
+        const { code, message } = UNPROVEN_MUTUAL_DESCENT;
 
         return Object.freeze({
             ...result,
@@ -413,7 +422,8 @@ function relationForEdge(
         measures.get(edge.callee),
         definitions.get(edge.callee)
             .summary.parameters,
-        edge.arguments
+        edge.arguments,
+        edge.node
     );
 }
 
@@ -467,7 +477,8 @@ function compareMeasureTransition(
     callerMeasure,
     calleeMeasure,
     calleeParameters,
-    args
+    args,
+    node = null
 ) {
     if (
         callerMeasure == null ||
@@ -482,7 +493,7 @@ function compareMeasureTransition(
         args
     );
 
-    return compareAffineReduction(
+    const relation = compareAffineReduction(
         callerMeasure.affine,
         next
     ) ?? (
@@ -497,6 +508,35 @@ function compareMeasureTransition(
             })
             : null
     );
+
+    return relation == null
+        ? null
+        : Object.freeze({
+            ...relation,
+            rounded: roundsMeasure(calleeMeasure, calleeParameters, args),
+            steps: [integerStep({ from: callerMeasure, to: calleeMeasure, parameters: calleeParameters, args, node })]
+        });
+}
+
+/**
+ * `F` llama a `G(Techo(n / 2))` y `G`, a `F(n)`: la medida disminuye en cada vuelta,
+ * pero `Techo(1 / 2)` es 1. Si algo se redondea, se recorren los valores enteros de
+ * todas las funciones del componente.
+ */
+function roundedCyclesEnd(relations, measures, definitions) {
+    if (!relations.some(({ relation }) => relation.rounded)) {
+        return true;
+    }
+
+    const guards = new Map([...measures].map(([name, measure]) => [
+        name,
+        callGuards(definitions.get(name)?.recurrenceDefinition?.flow?.callSites ?? [], measure)
+    ]));
+
+    return reachesBase({
+        calls: relations.map(({ edge, relation }) => ({ from: edge.caller, to: edge.callee, transition: relation })),
+        isStopped: (name, size, node) => guards.get(name)(size, node)
+    });
 }
 
 function sameAffine(left, right) {

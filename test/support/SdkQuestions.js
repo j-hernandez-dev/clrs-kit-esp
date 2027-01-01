@@ -33,8 +33,14 @@ export function askSdk(method, params, notices = []) {
     port ??= open();
     Atomics.store(signal, 0, 0);
     port.postMessage({ notices, method, params });
-    if (Atomics.wait(signal, 0, 0, PATIENCE_MS) === "timed-out") {
-        throw new Error(`CLRS SDK no contestó a ${method}.`);
+
+    const limit = Date.now() + PATIENCE_MS;
+
+    // El aviso de la respuesta anterior puede llegar ahora: despertar no basta, tiene que estar la de esta pregunta.
+    while (Atomics.load(signal, 0) === 0) {
+        if (Atomics.wait(signal, 0, 0, Math.max(0, limit - Date.now())) === "timed-out") {
+            throw new Error(`CLRS SDK no contestó a ${method}.`);
+        }
     }
 
     const { result, error } = receiveMessageOnPort(port).message;

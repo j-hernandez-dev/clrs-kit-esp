@@ -65,6 +65,8 @@ const FUNCTIONS = Object.freeze({
     [S.LENGTH]: value => value,
     [S.ABSOLUTE]: Math.abs,
     [S.FLOOR]: Math.floor,
+    [S.CEILING]: Math.ceil,
+    [S.TRUNCATE]: Math.trunc,
     [S.ROUND]: Math.round,
     [S.SQUARE_ROOT]: value => Math.sqrt(Math.max(value, 0)),
     [S.CUBE_ROOT]: Math.cbrt,

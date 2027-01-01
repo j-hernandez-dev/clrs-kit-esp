@@ -1,7 +1,4 @@
-import {
-    getStandardLibraryDefinition,
-    StandardLibrarySymbolicEffect
-} from "../../standard-library/StandardLibraryCatalog.js";
+import { roundingOf } from "../../standard-library/Rounding.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { isExitValue } from "../algebra/ExitValue.js";
@@ -9,6 +6,7 @@ import { compareAffineReduction, createAffine, lengthSymbol, substituteAffine } 
 import { isEuclideanCall } from "./EuclideanReduction.js";
 import { generalizedReductionForCall } from "./GeneralizedReduction.js";
 import { indexGrowthRelation } from "./IndexGrowthMeasure.js";
+import { integerStep, roundsMeasure } from "./IntegerDescent.js";
 
 /**
  * Medidas de una recursión: el tamaño que cada llamada reduce, y en cuánto. Puede
@@ -98,7 +96,8 @@ export function relationForRecord(
             relationForCall(
                 measure,
                 parameters,
-                argumentsList
+                argumentsList,
+                record.node
             )
     );
 
@@ -158,6 +157,8 @@ function combineRelations(relations) {
     }
 
     const kind = relations[0].kind;
+    const steps = relations.flatMap(relation => relation.steps ?? []);
+    const rounded = relations.some(relation => relation.rounded);
 
     if (kind === "bounded") {
         const first = JSON.stringify(relations[0]);
@@ -177,6 +178,8 @@ function combineRelations(relations) {
     if (kind === "decrement") {
         return Object.freeze({
             ...relations[0],
+            steps,
+            rounded,
             amount: Math.min(...relations.map(relation => relation.amount))
         });
     }
@@ -184,6 +187,8 @@ function combineRelations(relations) {
     if (kind === "division") {
         return Object.freeze({
             ...relations[0],
+            steps,
+            rounded,
             ratio: Math.max(
                 ...relations.map(
                     relation =>
@@ -197,14 +202,10 @@ function combineRelations(relations) {
         });
     }
 
-    const first = JSON.stringify(
-        relations[0]
-    );
+    const shape = ({ kind, exponent }) => JSON.stringify({ kind, exponent });
 
-    return relations.every(relation =>
-        JSON.stringify(relation) === first
-    )
-        ? relations[0]
+    return relations.every(relation => shape(relation) === shape(relations[0]))
+        ? Object.freeze({ ...relations[0], steps, rounded })
         : null;
 }
 
@@ -301,7 +302,8 @@ function lengthMeasures(scalars, stableArrays) {
 function relationForCall(
     measure,
     parameters,
-    argumentsList
+    argumentsList,
+    node
 ) {
     const bounded = boundedRelationForCall(
         measure,
@@ -320,27 +322,22 @@ function relationForCall(
             parameters,
             argumentsList
         )
+    ) ?? generalizedReductionForCall(
+        measure,
+        parameters,
+        argumentsList
     );
 
-    if (relation == null) {
-        return generalizedReductionForCall(
-            measure,
-            parameters,
-            argumentsList
-        );
-    }
-
-    return relation.kind === "division" &&
-        floorsMeasuredArgument(
-            measure,
-            parameters,
-            argumentsList
-        )
-        ? Object.freeze({
+    return relation == null
+        ? null
+        : Object.freeze({
             ...relation,
-            floor: true
-        })
-        : relation;
+            ...(relation.kind === "division" && floorsMeasuredArgument(measure, parameters, argumentsList)
+                ? { floor: true }
+                : {}),
+            rounded: roundsMeasure(measure, parameters, argumentsList),
+            steps: [integerStep({ from: measure, to: measure, parameters, args: argumentsList, node })]
+        });
 }
 
 /**
@@ -483,8 +480,8 @@ function replaceBoundedValues(expression, corner) {
 
 /**
  * Una división de la medida es entera cuando el argumento del parámetro medido
- * es `Piso(...)`: entonces la medida recorre enteros no negativos y alcanza
- * exactamente 0.
+ * es `Piso(...)` o `Truncar(...)`: entonces la medida recorre enteros no
+ * negativos y alcanza exactamente 0.
  */
 function floorsMeasuredArgument(
     measure,
@@ -504,17 +501,8 @@ function floorsMeasuredArgument(
         argument = argument.expression;
     }
 
-    const effect =
-        argument?.kind === CostExpressionKind.CALL
-            ? getStandardLibraryDefinition(argument.name)
-                ?.symbolicEffect
-            : null;
-
-    return (
-        effect?.kind ===
-            StandardLibrarySymbolicEffect.ROUNDING &&
-        effect.direction === "floor"
-    );
+    return argument?.kind === CostExpressionKind.CALL &&
+        ["floor", "truncate"].includes(roundingOf(argument.name)?.direction);
 }
 
 const MEASURE_PREFERENCE = Object.freeze(["parameter", "interval", "length"]);

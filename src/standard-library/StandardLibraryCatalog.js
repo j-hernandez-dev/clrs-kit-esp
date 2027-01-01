@@ -124,7 +124,10 @@ export const CLRS_STANDARD_LIBRARY =
                 CONSTANT,
                 NUMBER,
                 symbolic(
-                    Effect.ROUNDING
+                    Effect.ROUNDING,
+                    {
+                        direction: "nearest"
+                    }
                 )
             ),
         [S.FLOOR]:
@@ -135,6 +138,28 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.ROUNDING,
                     {
                         direction: "floor"
+                    }
+                )
+            ),
+        [S.CEILING]:
+            definition(
+                CONSTANT,
+                NUMBER,
+                symbolic(
+                    Effect.ROUNDING,
+                    {
+                        direction: "ceiling"
+                    }
+                )
+            ),
+        [S.TRUNCATE]:
+            definition(
+                CONSTANT,
+                NUMBER,
+                symbolic(
+                    Effect.ROUNDING,
+                    {
+                        direction: "truncate"
                     }
                 )
             ),
@@ -237,6 +262,55 @@ export const CLRS_STANDARD_LIBRARY =
                 symbolic(
                     Effect.BOUNDED
                 )
+            ),
+        [S.ARCTANGENT]:
+            definition(
+                CONSTANT,
+                NUMBER,
+                symbolic(
+                    Effect.BOUNDED
+                )
+            ),
+        [S.ARCTANGENT_2]:
+            definition(
+                CONSTANT,
+                NUMBER,
+                symbolic(
+                    Effect.BOUNDED
+                )
+            ),
+        [S.HYPERBOLIC_SINE]:
+            definition(
+                CONSTANT,
+                NUMBER
+            ),
+        [S.HYPERBOLIC_COSINE]:
+            definition(
+                CONSTANT,
+                NUMBER
+            ),
+        [S.HYPERBOLIC_TANGENT]:
+            definition(
+                CONSTANT,
+                NUMBER,
+                symbolic(
+                    Effect.BOUNDED
+                )
+            ),
+        [S.HYPERBOLIC_ARCSINE]:
+            definition(
+                CONSTANT,
+                NUMBER
+            ),
+        [S.HYPERBOLIC_ARCCOSINE]:
+            definition(
+                CONSTANT,
+                NUMBER
+            ),
+        [S.HYPERBOLIC_ARCTANGENT]:
+            definition(
+                CONSTANT,
+                NUMBER
             ),
         [S.TO_RADIANS]:
             definition(
@@ -389,6 +463,11 @@ export const CLRS_STANDARD_LIBRARY =
             ),
 
         // Types
+        [S.TYPE_OF]:
+            definition(
+                CONSTANT,
+                STRING
+            ),
         [S.IS_NUMBER]:
             definition(
                 CONSTANT,
@@ -400,6 +479,21 @@ export const CLRS_STANDARD_LIBRARY =
                 BOOLEAN
             ),
         [S.IS_BOOLEAN]:
+            definition(
+                CONSTANT,
+                BOOLEAN
+            ),
+        [S.IS_ARRAY]:
+            definition(
+                CONSTANT,
+                BOOLEAN
+            ),
+        [S.IS_INTEGER]:
+            definition(
+                CONSTANT,
+                BOOLEAN
+            ),
+        [S.IS_FINITE]:
             definition(
                 CONSTANT,
                 BOOLEAN
@@ -418,6 +512,39 @@ export const CLRS_STANDARD_LIBRARY =
             definition(
                 CONSTANT,
                 BOOLEAN
+            ),
+        [S.CODE_OF_CHARACTER]:
+            definition(
+                CONSTANT,
+                NUMBER,
+                symbolic(
+                    Effect.BOUNDED
+                )
+            ),
+        [S.CHARACTER_OF_CODE]:
+            definition(
+                CONSTANT,
+                STRING
+            ),
+        [S.TO_BASE]:
+            definition(
+                CONSTANT,
+                STRING
+            ),
+        [S.FROM_BASE]:
+            definition(
+                LINEAR_N,
+                NUMBER
+            ),
+        [S.ENCODE_UTF8]:
+            definition(
+                LINEAR_N,
+                ARRAY
+            ),
+        [S.DECODE_UTF8]:
+            definition(
+                LINEAR_N,
+                STRING
             ),
 
         // Errors

@@ -137,9 +137,10 @@ test("texto, patrones y archivos usan el argumento pertinente; un nombre de arch
     assert.equal(analyze(returns('LeerArchivo("x")', "")).worst.outcome, "unknown");
 });
 
-test("Unir, Copiar e Invertir se ejecutan y el medidor independiente confirma su recorrido", async () => {
+test("el medidor independiente confirma el recorrido de las funciones que miran todo el arreglo o la cadena", async () => {
     for (const [expression, expected] of [
-        ['Unir(A, "-")', "1-3-3-5"], ["Copiar(A)", [1, 3, 3, 5]], ["Invertir(A)", [5, 3, 3, 1]]
+        ['Unir(A, "-")', "1-3-3-5"], ["Copiar(A)", [1, 3, 3, 5]], ["Invertir(A)", [5, 3, 3, 1]],
+        ["DecodificarUTF8(A)", "\u0001\u0003\u0003\u0005"]
     ]) {
         const source = returns(expression);
         exact(source, "n");
@@ -148,5 +149,15 @@ test("Unir, Copiar e Invertir se ejecutan y el medidor independiente confirma su
         assert.equal(measured.status, "returned", expression);
         assert.deepEqual(measured.value, expected, expression);
         assert.equal(measured.librarySteps, 4, expression);
+    }
+    for (const [expression, expected] of [['LeerEnteroEnBase(s, 2)', 5], ["CodificarUTF8(s)", [48, 49, 48, 49]]]) {
+        const source = returns(expression, "s");
+        exact(source, "n");
+        const compiled = await compileMeasuredFunction(source, "F");
+        const measured = await compiled.invoke(["0101"]);
+        assert.deepEqual([measured.value, measured.librarySteps], [expected, 4], expression);
+    }
+    for (const expression of ["Techo(n)", "Arcotangente2(n, 1)", "TipoDe(n)", "EsEntero(n)", "CaracterDeCodigo(n)", "ACadenaEnBase(n, 2)"]) {
+        exact(returns(expression, "n"), "1");
     }
 });

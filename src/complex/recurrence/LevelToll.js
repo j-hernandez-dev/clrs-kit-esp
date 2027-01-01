@@ -12,10 +12,8 @@ import {
     asymptoticOrderVariables
 } from "../asymptotic/AsymptoticOrder.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
-import {
-    StandardLibrarySymbolicEffect,
-    getStandardLibraryDefinition
-} from "../../standard-library/StandardLibraryCatalog.js";
+import { roundingOf } from "../../standard-library/Rounding.js";
+import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 
 /**
  * Trabajo que acota al de todos los niveles de una recursión.
@@ -303,11 +301,7 @@ function isAtMost(expression, parameter) {
         case CostExpressionKind.MINIMUM:
             return node.expressions.some(item => isAtMost(item, parameter));
         case CostExpressionKind.CALL: {
-            const effect = getStandardLibraryDefinition(node.name)?.symbolicEffect;
-
-            return effect?.kind === StandardLibrarySymbolicEffect.ROUNDING &&
-                effect.direction === "floor" &&
-                isAtMost(node.args[0], parameter);
+            return roundingOf(node.name)?.high === 0 && isAtMost(node.args[0], parameter);
         }
         default:
             return false;
@@ -335,6 +329,8 @@ function isAtLeast(expression, parameter) {
         }
         case CostExpressionKind.MAXIMUM:
             return node.expressions.some(item => isAtLeast(item, parameter));
+        case CostExpressionKind.CALL:
+            return roundingOf(node.name)?.low === 0 && isAtLeast(node.args[0], parameter);
         default:
             return false;
     }

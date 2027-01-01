@@ -1,5 +1,3 @@
-import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
-
 /**
  * Operaciones y medidas que el motor escribe como llamadas y no son de la
  * biblioteca. Una función del programa con uno de estos nombres no las designa:
@@ -17,13 +15,7 @@ export const InternalCall = Object.freeze({
 });
 
 const NAMES = new Set(Object.values(InternalCall));
-const ROUNDINGS = new Set([S.FLOOR, InternalCall.FLOOR, InternalCall.CEILING]);
 
 export function isInternalCall(name) {
     return NAMES.has(name);
-}
-
-/** Piso o techo: cambian el valor en menos de una unidad. */
-export function isFloorOrCeiling(name) {
-    return ROUNDINGS.has(name);
 }

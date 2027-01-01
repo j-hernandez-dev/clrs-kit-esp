@@ -97,7 +97,8 @@ test("la frontera comprueba todos los saltos de una unión SSA sin cambiar el re
         x = n - 2
     retornar F(x, k)`;
     const result = analyze(source);
-    assert.deepEqual(result.input.calls.find(c => c.recursive).relation, { kind: "decrement", amount: 1 });
+    const { kind, amount } = result.input.calls.find(c => c.recursive).relation;
+    assert.deepEqual({ kind, amount }, { kind: "decrement", amount: 1 });
     assert.equal(result.worst.outcome, "unknown");
     const complete = analyze(source.replace("n == 0", "n == 0 o n == 1"));
     assert.equal(complete.input.soundness.terminationProven, true);

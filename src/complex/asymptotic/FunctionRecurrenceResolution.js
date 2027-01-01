@@ -2,7 +2,7 @@ import { functionOfCost } from "../algebra/CostName.js";
 import { withoutInternalMark } from "../algebra/InternalNameMark.js";
 import { FunctionCostScenario } from "../function-summary/index.js";
 import { enumerationOrder } from "../recurrence/EnumerationTree.js";
-import { getMutualRecurrenceMeasure } from "../recurrence/MutualRecurrenceSolver.js";
+import { getMutualRecurrenceMeasure, UNPROVEN_MUTUAL_DESCENT } from "../recurrence/MutualRecurrenceSolver.js";
 import {
     analyzeRecurrenceScenarios,
     RecurrenceBestStrategy
@@ -236,6 +236,13 @@ export function prepareFunctionRecurrences(
                         system,
                         recursiveBestResolvable
                     );
+            } else if (system.sizeChange?.guardCyclesProven === false) {
+                definition.recurrenceScenario = Object.freeze({
+                    ...definition.recurrenceScenario,
+                    terminationProven: false,
+                    boundaryCompatible: false,
+                    ...UNPROVEN_MUTUAL_DESCENT
+                });
             }
 
             attachRecurrenceScenarioProfile(

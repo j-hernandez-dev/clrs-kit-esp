@@ -4,12 +4,13 @@ import {
     StandardLibrarySymbolicEffect,
     getStandardLibraryDefinition
 } from "../../standard-library/StandardLibraryCatalog.js";
+import { roundingOf } from "../../standard-library/Rounding.js";
 
 /**
  * Semántica entera de las actualizaciones redondeadas de un ciclo.
  *
- * `Piso` y `Redondear` producen enteros. Una progresión como
- * `i = Piso(i / 2)` alcanza exactamente 0, mientras que `Redondear(i / 2)` se
+ * `Piso`, `Techo`, `Truncar` y `Redondear` producen enteros. Una progresión como
+ * `i = Piso(i / 2)` alcanza exactamente 0, mientras que `Techo(i / 2)` se
  * detiene en el punto fijo 1. La aproximación real (`i · 0.5`) no distingue
  * estos casos: puede declarar infinito un ciclo que termina o finito uno que
  * se queda en un punto fijo. Este módulo decide la terminación con aritmética
@@ -17,16 +18,11 @@ import {
  * valores que satisface la guarda.
  *
  * Cada actualización se describe con una envolvente afín: para expresiones
- * monótonas formadas con sumas, productos y cocientes por constantes, Piso y
- * Redondear, `g(v) = k · v + e(v)` con `e(v)` acotado. A partir de un umbral la
+ * monótonas formadas con sumas, productos y cocientes por constantes y
+ * redondeos, `g(v) = k · v + e(v)` con `e(v)` acotado. A partir de un umbral la
  * variable avanza al menos una unidad por iteración; por debajo, la región de
  * enteros es finita y se recorre con exactitud.
  */
-
-const RoundingMode = Object.freeze({
-    FLOOR: "floor",
-    NEAREST: "nearest"
-});
 
 export const IntegerLoopOutcome = Object.freeze({
     TERMINATES: "terminates",
@@ -95,7 +91,7 @@ export function createControlUpdateFunction(
 
 /**
  * Evalúa la expresión de la actualización para un valor de la variable con la
- * misma semántica que el runtime (`Piso` = Math.floor, `Redondear` = Math.round).
+ * misma semántica que al ejecutarse.
  * Devuelve `NaN` si la expresión depende de otra cosa.
  */
 function evaluateControlUpdate(
@@ -406,25 +402,22 @@ function affineEnvelope(expression, variable) {
                 );
         }
         case CostExpressionKind.CALL: {
-            const effect =
-                getStandardLibraryDefinition(expression.name)
-                    ?.symbolicEffect;
+            const rounding = roundingOf(expression.name);
             const inner =
                 expression.args?.length === 1
                     ? affineEnvelope(expression.args[0], variable)
                     : null;
 
-            if (
-                inner == null ||
-                effect?.kind !== StandardLibrarySymbolicEffect.ROUNDING
-            ) {
-                return null;
-            }
-
             // Piso(y) está en (y - 1, y]; Redondear(y), en [y - 1/2, y + 1/2].
-            return effect.direction === "floor"
-                ? envelope(inner.slope, inner.low - 1, inner.high, inner.monotone, true)
-                : envelope(inner.slope, inner.low - 0.5, inner.high + 0.5, inner.monotone, true);
+            return inner == null || rounding == null
+                ? null
+                : envelope(
+                    inner.slope,
+                    inner.low + rounding.low,
+                    inner.high + rounding.high,
+                    inner.monotone,
+                    true
+                );
         }
         default:
             return null;
@@ -466,17 +459,13 @@ function descentThreshold(bounds, canonical, apply) {
         return null;
     }
 
-    const threshold =
-        canonical?.mode === RoundingMode.FLOOR
-            // Piso(k · v) < v para todo v >= 1.
-            ? 1
-            : canonical?.mode === RoundingMode.NEAREST
-                // Redondear(k · v) <= v - 1 si v > 1/2 / (1 - k).
-                ? Math.floor(0.5 / (1 - bounds.slope)) + 1
-                : Math.max(
-                    1,
-                    Math.floor((bounds.high + 1) / (1 - bounds.slope)) + 1
-                );
+    // R(k · v) <= v - 1 para todo v >= 1 si R no sube; si sube como mucho `high`, desde high / (1 - k).
+    const threshold = canonical != null
+        ? Math.floor(upwardError(canonical) / (1 - bounds.slope)) + 1
+        : Math.max(
+            1,
+            Math.floor((bounds.high + 1) / (1 - bounds.slope)) + 1
+        );
 
     return threshold > REGION_LIMIT ? null : threshold;
 }
@@ -498,16 +487,18 @@ function ascentThreshold(bounds, canonical) {
     const threshold = Math.max(
         1,
         Math.ceil(
-            canonical?.mode === RoundingMode.FLOOR
-                ? 1 / excess
-                : canonical?.mode === RoundingMode.NEAREST
-                    ? 0.5 / excess
-                    : (1 - bounds.low) / excess
+            canonical != null
+                ? downwardError(canonical) / excess
+                : (1 - bounds.low) / excess
         )
     );
 
     return threshold > REGION_LIMIT ? null : threshold;
 }
+
+// Desde cero, quitar los decimales es lo mismo que `Piso`: nunca sube.
+const upwardError = ({ direction, high }) => direction === "truncate" ? 0 : high;
+const downwardError = ({ low }) => -low;
 
 function decideSingleDescent(apply, threshold, guard, start) {
     if (start != null) {
@@ -672,10 +663,10 @@ function evaluateCall(expression, variable, value) {
         value
     );
 
-    if (effect?.kind === StandardLibrarySymbolicEffect.ROUNDING) {
-        return effect.direction === "floor"
-            ? Math.floor(argument)
-            : Math.round(argument);
+    const rounding = roundingOf(expression.name);
+
+    if (rounding != null) {
+        return rounding.round(argument);
     }
 
     if (effect?.kind === StandardLibrarySymbolicEffect.ABSOLUTE) {
@@ -703,13 +694,11 @@ function canonicalRounding(expression, variable) {
         return null;
     }
 
-    const effect =
-        getStandardLibraryDefinition(call.name)
-            ?.symbolicEffect;
+    const rounding = roundingOf(call.name);
     const inner = affineEnvelope(call.args[0], variable);
 
     if (
-        effect?.kind !== StandardLibrarySymbolicEffect.ROUNDING ||
+        rounding == null ||
         inner == null ||
         inner.low !== 0 ||
         inner.high !== 0 ||
@@ -718,11 +707,5 @@ function canonicalRounding(expression, variable) {
         return null;
     }
 
-    return {
-        mode:
-            effect.direction === "floor"
-                ? RoundingMode.FLOOR
-                : RoundingMode.NEAREST,
-        scale: inner.slope
-    };
+    return rounding;
 }

@@ -12,6 +12,7 @@ import {
     subtractAffine,
     symbolAffine
 } from "../algebra/AffineForm.js";
+import { roundingOf } from "../../standard-library/Rounding.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { nameTable } from "../algebra/NameTable.js";
@@ -260,20 +261,15 @@ function evaluate(node, state) {
                 return exact(symbolAffine(lengthSymbol(argument.name)));
             }
 
-            if (name === S.FLOOR && node.arguments?.length === 1) {
-                const value = evaluate(argument, state);
+            const rounding = node.arguments?.length === 1 ? roundingOf(name) : null;
+            const value = rounding && evaluate(argument, state);
 
-                if (value?.lo == null || value.hi == null) {
-                    return null;
-                }
-
-                return {
-                    lo: addAffine(value.lo, constantAffine(-floorError(value.lo))),
-                    hi: value.hi
+            return value?.lo == null || value.hi == null
+                ? null
+                : {
+                    lo: addAffine(value.lo, constantAffine(Math.max(rounding.low, -roundingError(value.lo)))),
+                    hi: addAffine(value.hi, constantAffine(Math.min(rounding.high, roundingError(value.hi))))
                 };
-            }
-
-            return null;
         }
         case NodeTypes.BINARY_EXPRESSION: {
             const left = evaluate(node.left, state);
@@ -322,14 +318,12 @@ function evaluate(node, state) {
     }
 }
 
-const ROUNDING_CALLS = new Set([S.FLOOR, S.ROUND]);
-
 function isIntegral(node) {
     switch (node?.type) {
         case NodeTypes.NUMBER_LITERAL:
             return Number.isInteger(Number(node.value));
         case NodeTypes.FUNCTION_CALL:
-            return ROUNDING_CALLS.has(node.identifier?.name) ||
+            return roundingOf(node.identifier?.name) != null ||
                 node.identifier?.name === S.LENGTH;
         case NodeTypes.BINARY_EXPRESSION:
             return node.operator !== "/" &&
@@ -352,9 +346,9 @@ function scaleInterval(value, factor) {
 }
 
 /**
- * `Piso(x) ≥ x - e`: si `d·x` tiene coeficientes enteros, `e = (d - 1)/d`.
+ * Cuánto puede mover `x` un redondeo: si `d·x` tiene coeficientes enteros, `(d - 1)/d`.
  */
-function floorError(affine) {
+function roundingError(affine) {
     const values = [affine.constant, ...Object.values(affine.coefficients)];
 
     for (let denominator = 1; denominator <= 8; denominator++) {
@@ -513,7 +507,7 @@ export function integralMeasure(measure, entryValue) {
         switch (value?.kind) {
             case "constant": return Number.isSafeInteger(value.value);
             case "symbol": return true;
-            case "call": return value.name === S.LENGTH || ROUNDING_CALLS.has(value.name);
+            case "call": return value.name === S.LENGTH || roundingOf(value.name) != null;
             case "sum": return value.terms.every(integral);
             case "difference": return integral(value.left) && integral(value.right);
             case "product": return value.factors.every(integral);

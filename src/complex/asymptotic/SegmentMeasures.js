@@ -3,7 +3,7 @@ import { affineOfCost } from "../algebra/CostAffineForm.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { costParts } from "../algebra/CostExpressionParts.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
-import { isFloorOrCeiling } from "../algebra/InternalCall.js";
+import { isRounding } from "../algebra/RoundingCall.js";
 import { sumOrders, variableOrder } from "./AsymptoticOrder.js";
 
 /**
@@ -51,7 +51,7 @@ function linearForm(expression, constantSymbols) {
             case CostExpressionKind.SYMBOL:
                 return constantSymbols.has(part.name) ? constantAffine(1) : symbolAffine(part.name);
             case CostExpressionKind.CALL:
-                return isFloorOrCeiling(part.name) && part.args.length === 1 ? read(part.args[0]) : null;
+                return isRounding(part.name) && part.args.length === 1 ? read(part.args[0]) : null;
             case CostExpressionKind.QUOTIENT: {
                 const numerator = read(part.numerator);
                 const denominator = simplifyCostExpression(part.denominator);

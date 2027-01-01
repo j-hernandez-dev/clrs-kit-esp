@@ -351,10 +351,14 @@ dominio:
   `PesoArchivo(ruta)`, `CrearArchivo(ruta)`,
   `AnexarTexto(ruta, contenido)`, `EliminarArchivo(ruta)`.
 - Matemáticas: `Absoluto(numero)`, `Minimo(a, b)`, `Maximo(a, b)`,
-  `Redondear(numero)`, `Piso(numero)`, `RaizCuadrada(numero)`, `RaizCubica(numero)`,
+  `Redondear(numero)`, `Piso(numero)`, `Techo(numero)`, `Truncar(numero)`,
+  `RaizCuadrada(numero)`, `RaizCubica(numero)`,
   `Exponencial(numero)`, `LogaritmoN(numero)`, `Logaritmo10(numero)`, `Logaritmo2(numero)`,
   `Seno(radianes)`, `Coseno(radianes)`, `Tangente(radianes)`, `Arcoseno(numero)`,
-  `Arcocoseno(numero)`, `ARadianes(grados)`, `AGrados(radianes)`, `PI()`, `E()`,
+  `Arcocoseno(numero)`, `Arcotangente(numero)`, `Arcotangente2(y, x)`,
+  `SenoHiperbolico(numero)`, `CosenoHiperbolico(numero)`, `TangenteHiperbolica(numero)`,
+  `ArcosenoHiperbolico(numero)`, `ArcocosenoHiperbolico(numero)`,
+  `ArcotangenteHiperbolica(numero)`, `ARadianes(grados)`, `AGrados(radianes)`, `PI()`, `E()`,
   `Aleatorio(minimo, maximo)`.
 - Cadenas: `Longitud(estructura)`, `CaracterEn(cadena, posicion)`,
   `Subcadena(cadena, inicio, fin)`, `AMayusculas(cadena)`, `AMinusculas(cadena)`,
@@ -365,8 +369,12 @@ dominio:
   `Insertar(arreglo, indice, valor)`, `IndiceDe(arreglo, valor)`,
   `Contiene(arreglo, valor)`, `Ordenar(arreglo)`, `Invertir(arreglo)`,
   `Copiar(arreglo)`, `Unir(arreglo, separador)`.
-- Tipos: `EsNumero(valor)`, `EsCadena(valor)`, `EsLogico(valor)`,
-  `ANumero(valor)`, `ACadena(valor)`, `ALogico(valor)`.
+- Tipos: `TipoDe(valor)`, que da `"numero"`, `"cadena"`, `"logico"`, `"nulo"`,
+  `"arreglo"`, `"funcion"` o `"puntero"`; `EsNumero(valor)`, `EsCadena(valor)`,
+  `EsLogico(valor)`, `EsArreglo(valor)`, `EsEntero(valor)`, `EsFinito(valor)`,
+  `ANumero(valor)`, `ACadena(valor)`, `ALogico(valor)`, `CodigoDeCaracter(caracter)`,
+  `CaracterDeCodigo(codigo)`, `ACadenaEnBase(numero, base)`,
+  `LeerEnteroEnBase(texto, base)`, `CodificarUTF8(cadena)`, `DecodificarUTF8(bytes)`.
 - Error explícito: `LanzarError(mensaje)`.
 
 No inventes variantes traducidas como `LENGTH`, `RANDOM`, `PUSH` o `THROW`.

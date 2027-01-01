@@ -7,7 +7,7 @@ import {
 import {
     simplifyCostExpression
 } from "../algebra/CostExpressionSimplifier.js";
-import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { roundingOf } from "../../standard-library/Rounding.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { identifierName } from "./LoopControlVariables.js";
 import { InternalCall } from "../algebra/InternalCall.js";
@@ -276,7 +276,7 @@ function midpointExpression(expression, left, right) {
 
     if (
         call?.type !== NodeTypes.FUNCTION_CALL ||
-        call.identifier?.name !== S.FLOOR ||
+        roundingOf(call.identifier?.name) == null ||
         call.arguments?.length !== 1
     ) {
         return false;

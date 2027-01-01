@@ -148,8 +148,10 @@ test("la propagación parametrizada consume alternativas phi seguras", () => {
             .length,
         2
     );
+    const { kind, amount } = definition.calls[0].relation;
+
     assert.deepEqual(
-        definition.calls[0].relation,
+        { kind, amount },
         {
             kind: "decrement",
             amount: 1

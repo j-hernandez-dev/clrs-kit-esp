@@ -1,5 +1,6 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { lengthSymbol, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { roundingOf } from "../../standard-library/Rounding.js";
 import { addAffine, constantAffine, scaleAffine, subtractAffine } from "../algebra/AffineForm.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { conjunctionAtoms } from "../ir/SemanticExpression.js";
@@ -401,7 +402,7 @@ function composable(node, changedNames) {
     }
     if (node.type === NodeTypes.FUNCTION_CALL) {
         const name = node.identifier?.name;
-        if (name !== S.FLOOR && name !== S.LENGTH) return false;
+        if (roundingOf(name) == null && name !== S.LENGTH) return false;
         if (name === S.LENGTH && changedNames.has(node.arguments?.[0]?.name)) return false;
     }
     return Object.entries(node).every(([key, child]) =>

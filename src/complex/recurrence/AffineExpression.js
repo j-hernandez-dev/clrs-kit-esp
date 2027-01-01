@@ -1,11 +1,9 @@
 import {
     CostExpressionKind
 } from "../algebra/CostExpression.js";
-import {
-    StandardLibrarySymbolicEffect,
-    getStandardLibraryDefinition
-} from "../../standard-library/StandardLibraryCatalog.js";
+import { roundedConstant, roundingOf } from "../../standard-library/Rounding.js";
 import { StandardFunctionName as S, lengthSymbol as libraryLengthSymbol, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
+import { withoutNoise } from "../algebra/ExactNumber.js";
 import { nameTable } from "../algebra/NameTable.js";
 
 const EPSILON = 1e-9;
@@ -85,14 +83,12 @@ export function affineFromCostExpression(
                 );
             }
 
-            return (
-                isAffinePreservingCall(
-                    expression.name
-                ) &&
-                expression.args.length === 1
-            )
-                ? affineFromCostExpression(
-                    expression.args[0]
+            return expression.args.length === 1
+                ? roundedAffine(
+                    roundingOf(expression.name),
+                    affineFromCostExpression(
+                        expression.args[0]
+                    )
                 )
                 : null;
         default:
@@ -116,14 +112,21 @@ export function lengthArray(symbol) {
     return target == null || target === "" || /[()]/u.test(target) ? null : target;
 }
 
-function isAffinePreservingCall(name) {
-    return (
-        getStandardLibraryDefinition(
-            name
-        )?.symbolicEffect.kind ===
-        StandardLibrarySymbolicEffect
-            .ROUNDING
-    );
+/**
+ * `Piso(n / 2)` se aproxima por `n / 2`. Con coeficientes enteros el redondeo es
+ * exacto: `Piso(n - 0.5)` es `n - 1`, y `Redondear(n - 0.5)`, `n`.
+ */
+function roundedAffine(rounding, affine) {
+    if (rounding == null || affine == null) {
+        return null;
+    }
+    if (!Object.values(affine.coefficients).every(Number.isInteger)) {
+        return affine;
+    }
+
+    const constant = roundedConstant(rounding, affine.constant);
+
+    return constant == null ? null : createAffine(constant, affine.coefficients);
 }
 
 export function createAffine(
@@ -559,9 +562,7 @@ function normalizeNumber(value) {
         rounded
     )
         ? rounded
-        : Number(
-            value.toPrecision(12)
-        );
+        : withoutNoise(value);
 }
 
 function nearZero(value) {

@@ -1,5 +1,6 @@
 import { LENGTH_VALUE } from "../LibraryCallContracts.js";
 import { lengthSymbol, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { roundingOf } from "../../standard-library/Rounding.js";
 import {
     addAffine,
     constantAffine,
@@ -26,10 +27,8 @@ function exactAffine(expr) {
             if (expr.args.length !== 1) return null;
             const [arg] = expr.args;
             if (expr.name === S.LENGTH && arg.kind === "symbol") return symbolAffine(lengthSymbol(arg.name));
-            if (expr.name === S.FLOOR && arg.kind === "constant") {
-                return safe(constantAffine(Math.floor(arg.value)));
-            }
-            return null;
+            const rounding = arg.kind === "constant" ? roundingOf(expr.name) : null;
+            return rounding && safe(constantAffine(rounding.round(arg.value)));
         }
         case "difference": {
             const a = exactAffine(expr.left);

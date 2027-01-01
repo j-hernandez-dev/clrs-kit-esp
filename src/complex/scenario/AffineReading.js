@@ -1,5 +1,6 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { StandardFunctionName as S, lengthSymbol } from "../../standard-library/LibraryNames.js";
+import { roundingOf } from "../../standard-library/Rounding.js";
 import {
     addAffine,
     constantAffine,
@@ -161,7 +162,7 @@ function collectFacts(node, negated, facts) {
 
 /**
  * Cotas afines `{ lower, upper }` de una expresión: iguales si es afín; con
- * Piso y divisiones por constantes positivas, una a cada lado.
+ * redondeos y divisiones por constantes positivas, una a cada lado.
  */
 export function affineBounds(node) {
     const exact = toAffine(node);
@@ -174,20 +175,14 @@ export function affineBounds(node) {
         case NodeTypes.GROUP_EXPRESSION:
             return affineBounds(node.expression);
         case NodeTypes.FUNCTION_CALL: {
-            if (
-                node.identifier?.name !== S.FLOOR ||
-                node.arguments?.length !== 1
-            ) {
-                return null;
-            }
-
-            const inner = affineBounds(node.arguments[0]);
+            const rounding = node.arguments?.length === 1 ? roundingOf(node.identifier?.name) : null;
+            const inner = rounding && affineBounds(node.arguments[0]);
 
             return inner == null
                 ? null
                 : {
-                    lower: addAffine(inner.lower, constantAffine(-1)),
-                    upper: inner.upper
+                    lower: addAffine(inner.lower, constantAffine(rounding.low)),
+                    upper: addAffine(inner.upper, constantAffine(rounding.high))
                 };
         }
         case NodeTypes.BINARY_EXPRESSION: {

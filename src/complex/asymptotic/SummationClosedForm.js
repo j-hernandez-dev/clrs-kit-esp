@@ -4,9 +4,11 @@ import { MAX_POWER, powerSum } from "../summation/PowerSums.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { StandardFunctionName as S, lengthSymbol, isLengthSymbol, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
+import { roundingOf, roundingToward } from "../../standard-library/Rounding.js";
 import { COST_UNIT_NAME } from "../algebra/CostUnit.js";
 import { nameTable } from "../algebra/NameTable.js";
-import { InternalCall, isFloorOrCeiling } from "../algebra/InternalCall.js";
+import { InternalCall } from "../algebra/InternalCall.js";
+import { isRounding } from "../algebra/RoundingCall.js";
 
 /**
  * Formas cerradas de sumatorias polinómicas.
@@ -89,7 +91,10 @@ function roundPolynomial(inner, operation, scope) {
     const fractional = [...inner].filter(([key, value]) => key !== "" && !Number.isSafeInteger(value));
     if (!fractional.length) {
         const offset = inner.get("") ?? 0;
-        const round = operation !== InternalCall.CEILING ? Math.floor : Math.ceil;
+        const { round, shifts } = roundingOf(operation) ??
+            roundingToward(operation === InternalCall.CEILING ? "ceiling" : "floor");
+        // Quitar los decimales sólo es exacto si se sabe que el total no es negativo.
+        if (!shifts && [...inner.values()].some(value => value < 0)) fail();
         return add(inner, constant(round(offset) - offset));
     }
     if (fractional.length !== 1) fail();
@@ -181,7 +186,7 @@ function toPolynomial(node, scope, basis) {
                 return basis.name === name ? basis.size : variable(name);
             }
 
-            if (isFloorOrCeiling(node.name) && node.args.length === 1) {
+            if (isRounding(node.name) && node.args.length === 1) {
                 const inner = toPolynomial(node.args[0], scope, basis);
                 return roundPolynomial(inner, node.name, scope);
             }
