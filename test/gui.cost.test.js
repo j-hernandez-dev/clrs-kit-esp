@@ -223,8 +223,8 @@ test("GUI costos: elegir o consultar el tema es constante", () => {
 });
 
 test("GUI costos: elegir el icono depende de la imagen, y consultarlo es constante", () => {
-    assert.equal(notation(single('EstablecerIconoAplicacion("logo.png")')), "O(?)");
-    assert.equal(notation(single('ObtenerIconoAplicacion()')), "O(1)");
+    assert.equal(notation(single('EstablecerLogo("logo.png")')), "O(?)");
+    assert.equal(notation(single('ObtenerLogo()')), "O(1)");
 });
 
 test("GUI costos: costo de argumentos anidados y regresión de programas sin GUI", () => {

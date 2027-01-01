@@ -228,6 +228,6 @@ export const GUI_FUNCTIONS = Object.freeze({
     [G.CHOOSE_FOLDERS]: dialog(ARRAY, state("c + volumen de la configuración + volumen de las rutas", "Recorre las rutas seleccionadas, no sus contenidos ni la espera humana.")),
     [G.SET_THEME]: action(constant("Solicita un tema; no incluye volver a dibujar las ventanas.")),
     [G.GET_THEME]: action(constant("Consulta un nombre."), STRING),
-    [G.SET_ICON]: action(IMAGE_FILE),
-    [G.GET_ICON]: action(constant("Consulta un nombre."), UNKNOWN)
+    [G.SET_LOGO]: action(IMAGE_FILE),
+    [G.GET_LOGO]: action(constant("Consulta un nombre."), UNKNOWN)
 });

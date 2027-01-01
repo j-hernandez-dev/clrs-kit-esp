@@ -48,7 +48,7 @@ de cota ajustada cuando el tamaño del estado no está probado desde la entrada.
 | --- | --- |
 | Ventana, VentanaAplicacion, Etiqueta, Boton, Casilla, BotonRadio, BotonAlternable, Enlace, ListaDesplegable, Tabla, DialogoAlerta, Grupo, Expandible, Encabezado, AyudaEmergente, Insignia, CuadroCombinado, Dialogo, Menu, MenuContextual, MigasPan, BotonMenu | `c + volumen` de los textos/colecciones iniciales. |
 | CampoEntrada, CampoContrasena, AreaTexto, CampoNumerico, Deslizador, BarraProgreso, IndicadorCarga, Interruptor, SelectorFecha, SelectorHora, Caja, Cuadricula, ContenedorDesplazable, CuadroLista, DialogoArchivo, Separador, Pestanas, Acordeon, BarraMenu, BarraHerramientas, BarraDesplazamiento, ListaJerarquica, SelectorColor, BarraEstado, Medidor | Cantidad acotada de campos y operaciones. |
-| Imagen, EstablecerIconoAplicacion | Carga/decodificación externa; la longitud de la ruta no determina los bytes ni píxeles procesados. |
+| Imagen, EstablecerLogo | Carga/decodificación externa; la longitud de la ruta no determina los bytes ni píxeles procesados. |
 | Mostrar, Ocultar, Enfocar, Quitar, Maximizar, Minimizar, PantallaCompleta, Restaurar, PulsarProgreso, Iniciar, Parar, MarcarDia, DesmarcarDia, LimpiarMarcas, LimpiarImagen | Trabajo acotado bajo el modelo; no incluye renderizado ni despacho. El calendario tiene a lo sumo 31 marcas. |
 | Contener, Anexar, Preponer, Colocar | `c + h`, por comprobar los ancestros y evitar ciclos. |
 | AgregarSeccion | `c + h + longitud del título`. |
@@ -58,7 +58,7 @@ de cota ajustada cuando el tamaño del estado no está probado desde la entrada.
 | MostrarAlerta, ElegirAlerta | Reconstrucción de la configuración existente, sin contar espera humana. |
 | ElegirArchivo, ElegirArchivos, GuardarArchivo, ElegirCarpeta, ElegirCarpetas | Reconstrucción del selector y conversión de las rutas obtenidas; los plurales recorren todos los resultados. |
 | EstablecerTema, ObtenerTema | Uno de unos pocos temas: trabajo acotado, sin volver a dibujar. |
-| ObtenerIconoAplicacion | Consultar un nombre: trabajo acotado. |
+| ObtenerLogo | Consultar un nombre: trabajo acotado. |
 | Conectar | Registro de un número acotado de señales/controladores. `cambio` y `seleccion_cambiada` pueden leer y serializar una instantánea inicial de tamaño variable. Un evento dinámico no se presume constante. No ejecuta el callback al registrarlo. |
 | Establecer, Obtener | Depende de la propiedad y del tipo demostrado; véase abajo. |
 

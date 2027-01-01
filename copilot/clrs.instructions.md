@@ -511,10 +511,10 @@ tiene `texto`.
 
 Temas: `EstablecerTema(nombre)` y `ObtenerTema()`. El nombre es `"sistema"`,
 `"claro"` u `"oscuro"`. `EstablecerModoTema` y `ObtenerModoTema` no existen.
-Icono del programa: `EstablecerIconoAplicacion(archivo)`, con la ruta de una imagen
-PNG, JPEG, GIF, BMP, ICO o SVG, o `NULO` para el de CLRS. Escribe la ruta directamente
-en la llamada: así lo lleva también el ejecutable. `ObtenerIconoAplicacion()` devuelve
-la ruta, o `NULO` si el programa tiene el de CLRS.
+Logo del programa, que es su icono: `EstablecerLogo(archivo)`, con la ruta de una
+imagen PNG, JPEG, GIF, BMP, ICO o SVG, o `NULO` para el de CLRS. Escribe la ruta
+directamente en la llamada: así lo lleva también el ejecutable. `ObtenerLogo()`
+devuelve la ruta, o `NULO` si el programa tiene el de CLRS.
 `color` de `SelectorColor` es un texto `"#RRGGBB"`, y su evento, `color_cambiado`,
 `Funcion(id, color)`. A la derecha de `BarraEstado` se anexan `Etiqueta`,
 `BarraProgreso`, `IndicadorCarga`, `Medidor` y `Separador`. `Medidor` tiene además
