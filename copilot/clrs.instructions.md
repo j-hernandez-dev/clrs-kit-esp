@@ -349,7 +349,12 @@ dominio:
 
 - Archivos: `LeerArchivo(ruta)`, `ExisteArchivo(ruta)`,
   `PesoArchivo(ruta)`, `CrearArchivo(ruta)`,
-  `AnexarTexto(ruta, contenido)`, `EliminarArchivo(ruta)`.
+  `AnexarTexto(ruta, contenido)`, `SobrescribirArchivo(ruta, contenido)`,
+  `EliminarArchivo(ruta)`, `UltimaModificacion(ruta)` (un texto como
+  `"2026-12-31 14:50:24"`, o `NULO` si no existe), `MoverArchivo(origen, destino)`
+  y `CopiarArchivo(origen, destino)` (fallan si el destino ya existe),
+  `LeerBytes(ruta)` y `EscribirBytes(ruta, bytes)` (un arreglo con enteros de 0 a
+  255).
 - Matemáticas: `Absoluto(numero)`, `Minimo(a, b)`, `Maximo(a, b)`,
   `Redondear(numero)`, `Piso(numero)`, `Techo(numero)`, `Truncar(numero)`,
   `RaizCuadrada(numero)`, `RaizCubica(numero)`,

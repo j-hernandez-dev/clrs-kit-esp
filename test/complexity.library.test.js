@@ -120,7 +120,8 @@ test("splice depende del sufijo desplazado y el ordenamiento adaptativo conserva
 
 test("texto, patrones y archivos usan el argumento pertinente; un nombre de archivo no mide sus bytes", () => {
     for (const expr of ['AMayusculas("a\\nb")', 'EmpiezaCon(s, "abc")', 'TerminaCon(s, "")',
-        'Subcadena(s, 0, 3)', 'Subcadena(s, -3, -1)', 'AnexarTexto(s, "abc")']) {
+        'Subcadena(s, 0, 3)', 'Subcadena(s, -3, -1)', 'AnexarTexto(s, "abc")', 'SobrescribirArchivo(s, "abc")',
+        'EscribirBytes(s, [1, 2])', 'UltimaModificacion(s)']) {
         exact(returns(expr, "s"), "1");
     }
     const slice = exact(returns('Subcadena("abcdef", -4, 20)', ""), "1");
@@ -128,13 +129,18 @@ test("texto, patrones y archivos usan el argumento pertinente; un nombre de arch
     for (const expr of ["AMinusculas(s)", "Subcadena(s, 1, Longitud(s))", "Subcadena(s, 0, -1)"]) {
         exact(returns(expr, "s"), "n");
     }
-    for (const name of ["EmpiezaCon", "TerminaCon", "AnexarTexto"]) {
+    for (const name of ["EmpiezaCon", "TerminaCon", "AnexarTexto", "SobrescribirArchivo", "EscribirBytes"]) {
         const { expression } = exact(returns(name + "(ruta, texto)", "ruta, texto"), "n");
         assert.match(expression, /Longitud\(texto\)/u);
         assert.doesNotMatch(expression, /Longitud\(ruta\)/u);
     }
     assert.equal(analyze(returns("Subcadena(s, i, j)", "s, i, j")).worst.outcome, "upper-bound");
-    assert.equal(analyze(returns('LeerArchivo("x")', "")).worst.outcome, "unknown");
+    for (const expr of ['LeerArchivo("x")', 'LeerBytes("x")', 'CopiarArchivo("x", "y")', 'MoverArchivo("x", "y")', 'Ordenar(LeerBytes("x"))']) {
+        assert.equal(analyze(returns(expr, "")).worst.outcome, "unknown", expr);
+    }
+    exact('F(n)\n    para i = 1 hasta n\n        SobrescribirArchivo("a", Repetir("x", i))', "n^2");
+    // Cuánto espera un ciclo a que otro programa cambie un archivo no se sabe.
+    assert.equal(analyze('F(s)\n    t = UltimaModificacion(s)\n    mientras UltimaModificacion(s) == t\n        t = t').worst.outcome, "unknown");
 });
 
 test("el medidor independiente confirma el recorrido de las funciones que miran todo el arreglo o la cadena", async () => {

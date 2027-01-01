@@ -95,6 +95,36 @@ export const CLRS_STANDARD_LIBRARY =
                 CONSTANT,
                 VOID
             ),
+        [S.OVERWRITE_FILE]:
+            definition(
+                LINEAR_M,
+                VOID
+            ),
+        [S.FILE_MODIFIED]:
+            definition(
+                CONSTANT,
+                UNKNOWN
+            ),
+        [S.MOVE_FILE]:
+            definition(
+                LINEAR_N,
+                VOID
+            ),
+        [S.COPY_FILE]:
+            definition(
+                LINEAR_N,
+                VOID
+            ),
+        [S.READ_BYTES]:
+            definition(
+                LINEAR_N,
+                ARRAY
+            ),
+        [S.WRITE_BYTES]:
+            definition(
+                LINEAR_M,
+                VOID
+            ),
 
         // Mathematics
         [S.ABSOLUTE]:

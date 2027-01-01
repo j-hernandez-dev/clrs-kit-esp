@@ -16,6 +16,12 @@ export const StandardFunctionName = Object.freeze({
     CREATE_FILE: "CrearArchivo",
     APPEND_FILE: "AnexarTexto",
     DELETE_FILE: "EliminarArchivo",
+    OVERWRITE_FILE: "SobrescribirArchivo",
+    FILE_MODIFIED: "UltimaModificacion",
+    MOVE_FILE: "MoverArchivo",
+    COPY_FILE: "CopiarArchivo",
+    READ_BYTES: "LeerBytes",
+    WRITE_BYTES: "EscribirBytes",
 
     // Matemáticas
     ABSOLUTE: "Absoluto",

@@ -684,7 +684,7 @@ asignada ni el costo de todas las operaciones internas de V8.
 | `Comparar` | Las longitudes de las dos cadenas. |
 | `Repetir`, `RellenarInicio`, `RellenarFin` | La longitud del resultado: la de la cadena por la cantidad, o la mayor entre la cadena y el ancho. La cantidad es lo que vale justo antes de la llamada; si depende de un dato, el costo queda desconocido. |
 | `LeerEnteroEnBase`, `CodificarUTF8`, `DecodificarUTF8` | Longitud de la cadena o del arreglo de bytes. |
-| Archivos | `AnexarTexto` mide el contenido. `LeerArchivo` no usa la ruta como sustituto del tamaño externo ni abre el archivo durante el análisis. |
+| Archivos | `AnexarTexto` y `SobrescribirArchivo` miden el contenido, y `EscribirBytes`, el arreglo. `LeerArchivo`, `LeerBytes`, `CopiarArchivo` y `MoverArchivo` cuestan lo que mida el archivo, así que su costo queda desconocido: el análisis no usa la ruta como sustituto del tamaño externo ni abre el archivo. |
 
 Los nombres cortos n, m, … sólo se asignan al presentar el orden. La
 expresión conserva `Longitud(A)` y `Longitud(B)` por separado: con arreglos

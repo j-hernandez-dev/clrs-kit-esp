@@ -162,6 +162,9 @@ function sliceCost(call, size, facts) {
     return { low: C, high: size ?? unknown(S.SUBSTRING) };
 }
 
+/** Las que leen un archivo entero: su costo es lo que mida, y no se sabe sin abrirlo. */
+const READS_WHOLE_FILE = new Set([S.READ_FILE, S.READ_BYTES, S.COPY_FILE, S.MOVE_FILE]);
+
 /**
  * Trabajo propio de la operación para entradas válidas. Las cotas distintas
  * no se convierten en Θ por el hecho de que la función sea incorporada.
@@ -185,7 +188,7 @@ export function libraryCallContract(call, facts) {
     if (isMemoryCall(name)) return memoryCallContract(call, facts);
     if (model == null) return null;
     if (model === Model.CONSTANT) return exact(C);
-    if (name === S.READ_FILE) {
+    if (READS_WHOLE_FILE.has(name)) {
         return exact(Cost.unknown("Biblioteca: los bytes del archivo no se deducen de la longitud de su ruta."));
     }
     const arg = call.arguments[model === Model.LINEAR_M ? 1 : 0];
