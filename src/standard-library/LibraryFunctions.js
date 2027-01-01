@@ -109,6 +109,11 @@ const PARAMETERS = Object.freeze({
     [S.ENCODE_UTF8]: "cadena",
     [S.DECODE_UTF8]: "bytes",
     [S.THROW_ERROR]: "mensaje",
+    [S.ENSURE]: "condicion, mensaje",
+    [S.TRY]: "funcion, argumentos",
+    [S.LAST_ERROR]: "",
+    [S.EXIT]: "codigo",
+    [S.WRITE_ERROR]: "mensaje",
 
     // clrs.lib.gui
     [G.WINDOW]: "id, titulo",

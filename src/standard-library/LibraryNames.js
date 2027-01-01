@@ -120,7 +120,12 @@ export const StandardFunctionName = Object.freeze({
     FROM_BASE: "LeerEnteroEnBase",
     ENCODE_UTF8: "CodificarUTF8",
     DECODE_UTF8: "DecodificarUTF8",
-    THROW_ERROR: "LanzarError"
+    THROW_ERROR: "LanzarError",
+    ENSURE: "Asegurar",
+    TRY: "Intentar",
+    LAST_ERROR: "ObtenerError",
+    EXIT: "TerminarPrograma",
+    WRITE_ERROR: "EscribirError"
 });
 
 export const GuiFunctionName = Object.freeze({

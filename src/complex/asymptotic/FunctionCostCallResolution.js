@@ -1,4 +1,4 @@
-import { CALLING } from "../../standard-library/ArrayFunctions.js";
+import { CALLING, receivedArgument } from "../../standard-library/ArrayFunctions.js";
 import { withoutInternalMark } from "../algebra/InternalNameMark.js";
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
 import { callProfile, selectsLinearDescent } from "./CallProfile.js";
@@ -156,6 +156,8 @@ function lowerBoundSummary({ definition, functions, resolveBest }) {
 /** Por qué no se sabe lo que cuesta llamar a una función que no es ni del programa ni de una biblioteca: la tiene una variable. */
 const explainUnknownCallee = name => CALLING.has(name)
     ? `El costo de ${name} es el de la función que recibe, con cada elemento, y aquí no se sabe cuál es.`
+    : receivedArgument(name) !== null
+    ? `El costo de ${name} es el de la función que recibe, que no se sigue.`
     : `No se sabe lo que cuesta «${withoutInternalMark(name)}» aquí: puede ser otra función cada vez, o cambiar variables de la que la contiene.`;
 
 function resolveFunctionCost({

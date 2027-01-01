@@ -23,6 +23,9 @@ export const GIVING_SAME = new Set([S.APPEND, S.INSERT, S.REMOVE, S.FILL, S.SORT
 /** Llaman con cada elemento a la función que reciben: cuestan lo que cueste ella, que además puede cambiar cualquier arreglo. */
 export const CALLING = new Set([S.MAP, S.FILTER, S.REDUCE, S.ANY, S.ALL, S.INDEX_WHERE]);
 
+/** Cuál de los argumentos de una función de la biblioteca es otra a la que llama. Nada, si no llama a ninguna. */
+export const receivedArgument = name => CALLING.has(name) ? 1 : name === S.TRY ? 0 : null;
+
 /** Devuelven uno de sus elementos, que puede ser otro arreglo. */
 export const GIVING_ELEMENT = new Set([S.LAST, S.TAKE_LAST]);
 

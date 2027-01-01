@@ -444,7 +444,7 @@ export class ReleaseFlow {
 
         const received = this.targets.receivedBy(node);
 
-        // `Mapear(A, Cambia)` también llama a `Cambia`.
+        // `Mapear(A, Cambia)` e `Intentar(Cambia, [1])` también llaman a `Cambia`.
         if (received.length > 0) {
             const filled = this.fields.filledBy(received);
 

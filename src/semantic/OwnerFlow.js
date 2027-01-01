@@ -1,7 +1,7 @@
 import { NodeTypes as N } from "../ast/core/NodeTypes.js";
 import { receivedParameters } from "../ast/declarations/Receivers.js";
 import { walkAST } from "../ast/visitors/walkAST.js";
-import { LibraryModule, MemoryFunctionName as M } from "../standard-library/LibraryNames.js";
+import { LibraryModule, MemoryFunctionName as M, StandardFunctionName as S } from "../standard-library/LibraryNames.js";
 import { CallTargets } from "./CallTargets.js";
 
 /** Las posiciones de todos los bloques de punteros: no se distingue de cuál es cada una. */
@@ -98,6 +98,8 @@ export class OwnerFlow {
         const functions = this.#calledBy(call);
 
         if (functions !== null) { return functions.some(declaration => this.returnsOwner(declaration)); }
+        // `Intentar(Crear, [1])` da lo que devuelve `Crear`. Las que recorren un arreglo no dan ningún dueño.
+        if (call.identifier.name === S.TRY) { return this.#targets !== null && this.#targets.receivedBy(call).some(declaration => this.returnsOwner(declaration)); }
         if (this.#symbolOf(call.identifier).library !== LibraryModule.MEMORY) { return false; }
 
         switch (call.identifier.name) {

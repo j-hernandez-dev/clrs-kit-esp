@@ -396,7 +396,28 @@ dominio:
   `ANumero(valor)`, `ACadena(valor)`, `ALogico(valor)`, `CodigoDeCaracter(caracter)`,
   `CaracterDeCodigo(codigo)`, `ACadenaEnBase(numero, base)`,
   `LeerEnteroEnBase(texto, base)`, `CodificarUTF8(cadena)`, `DecodificarUTF8(bytes)`.
-- Error explícito: `LanzarError(mensaje)`.
+- Errores: `LanzarError(mensaje)` produce uno y `Asegurar(condicion, mensaje)`, si
+  la condición es `FALSO`; tiene que ser `VERDAD` o `FALSO`. No hay `try` ni
+  `catch`: `Intentar(funcion, argumentos)` llama a la función, que se pasa por su
+  nombre, con los argumentos en un arreglo, y da lo que devuelve. Si falla, da
+  `NULO` y el programa sigue. `ObtenerError()` da el mensaje del último
+  `Intentar`, o `NULO` si no falló: consúltalo justo después.
+- Terminar y avisar: `TerminarPrograma(codigo)`, con un entero de 0 a 255, y
+  `EscribirError(mensaje)`, que escribe en la salida de errores y no detiene nada.
+
+```clrs
+incluir "clrs.lib.std"
+
+Retirar(saldo, monto)
+    Asegurar(monto > 0, "El monto debe ser positivo")
+    si monto > saldo
+        LanzarError("Saldo insuficiente")
+    retornar saldo - monto
+
+nuevo = Intentar(Retirar, [100, 500])
+si ObtenerError() != NULO
+    escribir "No se pudo: " + ObtenerError()
+```
 
 No inventes variantes traducidas como `LENGTH`, `RANDOM`, `PUSH` o `THROW`.
 

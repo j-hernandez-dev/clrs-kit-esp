@@ -1,6 +1,6 @@
 import { NodeTypes as N } from "../ast/core/NodeTypes.js";
 import { walkAST } from "../ast/visitors/walkAST.js";
-import { CALLING } from "../standard-library/ArrayFunctions.js";
+import { receivedArgument } from "../standard-library/ArrayFunctions.js";
 import { isFromLibrary, isOnlyFunction } from "./SemanticSymbol.js";
 
 /** A qué funciones del programa puede llevar cada llamada. */
@@ -66,13 +66,15 @@ export class CallTargets {
     }
 
     /**
-     * Las funciones del programa que puede recibir una llamada a una que recorre un arreglo, como `Mapear(A, Doble)`. Si no se dice
-     * cuál es, todas las que se guardan en alguna variable. De cualquier otra llamada, ninguna.
+     * Las funciones del programa que puede recibir una llamada a una de la biblioteca que llama a otra, como `Mapear(A, Doble)` o
+     * `Intentar(Doble, [1])`. Si no se dice cuál es, todas las que se guardan en alguna variable. De cualquier otra llamada, ninguna.
      *
      * @param {any} call
      */
-    receivedBy({ type, identifier, arguments: [, received] }) {
-        if (type !== N.FUNCTION_CALL || received === undefined || !CALLING.has(identifier.name) || !isFromLibrary(this.model.getSymbol(identifier))) { return []; }
+    receivedBy({ type, identifier, arguments: given }) {
+        const received = type === N.FUNCTION_CALL ? given[receivedArgument(identifier.name) ?? -1] : undefined;
+
+        if (received === undefined || !isFromLibrary(this.model.getSymbol(identifier))) { return []; }
 
         const symbol = received.type === N.IDENTIFIER ? this.model.getSymbol(received) : undefined;
         const declaration = this.#functions.get(symbol);

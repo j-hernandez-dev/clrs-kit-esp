@@ -679,6 +679,8 @@ asignada ni el costo de todas las operaciones internas de V8.
 | `BuscarBinario` | Logaritmo de la longitud, en el mejor y en el peor caso: siempre llega hasta donde estaría el primero. |
 | `Rellenar` | La cantidad. Si el valor es un arreglo, cada posición recibe una copia, y se suman los elementos de todos sus niveles. De un parámetro que puede ser un arreglo o no, sólo se afirma la cantidad como cota inferior. |
 | `Mapear`, `Filtrar`, `Reducir`, `Alguno`, `Todos`, `IndiceSi` | Lo que cuesta la función que reciben, con cada elemento ([cómo](complexity.md#funciones-que-reciben-otras)). Si no se sabe cuál es, el costo es desconocido, y tampoco se supone que no cambie un arreglo ni que termine. |
+| `Asegurar`, `ObtenerError`, `EscribirError`, `LanzarError`, `TerminarPrograma` | Constante. Que las dos últimas no terminan como las demás todavía no se tiene en cuenta. |
+| `Intentar` | Lo que cuesta la función que recibe, que todavía no se sigue: el costo queda desconocido, y no se supone que no cambie un arreglo ni que termine. |
 | `IndiceDe`, `Contiene` | Prefijo examinado: desde una posición hasta el arreglo completo. Los testigos uniformes sin escrituras permiten demostrar coincidencia inmediata o ausencia. |
 | `UltimoIndiceDe` | Sufijo examinado: lo mismo, desde el final. |
 | `Insertar`, `Eliminar` | Sufijo desplazado según el índice, incluidos índices negativos. Una posición desconocida no demuestra un recorrido completo. |

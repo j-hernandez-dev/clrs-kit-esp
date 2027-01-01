@@ -7,7 +7,7 @@ export const StandardLibraryCost =
         LINEAR_K: "linear-k",
         N_LOG_N: "n-log-n",
         LOG_N: "log-n",
-        // Lo que cueste la función que recibe, con cada elemento.
+        // Lo que cueste la función que recibe.
         RECEIVED: "received",
         // Las longitudes de los dos primeros argumentos.
         N_PLUS_M: "n-plus-m",
@@ -695,12 +695,37 @@ export const CLRS_STANDARD_LIBRARY =
             definition(
                 CONSTANT,
                 NEVER
+            ),
+        [S.ENSURE]:
+            definition(
+                CONSTANT,
+                VOID
+            ),
+        [S.TRY]:
+            definition(
+                RECEIVED,
+                UNKNOWN
+            ),
+        [S.LAST_ERROR]:
+            definition(
+                CONSTANT,
+                UNKNOWN
+            ),
+        [S.EXIT]:
+            definition(
+                CONSTANT,
+                NEVER
+            ),
+        [S.WRITE_ERROR]:
+            definition(
+                CONSTANT,
+                VOID
             )
     });
 
 /**
- * Lo que sabe el análisis de una función de la biblioteca. De las que llaman a otra con cada elemento, como `Mapear`, nada: cuestan
- * lo que cueste la que reciben, que además puede cambiar cualquier arreglo. Para él son funciones que no conoce.
+ * Lo que sabe el análisis de una función de la biblioteca. De las que llaman a otra, como `Mapear` o `Intentar`, nada: cuestan lo que
+ * cueste la que reciben, que además puede cambiar cualquier arreglo. Para él son funciones que no conoce.
  */
 export function getStandardLibraryDefinition(
     name

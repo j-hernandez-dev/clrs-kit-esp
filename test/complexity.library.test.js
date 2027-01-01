@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ComplexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
 
@@ -277,4 +278,46 @@ test("cada fila que pone Rellenar es otra, y la que da Ultimo es la misma", asyn
     f = Ultimo(M)
     para i = 0 hasta Longitud(f) - 1
         Agregar(Ultimo(M), i)`).worst.outcome === "exact", false);
+});
+
+test("Asegurar y las demás de errores cuestan 1, y de Intentar no se supone nada", () => {
+    for (const line of ["Asegurar(n > 0, \"no\")", "escribir ObtenerError()", "EscribirError(n)"]) {
+        exact(`F(n)\n    para i = 1 hasta n\n        ${line}`, "n");
+    }
+    exact("F(n)\n    x = ObtenerError()\n    si n < 0\n        TerminarPrograma(1)\n    retornar x", "1");
+
+    const source = "Otra(n)\n    retornar n\nF(n)\n    retornar Intentar(Otra, [n])";
+    const { report } = analyzeCoverageCase({ source, functionName: "F", scenario: "both" });
+
+    assert.equal(analyze(source).worst.outcome, "unknown");
+    assert.match(JSON.stringify(new ComplexityReportBuilder().build(report)), /El costo de Intentar es el de la función que recibe, que no se sigue/u);
+    // Puede cambiar el arreglo que se recorre después.
+    assert.notEqual(analyze("Otra(A)\n    ExtraerUltimo(A)\nF(A[])\n    Intentar(Otra, [A])\n    Invertir(A)").worst.outcome, "exact");
+    // Una del programa que se llama igual es la suya.
+    exact("Intentar(n)\n    retornar n\nF(n)\n    retornar Intentar(n)", "1");
+});
+
+test("el bloque que da Intentar puede tener dueño, y liberarlo cuesta", () => {
+    const source = call => `incluir "clrs.lib.std"
+incluir "clrs.lib.mem"
+Nodo
+    sig: Puntero
+Lista(n)
+    cabeza = NULO
+    para i = 1 hasta n
+        p = ReservarConPropiedad(Nodo)
+        p.sig = Transferir(cabeza)
+        cabeza = Transferir(p)
+    retornar cabeza
+F(q)
+    q = NULO
+Principal(n)
+    f = Lista
+    p = ${call}
+    F(Transferir(p))`;
+
+    for (const call of ["Lista(n)", "Intentar(Lista, [n])", "Intentar(f, [n])"]) {
+        assert.notEqual(analyze(source(call).replace("Principal", "G")).worst.outcome, "exact", call);
+    }
+    exact(source("NULO").replace("Principal", "G").replace("F(Transferir(p))", "F(p)"), "1");
 });

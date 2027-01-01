@@ -1,6 +1,6 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha, con los bloques 1 a 31 terminados. Del 16 falta publicar la primera beta. Cómo se
+**Estado:** en marcha, con los bloques 1 a 32 terminados. Del 16 falta publicar la primera beta. Cómo se
 compila y se prueba está en [desarrollo del SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/development.md); cómo se compara con la 3.0.0, en
 [programas de referencia](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/reference-programs.md), y cómo se instala y se publica, en [descarga](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/distribution.md).
 
@@ -277,8 +277,8 @@ Las otras 55 ya están: `AnexarTexto`, por ejemplo, añade al final de un archiv
    Copilot, costo y pruebas.
 2. **El costo se comprueba.** Cada función cuenta lo que trabaja al ejecutarse, y se compara con lo que declara
    el analizador.
-3. **Lo más difícil es el 30 y el 31.** Hoy una función de biblioteca no puede llamar a una del programa, y el
-   analizador da `O(?)` a cualquier llamada a una función recibida como parámetro.
+3. **Lo más difícil es lo que llama a otra función.** Las que reciben una (bloques 30 y 32) las escribe el
+   compilador en cada programa, y el analizador las sigue en un bloque aparte (31 y 33).
 
 #### Lo que quedó fuera
 
