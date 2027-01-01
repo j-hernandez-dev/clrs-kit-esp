@@ -1,8 +1,9 @@
 import { arrayDrain } from "./ArrayDrain.js";
 import { evaluatedCalls, evaluatedEntries } from "../ir/ExpressionEvaluation.js";
-import { libraryCallContract, resultLength } from "../LibraryCallContracts.js";
+import { libraryCallContract, resultLength, writesNewLength } from "../LibraryCallContracts.js";
 import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
+import { someCostPart } from "../algebra/CostExpressionParts.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { comparisonFor, unwrapGroup } from "../ir/SemanticExpression.js";
 import { grownNames } from "../scenario/FactTransfer.js";
@@ -71,14 +72,47 @@ function expanded(initial, indexes) {
     };
 }
 
-// Un push o una inserción ya ejecutados añaden una posición. No extrapolar
-// este cambio a todas las vueltas ni a una llamada que pudo omitirse.
-function afterGrowth(initial, effect, name) {
+const isKnown = cost => cost != null && !someCostPart(cost, part => part.kind === "unknown");
+
+/**
+ * Cuánto mide al terminar un ciclo un arreglo al que cada vuelta añade siempre los mismos elementos: `Agregar(A, i)` en todas.
+ * Null si alguna vuelta puede añadir otra cantidad, o no se sabe cuántas hay.
+ */
+function afterTurns({ loop, entry, effects, written }, analysis, name, functions) {
+    const initial = entry.lengths.get(name);
+    const own = effects.filter(effect => effect.names.has(name));
+    if (!initial || initial.size >= 64 || written.has(name) || !analysis?.tight || !isKnown(analysis.iterations) ||
+        analysis.pathAnalysis?.hasEarlyExit || analysis.pathAnalysis?.overflow) return null;
+    const isAddition = ({ call, definite, statement }) => call != null && definite.has(name) &&
+        [S.APPEND, S.INSERT].includes(call.identifier.name) && !functions.has(call.identifier.name) &&
+        (call === statement || call === statement.right) && loop.body.statements.includes(statement);
+    if (!own.every(isAddition)) return null;
+    const added = own.length === 1 ? analysis.iterations : Cost.product([Cost.constant(own.length), analysis.iterations]);
+    return { cost: simplifyCostExpression(Cost.sum([initial.cost, added])), changed: true, size: initial.size + 1 };
+}
+
+// Un push, una inserción, una extracción o un relleno ya ejecutados dicen
+// cuánto mide después. No extrapolar este cambio a todas las vueltas ni a una
+// llamada que pudo omitirse.
+function afterResizing(initial, effect, name, valueOf) {
     if (!initial || initial.size >= 64 || !effect.definite.has(name)) return null;
     const call = effect.call;
-    if (!call || call !== effect.statement && call !== effect.statement.right ||
-        ![S.APPEND, S.INSERT].includes(call.identifier.name)) return null;
-    return { cost: simplifyCostExpression(Cost.sum([initial.cost, ONE])), changed: true, size: initial.size + 1 };
+    if (!call || call !== effect.statement && call !== effect.statement.right) return null;
+    const after = cost => ({ cost: simplifyCostExpression(cost), changed: true, size: initial.size + 1 });
+    switch (call.identifier.name) {
+        case S.APPEND:
+        case S.INSERT:
+            return after(Cost.sum([initial.cost, ONE]));
+        case S.TAKE_LAST:
+            return initial.cost.kind === "constant" ? after(Cost.constant(Math.max(0, initial.cost.value - 1)))
+                : after(Cost.maximum([Cost.constant(0), Cost.difference(initial.cost, ONE)]));
+        case S.FILL: {
+            const count = valueOf(call.arguments[2], call);
+            return isKnown(count) ? after(Cost.maximum([initial.cost, count])) : null;
+        }
+        default:
+            return null;
+    }
 }
 
 // Una obligación de seguridad ("k < Longitud(X)") no prueba que se escriba
@@ -279,11 +313,18 @@ export class MeasureStability {
             ? new Set([...collectWrittenNames(statement.body), ...environment.writtenIn(statement.body)])
             : new Set();
         const isUnstable = name => invalid.has(name) || this.stack.some(frame => frame.unstable.has(name));
+        // Un dato que mide un arreglo que ya cambió no vale lo que al empezar.
+        const isStale = source => [...lengthsIn(source)].some(name => isUnstable(name) || lengths.get(name) === null || lengths.get(name)?.changed) ||
+            [...collectIdentifierNames(source)].some(name => values.get(name) === null || values.get(name)?.changed);
+        const amountOf = (source, call) => isStale(source)
+            ? integer(source, name => values.get(name), name => isUnstable(name) ? null : lengths.get(name))?.cost ?? null
+            : this.valueOf(source, call);
         const sizes = {
             structuralLengths: this.structuralMeasures?.lengths,
             structuralSizes: this.structuralMeasures?.sizes,
-            holdsArrays: call => this.references.holdsArrays(call),
-            valueOf: this.valueOf,
+            holdsArrays: (call, position) => this.references.holdsArrays(call, position),
+            isArray: (call, position) => this.references.isArray(call, position),
+            valueOf: amountOf,
             rows: name => this.stableRows.get(name),
             length: name => isUnstable(name) ? null : lengths.get(name)?.cost ?? null,
             number: source => {
@@ -325,7 +366,7 @@ export class MeasureStability {
                 if (!lengths.has(name)) continue;
                 const index = effect.definite.has(name) ? this.index(effect, this.state) : null;
                 const before = affected.has(name) ? affected.get(name) : lengths.get(name);
-                affected.set(name, afterGrowth(before, effect, name) ?? expanded(before, [index]));
+                affected.set(name, afterResizing(before, effect, name, amountOf) ?? expanded(before, [index]));
             }
         }
         for (const [name, extent] of affected) lengths.set(name, extent);
@@ -355,7 +396,9 @@ export class MeasureStability {
         if (value || changed) values.set(name, value ?? null);
         else values.delete(name);
         if (lengths.has(original)) lengths.set(name, lengths.get(original));
-        else if (result) lengths.set(name, { cost: result, size: 1, changed: false });
+        else if (writesNewLength(source) && source.arguments.slice(1).some(isStale)) {
+            lengths.set(name, result && { cost: result, size: 1, changed: true });
+        } else if (result) lengths.set(name, { cost: result, size: 1, changed: false });
         else lengths.delete(name);
     }
 
@@ -400,15 +443,25 @@ export class MeasureStability {
         for (const name of affected) {
             if (entry.lengths.has(name)) this.state.lengths.set(name, null);
         }
-        const drain = arrayDrain(loop, entry, effects, this.functions);
-        if (drain) return drain;
+        const drain = arrayDrain(loop, entry, effects, this.functions, this.references);
+        if (drain) {
+            // El ciclo termina cuando ya no queda ninguno.
+            if (drain.drain.tight) this.state.lengths.set(drain.drain.name, { cost: Cost.constant(0), size: 1, changed: true });
+            return drain;
+        }
         const lengths = lengthsIn(loop.condition);
         const changed = name => entry.lengths.get(name)?.changed || entry.lengths.get(name) === null;
         const name = [...lengths].find(key => affected.has(key) || changed(key));
         const captures = [...collectIdentifierNames(loop.condition)].filter(key =>
             entry.values.get(key)?.changed || entry.values.get(key) === null
         );
-        if (!name && captures.length === 0) return analysis;
+        if (!name && captures.length === 0) {
+            for (const key of affected) {
+                const length = entry.lengths.has(key) ? afterTurns({ loop, entry, effects, written }, analysis, key, this.functions) : null;
+                if (length) this.state.lengths.set(key, length);
+            }
+            return analysis;
+        }
 
         const sites = effects.filter(effect => effect.names.has(name));
         const messages = sites.map(effect => evidence(effect, name));

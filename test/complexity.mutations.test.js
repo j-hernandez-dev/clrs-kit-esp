@@ -149,7 +149,9 @@ test("un recorrido descendente conserva la longitud sólo si cada vuelta preserv
     ];
     const body = ["A[i] = i"];
     exact(fixture({ setup, body }), "n");
-    // En cambio, al insertar elementos en cada vuelta la longitud inicial
-    // no puede reutilizarse sin justificar el efecto en la medida.
-    unstable(fixture({ setup: [setup[0], "    Agregar(B, k)"], body }));
+    // Si cada vuelta inserta un elemento, al final mide uno más por vuelta.
+    exact(fixture({ setup: [setup[0], "    Agregar(B, k)"], body }), "n");
+    // En cambio, si sólo lo insertan algunas, la longitud inicial no puede
+    // reutilizarse sin justificar el efecto en la medida.
+    unstable(fixture({ setup: [setup[0], "    si A[k] > 0", "        Agregar(B, k)"], body }));
 });

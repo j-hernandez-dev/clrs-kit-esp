@@ -6,6 +6,7 @@ export const StandardLibraryCost =
         LINEAR_M: "linear-m",
         LINEAR_K: "linear-k",
         N_LOG_N: "n-log-n",
+        LOG_N: "log-n",
         // Las longitudes de los dos primeros argumentos.
         N_PLUS_M: "n-plus-m",
         // La longitud por la cantidad, y la mayor de las dos.
@@ -46,6 +47,7 @@ const {
     LINEAR_M,
     LINEAR_K,
     N_LOG_N,
+    LOG_N,
     N_PLUS_M,
     N_TIMES_K,
     N_OR_K
@@ -543,6 +545,31 @@ export const CLRS_STANDARD_LIBRARY =
             definition(
                 LINEAR_N,
                 STRING
+            ),
+        [S.LAST_INDEX_OF]:
+            definition(
+                LINEAR_N,
+                NUMBER
+            ),
+        [S.LAST]:
+            definition(
+                CONSTANT,
+                UNKNOWN
+            ),
+        [S.TAKE_LAST]:
+            definition(
+                CONSTANT,
+                UNKNOWN
+            ),
+        [S.FILL]:
+            definition(
+                LINEAR_K,
+                ARRAY
+            ),
+        [S.BINARY_SEARCH]:
+            definition(
+                LOG_N,
+                NUMBER
             ),
 
         // Types

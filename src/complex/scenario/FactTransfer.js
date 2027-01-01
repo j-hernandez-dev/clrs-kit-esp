@@ -2,6 +2,7 @@ import { evaluatedEntries, walkEvaluated } from "../ir/ExpressionEvaluation.js";
 import { scalarTemplates } from "./LoopInvariants.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { FactContext, joinContexts, MAX_REGION_CANDIDATES, mayGrowArray } from "./FactContext.js";
+import { RESIZING } from "../../standard-library/ArrayFunctions.js";
 import { lengthSymbol, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import {
     addAffine,
@@ -33,10 +34,9 @@ import { isMemoryCall } from "../memory/MemoryNames.js";
  *   cada vuelta.
  */
 const MAX_HOUDINI_ROUNDS = 24;
-const RESIZING_CALLS = new Set([S.APPEND, S.INSERT, S.REMOVE]);
 
 export function resizesFirstArgument(name) {
-    return RESIZING_CALLS.has(name);
+    return RESIZING.has(name);
 }
 
 // Una cota demostrada para un alias seguro vale para el mismo objeto.

@@ -4,6 +4,7 @@ import { evaluatedCalls } from "../ir/ExpressionEvaluation.js";
 import { comparisonFor, semanticGuard, unwrapGroup } from "../ir/SemanticExpression.js";
 import { createIterationAnalysis } from "./IterationAnalysis.js";
 import { terminatingAnalysis } from "./TerminationAnalysis.js";
+import { StandardLibraryCost, getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { StandardFunctionName as S, lengthSymbol } from "../../standard-library/LibraryNames.js";
 
 function lengthOf(expr) {
@@ -15,7 +16,7 @@ function lengthOf(expr) {
 
 // Posiciones cuya extracción quita exactamente un elemento si Longitud > 0.
 // El runtime usa splice: -1 designa el último, no una posición inválida.
-export function removalPosition(index, name) {
+function removalPosition(index, name) {
     const at = unwrapGroup(index);
     if (at?.type === T.NUMBER_LITERAL && at.value === 0) return "front";
     if (at?.type === T.UNARY && at.operator === "-") {
@@ -28,10 +29,40 @@ export function removalPosition(index, name) {
         offset.value === 1 ? "tail" : null;
 }
 
-function positiveLength(source) {
+/** De qué extremo quita esta llamada un elemento de `name`: "front", "tail" o null. */
+export function removedEnd(call, name) {
+    return call.identifier.name === S.TAKE_LAST ? "tail"
+        : call.identifier.name === S.REMOVE ? removalPosition(call.arguments[1], name) : null;
+}
+
+/** Si una instrucción del ciclo ejecuta siempre la extracción. Lo que se extrae también se puede escribir, guardar, sumar o añadir a otro. */
+function alwaysRemoves(statement, call) {
+    return statement === call || call.identifier.name === S.TAKE_LAST &&
+        [T.WRITE_STATEMENT, T.ASSIGNMENT, T.FUNCTION_CALL].includes(statement.type) &&
+        evaluatedCalls(statement).some(({ node, guards }) => node === call && guards.length === 0);
+}
+
+/** Una función de la biblioteca que cuesta siempre lo mismo no cambia la suma de las vueltas. */
+const isCheap = (name, functions) => !functions.has(name) &&
+    getStandardLibraryDefinition(name)?.cost === StandardLibraryCost.CONSTANT;
+
+/** El nombre que recibe `EsVacia(nombre)`. */
+function emptinessOf(source, functions) {
+    const node = unwrapGroup(source);
+    const array = unwrapGroup(node?.arguments?.[0]);
+    return node?.type === T.FUNCTION_CALL && node.identifier.name === S.IS_EMPTY && !functions.has(S.IS_EMPTY) &&
+        array?.type === T.IDENTIFIER ? array.name : null;
+}
+
+const isFalse = source => unwrapGroup(source)?.type === T.BOOLEAN_LITERAL && unwrapGroup(source).value === "FALSE";
+
+function positiveLength(source, functions) {
     const node = semanticGuard(source);
+    const notEmpty = node?.type === T.LOGICAL_NOT ? emptinessOf(node.operand, functions)
+        : node?.type === T.BINARY_EXPRESSION && node.operator === "==" && isFalse(node.right) ? emptinessOf(node.left, functions) : null;
+    if (notEmpty) return { name: notEmpty, atom: node };
     if (node?.type === T.LOGICAL_EXPRESSION && node.operator === "&&") {
-        return positiveLength(node.left) ?? positiveLength(node.right);
+        return positiveLength(node.left, functions) ?? positiveLength(node.right, functions);
     }
     if (node?.type !== T.BINARY_EXPRESSION) return null;
     const left = lengthOf(node.left);
@@ -48,27 +79,29 @@ function positiveLength(source) {
 // borrado se ejecuta siempre. Ninguna otra mutación (ni por alias) puede
 // reponerla. La longitud a la entrada de una vuelta exterior es local:
 // no sustituirla por la longitud original del parámetro.
-export function arrayDrain(loop, entry, effects, functions) {
-    if (loop.type !== T.WHILE_STATEMENT || effects.length !== 1 ||
-        functions.has(S.REMOVE) || functions.has(S.LENGTH)) return null;
-    const control = positiveLength(loop.condition);
+export function arrayDrain(loop, entry, effects, functions, references) {
+    if (loop.type !== T.WHILE_STATEMENT || functions.has(S.LENGTH)) return null;
+    const control = positiveLength(loop.condition, functions);
     if (!control) return null;
     const { name, atom } = control;
-    const { call, definite } = effects[0];
-    if (!definite.has(name) || call?.identifier.name !== S.REMOVE ||
-        unwrapGroup(call.arguments[0])?.name !== name ||
-        !loop.body.statements.includes(call)) return null;
+    const own = effects.filter(effect => effect.names.has(name));
+    if (own.length !== 1) return null;
+    const { call, definite } = own[0];
+    if (!definite.has(name) || call == null || functions.has(call.identifier.name)) return null;
+    const position = removedEnd(call, name);
+    if (!position || unwrapGroup(call.arguments[0])?.name !== name ||
+        !loop.body.statements.some(statement => alwaysRemoves(statement, call))) return null;
 
+    // Escribir en él lo puede alargar: al vaciarse, hasta la posición 0 deja de existir.
+    const isElsewhere = target => target.type === T.IDENTIFIER ? target.name !== name :
+        target.type === T.ACCESS && !references.receiver(target).names.has(name);
     for (const statement of loop.body.statements) {
-        if (statement === call || statement.type === T.WRITE_STATEMENT ||
-            (statement.type === T.ASSIGNMENT && statement.left.type === T.IDENTIFIER &&
-                statement.left.name !== name)) continue;
+        if (statement.type === T.FUNCTION_CALL || statement.type === T.WRITE_STATEMENT ||
+            (statement.type === T.ASSIGNMENT && isElsewhere(statement.left))) continue;
         return null;
     }
     const calls = evaluatedCalls([loop.condition, ...loop.body.statements]);
-    if (calls.some(item => item.node !== call && item.node.identifier.name !== S.LENGTH)) return null;
-    const position = removalPosition(call.arguments[1], name);
-    if (!position) return null;
+    if (calls.some(item => item.node !== call && !isCheap(item.node.identifier.name, functions))) return null;
     const front = position === "front";
 
     const size = entry.lengths.get(name)?.cost;

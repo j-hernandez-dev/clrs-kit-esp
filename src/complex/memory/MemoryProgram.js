@@ -261,7 +261,7 @@ class MemoryProgram {
 
             return name === M.CLONE
                 ? withChanges(copy, { arguments: [...copy.arguments, this.#sizeOf(node.arguments[0], owner) ?? contents([], node, "el bloque")], reason })
-                : name === S.COPY ? withChanges(copy, { copied: this.#copied(node.arguments[0]) })
+                : name === S.COPY || name === S.FILL ? withChanges(copy, { copied: this.#copied(node.arguments[name === S.COPY ? 0 : 1]) })
                     : reason === undefined ? copy : withChanges(copy, { reason });
         }
 

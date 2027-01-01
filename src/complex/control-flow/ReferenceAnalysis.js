@@ -1,6 +1,7 @@
 import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
-import { ANY, BLOCK_WRITERS, SAME_CONTAINER, analyzeReferenceFlow } from "../abstract-domain/ReferenceMemory.js";
+import { ANY, BLOCK_WRITERS, analyzeReferenceFlow } from "../abstract-domain/ReferenceMemory.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
+import { CHANGING } from "../../standard-library/ArrayFunctions.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { isMemoryArray } from "../memory/MemoryNames.js";
 import { arrayRanks } from "./ArrayRanks.js";
@@ -53,7 +54,7 @@ export function analyzeReferences(ast, controlFlow = null) {
                 if (node.type === T.FUNCTION_CALL) {
                     const callee = functions.get(node.identifier.name);
                     if (callee && depth < 32) analyze(callee, depth + 1);
-                    if (callee || SAME_CONTAINER.has(node.identifier.name) || BLOCK_WRITERS.has(node.identifier.name)) changing.push(node);
+                    if (callee || CHANGING.has(node.identifier.name) || BLOCK_WRITERS.has(node.identifier.name)) changing.push(node);
                 }
             }
         }
@@ -174,10 +175,15 @@ export function analyzeReferences(ast, controlFlow = null) {
             const point = sites.get(site);
             return point?.memory?.relation(point.state, left, right, summaries) ?? "may";
         },
-        /** ¿Puede haber arreglos dentro del que recibe esta llamada como primer argumento? */
-        holdsArrays(call) {
+        /** ¿Puede haber arreglos dentro del que recibe esta llamada en una posición? */
+        holdsArrays(call, position = 0) {
             const point = sites.get(call);
-            return call.copied?.holdsArrays !== false && (point?.memory?.holdsArrays(point.state, call.arguments[0], summaries) ?? true);
+            return call.copied?.holdsArrays !== false && (point?.memory?.holdsArrays(point.state, call.arguments[position], summaries) ?? true);
+        },
+        /** Si lo que recibe esta llamada en una posición es un arreglo; null, si no se sabe. */
+        isArray(call, position) {
+            const point = sites.get(call);
+            return point?.memory?.isArray(point.state, call.arguments[position], summaries) ?? null;
         }
     });
 }

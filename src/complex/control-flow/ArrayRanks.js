@@ -1,13 +1,12 @@
 import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { walkAST } from "../../ast/visitors/walkAST.js";
+import { GIVING_ELEMENT, GIVING_SAME, STORED_ARGUMENT } from "../../standard-library/ArrayFunctions.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
-import { SAME_CONTAINER } from "../abstract-domain/ReferenceMemory.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { givesSameBlock } from "../memory/MemoryNames.js";
 
 /** Con más niveles no se distingue: así termina también si un arreglo se guarda dentro de sí mismo. */
 const MAXIMUM_RANK = 4;
-const STORING = new Map([[S.APPEND, 1], [S.INSERT, 2]]);
 
 /**
  * Cuántos niveles de arreglos tiene al menos cada variable, por cómo se usa: uno si se lee `A[i]` y dos si se lee
@@ -55,8 +54,14 @@ export function arrayRanks(ast) {
             case T.FUNCTION_CALL: {
                 const { name } = node.identifier;
 
+                if (GIVING_ELEMENT.has(name) && !functions.has(name)) {
+                    const array = placeOf(node.arguments[0], owner);
+
+                    return array === null ? null : { ...array, depth: array.depth + 1 };
+                }
+
                 return functions.has(name) ? { key: resultOf(name), depth: 0 }
-                    : name === S.COPY || SAME_CONTAINER.has(name) || givesSameBlock(name) ? placeOf(node.arguments[0], owner) : null;
+                    : name === S.COPY || GIVING_SAME.has(name) || givesSameBlock(name) ? placeOf(node.arguments[0], owner) : null;
             }
             default:
                 return null;
@@ -75,12 +80,12 @@ export function arrayRanks(ast) {
             }
         });
 
-        const container = STORING.has(name) || name === S.LENGTH ? placeOf(node.arguments[0], owner) : null;
+        const container = STORED_ARGUMENT.has(name) || GIVING_ELEMENT.has(name) || name === S.LENGTH ? placeOf(node.arguments[0], owner) : null;
 
         if (parameters === undefined && container !== null) {
             raise(container.key, container.depth + 1);
 
-            if (STORING.has(name)) { link({ ...container, depth: container.depth + 1 }, placeOf(node.arguments[STORING.get(name)], owner)); }
+            if (STORED_ARGUMENT.has(name)) { link({ ...container, depth: container.depth + 1 }, placeOf(node.arguments[STORED_ARGUMENT.get(name)], owner)); }
         }
     };
 

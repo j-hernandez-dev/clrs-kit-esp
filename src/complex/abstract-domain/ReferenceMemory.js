@@ -1,6 +1,7 @@
 import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
+import { GIVING_ELEMENT, GIVING_SAME, STORED_ARGUMENT } from "../../standard-library/ArrayFunctions.js";
 import { MemoryFunctionName as M, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { givesNewBlock, givesSameBlock, isMemoryCall, MemoryName } from "../memory/MemoryNames.js";
 
@@ -15,8 +16,6 @@ export const ANY = "*";
 const INPUT = Symbol("input");
 const MAX_ALTERNATIVES = 24;
 const MAX_DEPTH = 6;
-/** Devuelven el mismo arreglo que reciben, y lo cambian. */
-export const SAME_CONTAINER = new Set([S.APPEND, S.INSERT, S.REMOVE, S.SORT, S.REVERSE]);
 /** Dan un puntero a otra posición de un bloque. */
 const INSIDE_BLOCK = new Set([M.ADDRESS, M.FIND]);
 /** Cambian lo que hay en el bloque de su primer argumento. */
@@ -29,6 +28,10 @@ function union(a, b) {
     if (values.size > MAX_ALTERNATIVES) return UNKNOWN;
     return values.size === a.size ? a : values;
 }
+
+const hasArray = regions => [...regions].some(region => region != null && region.dimensions !== 0 && !region.isBlock);
+
+const isSurelyArray = region => region != null && region !== TOP && !region.isBlock && !region.implicit && (region.declared ?? 1) > 0;
 
 function rootOf(region) {
     let root = region;
@@ -105,7 +108,7 @@ class ReferenceMemory {
             // El parámetro se conserva para sustituirlo al volver al llamador;
             // no prueba por sí mismo identidad de dos valores escalares.
             const name = parameter.identifier.name;
-            const region = { input: true, family: INPUT, position, name, dimensions, unique: true };
+            const region = { input: true, family: INPUT, position, name, dimensions, declared: parameter.dimensions?.length ?? 0, unique: true };
             this.inputs.set(name, region);
             this.entry.set(name, new Set([region]));
         }
@@ -125,10 +128,10 @@ class ReferenceMemory {
         return this.isProgram ? state.get(name) ?? NONE : new Set([this.globalRegion(name)]);
     }
 
-    /** `isBlock`: es un bloque de memoria, al que se llega con punteros, y no un arreglo. */
-    allocate(node, { isBlock = false } = {}) {
+    /** `isBlock`: es un bloque de memoria, al que se llega con punteros, y no un arreglo. `isRepeated`: son varios. */
+    allocate(node, { isBlock = false, isRepeated = false } = {}) {
         if (!this.regions.has(node)) {
-            this.regions.set(node, { site: node, unique: !this.repeated.has(node), isBlock });
+            this.regions.set(node, { site: node, unique: !isRepeated && !this.repeated.has(node), isBlock });
         }
         return this.regions.get(node);
     }
@@ -141,6 +144,7 @@ class ReferenceMemory {
                 owner, index, depth: (owner.depth ?? 0) + 1,
                 input: owner.input, family: owner.family, implicit: owner.implicit,
                 dimensions: owner.dimensions == null ? undefined : owner.dimensions - 1,
+                declared: owner.declared == null ? undefined : owner.declared - 1,
                 unique: owner.unique && index !== ANY
             });
         }
@@ -204,16 +208,16 @@ class ReferenceMemory {
      * Copiar crea un arreglo nuevo por cada uno que contiene su argumento, a cualquier
      * nivel: ninguno se comparte con el original, y los que coincidían ahí coinciden
      * también en la copia. Un puntero, en cambio, sigue llevando al mismo bloque
-     * (`copied`, ver `MemoryProgram`).
+     * (`copied`, ver `MemoryProgram`). `isRepeated`: la llamada hace varias copias.
      */
-    copy(state, source, node) {
+    copy(state, source, node, { isRepeated = false } = {}) {
         const copies = new Map();
         const copyAll = regions => regions.has(TOP)
             ? UNKNOWN
             : [...regions].reduce((result, region) => union(result, new Set([region && copyOf(region)])), new Set());
         const copyOf = region => {
             if (!copies.has(region)) {
-                const copy = this.allocateCopy(node, region);
+                const copy = this.allocateCopy(node, region, isRepeated);
                 const cells = [...region.cells ?? []].filter(([, slot]) => state.has(slot))
                     .map(([index, slot]) => [index, state.get(slot)]);
 
@@ -229,7 +233,7 @@ class ReferenceMemory {
         };
 
         if (source.has(TOP)) {
-            const result = new Set([this.allocate(node)]);
+            const result = new Set([this.allocate(node, { isRepeated })]);
 
             this.store(state, result, ANY, UNKNOWN);
             return result;
@@ -241,8 +245,32 @@ class ReferenceMemory {
         return result.size > 0 ? result : new Set([this.allocate(node)]);
     }
 
-    /** El arreglo que crea este `Copiar` a partir de otro: el mismo cada vez que se analiza. */
-    allocateCopy(node, source) {
+    /** Lo que hace en la memoria una llamada que cambia un arreglo, que es el que devuelve. */
+    change(state, call, summaries) {
+        const { name } = call.identifier;
+        const owners = this.value(state, call.arguments[0], summaries);
+        const moved = name === S.APPEND || name === S.FILL ? NONE : this.read(state, owners, ANY);
+        const stored = STORED_ARGUMENT.has(name)
+            ? this.value(state, call.arguments[STORED_ARGUMENT.get(name)], summaries) : NONE;
+
+        this.store(state, owners, ANY, union(moved, name === S.FILL ? this.fillings(state, stored, call) : stored));
+        return owners;
+    }
+
+    /**
+     * Lo que pone `Rellenar` en cada posición: de un arreglo, una copia distinta; cualquier otra cosa, ella misma. De lo que
+     * recibe un parámetro sin `[]` no se sabe si lo es.
+     */
+    fillings(state, values, node) {
+        const isArray = region => region === TOP || region != null && !region.isBlock && region.dimensions !== 0;
+        const arrays = new Set([...values].filter(isArray));
+        const others = new Set([...values].filter(region => region === TOP || !isArray(region)));
+
+        return arrays.size === 0 ? values : union(this.copy(state, arrays, node, { isRepeated: true }), others);
+    }
+
+    /** El arreglo que crea esta llamada a partir de otro: el mismo cada vez que se analiza. */
+    allocateCopy(node, source, isRepeated) {
         if (!this.copies.has(node)) {
             this.copies.set(node, new Map());
         }
@@ -254,20 +282,27 @@ class ReferenceMemory {
                 site: node, family: source.family && node, implicit: source.implicit,
                 // Un parámetro sin `[]` que se copia es un arreglo.
                 dimensions: source.dimensions === 0 ? 1 : source.dimensions,
+                declared: source.declared === 0 ? 1 : source.declared,
                 sharedWith: node.copied?.holdsPointers ? source : null,
-                unique: source.unique && !this.repeated.has(node)
+                unique: source.unique && !isRepeated && !this.repeated.has(node)
             });
         }
 
         return copies.get(source);
     }
 
-    /** ¿Alguna posición puede tener otro arreglo? Un parámetro sin `[]` se toma como un escalar. */
+    /** Si es un arreglo: null, si puede serlo o no. Un parámetro sin `[]` se toma como un escalar, salvo que se use como uno. */
+    isArray(state, node, summaries) {
+        const values = this.value(new Map(state), node, summaries);
+
+        return !hasArray(values) ? false : [...values].every(isSurelyArray) ? true : null;
+    }
+
+    /** ¿Alguna posición puede tener otro arreglo? */
     holdsArrays(state, node, summaries) {
         const local = new Map(state);
-        const cells = this.read(local, this.value(local, node, summaries), ANY);
 
-        return [...cells].some(region => region != null && region.dimensions !== 0 && !region.isBlock);
+        return hasArray(this.read(local, this.value(local, node, summaries), ANY));
     }
 
     value(state, source, summaries, receiver = false) {
@@ -302,7 +337,9 @@ class ReferenceMemory {
                 const name = node.identifier.name;
                 const argument = i => this.value(state, node.arguments[i], summaries);
                 if (name === S.COPY) return this.copy(state, argument(0), node);
-                if (SAME_CONTAINER.has(name) || givesSameBlock(name) || name === M.RESIZE) return argument(0);
+                if (GIVING_ELEMENT.has(name)) return this.read(state, argument(0), ANY);
+                if (GIVING_SAME.has(name)) return this.change(state, node, summaries);
+                if (givesSameBlock(name) || name === M.RESIZE) return argument(0);
                 if (givesNewBlock(name)) return new Set([this.allocate(node, { isBlock: true })]);
                 if (isMemoryCall(name)) return INSIDE_BLOCK.has(name) ? UNKNOWN : NONE;
                 const returns = summaries.get(name);
@@ -431,13 +468,7 @@ class ReferenceMemory {
         // Las operaciones que reordenan un contenedor no crean filas; sí
         // pueden desplazar una referencia a otra posición.
         for (const call of block.astNodes) {
-            if (call.type !== T.FUNCTION_CALL || !SAME_CONTAINER.has(call.identifier.name)) continue;
-            const owners = this.value(state, call.arguments[0], summaries);
-            const name = call.identifier.name;
-            const moved = name === S.APPEND ? NONE : this.read(state, owners, ANY);
-            const added = name === S.APPEND || name === S.INSERT
-                ? this.value(state, call.arguments.at(-1), summaries) : NONE;
-            this.store(state, owners, ANY, union(moved, added));
+            if (call.type === T.FUNCTION_CALL && GIVING_SAME.has(call.identifier.name)) this.change(state, call, summaries);
         }
         if (node?.type === T.ASSIGNMENT) {
             this.assign(state, node.left, this.value(state, node.right, summaries), summaries);

@@ -2,12 +2,13 @@ import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { libraryCallContract } from "../LibraryCallContracts.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
-import { removalPosition } from "../iteration/ArrayDrain.js";
+import { removedEnd } from "../iteration/ArrayDrain.js";
 import { StandardFunctionName as S, lengthSymbol } from "../../standard-library/LibraryNames.js";
 import { isCostUnit } from "../algebra/CostUnit.js";
 
 const grows = new Set([S.APPEND, S.INSERT]);
-const operations = new Set([...grows, S.REMOVE, S.COPY, S.REVERSE]);
+const shrinks = new Set([S.REMOVE, S.TAKE_LAST]);
+const operations = new Set([...grows, ...shrinks, S.COPY, S.REVERSE]);
 const size = Cost.symbol("#amortized:length");
 
 function literal(source) {
@@ -84,8 +85,8 @@ export function containerWork(context, count) {
             balance++;
             growth = true;
         }
-        if (name === S.REMOVE) {
-            if (balance < 1 || !removalPosition(call.arguments[1], owner)) return null;
+        if (shrinks.has(name)) {
+            if (balance < 1 || !removedEnd(call, owner)) return null;
             balance--;
         }
         const cost = libraryCallContract(call, {
@@ -95,7 +96,7 @@ export function containerWork(context, count) {
         if (cost.high === size) linear = true;
         else if (cost.high.kind !== "constant" &&
             !isCostUnit(cost.high)) return null;
-        if (name === S.REMOVE || name === S.INSERT) shifted = true;
+        if (shrinks.has(name) || name === S.INSERT) shifted = true;
     }
     const start = lengths.get(owner);
     if (!growth || !start || !(linear || shifted)) return null;

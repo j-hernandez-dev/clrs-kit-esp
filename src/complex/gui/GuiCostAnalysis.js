@@ -7,9 +7,10 @@ import {
 } from "../../standard-library/gui/GuiCostCatalog.js";
 import { decodeLanguageStringLiteral } from "../../language/StringLiteralSemantics.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
+import { CHANGING } from "../../standard-library/ArrayFunctions.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { GUI_DATA_VALUE } from "./GuiCostMeasures.js";
-import { LIBRARY_MODULE_NAMES, StandardFunctionName as S, GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
+import { LIBRARY_MODULE_NAMES, GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
 import { COST_UNIT } from "../algebra/CostUnit.js";
 
 const C = COST_UNIT;
@@ -42,10 +43,9 @@ export function analyzeGuiCosts(ast, linkage = null) {
         if (node.type === N.FUNCTION_CALL && owner) { owners.set(node, owner); }
     });
     const mutableOwners = new WeakSet();
-    const mutatingBuiltins = new Set([S.APPEND, S.REMOVE, S.INSERT, S.SORT, S.REVERSE]);
     const readonlyBuiltin = node => getStandardLibraryDefinition(node.identifier.name)
         && model.getSymbol(node.identifier)?.declarations.length === 0
-        && !mutatingBuiltins.has(node.identifier.name);
+        && !CHANGING.has(node.identifier.name);
     walkAST(ast, (node, owner) => {
         if (!owner) { return; }
         const parameters = new Set(owner.parameters.map(p => p.identifier.name));

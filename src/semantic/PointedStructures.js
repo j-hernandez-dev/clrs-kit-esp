@@ -2,7 +2,8 @@ import { NodeTypes as N } from "../ast/core/NodeTypes.js";
 import { receivedParameters } from "../ast/declarations/Receivers.js";
 import { unwrapGroup } from "../ast/expressions/unwrapGroup.js";
 import { walkAST } from "../ast/visitors/walkAST.js";
-import { LibraryModule, MemoryFunctionName as M, MemoryTypeName, StandardFunctionName as S } from "../standard-library/LibraryNames.js";
+import { GIVING_ELEMENT, STORED_ARGUMENT } from "../standard-library/ArrayFunctions.js";
+import { LibraryModule, MemoryFunctionName as M, MemoryTypeName } from "../standard-library/LibraryNames.js";
 import { isStructure } from "./SemanticSymbol.js";
 import { ValueType } from "./ValueTypes.js";
 
@@ -10,7 +11,7 @@ const RESERVES = new Set([M.RESERVE, M.RESERVE_ZEROED, M.RESERVE_ALIGNED, M.RESE
 /** Lo que da un puntero a lo mismo que recibe. */
 const SAME = new Set([M.LEND, M.LEND_MUTABLE, M.TRANSFER, M.SHARE, M.WEAKEN, M.CLONE, M.RESIZE, M.FIND]);
 /** Guardan un valor en alguna posición de un bloque o de un arreglo: el número de argumento que lo lleva. */
-const STORED_ARGUMENT = new Map([[M.FILL, 1], [S.APPEND, 1], [S.INSERT, 2]]);
+const STORED = new Map([[M.FILL, 1], ...STORED_ARGUMENT]);
 /** No se sabe a qué lleva, como lo que recibe una función a la que nadie llama. */
 const ANYTHING = Symbol("cualquiera");
 /** Un bloque o un arreglo de punteros, y lo que hay en todos ellos: no se distingue de cuál es cada uno. */
@@ -123,8 +124,8 @@ export class PointedStructures {
                     break;
                 case N.METHOD_CALL:
                 case N.FUNCTION_CALL:
-                    if (this.targets.of(node) === null && STORED_ARGUMENT.has(node.identifier.name)) {
-                        flows.push({ site: POINTERS, value: node.arguments[STORED_ARGUMENT.get(node.identifier.name)] });
+                    if (this.targets.of(node) === null && STORED.has(node.identifier.name)) {
+                        flows.push({ site: POINTERS, value: node.arguments[STORED.get(node.identifier.name)] });
                     }
                     for (const declaration of this.targets.of(node) ?? []) {
                         const values = node.type === N.METHOD_CALL ? [node.object, ...node.arguments] : node.arguments;
@@ -203,7 +204,9 @@ export class PointedStructures {
 
         const { identifier: { name }, arguments: [first] } = call;
 
-        if (this.model.getSymbol(call.identifier)?.library !== LibraryModule.MEMORY) { return new Set([ANYTHING]); }
+        if (this.model.getSymbol(call.identifier)?.library !== LibraryModule.MEMORY) {
+            return GIVING_ELEMENT.has(name) ? this.#elementsOf(this.#typesOf(first)) : new Set([ANYTHING]);
+        }
         if (SAME.has(name)) { return this.#typesOf(first); }
         if (name === M.ADDRESS) { return this.#typesOfAddress(first); }
         if (!RESERVES.has(name)) { return new Set(); }

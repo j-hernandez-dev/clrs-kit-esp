@@ -676,7 +676,10 @@ asignada ni el costo de todas las operaciones internas de V8.
 |---|---|
 | `Copiar` | Los elementos de todos los niveles de su argumento. Si no contiene otros arreglos, su longitud: Θ(n). Una matriz recibida cuesta O(n + m), con n filas y m celdas en total; no se afirma Θ porque una fila que esté en varias posiciones se copia una sola vez. Si no se conoce el tamaño de lo que contiene, sólo queda la cota inferior. El espacio de la copia sigue la misma medida; el analizador no calcula el costo en memoria. |
 | `Invertir`, `Unir` | Longitud exterior del primer argumento. `Longitud` consulta la longitud en tiempo constante. |
+| `BuscarBinario` | Logaritmo de la longitud, en el mejor y en el peor caso: siempre llega hasta donde estaría el primero. |
+| `Rellenar` | La cantidad. Si el valor es un arreglo, cada posición recibe una copia, y se suman los elementos de todos sus niveles. De un parámetro que puede ser un arreglo o no, sólo se afirma la cantidad como cota inferior. |
 | `IndiceDe`, `Contiene` | Prefijo examinado: desde una posición hasta el arreglo completo. Los testigos uniformes sin escrituras permiten demostrar coincidencia inmediata o ausencia. |
+| `UltimoIndiceDe` | Sufijo examinado: lo mismo, desde el final. |
 | `Insertar`, `Eliminar` | Sufijo desplazado según el índice, incluidos índices negativos. Una posición desconocida no demuestra un recorrido completo. |
 | `Ordenar` | Para tamaño variable, recorrido lineal y cota superior del catálogo n log n. No se supone el mismo número de comparaciones para todas las entradas. |
 | `Subcadena` | Longitud del resultado de `slice`, con final exclusivo, ajuste de índices y recorte. Un rango acotado puede ser constante sin conocer su longitud exacta. |

@@ -1,5 +1,6 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { lengthSymbol, MemoryFunctionName as M, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { GIVING_ELEMENT, MOVING, READING } from "../../standard-library/ArrayFunctions.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { isComparison } from "../ir/ComparisonOperators.js";
 import { evaluatedEntries, skipsRight, walkEvaluated } from "../ir/ExpressionEvaluation.js";
@@ -13,14 +14,11 @@ import { growingMeasures } from "./LowerBounds.js";
 /** Papel de cada parámetro de una función: tamaño, arreglo de datos, valor buscado, bandera… */
 
 export const READ_ONLY_CALL_NAMES = Object.freeze([
-    S.LENGTH, S.INDEX_OF, S.CONTAINS, S.COPY, S.JOIN,
+    ...READING, S.LAST,
     M.SIZE, M.ALIGNMENT, M.OFFSET, M.COMPARE, M.FIND, M.COUNT_OWNERS, M.IS_ALIVE, M.IN_USE, M.PEAK
 ]);
 
 const READ_ONLY_CALLS = new Set(READ_ONLY_CALL_NAMES);
-
-/** Ordenar o invertir cambia de sitio los elementos, no su valor. */
-const MOVING_CALLS = new Set([S.SORT, S.REVERSE]);
 
 function isCopyOfArray(node) {
     return node?.type === NodeTypes.FUNCTION_CALL && node.identifier.name === S.COPY &&
@@ -116,7 +114,7 @@ export function analyzeFunctionInputs(
     });
 
     walkEvaluated(statements, node => {
-        if (node.type === NodeTypes.FUNCTION_CALL && [S.CONTAINS, S.INDEX_OF].includes(node.identifier.name)) {
+        if (node.type === NodeTypes.FUNCTION_CALL && [S.CONTAINS, S.INDEX_OF, S.LAST_INDEX_OF].includes(node.identifier.name)) {
             const needle = node.arguments[1];
             if (needle?.type === NodeTypes.NUMBER_LITERAL && lookupLiterals.size < 4) {
                 lookupLiterals.add(Number(needle.value));
@@ -125,7 +123,8 @@ export function analyzeFunctionInputs(
         if (node.type === NodeTypes.ASSIGNMENT) {
             assignments.push(node);
             if (node.right?.type !== NodeTypes.FUNCTION_CALL ||
-                !READ_ONLY_CALLS.has(node.right.identifier.name)) rememberUses(node.right);
+                !READ_ONLY_CALLS.has(node.right.identifier.name) ||
+                GIVING_ELEMENT.has(node.right.identifier.name)) rememberUses(node.right);
         }
 
         if (node.type === NodeTypes.READ_STATEMENT) {
@@ -157,7 +156,7 @@ export function analyzeFunctionInputs(
                 const received = argument.type === NodeTypes.IDENTIFIER || references != null
                     ? namesOf(argument, { isArgument: true })
                     : [];
-                const isMover = MOVING_CALLS.has(node.identifier.name) ||
+                const isMover = MOVING.has(node.identifier.name) ||
                     elementMovers?.get(node.identifier.name)?.has(index);
 
                 for (const name of received) {

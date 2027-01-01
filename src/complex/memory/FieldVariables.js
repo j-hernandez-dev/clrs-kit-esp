@@ -3,7 +3,8 @@ import { receivedParameters } from "../../ast/declarations/Receivers.js";
 import { unwrapGroup } from "../../ast/expressions/unwrapGroup.js";
 import { walkAST } from "../../ast/visitors/walkAST.js";
 import { namesLibrary } from "../../semantic/SemanticSymbol.js";
-import { isLibraryType, MemoryFunctionName as M, MemoryTypeName, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { CHANGING } from "../../standard-library/ArrayFunctions.js";
+import { isLibraryType, MemoryFunctionName as M, MemoryTypeName } from "../../standard-library/LibraryNames.js";
 import { INTERNAL_NAME_MARK } from "../algebra/InternalNameMark.js";
 import { givesNewBlock, givesSameBlock } from "./MemoryNames.js";
 
@@ -13,8 +14,6 @@ const MAXIMUM_DEPTH = 2;
 export const SIZE = "tamaño";
 /** Un elemento cualquiera de un bloque de estructuras. */
 const ELEMENT = "[]";
-/** Cambian lo que hay en las posiciones de un arreglo. */
-const ARRAY_WRITERS = new Set([S.APPEND, S.INSERT, S.REMOVE, S.SORT, S.REVERSE]);
 
 /** Todo lo que recibe quien es llamado: en un método, primero aquello a lo que apunta. */
 export const givenArguments = call => call.type === N.METHOD_CALL ? [call.object, ...call.arguments] : call.arguments;
@@ -294,7 +293,7 @@ export class FieldVariables {
         // La `cantidad` de elementos con los que trabaja.
         call.arguments.slice(1).forEach(argument => scope.deciding.add(argument));
         scope.copiesStructures ||= isAny([M.COPY, M.MOVE]);
-        scope.movesElements ||= isAny([M.FILL]) ? this.#mayMove(place, value) : isAny([...ARRAY_WRITERS]) && this.#mayHoldPointers(place);
+        scope.movesElements ||= isAny([M.FILL]) ? this.#mayMove(place, value) : isAny([...CHANGING]) && this.#mayHoldPointers(place);
         if (place?.type === N.FIELD_ACCESS && place.indexes.length === 0) {
             if (isAny([M.TRANSFER])) { this.#collectFieldWrite(place.field.name, null, scope); }
             if (isAny([M.ADDRESS])) { this.#addressed.add(place.field.name); }

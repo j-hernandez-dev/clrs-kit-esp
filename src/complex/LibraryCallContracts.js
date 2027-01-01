@@ -15,6 +15,7 @@ function scaledLibraryCost(model, size) {
     if (model === Model.CONSTANT) return C;
     if (size.kind === "constant" && size.value <= 1) return C;
     if (model === Model.N_LOG_N) return Cost.group(Cost.product([size, Cost.logarithm(size)]));
+    if (model === Model.LOG_N) return Cost.logarithm(size);
     return size;
 }
 
@@ -22,7 +23,7 @@ function scaledLibraryCost(model, size) {
 export const LENGTH_VALUE = "dato de longitud";
 const exact = cost => ({ low: cost, high: cost });
 const unknown = name => Cost.unknown("Biblioteca: no se demostró el tamaño del argumento de " + name + ".");
-const UNKNOWN_ROWS = Cost.unknown("Biblioteca: no se demostró cuántos elementos tienen los arreglos que contiene el argumento de " + S.COPY + ".");
+const unknownRows = name => Cost.unknown("Biblioteca: no se demostró cuántos elementos tienen los arreglos que copia " + name + ".");
 
 // Longitud del valor, no trabajo de producirlo. Por ejemplo Copiar(A) tiene
 // longitud Longitud(A); su recorrido se cobra en su propio sitio, no aquí.
@@ -56,7 +57,7 @@ export function resultLength(source, facts, depth = 0) {
             const proven = facts.structuralLengths?.get(node);
             if (proven) return proven;
             const name = node.identifier.name;
-            if (![S.COPY, S.SORT, S.REVERSE, S.SUBSTRING, S.APPEND, S.INSERT, S.REPEAT, S.PAD_START, S.PAD_END].includes(name)) return null;
+            if (![S.COPY, S.SORT, S.REVERSE, S.SUBSTRING, S.APPEND, S.INSERT, S.FILL, S.REPEAT, S.PAD_START, S.PAD_END].includes(name)) return null;
             const size = resultLength(node.arguments[0], facts, depth + 1);
             if (!size) return null;
             if (WRITTEN_LENGTH[name]) return writtenLength(node, size, facts);
@@ -117,12 +118,16 @@ function spliceCost(call, size, facts) {
     return exact(scaledLibraryCost(Model.LINEAR_N, size));
 }
 
-/** Cuánto mide la cadena que escriben estas funciones, con la longitud de la que reciben y su segundo argumento. */
+/** Cuánto mide lo que dan estas funciones, con la longitud de lo que reciben y una cantidad, que es su último argumento o el segundo. */
 const WRITTEN_LENGTH = Object.freeze({
     [S.REPEAT]: repeated,
     [S.PAD_START]: longest,
-    [S.PAD_END]: longest
+    [S.PAD_END]: longest,
+    [S.FILL]: longest
 });
+
+/** Si lo que da una llamada mide lo que diga una cantidad, y no lo que medía algo que recibe. */
+export const writesNewLength = node => node.type === T.FUNCTION_CALL && Object.hasOwn(WRITTEN_LENGTH, node.identifier.name);
 
 function repeated(size, times) {
     const known = [size, times].find(part => part.kind === "constant");
@@ -138,11 +143,50 @@ function longest(size, width) {
 }
 
 function writtenLength(call, size, facts) {
-    const amount = facts.valueOf?.(call.arguments[1], call);
+    const { name } = call.identifier;
+    const amount = amountOf(call, name === S.FILL ? 2 : 1, facts);
+    return amount && WRITTEN_LENGTH[name](size, amount);
+}
+
+/** Lo que vale una cantidad justo antes de la llamada, o null si no se sabe. */
+function amountOf(call, position, facts) {
+    const amount = facts.valueOf?.(call.arguments[position], call);
     // Una cantidad que no es un entero desde cero es un error al ejecutar.
     if (amount == null || someCostPart(amount, part => part.kind === "unknown") ||
         amount.kind === "constant" && !(Number.isSafeInteger(amount.value) && amount.value >= 0)) return null;
-    return WRITTEN_LENGTH[call.identifier.name](size, amount.kind === "constant" ? amount : Cost.maximum([Cost.constant(0), amount]));
+    return amount.kind === "constant" ? amount : Cost.maximum([Cost.constant(0), amount]);
+}
+
+/** `Rellenar` escribe en cada posición. Si el valor es un arreglo, además lo copia en cada una. */
+function fillCost(call, facts) {
+    const count = amountOf(call, 2, facts);
+    if (!count) return exact(unknown(S.FILL));
+    const only = scaledLibraryCost(Model.LINEAR_K, count);
+    const isArray = facts.isArray(call, 1);
+    if (isArray === false) return exact(only);
+    const row = rowSize(call, facts);
+    if (!row) return { low: only, high: Cost.sum([count, unknownRows(S.FILL)]) };
+    const [low, high] = [row.low, row.high].map(size => scaledLibraryCost(Model.LINEAR_K, withRows(count, size)));
+    return isArray === null ? { low: only, high } : row.low === row.high ? exact(high) : { low, high };
+}
+
+const isConstant = (expression, value) => expression?.kind === "constant" && expression.value === value;
+
+/** Una posición por cada fila, y lo que mide cada una. */
+const withRows = (count, size) => repeated(size.kind === "constant" ? Cost.constant(size.value + 1) : Cost.sum([size, Cost.constant(1)]), count);
+
+/** Los elementos de todos los niveles del arreglo que se copia en cada posición. */
+function rowSize(call, facts) {
+    const value = unwrapGroup(call.arguments[1]);
+    const known = facts.structuralSizes?.get(value);
+    if (known) return known;
+    const length = resultLength(value, facts);
+    if (!length) return null;
+    if (!facts.holdsArrays(call, 1)) return { low: length, high: length };
+    // Una matriz recién creada con otro `Rellenar`.
+    if (value.type !== T.FUNCTION_CALL || value.identifier.name !== S.FILL || !isConstant(resultLength(value.arguments[0], facts), 0)) return null;
+    const row = rowSize(value, facts);
+    return row && { low: withRows(length, row.low), high: withRows(length, row.high) };
 }
 
 // Un límite conocido para la salida no es necesariamente un tamaño exacto.
@@ -172,10 +216,12 @@ const READS_WHOLE_FILE = new Set([S.READ_FILE, S.READ_BYTES, S.COPY_FILE, S.MOVE
  * @param {any} call
  * @param {{
  *   length: (name: string) => any, number: (node: any) => number|null,
- *   holdsArrays: (call: any) => boolean, structuralSizes?: WeakMap<any, { low: any, high: any }>,
+ *   holdsArrays: (call: any, position?: number) => boolean, isArray?: (call: any, position: number) => boolean|null,
+ *   structuralSizes?: WeakMap<any, { low: any, high: any }>,
  *   valueOf: (argument: any, call: any) => any, [key: string]: any
  * }} facts
- * `holdsArrays`: si puede haber arreglos dentro del primer argumento.
+ * `holdsArrays`: si puede haber arreglos dentro de un argumento, que si no se dice es el primero.
+ * `isArray`: si un argumento es un arreglo; null, si no se sabe.
  * `valueOf`: lo que vale un argumento, en función de la entrada.
  * `structuralSizes`: los elementos de todos los niveles de un arreglo, si se conocen.
  */
@@ -191,6 +237,7 @@ export function libraryCallContract(call, facts) {
     if (READS_WHOLE_FILE.has(name)) {
         return exact(Cost.unknown("Biblioteca: los bytes del archivo no se deducen de la longitud de su ruta."));
     }
+    if (name === S.FILL) return fillCost(call, facts);
     const arg = call.arguments[model === Model.LINEAR_M ? 1 : 0];
     const size = resultLength(arg, facts);
     if (name === S.SUBSTRING) return sliceCost(call, size, facts);
@@ -208,14 +255,14 @@ export function libraryCallContract(call, facts) {
     // Si dentro no hay otros arreglos, la copia recorre sólo la longitud exterior.
     if (name === S.COPY && facts.holdsArrays(call)) {
         const nested = facts.structuralSizes?.get(arg);
-        if (!nested) return { low: size, high: Cost.sum([size, UNKNOWN_ROWS]) };
+        if (!nested) return { low: size, high: Cost.sum([size, unknownRows(S.COPY)]) };
         const high = scaledLibraryCost(model, nested.high);
         return { low: nested.low === nested.high ? high : scaledLibraryCost(model, nested.low), high };
     }
     if (name === S.INSERT || name === S.REMOVE) return spliceCost(call, size, facts);
     const high = scaledLibraryCost(model, size);
     if (size.kind === "constant") return exact(high);
-    if (name === S.INDEX_OF || name === S.CONTAINS) {
+    if ([S.INDEX_OF, S.LAST_INDEX_OF, S.CONTAINS].includes(name)) {
         return {
             low: C, high,
             at: oracle => {

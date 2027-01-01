@@ -20,6 +20,7 @@ import {
     getStandardLibraryDefinition,
     StandardLibrarySymbolicEffect
 } from "../../standard-library/StandardLibraryCatalog.js";
+import { CHANGING } from "../../standard-library/ArrayFunctions.js";
 import { StandardFunctionName as S, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
 import { constantAffine } from "../algebra/AffineForm.js";
 import { exitValueExpression, returnedValueId } from "../algebra/ExitValue.js";
@@ -255,7 +256,7 @@ export class FunctionSemanticSummaryModel {
 
         return summary.dependencies.every(name => {
             if (getStandardLibraryDefinition(name) != null) {
-                return ![S.APPEND, S.INSERT, S.REMOVE, S.REVERSE, S.SORT].includes(name);
+                return !CHANGING.has(name);
             }
 
             const dependency = this.get(name);

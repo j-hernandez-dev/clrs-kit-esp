@@ -194,3 +194,87 @@ test("lo que cuesta escribir una cadena depende de lo que mide el resultado", as
         assert.deepEqual([measured.value, measured.librarySteps], [expected, steps], expression);
     }
 });
+
+test("las funciones de arreglos cuestan lo que miran, lo que escriben o lo que copian", async () => {
+    exact(returns("BuscarBinario(A, x)", "A[], x"), "log n");
+    exact(returns("BuscarBinario([1, 2, 3], x)", "x"), "1");
+    exact("F(A[], n)\n    c = 0\n    para i = 1 hasta n\n        c = c + BuscarBinario(A, i)\n    retornar c", "n log m");
+    exact(returns("Ultimo(A)", "A[]"), "1");
+    exact(returns("ExtraerUltimo(A)", "A[]"), "1");
+    exact(returns("Rellenar(A, 0, n)", "A[], n"), "n");
+    exact(returns("Rellenar(A, 0, 5)", "A[]"), "1");
+    // Empieza por el final: en el mejor caso lo encuentra a la primera.
+    const last = analyze(returns("UltimoIndiceDe(A, x)", "A[], x"));
+    assert.deepEqual([last.worst.notation, last.best.notation], ["O(n)", "O(1)"]);
+
+    // Cada fila es una copia, de todos sus niveles.
+    exact(returns("Rellenar([], Rellenar([], 0, m), n)", "n, m"), "n m");
+    exact(returns("Rellenar([], Rellenar([], Rellenar([], 0, p), m), n)", "n, m, p"), "n m p");
+    exact(returns("Rellenar([], [0, 0, 0], n)", "n"), "n");
+    exact(returns("Rellenar([], A, n)", "A[], n"), "n m");
+    assert.equal(analyze(returns("Rellenar([], M, n)", "M[][], n")).worst.outcome, "unknown");
+
+    for (const [expression, expected, steps] of [
+        ["BuscarBinario(A, 5)", 2, 2], ["BuscarBinario(A, 9)", -1, 2], ["UltimoIndiceDe(A, 3)", 1, 3], ["UltimoIndiceDe(A, 0)", -1, 4],
+        ["Ultimo(A)", 7, 0], ["ExtraerUltimo(A)", 7, 0], ["Rellenar(A, 0, 2)", [0, 0, 5, 7], 2], ["Rellenar([], A, 2)", [[1, 3, 5, 7], [1, 3, 5, 7]], 10]
+    ]) {
+        const compiled = await compileMeasuredFunction(returns(expression, "A[]"), "F");
+        const measured = await compiled.invoke([[1, 3, 5, 7]]);
+        assert.deepEqual([measured.value, measured.librarySteps], [expected, steps], expression);
+    }
+});
+
+test("ExtraerUltimo acorta el arreglo, y un ciclo que lo vacía da una vuelta por elemento", () => {
+    const empties = lines => `F(A[])\n    s = 0\n    mientras Longitud(A) > 0\n${lines.map(line => `        ${line}\n`).join("")}    retornar s`;
+
+    for (const body of [["ExtraerUltimo(A)"], ["x = ExtraerUltimo(A)", "escribir x"], ["s = s + ExtraerUltimo(A)"], ["escribir Ultimo(A), ExtraerUltimo(A)"]]) {
+        exact(empties(body), "n");
+    }
+    for (const condition of ["no EsVacia(A)", "EsVacia(A) == FALSO"]) {
+        exact(`F(A[])\n    mientras ${condition}\n        x = ExtraerUltimo(A)`, "n");
+    }
+    // Lo que se extrae también se puede guardar en otro arreglo; en el mismo, o en otro nombre suyo, lo volvería a alargar.
+    exact("F(A[])\n    P = []\n    para i = 0 hasta Longitud(A) - 1\n        Agregar(P, A[i])\n    i = 0\n    mientras Longitud(P) > 0\n        A[i] = ExtraerUltimo(P)\n        i = i + 1", "n");
+    exact("F(A[])\n    B = []\n    mientras no EsVacia(A)\n        Agregar(B, ExtraerUltimo(A))\n    retornar B", "n");
+    for (const write of ["Agregar(A, ExtraerUltimo(A))", "Agregar(B, ExtraerUltimo(A))", "A[9] = ExtraerUltimo(A)", "B[9] = ExtraerUltimo(A)", "x = ExtraerUltimo(A)\n        A[0] = x"]) {
+        assert.notEqual(analyze(`F(A[])\n    B = A\n    mientras Longitud(A) > 0\n        ${write}`).worst.outcome, "exact", write);
+    }
+    // Si alguna vuelta no quita ninguno, lo repone o puede quitar dos, no se sabe.
+    for (const body of [["x = s > 0 y ExtraerUltimo(A)"], ["x = ExtraerUltimo(A)", "Agregar(A, x)"], ["x = ExtraerUltimo(A)", "z = ExtraerUltimo(A)"], ["A = ExtraerUltimo(A)"]]) {
+        assert.notEqual(analyze(empties(body)).worst.outcome, "exact", body.join("; "));
+    }
+    // Una pila: cada elemento se extrae una sola vez.
+    exact("F(n)\n    P = []\n    para i = 1 hasta n\n        Agregar(P, i)\n        mientras Longitud(P) > 0\n            x = ExtraerUltimo(P)", "n");
+    exact("F(n)\n    P = []\n    para i = 1 hasta n\n        Agregar(P, i)\n    mientras Longitud(P) > 0\n        x = ExtraerUltimo(P)", "n");
+});
+
+test("de un arreglo nuevo se sabe lo que mide, también si se llenó en un ciclo", () => {
+    const filled = (body, rest) => `F(n)\n    T = []\n    para i = 1 hasta n\n${body.map(line => `        ${line}\n`).join("")}    ${rest}`;
+
+    exact("F(n)\n    T = Rellenar([], 0, n)\n    para i = 0 hasta Longitud(T) - 1\n        T[i] = i\n    retornar T", "n");
+    exact("F(s, n)\n    t = Repetir(s, n)\n    c = 0\n    para i = 0 hasta Longitud(t) - 1\n        c = c + 1\n    retornar c", "n m");
+    exact(filled(["Agregar(T, i)"], "Invertir(T)"), "n");
+    exact(filled(["Agregar(T, i)", "Agregar(T, i)"], "Invertir(T)"), "n");
+    assert.equal(analyze(filled(["Agregar(T, i)"], "Ordenar(T)")).worst.notation, "O(n log n)");
+    for (const body of [["si i % 2 == 0", "    Agregar(T, i)"], ["Agregar(T, i)", "T = []"]]) {
+        assert.equal(analyze(filled(body, "Invertir(T)")).worst.outcome, "unknown", body.join("; "));
+    }
+});
+
+test("cada fila que pone Rellenar es otra, y la que da Ultimo es la misma", async () => {
+    const source = `F(n)
+    fila = []
+    M = Rellenar([], fila, 2)
+    Agregar(M[0], 1)
+    Agregar(Ultimo(M), 2)
+    Agregar(Ultimo(M), 3)
+    retornar [Longitud(fila), Longitud(M[0]), Longitud(M[1])]`;
+    const compiled = await compileMeasuredFunction(source, "F");
+
+    assert.deepEqual((await compiled.invoke([1])).value, [0, 1, 2]);
+    // Así, lo que se añade a la última fila no puede pasar inadvertido.
+    assert.equal(analyze(`F(A[], M[][])
+    f = Ultimo(M)
+    para i = 0 hasta Longitud(f) - 1
+        Agregar(Ultimo(M), i)`).worst.outcome === "exact", false);
+});

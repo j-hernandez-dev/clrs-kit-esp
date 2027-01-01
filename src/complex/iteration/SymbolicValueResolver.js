@@ -30,6 +30,7 @@ import {
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { calledValueName, programPoint } from "../algebra/InternalNameMark.js";
 import { givesSameBlock } from "../memory/MemoryNames.js";
+import { LENGTH_VALUE, resultLength, writesNewLength } from "../LibraryCallContracts.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { scaleAffine, subtractAffine, symbolAffine } from "../algebra/AffineForm.js";
 import { toAffine } from "../scenario/AffineReading.js";
@@ -406,6 +407,10 @@ export class SymbolicValueResolver {
                 { kind: "size" }, [this.resolveAbstract(node.arguments[0])], size
             );
         }
+        // De una cadena o un arreglo nuevos se sabe lo que miden, que es lo que
+        // importa a un ciclo que los recorre. Si cambian después lo dice MeasureStability.
+        const size = writesNewLength(node) ? resultLength(node, this.lengthFacts(node)) : null;
+        if (size) return unknownAbstractValue(Cost.call(LENGTH_VALUE, [simplifyCostExpression(size)]));
         const args = (node.arguments ?? [])
             .map(argument =>
                 this.resolveAbstract(argument)
@@ -449,6 +454,21 @@ export class SymbolicValueResolver {
                 )
             )
         );
+    }
+
+    /** Lo que se sabe de lo que recibe una llamada. Una cadena no cambia; un arreglo con nombre, sí, así que de él no se dice nada. */
+    lengthFacts(call) {
+        const valueOf = node => this.resolveAbstract(node).expression;
+        return {
+            length: name => {
+                const value = call.identifier.name === S.FILL ? null : valueOf({ type: NodeTypes.IDENTIFIER, name });
+                if (value?.kind === "symbol") return Cost.call(S.LENGTH, [value]);
+                return value?.kind === "call" && value.name === LENGTH_VALUE ? value.args[0] : null;
+            },
+            rows: () => null,
+            number: node => valueOf(node).value ?? null,
+            valueOf
+        };
     }
 
     // Al excluir código del informe sólo usamos hechos del punto actual.

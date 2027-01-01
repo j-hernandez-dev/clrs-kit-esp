@@ -10,10 +10,10 @@ import {
     resizesFirstArgument,
     writeMayGrow
 } from "../scenario/FactTransfer.js";
+import { READING } from "../../standard-library/ArrayFunctions.js";
 import {
     isLengthSymbol,
-    lengthSymbol,
-    StandardFunctionName as S
+    lengthSymbol
 } from "../../standard-library/LibraryNames.js";
 import { assignedVariables } from "../scenario/WrittenVariables.js";
 import { factSymbols } from "../scenario/Facts.js";
@@ -32,7 +32,6 @@ import { isMemoryCall } from "../memory/MemoryNames.js";
  * Se calcula como el mayor punto fijo: una recursión que sólo escribe
  * elementos (quicksort, ordenamiento por mezcla) conserva las longitudes.
  */
-const READ_ONLY = new Set([S.LENGTH, S.COPY]);
 const MAX_EFFECT_ROUNDS = 8;
 const SHIFTS = [-1, 0, 1];
 
@@ -201,7 +200,7 @@ function summarizeWith(node, effects, requires, returnRanges, references) {
     const environment = createFactEnvironment({
         parameterArrays: arrays,
         references,
-        readOnlyCalls: READ_ONLY,
+        readOnlyCalls: READING,
         arrayEffects: effects,
         returnRanges,
         measures: name => isLengthSymbol(name)
@@ -506,7 +505,7 @@ export function lengthPreservingFunctions(ast) {
             const calls = arrayCalls(functions.get(name));
 
             if (calls.some(callee =>
-                !READ_ONLY.has(callee) && !preserving.has(callee) && !isMemoryCall(callee)
+                !READING.has(callee) && !preserving.has(callee) && !isMemoryCall(callee)
             )) {
                 preserving.delete(name);
                 changed = true;

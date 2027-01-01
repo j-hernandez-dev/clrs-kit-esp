@@ -89,6 +89,11 @@ export const StandardFunctionName = Object.freeze({
     REVERSE: "Invertir",
     COPY: "Copiar",
     JOIN: "Unir",
+    LAST_INDEX_OF: "UltimoIndiceDe",
+    LAST: "Ultimo",
+    TAKE_LAST: "ExtraerUltimo",
+    FILL: "Rellenar",
+    BINARY_SEARCH: "BuscarBinario",
 
     // Tipos y errores
     TYPE_OF: "TipoDe",

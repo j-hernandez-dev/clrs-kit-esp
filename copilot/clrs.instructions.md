@@ -377,7 +377,12 @@ dominio:
 - Arreglos: `Agregar(arreglo, valor)`, `Eliminar(arreglo, indice)`,
   `Insertar(arreglo, indice, valor)`, `IndiceDe(arreglo, valor)`,
   `Contiene(arreglo, valor)`, `Ordenar(arreglo)`, `Invertir(arreglo)`,
-  `Copiar(arreglo)`, `Unir(arreglo, separador)`.
+  `Copiar(arreglo)`, `Unir(arreglo, separador)`, `UltimoIndiceDe(arreglo, valor)`,
+  `Ultimo(arreglo)`, `ExtraerUltimo(arreglo)`, que lo quita y lo da (en los dos, `NULO`
+  si está vacío), `Rellenar(arreglo, valor, cantidad)`, que pone el valor en las
+  primeras posiciones y alarga el arreglo si hace falta (`Rellenar([], 0, n)` da `n`
+  ceros; si el valor es un arreglo, cada posición recibe su copia), y
+  `BuscarBinario(arreglo, valor)`, que necesita el arreglo ordenado.
 - Tipos: `TipoDe(valor)`, que da `"numero"`, `"cadena"`, `"logico"`, `"nulo"`,
   `"arreglo"`, `"funcion"` o `"puntero"`; `EsNumero(valor)`, `EsCadena(valor)`,
   `EsLogico(valor)`, `EsArreglo(valor)`, `EsEntero(valor)`, `EsFinito(valor)`,
