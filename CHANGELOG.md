@@ -4,9 +4,9 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
-## [4.0.0-beta.1] - 2027-01-01
+## [4.0.0] - 2027-01-02
 
-First beta of 4.0.0. It needs CLRS SDK 4.0.0-beta.1 or later, and it is installed from its VSIX file: the Marketplace keeps 3.0.0 until 4.0.0 is released.
+It needs CLRS SDK 4.0, which is installed separately.
 
 - **The buttons of the editor are now five menus**: **Crear**, **Ejecutar**, **Herramientas**, **Visualización** and **Generar**. Showing or hiding the cost and the inlay hints, which only had a command, are in **Visualización**.
 - **Every command starts with `CLRS:` in the Command Palette**, and most have a new name, which says what is done with the algorithm: **Depurar algoritmo**, **Editar diagrama de flujo**, **Analizar complejidad algorítmica** or **Especificar requisitos**. Their identifiers do not change, so shortcuts keep working.

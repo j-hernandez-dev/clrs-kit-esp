@@ -59,7 +59,8 @@ instalado en Windows o la descarga de `@vscode/test-electron`.
 ## Publicar una versión
 
 1. Actualiza la versión en `package.json` y `package-lock.json`, y «Estado actual» en el README, que
-   dice cuál es y de dónde se descarga. `test/project.automation.test.js` lo exige.
+   dice cuál es y de dónde se instala. El número va sin sufijos: el
+   Marketplace rechaza los que son como `4.0.0-beta.1`. `test/project.automation.test.js` lo exige.
 2. En `CHANGELOG.md`, convierte `Unreleased` en la versión, con su fecha.
 3. Si cambió un contrato público a propósito, regístralo con `npm run write:release-contracts`.
 4. Ejecuta `npm run package:vsix`.
@@ -67,6 +68,5 @@ instalado en Windows o la descarga de `@vscode/test-electron`.
 6. Cuando sea público, pon su versión, su tamaño y su suma en
    [clrs-website](https://github.com/j-hernandez-dev/clrs-website/blob/main/docs/site.md#la-descarga), y sube el sitio.
 
-Subirlo al Marketplace es un paso aparte, que da quien mantiene el proyecto. No admite números como
-`4.0.0-beta.1`: una beta sólo se publica en GitHub, marcada como previa. Sólo se declara
+Subirlo al Marketplace es un paso aparte, que da quien mantiene el proyecto. Sólo se declara
 comprobada una plataforma en la que de verdad se ejecutaron los ensayos.

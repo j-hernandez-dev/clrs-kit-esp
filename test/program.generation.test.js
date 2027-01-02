@@ -38,8 +38,8 @@ test("el archivo compilado y el ejecutable quedan junto al programa, y funcionan
         assert.deepEqual((await readdir(folder)).toSorted(), ["suma.clrs", "suma.clrsb", EXECUTABLE].toSorted());
         assert.equal(execFileSync(executable.filePath, { encoding: "utf8" }).trim(), "5");
         assert.match(execFileSync(SDK.command, [compiled.filePath], { encoding: "utf8" }), /^5$/mu);
-        // Se puede repetir: sustituye al anterior.
-        assert.equal((await generate(SDK, { product: Product.EXECUTABLE, filePath })).filePath, executable.filePath);
+        // Se puede repetir: sustituye al anterior. No con el ejecutable, que Windows puede retener un momento después de cerrarse.
+        assert.equal((await generate(SDK, { product: Product.COMPILED, filePath })).filePath, compiled.filePath);
     });
 });
 

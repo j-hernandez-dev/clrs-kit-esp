@@ -139,12 +139,7 @@ Están todos en la paleta de comandos (`Ctrl` + `Mayús` + `P`), donde empiezan 
 
 ## ⚙️ Estado actual
 
-La versión 4.0.0-beta.1 es la primera beta de la 4.0. El lenguaje, sus bibliotecas y las herramientas que se describen aquí están terminados; falta usarlos más antes de la 4.0.0.
-
-La beta no está en el Marketplace. Para instalarla:
-
-1. Descarga el archivo `.vsix` de sus [publicaciones](https://github.com/j-hernandez-dev/clrs-kit-esp/releases).
-2. En Visual Studio Code, abre **Extensiones** y, en el menú `⋯`, elige **Instalar desde VSIX...**
+La versión 4.0.0 se instala desde el Marketplace: en Visual Studio Code, abre **Extensiones** y busca **CLRS Kit**. Necesita CLRS SDK, que se descarga de [clrs-lang.org](https://clrs-lang.org/descargar/).
 
 Si encuentras un error o tienes una idea, [cuéntalo aquí](https://github.com/j-hernandez-dev/clrs-kit-esp/issues).
 

@@ -2,7 +2,7 @@
   "name": "clrs-kit-esp",
   "displayName": "CLRS Kit",
   "description": "Escribe algoritmos en español con la forma del libro CLRS: diagramas de flujo, análisis de complejidad, depurador y pruebas.",
-  "version": "4.0.0-beta.1",
+  "version": "4.0.0",
   "publisher": "j-hernandez-dev",
   "icon": "./extension/images/icon.png",
   "engines": {

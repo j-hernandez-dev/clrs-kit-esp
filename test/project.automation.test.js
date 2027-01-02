@@ -108,7 +108,9 @@ test("todos los documentos declaran la misma versión", () => {
     const { version } = manifest;
 
     assert.deepEqual([lockfile.version, lockfile.packages[""].version], [version, version]);
-    assert.equal(/^## \[(\d[\w.-]*)\] - /mu.exec(read("CHANGELOG.md"))?.[1], version);
-    // «Estado actual» dice cuál es y, si es una beta, de dónde se descarga.
+    assert.equal(/^## \[(\d[\d.]*)\] - /mu.exec(read("CHANGELOG.md"))?.[1], version);
+    // El Marketplace rechaza una versión con sufijo, como «-beta.1».
+    assert.match(version, /^\d+\.\d+\.\d+$/u);
+    // «Estado actual» dice cuál es y de dónde se instala.
     assert.ok(read("README.md").includes(`La versión ${version} `));
 });

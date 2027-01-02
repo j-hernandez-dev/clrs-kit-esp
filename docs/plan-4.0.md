@@ -1,7 +1,8 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
 **Estado:** en marcha. Los bloques 1 a 35 están terminados. La primera beta, la 4.0.0-beta.1, se publicó el 2 de enero de 2027 y se
-descarga de [clrs-lang.org](https://clrs-lang.org/descargar/). Falta el 36, la 4.0.0.
+descarga de [clrs-lang.org](https://clrs-lang.org/descargar/). Falta el 36, la 4.0.0. La extensión ya lleva ese
+número, porque el Marketplace no admite sufijos.
 
 Es el registro de qué se decidió y por qué. Cómo es cada cosa hoy lo dicen los documentos del [SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/README.md) y de la
 [extensión](README.md).
