@@ -64,6 +64,8 @@ instalado en Windows o la descarga de `@vscode/test-electron`.
 3. Si cambió un contrato público a propósito, regístralo con `npm run write:release-contracts`.
 4. Ejecuta `npm run package:vsix`.
 5. Haz el commit, etiquétalo y adjunta el VSIX al GitHub Release, fuera del historial del código.
+6. Cuando sea público, pon su versión, su tamaño y su suma en
+   [clrs-website](https://github.com/j-hernandez-dev/clrs-website/blob/main/docs/site.md#la-descarga), y sube el sitio.
 
 Subirlo al Marketplace es un paso aparte, que da quien mantiene el proyecto. No admite números como
 `4.0.0-beta.1`: una beta sólo se publica en GitHub, marcada como previa. Sólo se declara
