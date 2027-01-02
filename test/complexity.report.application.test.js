@@ -299,7 +299,7 @@ test("exporta el PDF de una función con su código y lo guarda una sola vez", a
                 [{ text: "    ", kind: "plain" }, { text: "retornar", kind: "keyword" }, { text: " n", kind: "plain" }]
             ]
         },
-        product: { name: "CLRS Kit", version: "9.9.9" }
+        product: { name: "CLRS Kit Español", version: "9.9.9" }
     });
     assert.equal((await ask("TF")).value.requested, false, "Ya hay una exportación en curso.");
 
@@ -480,7 +480,7 @@ function createFixture(analysisOverrides, { functions = [], capabilities = trust
                 }
             },
             capabilities,
-            product: { name: "CLRS Kit", version: "9.9.9" },
+            product: { name: "CLRS Kit Español", version: "9.9.9" },
             documentAnalysisService: {
                 async analyzeDocumentAsync(request) {
                     analysisRequests.push(

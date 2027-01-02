@@ -1,6 +1,6 @@
 # Arquitectura
 
-CLRS Kit es la extensión de VS Code para CLRS. No lee ni ejecuta los programas por su cuenta: eso lo hace [CLRS SDK](sdk.md), que cada persona
+CLRS Kit Español es la extensión de VS Code para CLRS. No lee ni ejecuta los programas por su cuenta: eso lo hace [CLRS SDK](sdk.md), que cada persona
 instala aparte. La extensión lo lleva al editor y añade lo que se ve: los diagramas, el análisis de complejidad, los requisitos y el panel de
 pruebas.
 

@@ -16,7 +16,7 @@ async function exportSource(sourceCode) {
     );
 
     return createSpecificationPdf({
-        specification, product: { name: "CLRS Kit", version: "9.9.9" }, icon: ICON, fonts: FONTS,
+        specification, product: { name: "CLRS Kit Español", version: "9.9.9" }, icon: ICON, fonts: FONTS,
         created: new Date(2026, 0, 2, 3, 4, 5)
     });
 }
@@ -87,7 +87,7 @@ test("el PDF es un archivo válido, reproducible y con los datos del proyecto", 
     assert.match(text, /\/Title <FEFF/u);
     for (const page of pages) {
         const texts = readTexts(page, fonts).map(item => item.text);
-        for (const expected of ["CLRS Kit", "Especificación de requisitos", "Ordenamiento", "2 requisitos"]) {
+        for (const expected of ["CLRS Kit Español", "Especificación de requisitos", "Ordenamiento", "2 requisitos"]) {
             assert.ok(texts.includes(expected), expected);
         }
     }

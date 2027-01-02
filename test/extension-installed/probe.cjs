@@ -7,7 +7,7 @@ exports.run = async () => {
         CLRS_VSIX_PROBE_INSTALLED: installed, CLRS_VSIX_PROBE_PROGRAM: program,
         CLRS_VSIX_PROBE_MARKER: marker } = process.env;
     const extension = vscode.extensions.getExtension(id);
-    assert.ok(extension, "CLRS Kit no se cargó desde el perfil desechable.");
+    assert.ok(extension, "CLRS Kit Español no se cargó desde el perfil desechable.");
     assert.equal(extension.packageJSON.version, version);
     assert.equal(await realpath(extension.extensionPath), await realpath(installed));
 

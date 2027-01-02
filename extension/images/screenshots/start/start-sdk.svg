@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="450" viewBox="0 0 1180 450" role="img" aria-label="CLRS Kit entrega tu programa a CLRS SDK, que lo lee y lo ejecuta">
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="450" viewBox="0 0 1180 450" role="img" aria-label="CLRS Kit Español entrega tu programa a CLRS SDK, que lo lee y lo ejecuta">
   <defs>
     <linearGradient id="panelGradient" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#15191d"/>
@@ -15,7 +15,7 @@
   <!-- La extensión -->
   <g transform="translate(40 50)">
     <rect width="450" height="320" rx="18" fill="url(#panelGradient)" stroke="#ffffff" stroke-opacity="0.05" filter="url(#shadow)"/>
-    <text x="40" y="70" font-family="Segoe UI, Ubuntu, Arial, sans-serif" font-size="34" font-weight="600" fill="#dbe3ee">CLRS Kit</text>
+    <text x="40" y="70" font-family="Segoe UI, Ubuntu, Arial, sans-serif" font-size="34" font-weight="600" fill="#dbe3ee">CLRS Kit Español</text>
     <text x="40" y="112" font-family="Segoe UI, Ubuntu, Arial, sans-serif" font-size="25" fill="#939ba7">Aquí escribes, en VS Code</text>
     <g font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, Liberation Mono, monospace" font-size="24">
       <text x="40" y="200"><tspan fill="#66b7f3">Principal</tspan><tspan fill="#c9ced8">()</tspan></text>

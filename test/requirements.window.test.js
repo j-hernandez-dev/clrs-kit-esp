@@ -97,7 +97,7 @@ function createWindow({ path = "/p/principal.clrs", projectService = createServi
     const controller = new RequirementsController({
         host, projectService,
         presenter: { present: result => failures.push(result), info: message => notices.push(message) },
-        capabilities: createWorkspaceCapabilities({ isTrusted }), product: { name: "CLRS Kit", version: "9.9.9" },
+        capabilities: createWorkspaceCapabilities({ isTrusted }), product: { name: "CLRS Kit Español", version: "9.9.9" },
         changeMonitor: { onDidChange(listener) { events.change = listener; return { dispose: () => { delete events.change; } }; } },
         developerLogger: { error: (...values) => logged.push(values) }
     });
@@ -456,7 +456,7 @@ test("el PDF se pide, se comprueba y se guarda en la carpeta del proyecto", asyn
     assert.equal(posted.length, 1, "Una petición sobre otra publicación no hace nada.");
     await panel.send({ type: "request-export-pdf", revision: 1, filters: NO_FILTERS });
     const request = posted.at(-1);
-    assert.deepEqual([request.type, request.revision, request.product], ["export-pdf", 1, { name: "CLRS Kit", version: "9.9.9" }]);
+    assert.deepEqual([request.type, request.revision, request.product], ["export-pdf", 1, { name: "CLRS Kit Español", version: "9.9.9" }]);
 
     // Editar mientras se genera no invalida lo que se pidió.
     window.controller.projectService = { load: () => createService({ ...FILES, "/p/z.clrs": "/* #id RF-9 */" }).load({

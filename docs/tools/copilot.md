@@ -1,6 +1,6 @@
 # Integración con GitHub Copilot
 
-CLRS Kit aporta contexto normativo del lenguaje a GitHub Copilot sin
+CLRS Kit Español aporta contexto normativo del lenguaje a GitHub Copilot sin
 convertir Copilot en una dependencia de la extensión. La especificación
 canónica para modelos está en
 [`copilot/clrs.instructions.md`](../../copilot/clrs.instructions.md): se
@@ -11,7 +11,7 @@ de convenciones externas de pseudocódigo.
 
 `package.json` registra ese recurso en `contributes.chatInstructions` con la
 condición `editorLangId == clrs-es`. Por ello, cuando el editor activo es un
-archivo `.clrs` reconocido por CLRS Kit, Copilot Chat recibe las reglas de
+archivo `.clrs` reconocido por CLRS Kit Español, Copilot Chat recibe las reglas de
 sintaxis, corrección mínima, biblioteca estándar y GUI. No se activa para
 otros lenguajes ni modifica el análisis, diagnósticos o Code Actions de CLRS.
 

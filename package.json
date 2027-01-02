@@ -1,6 +1,6 @@
 {
   "name": "clrs-kit-esp",
-  "displayName": "CLRS Kit",
+  "displayName": "CLRS Kit Español",
   "description": "Escribe algoritmos en español con la forma del libro CLRS: diagramas de flujo, análisis de complejidad, depurador y pruebas.",
   "version": "4.0.0",
   "publisher": "j-hernandez-dev",
@@ -44,13 +44,13 @@
   },
   "contributes": {
     "configuration": {
-      "title": "CLRS Kit",
+      "title": "CLRS Kit Español",
       "properties": {
         "clrs.sdk.carpeta": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "markdownDescription": "Carpeta en la que está CLRS SDK. Sólo hace falta si lo instalaste en otro sitio: si se deja vacía, CLRS Kit lo busca donde lo pone su instalador y en el `PATH`."
+          "markdownDescription": "Carpeta en la que está CLRS SDK. Sólo hace falta si lo instalaste en otro sitio: si se deja vacía, CLRS Kit Español lo busca donde lo pone su instalador y en el `PATH`."
         }
       }
     },
@@ -73,7 +73,7 @@
     "walkthroughs": [
       {
         "id": "clrsGettingStarted",
-        "title": "Comienza con CLRS Kit",
+        "title": "Comienza con CLRS Kit Español",
         "description": "Instala lo que falta y haz tu primer programa.",
         "steps": [
           {

@@ -6,13 +6,13 @@ const DOWNLOAD = { title: "Descargar CLRS SDK", command: "CLRS.downloadSdk" };
 const CHOOSE_FOLDER = { title: "Indicar su carpeta", command: "CLRS.chooseSdkFolder" };
 const CHOOSE_ANOTHER = { ...CHOOSE_FOLDER, title: "Indicar otra carpeta" };
 const OPEN_SETTING = { title: "Abrir el ajuste", command: "workbench.action.openSettings", arguments: [SDK_FOLDER_SETTING] };
-const UPDATE_EXTENSION = { title: "Actualizar CLRS Kit", command: "extension.open", arguments: [EXTENSION_ID] };
+const UPDATE_EXTENSION = { title: "Actualizar CLRS Kit Español", command: "extension.open", arguments: [EXTENSION_ID] };
 
 const REMEDIES = Object.freeze({
     [SdkProblem.NOT_FOUND]: ["Falta instalar CLRS SDK", DOWNLOAD, CHOOSE_FOLDER],
     [SdkProblem.WRONG_FOLDER]: ["CLRS SDK no está en la carpeta indicada", CHOOSE_ANOTHER, OPEN_SETTING, DOWNLOAD],
     [SdkProblem.OLD]: ["Hay que actualizar CLRS SDK", DOWNLOAD, CHOOSE_ANOTHER],
-    [SdkProblem.NEW]: ["Hay que actualizar CLRS Kit", UPDATE_EXTENSION, CHOOSE_ANOTHER],
+    [SdkProblem.NEW]: ["Hay que actualizar CLRS Kit Español", UPDATE_EXTENSION, CHOOSE_ANOTHER],
     [SdkProblem.BROKEN]: ["CLRS SDK no se puede abrir", DOWNLOAD, CHOOSE_ANOTHER],
     // Quien lo compiló por su cuenta puede usarlo.
     [SdkProblem.UNSUPPORTED]: ["CLRS SDK no existe para este equipo", CHOOSE_FOLDER]

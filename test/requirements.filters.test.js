@@ -143,7 +143,7 @@ test("un archivo parcial dice cuántos requisitos lleva y con qué filtros", asy
     assert.match(createSpecificationMarkdown(filter(PARTIAL)), /texto «a\\\*b\\\* ordenar»/u);
 
     const { pages, fonts } = parsePdf(await createSpecificationPdf({
-        specification: selection, product: { name: "CLRS Kit", version: "9.9.9" }, icon: ICON, fonts: FONTS
+        specification: selection, product: { name: "CLRS Kit Español", version: "9.9.9" }, icon: ICON, fonts: FONTS
     }));
     const written = pages.flatMap(page => readTexts(page, fonts)).map(item => item.text.trim());
 

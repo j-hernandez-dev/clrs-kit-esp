@@ -10,7 +10,7 @@ import { createDiagramNodeEditIntent, createDiagramNodeEditorDraft, updateDiagra
 const extensionId =
     "j-hernandez-dev.clrs-kit-esp";
 
-suite("CLRS Kit Extension Host", () => {
+suite("CLRS Kit Español Extension Host", () => {
     let extension;
     let application;
     let sourceUri;

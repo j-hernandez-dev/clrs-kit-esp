@@ -213,7 +213,7 @@ function createHost() {
         },
         presenter: { present(result) { problems.push(`Aviso: ${result.error?.message}`); }, info() {} },
         capabilities: trustedTestCapabilities,
-        product: { name: "CLRS Kit", version: "9.9.9" },
+        product: { name: "CLRS Kit Español", version: "9.9.9" },
         documentAnalysisService: analysis,
         sourceResolver,
         programReader,

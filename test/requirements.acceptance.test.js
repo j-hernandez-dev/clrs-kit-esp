@@ -44,7 +44,7 @@ test("el proyecto de ejemplo da la misma especificación desde cualquiera de sus
 
 test("el PDF del ejemplo contiene todo lo que hay en el Markdown", async () => {
     const bytes = await createSpecificationPdf({
-        specification: await specify("principal.clrs"), product: { name: "CLRS Kit", version: "9.9.9" }, icon: ICON, fonts: FONTS
+        specification: await specify("principal.clrs"), product: { name: "CLRS Kit Español", version: "9.9.9" }, icon: ICON, fonts: FONTS
     });
     const { pages, fonts } = parsePdf(bytes);
     const compact = text => text.replace(/[\s•-]+/gu, "");

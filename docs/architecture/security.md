@@ -5,7 +5,7 @@ nada.
 
 ## Confianza en el espacio de trabajo
 
-CLRS Kit declara soporte **limitado** para el
+CLRS Kit Español declara soporte **limitado** para el
 [modo restringido de VS Code](https://code.visualstudio.com/api/extension-guides/workspace-trust).
 El Extension Host decide según el valor actual de `vscode.workspace.isTrusted`.
 El contenido de un documento, de una prueba o de un mensaje de Webview no puede
@@ -32,7 +32,7 @@ adicional. Otorgar confianza no envía código a ningún servicio remoto.
 
 ### Qué aislamiento ofrece
 
-Workspace Trust controla qué acciones inicia **CLRS Kit en VS Code**. No es
+Workspace Trust controla qué acciones inicia **CLRS Kit Español en VS Code**. No es
 un sandbox para el programa, una auditoría de cada `.clrs` ni una frontera
 frente a otras extensiones. Las instrucciones estáticas de CLRS para Copilot
 Chat siguen siendo pasivas; esta política no controla a Copilot ni a otras
@@ -105,9 +105,9 @@ convierten al webview en un origen de confianza.
 
 ## Secretos y logs
 
-- CLRS Kit no guarda credenciales ni se conecta a servicios remotos.
+- CLRS Kit Español no guarda credenciales ni se conecta a servicios remotos.
 - Los mensajes públicos se normalizan; los metadatos técnicos seguros van al logger de desarrollo.
 
 ## Lo que se guarda
 
-CLRS Kit no guarda datos propios en el perfil de VS Code: no usa `ExtensionContext.globalState`, `workspaceState` ni `SecretStorage`. Lo que persiste son archivos del usuario, que el usuario elige y guarda: programas `.clrs`, sus pruebas `.prueba.clrs`, diagramas SVG, informes PDF y, si se solicita, las instrucciones personales de Copilot CLI.
+CLRS Kit Español no guarda datos propios en el perfil de VS Code: no usa `ExtensionContext.globalState`, `workspaceState` ni `SecretStorage`. Lo que persiste son archivos del usuario, que el usuario elige y guarda: programas `.clrs`, sus pruebas `.prueba.clrs`, diagramas SVG, informes PDF y, si se solicita, las instrucciones personales de Copilot CLI.

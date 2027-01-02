@@ -84,7 +84,7 @@ export class SdkLocator {
 
         throw system == null
             ? problem(SdkProblem.NOT_FOUND, "Para leer y ejecutar tus programas hace falta instalar CLRS SDK.")
-            : problem(SdkProblem.UNSUPPORTED, `CLRS Kit no funciona en ${system}: necesita CLRS SDK, que sólo existe para Windows y Linux de 64 bits (x64).`);
+            : problem(SdkProblem.UNSUPPORTED, `CLRS Kit Español no funciona en ${system}: necesita CLRS SDK, que sólo existe para Windows y Linux de 64 bits (x64).`);
     }
 
     /** El sistema de este equipo, si no hay un SDK para él. Windows para ARM abre los programas de x64. */
@@ -160,9 +160,9 @@ export class SdkLocator {
             case null:
                 throw problem(SdkProblem.BROKEN, `El programa «clrs» que está en ${path.dirname(command)} no es el de CLRS SDK.`);
             case "old":
-                throw problem(SdkProblem.OLD, `CLRS Kit necesita CLRS SDK ${MINIMUM_SDK_VERSION} o posterior, y el instalado es el ${version}. Para actualizarlo, descarga el nuevo e instálalo encima.`);
+                throw problem(SdkProblem.OLD, `CLRS Kit Español necesita CLRS SDK ${MINIMUM_SDK_VERSION} o posterior, y el instalado es el ${version}. Para actualizarlo, descarga el nuevo e instálalo encima.`);
             case "new":
-                throw problem(SdkProblem.NEW, `Esta versión de CLRS Kit no conoce CLRS SDK ${version}. Actualiza la extensión para poder usarlo.`);
+                throw problem(SdkProblem.NEW, `Esta versión de CLRS Kit Español no conoce CLRS SDK ${version}. Actualiza la extensión para poder usarlo.`);
             default:
                 return known.sdk ??= Object.freeze({ command, folder: path.dirname(command), version });
         }

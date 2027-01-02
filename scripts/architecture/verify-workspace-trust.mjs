@@ -12,7 +12,7 @@ import { createVSCodeTestProfile, createVSCodeTestWorkspace, findTestSdk } from 
 // lo incluye. Esta prueba inicia un perfil desechable sin ese argumento.
 const project = fileURLToPath(new URL("../../", import.meta.url));
 const bundledExtension = path.join(project, "extension-dist", "extension.js");
-assert.ok(existsSync(bundledExtension), "Compila CLRS Kit antes de ejecutar esta prueba de Extension Host.");
+assert.ok(existsSync(bundledExtension), "Compila CLRS Kit Español antes de ejecutar esta prueba de Extension Host.");
 const executable = await resolveInstallation();
 const profile = createVSCodeTestProfile({
     "security.workspace.trust.enabled": true,

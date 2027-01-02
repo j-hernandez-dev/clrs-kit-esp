@@ -15,7 +15,7 @@ const PDF = Buffer.from("%PDF-1.7\ncontenido\n%%EOF\n").toString("base64");
 /** Un documento que no es el informe, con lo que cualquiera hereda de la base. */
 function composeSample(rows = () => []) {
     const composer = new PdfComposer({
-        product: { name: "CLRS Kit", version: "9.9.9" }, icon: ICON, fonts: FONTS, created: new Date(2026, 0, 2, 3, 4, 5),
+        product: { name: "CLRS Kit Español", version: "9.9.9" }, icon: ICON, fonts: FONTS, created: new Date(2026, 0, 2, 3, 4, 5),
         documentType: "Documento de prueba", context: ["Proyecto", "Detalle"]
     });
 
@@ -40,7 +40,7 @@ test("la base escribe un documento completo sin saber de informes", async () => 
     assert.ok(pages.length > 1);
     texts.forEach((page, index) => {
         for (const expected of [
-            "CLRS Kit", "Documento de prueba", "Proyecto", "Detalle", "Generado con CLRS Kit 9.9.9",
+            "CLRS Kit Español", "Documento de prueba", "Proyecto", "Detalle", "Generado con CLRS Kit Español 9.9.9",
             `Página ${index + 1} de ${pages.length}`
         ]) {
             assert.ok(page.includes(expected), `${index + 1}: ${expected}`);

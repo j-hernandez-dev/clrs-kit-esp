@@ -44,7 +44,7 @@ export class SdkProgramRun {
             folder: this.folder,
             onEvent: (event, body) => this.#hear(event, body),
             onRequest: (command, args) => {
-                if (command !== "runInTerminal") { throw new Error(`CLRS Kit no puede hacer «${command}».`); }
+                if (command !== "runInTerminal") { throw new Error(`CLRS Kit Español no puede hacer «${command}».`); }
 
                 // Lo primero es la ruta del propio `clrs`.
                 this.openTerminal(args.args.slice(1));

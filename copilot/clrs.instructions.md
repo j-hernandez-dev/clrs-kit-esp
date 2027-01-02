@@ -1,6 +1,6 @@
 ---
 name: "Lenguaje CLRS"
-description: "Sintaxis, semántica y bibliotecas públicas de CLRS Kit."
+description: "Sintaxis, semántica y bibliotecas públicas de CLRS Kit Español."
 applyTo: "**/*.clrs"
 ---
 
@@ -8,11 +8,11 @@ applyTo: "**/*.clrs"
 
 ## Identidad de CLRS
 
-CLRS es el lenguaje educativo en español implementado por CLRS Kit.
+CLRS es el lenguaje educativo en español implementado por CLRS Kit Español.
 Cuando trabajes con un archivo `.clrs`, conserva CLRS: no lo conviertas a
 JavaScript, Python, C#, Java, Pascal ni a otro pseudocódigo, salvo que el
 usuario lo solicite expresamente. La sintaxis descrita aquí es normativa para
-la asistencia de IA y procede de la implementación y las pruebas de CLRS Kit.
+la asistencia de IA y procede de la implementación y las pruebas de CLRS Kit Español.
 
 ## Reglas fundamentales
 
@@ -227,7 +227,7 @@ Los nombres de función no se pueden declarar dos veces y los parámetros de una
 misma función no pueden repetirse. Las llamadas deben referirse a una función
 de usuario o a una función de una biblioteca incluida.
 
-La función de entrada reconocida es exactamente `Principal`. CLRS Kit la
+La función de entrada reconocida es exactamente `Principal`. CLRS Kit Español la
 invoca automáticamente; no escribas una segunda llamada manual sólo para
 iniciar el programa.
 

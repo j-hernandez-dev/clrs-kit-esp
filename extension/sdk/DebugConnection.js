@@ -21,7 +21,7 @@ export class DebugConnection {
      */
     constructor(command, {
         folder, onEvent, onClose, open,
-        onRequest = request => { throw new Error(`CLRS Kit no puede hacer «${request}».`); }
+        onRequest = request => { throw new Error(`CLRS Kit Español no puede hacer «${request}».`); }
     }) {
         this.onEvent = onEvent;
         this.onRequest = onRequest;

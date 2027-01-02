@@ -180,7 +180,7 @@ En comandos y vistas nativas conviene seguir usando un Codicon (`$(play)`) cuand
 
 ## Contribuir
 
-CLRS Kit y [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk) se distribuyen bajo la [licencia MIT](../../LICENSE)
+CLRS Kit Español y [CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk) se distribuyen bajo la [licencia MIT](../../LICENSE)
 desde la versión 4.0.0; las anteriores conservan la suya, [`GPL-3.0-only`](https://spdx.org/licenses/GPL-3.0-only.html). Al redistribuir el
 proyecto, conserva los avisos de autoría y licencia. Las dependencias de terceros mantienen sus propias
 licencias.

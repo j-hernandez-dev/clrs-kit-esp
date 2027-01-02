@@ -182,7 +182,7 @@ export class LanguageServer {
 
         return {
             processId: null,
-            clientInfo: { name: "CLRS Kit" },
+            clientInfo: { name: "CLRS Kit Español" },
             rootUri: folders[0]?.uri.toString() ?? null,
             workspaceFolders: folders.map(({ name, uri }) => ({ name, uri: uri.toString() })),
             capabilities: {

@@ -20,7 +20,7 @@ sus identificadores y su orden visual.
 
 [createHostEnvironment.js](../../extension/composition/createHostEnvironment.js)
 valida los puertos nativos e inyecta configuración, confianza, presentación
-y un contexto público que contiene las rutas de la extensión. CLRS Kit
+y un contexto público que contiene las rutas de la extensión. CLRS Kit Español
 no usa `globalState` ni `SecretStorage`.
 
 El único import directo de `vscode` permanece en `extension/extension.js`.

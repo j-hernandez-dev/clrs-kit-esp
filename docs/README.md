@@ -1,4 +1,4 @@
-# Documentación de CLRS Kit
+# Documentación de CLRS Kit Español
 
 Para quien desarrolla la extensión. Quien la usa tiene su presentación en el [README](../README.md).
 

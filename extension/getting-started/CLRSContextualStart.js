@@ -135,7 +135,7 @@ function resolveByDocuments(options) {
                     ),
                 command(
                     "$(rocket) Abrir inicio guiado",
-                    "Consulta el recorrido completo de CLRS Kit.",
+                    "Consulta el recorrido completo de CLRS Kit Español.",
                     COMMANDS.OPEN_WALKTHROUGH
                 )
             ])
@@ -161,7 +161,7 @@ function resolveByDocuments(options) {
                 ),
                 command(
                     "$(rocket) Abrir inicio guiado",
-                    "Consulta el recorrido completo de CLRS Kit.",
+                    "Consulta el recorrido completo de CLRS Kit Español.",
                     COMMANDS.OPEN_WALKTHROUGH
                 )
             ]
@@ -187,7 +187,7 @@ function resolveByDocuments(options) {
                 ),
                 command(
                     "$(rocket) Abrir inicio guiado",
-                    "Consulta el recorrido completo de CLRS Kit.",
+                    "Consulta el recorrido completo de CLRS Kit Español.",
                     COMMANDS.OPEN_WALKTHROUGH
                 )
             ]
@@ -196,7 +196,7 @@ function resolveByDocuments(options) {
 
     return context(
         CLRS_CONTEXTUAL_START_STATE.EMPTY,
-        "Comienza con CLRS Kit",
+        "Comienza con CLRS Kit Español",
         "Crea un proyecto completo o abre un documento CLRS.",
         [
             command(

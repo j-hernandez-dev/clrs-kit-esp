@@ -352,7 +352,7 @@ test("cada problema ofrece su arreglo, y pulsarlo lo hace", async () => {
     assert.deepEqual(await attend(SdkProblem.NOT_FOUND), { shown: [["Falta.", ["Descargar CLRS SDK", "Indicar su carpeta"]]], done: [] });
     assert.deepEqual(await offered(SdkProblem.WRONG_FOLDER), ["Indicar otra carpeta", "Abrir el ajuste", "Descargar CLRS SDK"]);
     // Uno más nuevo no se arregla descargando otro.
-    assert.deepEqual(await offered(SdkProblem.NEW), ["Actualizar CLRS Kit", "Indicar otra carpeta"]);
+    assert.deepEqual(await offered(SdkProblem.NEW), ["Actualizar CLRS Kit Español", "Indicar otra carpeta"]);
     assert.deepEqual(await offered(SdkProblem.UNSUPPORTED), ["Indicar su carpeta"]);
     for (const [code, order] of [
         [SdkProblem.NOT_FOUND, ["CLRS.downloadSdk"]], [SdkProblem.OLD, ["CLRS.downloadSdk"]], [SdkProblem.BROKEN, ["CLRS.downloadSdk"]],

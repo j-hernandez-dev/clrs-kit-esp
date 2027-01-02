@@ -8,7 +8,7 @@ Es el registro de qué se decidió y por qué. Cómo es cada cosa hoy lo dicen l
 [extensión](README.md).
 
 La 4.0.0 separa el lenguaje del editor. El compilador y la ejecución pasan a ser un programa propio,
-hecho en Rust, que no necesita Node.js ni GTK. CLRS Kit, la extensión de VS Code, lo usa como lo haría
+hecho en Rust, que no necesita Node.js ni GTK. CLRS Kit Español, la extensión de VS Code, lo usa como lo haría
 cualquier otro editor.
 
 ## 1. Las piezas
@@ -19,7 +19,7 @@ cualquier otro editor.
 | **CLRS VM** | La máquina virtual de registros: ejecuta el bytecode | No lee código CLRS |
 | **`clrs`** | El comando: une las dos piezas y atiende a la terminal y a los editores | No contiene reglas del lenguaje |
 | **CLRS SDK** | Lo que se descarga: `clrs`, sus bibliotecas y sus licencias | |
-| **CLRS Kit** | La extensión: diagramas, complejidad, requisitos, paneles y ayudas de VS Code | No analiza ni ejecuta por su cuenta |
+| **CLRS Kit Español** | La extensión: diagramas, complejidad, requisitos, paneles y ayudas de VS Code | No analiza ni ejecuta por su cuenta |
 
 ```text
 clrsc ──┐

@@ -1,14 +1,4 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/j-hernandez-dev/clrs-kit-esp/main/docs/images/wordmark-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/j-hernandez-dev/clrs-kit-esp/main/docs/images/wordmark-light.png">
-    <img src="docs/images/wordmark-panel.png" alt="CLRS" width="400">
-  </picture>
-</p>
-
----
-
-# CLRS Kit
+# CLRS Kit Español
 
 Escribe algoritmos en español, con la forma del pseudocódigo del libro *Introducción a los algoritmos* (CLRS), y ejecútalos, obsérvalos y analízalos sin salir de Visual Studio Code.
 
@@ -57,6 +47,81 @@ La extensión lo encuentra sola al terminar de instalarlo. Si está en otra carp
 
 La guía que se abre al instalar la extensión hace este mismo recorrido. Para volver a ella, ejecuta **CLRS: Abrir inicio guiado** desde la paleta de comandos (`Ctrl` + `Mayús` + `P`).
 
+## 🔘 Botones del editor
+
+Con un archivo `.clrs` abierto aparecen cinco botones arriba a la derecha, en este orden. Su nombre se ve al pasar el puntero por encima, y cada uno abre un menú:
+
+| Botón | Comandos de su menú |
+|-------|---------------------|
+| **Crear** | Crear proyecto CLI, Crear proyecto GUI, Crear programa y Crear prueba |
+| **Ejecutar** | Ejecutar código fuente y Detener ejecución de código |
+| **Herramientas** | Depurar algoritmo, Probar algoritmo, Editar diagrama de flujo, Analizar complejidad algorítmica y Especificar requisitos |
+| **Visualización** | Mostrar/ocultar costo algorítmico y Mostrar/ocultar indicaciones (Inlay Hints) |
+| **Generar** | Generar archivo compilado y Generar archivo ejecutable |
+
+## ⌨️ Comandos
+
+Los de los botones y todos los demás están en la paleta de comandos (`Ctrl` + `Mayús` + `P`), donde empiezan por **CLRS:**
+
+| Comando | Qué hace |
+|---------|----------|
+| Crear proyecto CLI | Un programa de consola con sus pruebas, en una carpeta vacía |
+| Crear proyecto GUI | Un programa con ventanas y sus pruebas, en una carpeta vacía |
+| Crear programa | Abre una plantilla para empezar |
+| Crear prueba | La crea junto al programa y abre el explorador de pruebas |
+| Ejecutar código fuente | Ejecuta el programa en una terminal |
+| Detener ejecución de código | Detiene el que se está ejecutando |
+| Depurar algoritmo | Lo ejecuta paso a paso |
+| Probar algoritmo | Abre el explorador de pruebas de VS Code |
+| Editar diagrama de flujo | Abre el diagrama, para recorrerlo o cambiar el programa |
+| Analizar complejidad algorítmica | Abre el informe de complejidad |
+| Especificar requisitos | Abre los requisitos del proyecto |
+| Mostrar/ocultar costo algorítmico | El costo de cada línea, junto al código |
+| Mostrar/ocultar indicaciones (Inlay Hints) | Los nombres de los parámetros en cada llamada |
+| Generar archivo compilado | Crea `programa.clrsb`, que se ejecuta con `clrs` sin el código |
+| Generar archivo ejecutable | Crea un programa que funciona sin instalar nada |
+| Descargar CLRS SDK | Abre su página de descarga |
+| Indicar la carpeta de CLRS SDK | Si no se instaló en la de siempre |
+| Instalar soporte para Copilot CLI | Le da las reglas de CLRS |
+| Formatear documento | Ordena la sangría y los espacios. También con el clic derecho |
+| Abrir inicio guiado | Vuelve a la guía de instalación y primeros pasos |
+| Abrir inicio contextual | Propone qué hacer ahora, según lo que tengas abierto |
+
+## 📚 Documentación
+
+| Qué buscas | Dónde está |
+|------------|------------|
+| Aprender el lenguaje, el comando `clrs` y las herramientas de la extensión | [Aprendizaje](https://clrs-lang.org/aprendizaje/) |
+| Las funciones de las cuatro bibliotecas y cómo funciona CLRS por dentro | [Documentación](https://clrs-lang.org/documentacion/) |
+| Cómo está hecha la extensión y cómo se desarrolla | [Documentación técnica de CLRS Kit Español](https://github.com/j-hernandez-dev/clrs-kit-esp/blob/main/docs/README.md) |
+| Qué cambió en cada versión | [Historial](CHANGELOG.md) |
+
+## ⚙️ Estado actual
+
+La versión 4.0.0 se instala desde el Marketplace: en Visual Studio Code, abre **Extensiones** y busca **CLRS Kit Español**. Necesita CLRS SDK, que se descarga de [clrs-lang.org](https://clrs-lang.org/descargar/).
+
+Si encuentras un error o tienes una idea, [cuéntalo aquí](https://github.com/j-hernandez-dev/clrs-kit-esp/issues).
+
+## 📖 Filosofía
+
+El proyecto está diseñado bajo los siguientes principios:
+
+- Implementación de lenguaje tipo pseudocódigo (CLRS) en español.
+- Baja fricción para principiantes y alto rigor para avanzados.
+- Entorno de observación del código mediante diagramas y análisis.
+- Entorno de diseño de algoritmos y prototipado algorítmico.
+- Inteligencia artificial (LLM) como tutor de aprendizaje y enseñanza.
+- Aprendizaje autodidacta orientado en la progresión y fundamentos.
+- Construcción elemental del pensamiento y criterio computacional.
+
+En una época donde la construcción de código se delega cada vez más a la inteligencia artificial, el trabajo del humano evoluciona hacia la orquestación estratégica de la toma de decisiones guiada por el criterio y el ingenio.
+
+CLRS Kit Español busca hacer accesible, ejecutable y observable el razonamiento computacional, para que el estudiante no sólo escriba una solución, sino que pueda comprenderla, comprobarla, analizarla y justificarla.
+
+## 📄 Licencia
+
+CLRS Kit Español es de código abierto, con la [licencia MIT](LICENSE). Tus programas son tuyos.
+
 ## ✨ Herramientas
 
 ### Diagrama de flujo
@@ -88,77 +153,3 @@ Se escriben en los comentarios del programa, se enlazan con las funciones que lo
 ### Ayudas al escribir
 
 Sugerencias, errores explicados en español, correcciones rápidas, navegación, cambio de nombres y formato. Si usas Copilot, recibe las reglas de CLRS.
-
-## 🔘 Botones del editor
-
-Con un archivo `.clrs` abierto aparecen arriba a la derecha, en este orden. Cada uno abre un menú:
-
-| Botón | Qué hay dentro |
-|-------|----------------|
-| **Crear** | Un proyecto de consola o con ventanas, un programa o una prueba |
-| **Ejecutar** | Ejecutar el programa o detenerlo |
-| **Herramientas** | Depurar, probar, el diagrama de flujo, la complejidad y los requisitos |
-| **Visualización** | Mostrar u ocultar el costo de cada línea y las indicaciones |
-| **Generar** | El archivo compilado o el ejecutable, en la carpeta del programa |
-
-## ⌨️ Comandos
-
-Están todos en la paleta de comandos (`Ctrl` + `Mayús` + `P`), donde empiezan por **CLRS:**
-
-| Comando | Qué hace |
-|---------|----------|
-| Crear proyecto CLI | Un programa de consola con sus pruebas, en una carpeta vacía |
-| Crear proyecto GUI | Un programa con ventanas y sus pruebas, en una carpeta vacía |
-| Crear programa | Abre una plantilla para empezar |
-| Crear prueba | La crea junto al programa y abre el explorador de pruebas |
-| Ejecutar código fuente | Ejecuta el programa en una terminal |
-| Detener ejecución de código | Detiene el que se está ejecutando |
-| Depurar algoritmo | Lo ejecuta paso a paso |
-| Probar algoritmo | Abre el explorador de pruebas de VS Code |
-| Editar diagrama de flujo | Abre el diagrama, para recorrerlo o cambiar el programa |
-| Analizar complejidad algorítmica | Abre el informe de complejidad |
-| Especificar requisitos | Abre los requisitos del proyecto |
-| Mostrar/ocultar costo algorítmico | El costo de cada línea, junto al código |
-| Mostrar/ocultar indicaciones (Inlay Hints) | Los nombres de los parámetros en cada llamada |
-| Generar archivo compilado | Crea `programa.clrsb`, que se ejecuta con `clrs` sin el código |
-| Generar archivo ejecutable | Crea un programa que funciona sin instalar nada |
-| Descargar CLRS SDK | Abre su página de descarga |
-| Indicar la carpeta de CLRS SDK | Si no se instaló en la de siempre |
-| Instalar soporte para Copilot CLI | Le da las reglas de CLRS |
-| Formatear documento | Ordena la sangría y los espacios. También con el clic derecho |
-| Abrir inicio guiado | Vuelve a la guía de instalación y primeros pasos |
-| Abrir inicio contextual | Propone qué hacer ahora, según lo que tengas abierto |
-
-## 📚 Documentación
-
-| Qué buscas | Dónde está |
-|------------|------------|
-| El lenguaje, sus cuatro bibliotecas y el comando `clrs` | [Documentación de CLRS SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/README.md) |
-| Cómo está hecha la extensión y cómo se desarrolla | [Documentación de CLRS Kit](https://github.com/j-hernandez-dev/clrs-kit-esp/blob/main/docs/README.md) |
-| Qué cambió en cada versión | [Historial](CHANGELOG.md) |
-
-## ⚙️ Estado actual
-
-La versión 4.0.0 se instala desde el Marketplace: en Visual Studio Code, abre **Extensiones** y busca **CLRS Kit**. Necesita CLRS SDK, que se descarga de [clrs-lang.org](https://clrs-lang.org/descargar/).
-
-Si encuentras un error o tienes una idea, [cuéntalo aquí](https://github.com/j-hernandez-dev/clrs-kit-esp/issues).
-
-## 📖 Filosofía
-
-El proyecto está diseñado bajo los siguientes principios:
-
-- Implementación de lenguaje tipo pseudocódigo (CLRS) en español.
-- Baja fricción para principiantes y alto rigor para avanzados.
-- Entorno de observación del código mediante diagramas y análisis.
-- Entorno de diseño de algoritmos y prototipado algorítmico.
-- Inteligencia artificial (LLM) como tutor de aprendizaje y enseñanza.
-- Aprendizaje autodidacta orientado en la progresión y fundamentos.
-- Construcción elemental del pensamiento y criterio computacional.
-
-En una época donde la construcción de código se delega cada vez más a la inteligencia artificial, el trabajo del humano evoluciona hacia la orquestación estratégica de la toma de decisiones guiada por el criterio y el ingenio.
-
-CLRS Kit busca hacer accesible, ejecutable y observable el razonamiento computacional, para que el estudiante no sólo escriba una solución, sino que pueda comprenderla, comprobarla, analizarla y justificarla.
-
-## 📄 Licencia
-
-CLRS Kit es de código abierto, con la [licencia MIT](LICENSE). Tus programas son tuyos.

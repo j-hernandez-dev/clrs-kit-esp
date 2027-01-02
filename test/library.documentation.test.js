@@ -73,6 +73,17 @@ test("el README nombra los comandos como están en la paleta", () => {
     assert.ok(contributes.commands.every(({ category, title }) => category === "CLRS" && !title.startsWith("CLRS:")));
 });
 
+test("el README dice qué comandos hay en cada botón del editor", () => {
+    const { contributes: { commands, menus, submenus } } = JSON.parse(read("package.json"));
+    const titles = new Map(commands.map(({ command, title }) => [command, title]));
+    const [, table] = /^## 🔘 Botones del editor\n([^]*?)^## /mu.exec(README);
+    const rows = [...table.matchAll(/^\| \*\*([^|]+)\*\* \| ([^|]+) \|$/gmu)].map(([, button, list]) => [button, list.split(/, | y (?=\p{Lu})/u)]);
+
+    assert.deepEqual(rows, menus["editor/title"].map(({ submenu }) => [
+        submenus.find(({ id }) => id === submenu).label, menus[submenu].map(({ command }) => titles.get(command))
+    ]));
+});
+
 test("las instrucciones de Copilot nombran las bibliotecas que existen", () => {
     for (const library of LIBRARY_MODULE_NAMES) {
         assert.ok(COPILOT.includes(`Requiere \`incluir "${library}"\`.`), library);
