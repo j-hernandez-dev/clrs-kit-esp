@@ -94,6 +94,19 @@ llegan los pasos y el resultado de cada prueba, que son los que usan el diagrama
 | `extension/adapters/VSCodeSdkHost.js` | El ajuste, los avisos, la barra de estado y el `PATH` de las terminales |
 | `extension/adapters/VSCodeProgramRunner.js` | La terminal, y el programa en marcha |
 
+## Generar archivos
+
+**Generar archivo compilado** (`CLRS.compileCode`) y **Generar archivo ejecutable** (`CLRS.exportCode`) piden a `clrs` sus
+[órdenes](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/tools/command.md) `compilar` y `exportar`:
+
+- **El archivo queda junto al programa**, con su nombre: `programa.clrsb`, y `programa.exe` o, en Linux, `programa`. Sustituye al anterior.
+- **Antes se guarda el programa**, como al ejecutarlo. Lo comparten los dos en
+  [`ProgramPreparation.js`](../../extension/controllers/ProgramPreparation.js).
+- **`SdkGeneration`** ejecuta la orden directamente, sin una terminal: así da igual qué caracteres tenga la ruta. Un error del programa
+  llega en el aviso, con su línea.
+- **Al terminar** se dice qué se creó y cuánto ocupa, y un botón lo enseña en su carpeta.
+- Exige confianza en el espacio de trabajo, porque escribe un archivo.
+
 ## Las ayudas del editor
 
 Hay un `clrs lsp` por ventana, y habla con él la propia extensión, sin la biblioteca de Microsoft para eso: sólo hacen falta los

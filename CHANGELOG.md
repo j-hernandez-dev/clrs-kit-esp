@@ -4,6 +4,14 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+## [4.0.0-beta.1] - 2027-01-01
+
+First beta of 4.0.0. It needs CLRS SDK 4.0.0-beta.1 or later, and it is installed from its VSIX file: the Marketplace keeps 3.0.0 until 4.0.0 is released.
+
+- **The buttons of the editor are now five menus**: **Crear**, **Ejecutar**, **Herramientas**, **Visualización** and **Generar**. Showing or hiding the cost and the inlay hints, which only had a command, are in **Visualización**.
+- **Every command starts with `CLRS:` in the Command Palette**, and most have a new name, which says what is done with the algorithm: **Depurar algoritmo**, **Editar diagrama de flujo**, **Analizar complejidad algorítmica** or **Especificar requisitos**. Their identifiers do not change, so shortcuts keep working.
+- **New commands Generar archivo compilado and Generar archivo ejecutable** create `programa.clrsb` and the executable next to the program, without the terminal. A notice says what was created and shows it in its folder, or explains the error and its line.
+- **New command Probar algoritmo** opens the test explorer of VS Code. **Crear prueba** opens it too, next to the new file.
 - **The extension is now called CLRS Kit.** Its identifier, `j-hernandez-dev.clrs-kit-esp`, does not change, so it updates as usual.
 - The license changes from GPL-3.0-only to MIT. Versions 3.x and earlier keep their license.
 - **Run CLRS code now uses CLRS SDK**, which is installed separately, instead of Node.js. The extension looks for it in the folder of the new `clrs.sdk.carpeta` setting, then where its installer puts it and in the `PATH`, and recognizes it without restarting VS Code. If it is missing or its version does not work, it says why and offers to open the download page; it never downloads anything by itself. The flow diagram and the results of test files keep working as before.

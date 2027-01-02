@@ -68,8 +68,8 @@ export default function ExecutionToolbar({
         isRunning ? onStopCode : onRunCode;
     const executionLabel =
         isRunning
-            ? "Detener ejecución de código CLRS"
-            : "Ejecutar código CLRS";
+            ? "Detener ejecución de código"
+            : "Ejecutar código fuente";
 
     return (
         <div

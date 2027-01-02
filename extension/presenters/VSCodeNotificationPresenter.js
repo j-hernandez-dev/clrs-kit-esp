@@ -13,8 +13,9 @@ export class VSCodeNotificationPresenter {
             console;
     }
 
-    info(message) {
-        return this.window.showInformationMessage(message);
+    /** Con botones, da el que se pulse. */
+    info(message, ...buttons) {
+        return this.window.showInformationMessage(message, ...buttons);
     }
 
     /** @param {any} error un error o su mensaje */

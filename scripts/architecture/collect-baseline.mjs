@@ -65,5 +65,5 @@ async function verifyReleaseVersion(version) {
     const lock = JSON.parse(lockText);
     assert.equal(lock.version, version, "Versión global del lockfile no sincronizada.");
     assert.equal(lock.packages?.[""]?.version, version, "Versión raíz del lockfile no sincronizada.");
-    assert.equal(changelog.match(/^## \[([\d.]+)\] - \d{4}-\d{2}-\d{2}$/mu)?.[1], version, "Versión del changelog no sincronizada.");
+    assert.equal(changelog.match(/^## \[(\d[\w.-]*)\] - \d{4}-\d{2}-\d{2}$/mu)?.[1], version, "Versión del changelog no sincronizada.");
 }

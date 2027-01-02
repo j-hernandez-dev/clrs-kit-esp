@@ -2381,6 +2381,31 @@ suite("CLRS Kit Extension Host", () => {
         }
     });
 
+    test("genera junto al programa su archivo compilado y su ejecutable, y abre el explorador de pruebas", async () => {
+        application ??= await extension.activate();
+        const program = await createMultiFileProgram();
+        const folder = vscode.Uri.joinPath(program.mainUri, "..");
+        const name = path.basename(program.mainUri.path, ".clrs");
+        const products = { "CLRS.compileCode": `${name}.clrsb`, "CLRS.exportCode": process.platform === "win32" ? `${name}.exe` : name };
+
+        try {
+            const document = await vscode.workspace.openTextDocument(program.mainUri);
+            const editor = await vscode.window.showTextDocument(document);
+
+            for (const [command, file] of Object.entries(products)) {
+                // Lo que no está guardado también cuenta.
+                await editor.edit(edit => edit.insert(new vscode.Position(document.lineCount, 0), "\n"));
+                const result = await vscode.commands.executeCommand(command, program.mainUri);
+
+                assert.equal(result.ok, true, result.errors[0]?.message);
+                assert.equal(document.isDirty, false);
+                assert.equal(path.basename(result.value.filePath), file);
+                assert.ok((await vscode.workspace.fs.stat(vscode.Uri.joinPath(folder, file))).size > 0);
+            }
+            await vscode.commands.executeCommand("CLRS.testCode");
+        } finally { await program.dispose(); }
+    });
+
     test("crea las pruebas junto al programa, listas para ejecutarse", async () => {
         application ??= await extension.activate();
         const { tree, runController } = application.testing;
@@ -2687,6 +2712,8 @@ suite("CLRS Kit Extension Host", () => {
     });
 
     test("alterna comentarios de bloque y de línea con los comandos del editor", async () => {
+        // El filtro del explorador de pruebas es también un editor: si la ventana no tiene el foco, VS Code puede comentar en él.
+        await vscode.commands.executeCommand("workbench.action.closeSidebar");
         const document = await vscode.workspace.openTextDocument({ language: "clrs-es", content: "x = 1" });
         const editor = await vscode.window.showTextDocument(document);
         const selectAll = () => {

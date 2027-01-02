@@ -8,6 +8,7 @@ import { registerCodeCommands } from "../commands/CodeCommands.js";
 import { registerDebugCommands } from "../commands/DebugCommands.js";
 import { CodeCommandController } from "../controllers/CodeCommandController.js";
 import { DebugCommandController } from "../controllers/DebugCommandController.js";
+import { GenerationController } from "../controllers/GenerationController.js";
 import { CLRSDebugAdapterFactory } from "../debug/CLRSDebugAdapterFactory.js";
 import { CLRSDebugConfigurationProvider } from "../debug/CLRSDebugConfigurationProvider.js";
 
@@ -27,6 +28,7 @@ export function createExecutionCapability(host, { sdk, clrsDocumentResolver, cos
     const debugHost = new VSCodeDebugHost(vscode, clrsDocumentResolver);
 
     const codeController = new CodeCommandController({ host: codeHost, sdk, runner: programRunner, capabilities, presenter });
+    const generationController = new GenerationController({ host: codeHost, sdk, capabilities, presenter });
     const debugOptions = { host: debugHost, sdk, debugTests, capabilities, presenter, debugType, debugName };
     const debugController = new DebugCommandController(debugOptions);
     const debugConfigurationProvider = new CLRSDebugConfigurationProvider(debugOptions);
@@ -37,10 +39,12 @@ export function createExecutionCapability(host, { sdk, clrsDocumentResolver, cos
         executeDocument: (document, isCurrent) => codeController.runDocument(document, { isCurrent }),
         stopDocument: ({ filePath }) => filePath ? codeController.stopProgram(filePath) : applicationSuccess({ stopped: false }),
         hosts: { code: codeHost, debug: debugHost },
-        controllers: { code: codeController, debug: debugController },
+        controllers: { code: codeController, debug: debugController, generation: generationController },
         providers: { debugConfiguration: debugConfigurationProvider, debugAdapterFactory },
         registrations: {
-            code: registerCodeCommands({ vscodeApi: vscode, controller: codeController, ...costPresentation, lifecycle, config }),
+            code: registerCodeCommands({
+                vscodeApi: vscode, controller: codeController, generationController, ...costPresentation, lifecycle, config
+            }),
             debugging: registerDebugCommands({
                 vscodeApi: vscode, controller: debugController, configurationProvider: debugConfigurationProvider,
                 adapterFactory: debugAdapterFactory, lifecycle, debugType

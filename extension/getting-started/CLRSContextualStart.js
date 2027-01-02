@@ -22,7 +22,7 @@ const COMMANDS = Object.freeze({
     RUN: "CLRS.runCode",
     DIAGRAM: "CLRS.toggleDiagram",
     DEBUG: "CLRS.debugCode",
-    TESTING: "workbench.view.testing.focus"
+    TESTING: "CLRS.testCode"
 });
 
 /**
@@ -75,28 +75,28 @@ function resolveByDocuments(options) {
             "Elige la herramienta CLRS que quieres utilizar ahora.",
             [
                 command(
-                    "$(play) Ejecutar código",
+                    "$(play) Ejecutar código fuente",
                     "Muestra la salida en la terminal integrada.",
                     COMMANDS.RUN
                 ),
                 command(
-                    "$(type-hierarchy-sub) Abrir diagrama de flujo",
+                    "$(type-hierarchy-sub) Editar diagrama de flujo",
                     "Observa y edita la estructura del programa.",
                     COMMANDS.DIAGRAM
                 ),
                 command(
-                    "$(debug-alt) Depurar paso a paso",
+                    "$(debug-alt) Depurar algoritmo",
                     "Inicia el depurador CLRS sobre este archivo.",
                     COMMANDS.DEBUG
                 ),
                 hasTests
                     ? command(
-                        "$(beaker) Abrir pruebas",
+                        "$(beaker) Probar algoritmo",
                         "Ejecuta o depura las pruebas del proyecto.",
                         COMMANDS.TESTING
                     )
                     : command(
-                        "$(new-file) Crear archivo de pruebas CLRS",
+                        "$(new-file) Crear prueba",
                         "Crea las pruebas junto al programa.",
                         COMMANDS.CREATE_TESTS
                     )
@@ -122,7 +122,7 @@ function resolveByDocuments(options) {
                     COMMANDS.DEBUG
                 ),
                 command(
-                    "$(beaker) Abrir pruebas",
+                    "$(beaker) Probar algoritmo",
                     "Ejecuta, depura o mide la cobertura de una sola prueba.",
                     COMMANDS.TESTING
                 ),
@@ -155,7 +155,7 @@ function resolveByDocuments(options) {
                     programUri
                 ),
                 command(
-                    "$(beaker) Abrir pruebas",
+                    "$(beaker) Probar algoritmo",
                     "Ejecuta o depura las pruebas del proyecto.",
                     COMMANDS.TESTING
                 ),
@@ -181,7 +181,7 @@ function resolveByDocuments(options) {
                     programUri
                 ),
                 command(
-                    "$(new-file) Crear archivo de pruebas CLRS",
+                    "$(new-file) Crear prueba",
                     "Crea las pruebas junto al programa.",
                     COMMANDS.CREATE_TESTS
                 ),
@@ -200,12 +200,12 @@ function resolveByDocuments(options) {
         "Crea un proyecto completo o abre un documento CLRS.",
         [
             command(
-                "$(folder-library) Crear proyecto CLRS de CLI",
+                "$(folder-library) Crear proyecto CLI",
                 "Incluye un programa de consola y sus pruebas.",
                 COMMANDS.CREATE_PROJECT
             ),
             command(
-                "$(new-file) Crear programa CLRS",
+                "$(new-file) Crear programa",
                 "Abre un documento CLRS inicial sin guardarlo.",
                 COMMANDS.CREATE_PROGRAM
             ),

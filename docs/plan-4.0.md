@@ -1,7 +1,7 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha. Los bloques 1 a 34 están terminados. Del 35, el sitio está en línea desde el 1 de enero de 2027 y falta publicar la
-primera beta.
+**Estado:** en marcha. Los bloques 1 a 34 están terminados. Del 35, el sitio está en línea desde el 1 de enero de 2027 y la
+primera beta, la 4.0.0-beta.1, tiene sus paquetes; falta ponerla en el sitio.
 
 Es el registro de qué se decidió y por qué. Cómo es cada cosa hoy lo dicen los documentos del [SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/README.md) y de la
 [extensión](README.md).

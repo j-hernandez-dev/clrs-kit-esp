@@ -25,7 +25,7 @@ La extensión necesita **CLRS SDK**, el programa que lee, ejecuta y depura tu c�
 | Windows | 10 u 11, de 64 bits |
 | Linux | De 64 bits (x64), como Ubuntu 22.04, Debian 12 o posteriores |
 
-La extensión lo encuentra sola al terminar de instalarlo. Si está en otra carpeta, ejecuta **Indicar la carpeta de CLRS SDK** desde la paleta de comandos. Sin él sólo quedan los colores básicos, los fragmentos y los requisitos.
+La extensión lo encuentra sola al terminar de instalarlo. Si está en otra carpeta, ejecuta **CLRS: Indicar la carpeta de CLRS SDK** desde la paleta de comandos. Sin él sólo quedan los colores básicos, los fragmentos y los requisitos.
 
 ## 💻 Inicio rápido
 
@@ -52,10 +52,10 @@ La extensión lo encuentra sola al terminar de instalarlo. Si está en otra carp
        escribir OrdenarPorInsercion([5, 2, 9, 1, 6])
    ```
 
-3. Pulsa **Ejecutar**, arriba a la derecha. La terminal muestra `[1, 2, 5, 6, 9]`.
-4. Pulsa **Diagrama de flujo** y recorre el programa paso a paso.
+3. Arriba a la derecha, en **Ejecutar**, elige **Ejecutar código fuente**. La terminal muestra `[1, 2, 5, 6, 9]`.
+4. En **Herramientas**, elige **Editar diagrama de flujo** y recorre el programa paso a paso.
 
-La guía que se abre al instalar la extensión hace este mismo recorrido. Para volver a ella, ejecuta **Abrir inicio guiado CLRS** desde la paleta de comandos (`Ctrl` + `Mayús` + `P`).
+La guía que se abre al instalar la extensión hace este mismo recorrido. Para volver a ella, ejecuta **CLRS: Abrir inicio guiado** desde la paleta de comandos (`Ctrl` + `Mayús` + `P`).
 
 ## ✨ Herramientas
 
@@ -77,9 +77,9 @@ Detén el programa donde quieras y mira cuánto vale cada variable. Admite punto
 
 ### Pruebas
 
-Se escriben en CLRS, en un archivo `.prueba.clrs`, y aparecen en el panel **Pruebas**. Si una falla, dice qué esperaba, qué obtuvo y en qué se diferencian. También miden qué parte del código se probó.
+Se escriben en CLRS, en un archivo `.prueba.clrs`, y aparecen en el explorador de pruebas de VS Code. Si una falla, dice qué esperaba, qué obtuvo y en qué se diferencian. También miden qué parte del código se probó.
 
-![El panel Pruebas con tres casos correctos, junto al archivo donde están escritos](docs/images/tests.png)
+![El explorador de pruebas con tres casos correctos, junto al archivo donde están escritos](docs/images/tests.png)
 
 ### Requisitos
 
@@ -91,34 +91,43 @@ Sugerencias, errores explicados en español, correcciones rápidas, navegación,
 
 ## 🔘 Botones del editor
 
-Con un archivo `.clrs` abierto aparecen arriba a la derecha, en este orden:
+Con un archivo `.clrs` abierto aparecen arriba a la derecha, en este orden. Cada uno abre un menú:
 
-| Botón | Qué hace |
-|-------|----------|
-| **Crear** | Un programa, un archivo de pruebas o un proyecto, de consola o con ventanas |
-| **Ejecutar** | Ejecuta el programa o lo detiene |
-| **Depurar** | Lo ejecuta paso a paso |
-| **Diagrama de flujo** | Abre el diagrama |
-| **Complejidad algorítmica** | Abre el informe de complejidad |
-| **Requisitos** | Abre los requisitos del proyecto |
+| Botón | Qué hay dentro |
+|-------|----------------|
+| **Crear** | Un proyecto de consola o con ventanas, un programa o una prueba |
+| **Ejecutar** | Ejecutar el programa o detenerlo |
+| **Herramientas** | Depurar, probar, el diagrama de flujo, la complejidad y los requisitos |
+| **Visualización** | Mostrar u ocultar el costo de cada línea y las indicaciones |
+| **Generar** | El archivo compilado o el ejecutable, en la carpeta del programa |
 
 ## ⌨️ Comandos
 
-Los más usados de la paleta de comandos:
+Están todos en la paleta de comandos (`Ctrl` + `Mayús` + `P`), donde empiezan por **CLRS:**
 
 | Comando | Qué hace |
 |---------|----------|
-| Ejecutar código CLRS | Ejecuta el programa en una terminal |
-| Detener ejecución de código CLRS | Detiene el que se está ejecutando |
-| Depurar código CLRS | Empieza a depurarlo |
-| Mostrar diagrama de flujo | Abre el diagrama del código |
-| Mostrar complejidad algorítmica | Abre el informe de complejidad |
-| Mostrar/ocultar costo algorítmico | Muestra el costo de cada línea junto al código |
-| Mostrar especificación de requisitos | Abre los requisitos del proyecto |
-| Formatear documento CLRS | Ordena la sangría y los espacios |
-| Crear programa CLRS | Abre una plantilla para empezar |
-| Crear archivo de pruebas CLRS | Lo crea junto al programa |
-| Abrir inicio guiado CLRS | Vuelve a la guía de instalación y primeros pasos |
+| Crear proyecto CLI | Un programa de consola con sus pruebas, en una carpeta vacía |
+| Crear proyecto GUI | Un programa con ventanas y sus pruebas, en una carpeta vacía |
+| Crear programa | Abre una plantilla para empezar |
+| Crear prueba | La crea junto al programa y abre el explorador de pruebas |
+| Ejecutar código fuente | Ejecuta el programa en una terminal |
+| Detener ejecución de código | Detiene el que se está ejecutando |
+| Depurar algoritmo | Lo ejecuta paso a paso |
+| Probar algoritmo | Abre el explorador de pruebas de VS Code |
+| Editar diagrama de flujo | Abre el diagrama, para recorrerlo o cambiar el programa |
+| Analizar complejidad algorítmica | Abre el informe de complejidad |
+| Especificar requisitos | Abre los requisitos del proyecto |
+| Mostrar/ocultar costo algorítmico | El costo de cada línea, junto al código |
+| Mostrar/ocultar indicaciones (Inlay Hints) | Los nombres de los parámetros en cada llamada |
+| Generar archivo compilado | Crea `programa.clrsb`, que se ejecuta con `clrs` sin el código |
+| Generar archivo ejecutable | Crea un programa que funciona sin instalar nada |
+| Descargar CLRS SDK | Abre su página de descarga |
+| Indicar la carpeta de CLRS SDK | Si no se instaló en la de siempre |
+| Instalar soporte para Copilot CLI | Le da las reglas de CLRS |
+| Formatear documento | Ordena la sangría y los espacios. También con el clic derecho |
+| Abrir inicio guiado | Vuelve a la guía de instalación y primeros pasos |
+| Abrir inicio contextual | Propone qué hacer ahora, según lo que tengas abierto |
 
 ## 📚 Documentación
 
@@ -130,7 +139,12 @@ Los más usados de la paleta de comandos:
 
 ## ⚙️ Estado actual
 
-La versión 4.0 está en desarrollo y todavía no está publicada. El lenguaje, sus bibliotecas y las herramientas que se describen aquí ya están terminados; falta publicar CLRS SDK en [clrs-lang.org](https://clrs-lang.org) y, con él, la extensión.
+La versión 4.0.0-beta.1 es la primera beta de la 4.0. El lenguaje, sus bibliotecas y las herramientas que se describen aquí están terminados; falta usarlos más antes de la 4.0.0.
+
+La beta no está en el Marketplace. Para instalarla:
+
+1. Descarga el archivo `.vsix` de sus [publicaciones](https://github.com/j-hernandez-dev/clrs-kit-esp/releases).
+2. En Visual Studio Code, abre **Extensiones** y, en el menú `⋯`, elige **Instalar desde VSIX...**
 
 Si encuentras un error o tienes una idea, [cuéntalo aquí](https://github.com/j-hernandez-dev/clrs-kit-esp/issues).
 

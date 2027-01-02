@@ -33,11 +33,12 @@ const uriOf = (fsPath, scheme = "file") => ({ scheme, path: fsPath, fsPath, toSt
 
 /** Un VS Code con esos archivos en `/p`, que recuerda lo que se muestra. */
 function createVSCode(files, { isTrusted = true, choose = () => undefined } = {}) {
-    const seen = { shown: [], messages: [], choices: null };
+    const seen = { shown: [], opened: [], messages: [], choices: null };
     const contents = new Map(Object.entries(files).map(([name, text]) => [`/p/${name}`, text]));
     const message = async text => { seen.messages.push(text); };
 
     return { seen, contents, vscode: {
+        commands: { executeCommand: async command => { seen.opened.push([command, seen.shown.length]); } },
         Uri: { joinPath: (base, ...parts) => uriOf(path.posix.join(base.path, ...parts)) },
         workspace: {
             isTrusted,
@@ -78,10 +79,12 @@ const program = (name, scheme) => ({ languageId: "clrs-es", uri: uriOf(name, sch
 
 test("el comando crea las pruebas junto al programa activo, y pasan tal como están", async () => {
     const source = "Doble(n)\n    retornar n * 2\n";
-    const { status, created, contents, shown, messages } = await create({ "lib/orden.clrs": source }, { active: program("/p/lib/orden.clrs") });
+    const { status, created, contents, shown, opened, messages } = await create({ "lib/orden.clrs": source }, { active: program("/p/lib/orden.clrs") });
 
     assert.deepEqual([status, created, messages], ["created", "/p/lib/orden.prueba.clrs", []]);
     assert.equal(shown[0].uri.path, created);
+    // Antes que el archivo: el foco se queda en él.
+    assert.deepEqual(opened, [["workbench.view.testing.focus", 0]]);
     assert.match(contents.get(created), /^incluir "clrs\.lib\.tst"\nincluir "\.\/orden\.clrs"\n/u);
     assert.deepEqual(await run(createTestSource("programa.clrs"), { "programa.clrs": source }), [["Ejemplo", "passed"]]);
 });
@@ -93,13 +96,14 @@ test("el comando nunca reemplaza unas pruebas ni escribe sin confianza", async (
     assert.equal(existing.status, "exists");
     assert.equal(existing.contents.get("/p/orden.prueba.clrs"), "mis pruebas");
     assert.equal(existing.shown[0].text, "mis pruebas");
+    assert.equal(existing.opened.length, 1);
     assert.match(existing.messages[0], /«orden\.prueba\.clrs» ya existe/u);
 
     // Desde el archivo de pruebas se busca el programa, no unas pruebas de las pruebas.
     assert.equal((await create(files, { active: program("/p/orden.prueba.clrs") })).status, "exists");
 
     const restricted = await create({ "orden.clrs": "x = 1\n" }, { active: program("/p/orden.clrs"), isTrusted: false });
-    assert.deepEqual([restricted.status, restricted.contents.size, restricted.shown.length], ["restricted", 1, 0]);
+    assert.deepEqual([restricted.status, restricted.contents.size, restricted.shown.length, restricted.opened.length], ["restricted", 1, 0, 0]);
     assert.match(restricted.messages[0], /modo restringido/u);
 });
 

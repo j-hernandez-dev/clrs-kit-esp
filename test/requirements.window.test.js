@@ -610,5 +610,5 @@ test("la ventana sigue el tema y no admite estilos en atributos", () => {
 
     const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
     const command = manifest.contributes.commands.find(({ command: name }) => name === "CLRS.showRequirements");
-    assert.deepEqual([command.title, command.icon], ["Mostrar especificación de requisitos", "$(checklist)"]);
+    assert.deepEqual([command.title, command.icon], ["Especificar requisitos", "$(checklist)"]);
 });

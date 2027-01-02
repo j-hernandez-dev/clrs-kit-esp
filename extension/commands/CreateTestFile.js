@@ -5,12 +5,13 @@ import {
     CLRS_STANDALONE_TEST_SOURCE, createTestSource
 } from "../getting-started/CLRSExampleProject.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
+import { OPEN_TEST_EXPLORER } from "./TestExplorer.js";
 
 const PROGRAM_EXTENSION = ".clrs";
 const EXCLUDED = `{**/{node_modules,.git,.clrs}/**,**/*${TEST_FILE_SUFFIX}}`;
 
 /**
- * Crea `nombre.prueba.clrs` junto al programa que se va a probar y lo abre.
+ * Crea `nombre.prueba.clrs` junto al programa que se va a probar y lo abre, con el explorador de pruebas al lado.
  *
  * El programa es el que está en uso o, si no hay ninguno, uno del espacio de
  * trabajo. Nunca reemplaza un archivo: si ya existe, sólo lo abre.
@@ -21,6 +22,11 @@ const EXCLUDED = `{**/{node_modules,.git,.clrs}/**,**/*${TEST_FILE_SUFFIX}}`;
  */
 export async function createTestFile({ vscode, languageId, capabilities, document, viewColumn }) {
     const show = opened => vscode.window.showTextDocument(opened, { viewColumn, preview: false, preserveFocus: false });
+    const showWithExplorer = async uri => {
+        // El foco vuelve al archivo: lo siguiente es escribir.
+        await vscode.commands.executeCommand(OPEN_TEST_EXPLORER);
+        await show(await vscode.workspace.openTextDocument(uri));
+    };
     const isProgram = document != null && !isTestFile(document.uri.path);
 
     if (isProgram && document.uri.scheme !== "file") {
@@ -41,7 +47,7 @@ export async function createTestFile({ vscode, languageId, capabilities, documen
     const uri = vscode.Uri.joinPath(program, "..", `${removeExtension(name)}${TEST_FILE_SUFFIX}`);
 
     if (await exists(vscode, uri)) {
-        await show(await vscode.workspace.openTextDocument(uri));
+        await showWithExplorer(uri);
         void vscode.window.showInformationMessage(`«${path.posix.basename(uri.path)}» ya existe. Agrega ahí las pruebas que falten.`);
         return result("exists", uri);
     }
@@ -54,7 +60,7 @@ export async function createTestFile({ vscode, languageId, capabilities, documen
     }
 
     await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(createTestSource(name)));
-    await show(await vscode.workspace.openTextDocument(uri));
+    await showWithExplorer(uri);
 
     return result("created", uri);
 }

@@ -372,12 +372,12 @@ async function exercise(panel, shard) {
         start();
         feed(correct.slice(0, 9));
         await shows(expect(correct.slice(0, 9), model, { status: "running" }).at(-1).view);
-        await run("Detener ejecución de código CLRS");
+        await run("Detener ejecución de código");
         trace.accept(current, { type: "end", status: "cancelled" });
         const cancelled = expect(correct.slice(0, 9), model, { status: "cancelled" });
         await shows(cancelled.at(-1).view, "La historia interrumpida se puede revisar");
         await goTo(2, cancelled);
-        await run("Ejecutar código CLRS");
+        await run("Ejecutar código fuente");
         await shows(cancelled[2].view);
     }, { requests: ["stop-document", "execute-document"] });
     await check("editar el código retira la traza", async () => {

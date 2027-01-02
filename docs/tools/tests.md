@@ -4,8 +4,9 @@ Qué es una prueba, qué funciones hay y cómo se ejecutan está en [la bibliote
 que es quien las ejecuta. Aquí está lo que hace la extensión con ellas: el panel, la cobertura y el diagrama. Cómo le llegan los
 resultados lo explica [CLRS SDK desde la extensión](../architecture/sdk.md#el-panel-de-pruebas).
 
-- **Crear archivo de pruebas CLRS** escribe `orden.prueba.clrs` junto a `orden.clrs`, con una prueba
-  de ejemplo que pasa, y lo abre. Si ya existe, sólo lo abre.
+- **Crear prueba** escribe `orden.prueba.clrs` junto a `orden.clrs`, con una prueba de ejemplo que
+  pasa, y lo abre con el explorador de pruebas al lado. Si ya existe, sólo lo abre.
+- **Probar algoritmo** abre el explorador de pruebas.
 
 ## Panel de pruebas
 
@@ -35,7 +36,7 @@ resultados lo explica [CLRS SDK desde la extensión](../architecture/sdk.md#el-p
   - Lo que escribe la prueba aparece en la consola de depuración, y el resultado, en el panel.
   - No guarda ningún archivo. VS Code lo haría antes de empezar y, con un documento sin título
     delante, pediría dónde guardarlo.
-  - F5 y **Depurar código CLRS** en un archivo de pruebas depuran todas las suyas.
+  - F5 y **Depurar algoritmo** en un archivo de pruebas depuran todas las suyas.
 - **Cobertura** mide qué código ejecutan las pruebas elegidas, por archivo:
   - Cuentan los archivos que incluye el archivo de pruebas, también los que incluyen ellos. El de
     las pruebas no cuenta. Si no incluye ninguno, se miden sus funciones, salvo las `Probar…` y las

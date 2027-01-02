@@ -2,7 +2,7 @@
   "name": "clrs-kit-esp",
   "displayName": "CLRS Kit",
   "description": "Escribe algoritmos en español con la forma del libro CLRS: diagramas de flujo, análisis de complejidad, depurador y pruebas.",
-  "version": "3.0.0",
+  "version": "4.0.0-beta.1",
   "publisher": "j-hernandez-dev",
   "icon": "./extension/images/icon.png",
   "engines": {
@@ -90,7 +90,7 @@
           {
             "id": "createProgram",
             "title": "Crea un programa",
-            "description": "Se abre una plantilla que saluda. Cámbiala como quieras: el programa empieza por ``Principal``.\n[Crear programa CLRS](command:toSide:CLRS.createFirstProgram)\nSi ya tienes programas, [continúa donde estabas](command:CLRS.openContextualStart).",
+            "description": "Se abre una plantilla que saluda. Cámbiala como quieras: el programa empieza por ``Principal``.\n[Crear programa](command:toSide:CLRS.createFirstProgram)\nSi ya tienes programas, [continúa donde estabas](command:CLRS.openContextualStart).",
             "completionEvents": [
               "onCommand:CLRS.createFirstProgram",
               "onCommand:CLRS.openContextualStart"
@@ -102,7 +102,7 @@
           {
             "id": "runProgram",
             "title": "Ejecuta el código",
-            "description": "La primera vez eliges con qué nombre y en qué carpeta guardar el programa. Lo que escribe aparece abajo, en la terminal.\n[Ejecutar código CLRS](command:CLRS.runCode)\nTambién está en el menú **Ejecutar**, arriba a la derecha del programa.",
+            "description": "La primera vez eliges con qué nombre y en qué carpeta guardar el programa. Lo que escribe aparece abajo, en la terminal.\n[Ejecutar código fuente](command:CLRS.runCode)\nTambién está en el menú **Ejecutar**, arriba a la derecha del programa.",
             "completionEvents": [
               "onContext:clrs.hasRunProgram"
             ],
@@ -113,7 +113,7 @@
           {
             "id": "openDiagram",
             "title": "Observa el diagrama de flujo",
-            "description": "Cambia mientras escribes el programa. Pulsa una figura para ir a su código, o edita el programa desde el propio diagrama.\n[Mostrar diagrama de flujo](command:CLRS.toggleDiagram)",
+            "description": "Cambia mientras escribes el programa. Pulsa una figura para ir a su código, o edita el programa desde el propio diagrama.\n[Editar diagrama de flujo](command:CLRS.toggleDiagram)",
             "completionEvents": [
               "onCommand:CLRS.toggleDiagram"
             ],
@@ -124,7 +124,7 @@
           {
             "id": "debugProgram",
             "title": "Depura paso a paso",
-            "description": "El programa se detiene en su primera línea, y avanzas con los botones que aparecen arriba. Para que se detenga en otra, pulsa a la izquierda de su número.\n[Depurar código CLRS](command:CLRS.debugCode)",
+            "description": "El programa se detiene en su primera línea, y avanzas con los botones que aparecen arriba. Para que se detenga en otra, pulsa a la izquierda de su número.\n[Depurar algoritmo](command:CLRS.debugCode)",
             "completionEvents": [
               "onContext:debugType == clrs"
             ],
@@ -135,7 +135,7 @@
           {
             "id": "createTests",
             "title": "Comprueba el comportamiento",
-            "description": "Una prueba es una función que afirma lo que esperas. Se escriben en un archivo aparte, como ``programa.prueba.clrs``, junto a tu programa.\n[Crear archivo de pruebas CLRS](command:toSide:CLRS.createTestFile)\n[Ejecuta el archivo](command:CLRS.runCode) como cualquier programa, o [abre el panel Pruebas](command:workbench.view.testing.focus) para depurarlas y medir su cobertura.",
+            "description": "Una prueba es una función que afirma lo que esperas. Se escriben en un archivo aparte, como ``programa.prueba.clrs``, junto a tu programa.\n[Crear prueba](command:toSide:CLRS.createTestFile)\n[Ejecuta el archivo](command:CLRS.runCode) como cualquier programa, o [abre el explorador de pruebas](command:CLRS.testCode) para depurarlas y medir su cobertura.",
             "completionEvents": [
               "onCommand:CLRS.createTestFile"
             ],
@@ -156,6 +156,21 @@
         "id": "clrs.editor.execute",
         "label": "Ejecutar",
         "icon": "$(play)"
+      },
+      {
+        "id": "clrs.editor.tools",
+        "label": "Herramientas",
+        "icon": "$(tools)"
+      },
+      {
+        "id": "clrs.editor.view",
+        "label": "Visualización",
+        "icon": "$(eye)"
+      },
+      {
+        "id": "clrs.editor.generate",
+        "label": "Generar",
+        "icon": "$(package)"
       }
     ],
     "menus": {
@@ -178,23 +193,18 @@
           "when": "resourceLangId == clrs-es"
         },
         {
-          "command": "CLRS.debugCode",
+          "submenu": "clrs.editor.tools",
           "group": "navigation@2",
           "when": "resourceLangId == clrs-es"
         },
         {
-          "command": "CLRS.toggleDiagram",
+          "submenu": "clrs.editor.view",
           "group": "navigation@3",
           "when": "resourceLangId == clrs-es"
         },
         {
-          "command": "CLRS.showComplexityReport",
+          "submenu": "clrs.editor.generate",
           "group": "navigation@4",
-          "when": "resourceLangId == clrs-es"
-        },
-        {
-          "command": "CLRS.showRequirements",
-          "group": "navigation@5",
           "when": "resourceLangId == clrs-es"
         }
       ],
@@ -225,106 +235,182 @@
           "command": "CLRS.stopCode",
           "group": "navigation@2"
         }
+      ],
+      "clrs.editor.tools": [
+        {
+          "command": "CLRS.debugCode",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.testCode",
+          "group": "navigation@2"
+        },
+        {
+          "command": "CLRS.toggleDiagram",
+          "group": "navigation@3"
+        },
+        {
+          "command": "CLRS.showComplexityReport",
+          "group": "navigation@4"
+        },
+        {
+          "command": "CLRS.showRequirements",
+          "group": "navigation@5"
+        }
+      ],
+      "clrs.editor.view": [
+        {
+          "command": "CLRS.toggleCost",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.toggleInlayHints",
+          "group": "navigation@2"
+        }
+      ],
+      "clrs.editor.generate": [
+        {
+          "command": "CLRS.compileCode",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.exportCode",
+          "group": "navigation@2"
+        }
       ]
     },
     "commands": [
       {
-        "command": "CLRS.runCode",
-        "title": "Ejecutar código CLRS",
-        "enablement": "isWorkspaceTrusted",
-        "icon": "$(play)"
-      },
-      {
-        "command": "CLRS.stopCode",
-        "title": "Detener ejecución de código CLRS",
-        "icon": "$(debug-stop)"
-      },
-      {
-        "command": "CLRS.toggleCost",
-        "title": "Mostrar/ocultar costo algorítmico",
-        "icon": "$(symbol-numeric)"
-      },
-      {
-        "command": "CLRS.toggleInlayHints",
-        "title": "Mostrar/ocultar indicaciones (Inlay Hints)"
-      },
-      {
-        "command": "CLRS.showComplexityReport",
-        "title": "Mostrar complejidad algorítmica",
-        "shortTitle": "Complejidad algorítmica",
-        "icon": "$(graph-line)"
-      },
-      {
-        "command": "CLRS.showRequirements",
-        "title": "Mostrar especificación de requisitos",
-        "shortTitle": "Requisitos",
-        "icon": "$(checklist)"
-      },
-      {
-        "command": "CLRS.toggleDiagram",
-        "title": "Mostrar diagrama de flujo",
-        "shortTitle": "Diagrama de flujo",
-        "icon": "$(type-hierarchy-sub)"
-      },
-      {
-        "command": "CLRS.debugCode",
-        "title": "Depurar código CLRS",
-        "shortTitle": "Depurar",
-        "enablement": "isWorkspaceTrusted",
-        "icon": "$(bug)"
-      },
-      {
-        "command": "CLRS.formatDocument",
-        "title": "Formatear documento CLRS",
-        "enablement": "editorLangId == clrs-es"
-      },
-      {
-        "command": "CLRS.openWalkthrough",
-        "title": "Abrir inicio guiado CLRS",
-        "icon": "$(rocket)"
-      },
-      {
-        "command": "CLRS.createFirstProgram",
-        "title": "Crear programa CLRS",
-        "icon": "$(new-file)"
-      },
-      {
-        "command": "CLRS.createTestFile",
-        "title": "Crear archivo de pruebas CLRS",
-        "icon": "$(beaker)"
-      },
-      {
         "command": "CLRS.createExampleProject",
-        "title": "Crear proyecto CLRS de CLI",
+        "title": "Crear proyecto CLI",
+        "category": "CLRS",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(diff-added)"
       },
       {
         "command": "CLRS.createGuiProject",
-        "title": "Crear proyecto CLRS de GUI",
+        "title": "Crear proyecto GUI",
+        "category": "CLRS",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(window)"
       },
       {
-        "command": "CLRS.openContextualStart",
-        "title": "Abrir inicio contextual de CLRS",
-        "icon": "$(compass)"
+        "command": "CLRS.createFirstProgram",
+        "title": "Crear programa",
+        "category": "CLRS",
+        "icon": "$(new-file)"
       },
       {
-        "command": "CLRS.installCopilotCliSupport",
-        "title": "Instalar soporte para Copilot CLI",
+        "command": "CLRS.createTestFile",
+        "title": "Crear prueba",
+        "category": "CLRS",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "CLRS.runCode",
+        "title": "Ejecutar código fuente",
+        "category": "CLRS",
         "enablement": "isWorkspaceTrusted",
-        "icon": "$(github)"
+        "icon": "$(play)"
+      },
+      {
+        "command": "CLRS.stopCode",
+        "title": "Detener ejecución de código",
+        "category": "CLRS",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "CLRS.debugCode",
+        "title": "Depurar algoritmo",
+        "category": "CLRS",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(bug)"
+      },
+      {
+        "command": "CLRS.testCode",
+        "title": "Probar algoritmo",
+        "category": "CLRS",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "CLRS.toggleDiagram",
+        "title": "Editar diagrama de flujo",
+        "category": "CLRS",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
+        "command": "CLRS.showComplexityReport",
+        "title": "Analizar complejidad algorítmica",
+        "category": "CLRS",
+        "icon": "$(graph-line)"
+      },
+      {
+        "command": "CLRS.showRequirements",
+        "title": "Especificar requisitos",
+        "category": "CLRS",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "CLRS.toggleCost",
+        "title": "Mostrar/ocultar costo algorítmico",
+        "category": "CLRS",
+        "icon": "$(symbol-numeric)"
+      },
+      {
+        "command": "CLRS.toggleInlayHints",
+        "title": "Mostrar/ocultar indicaciones (Inlay Hints)",
+        "category": "CLRS"
+      },
+      {
+        "command": "CLRS.compileCode",
+        "title": "Generar archivo compilado",
+        "category": "CLRS",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(file-binary)"
+      },
+      {
+        "command": "CLRS.exportCode",
+        "title": "Generar archivo ejecutable",
+        "category": "CLRS",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(package)"
       },
       {
         "command": "CLRS.downloadSdk",
         "title": "Descargar CLRS SDK",
+        "category": "CLRS",
         "icon": "$(cloud-download)"
       },
       {
         "command": "CLRS.chooseSdkFolder",
         "title": "Indicar la carpeta de CLRS SDK",
+        "category": "CLRS",
         "icon": "$(folder-opened)"
+      },
+      {
+        "command": "CLRS.installCopilotCliSupport",
+        "title": "Instalar soporte para Copilot CLI",
+        "category": "CLRS",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(github)"
+      },
+      {
+        "command": "CLRS.formatDocument",
+        "title": "Formatear documento",
+        "category": "CLRS",
+        "enablement": "editorLangId == clrs-es"
+      },
+      {
+        "command": "CLRS.openWalkthrough",
+        "title": "Abrir inicio guiado",
+        "category": "CLRS",
+        "icon": "$(rocket)"
+      },
+      {
+        "command": "CLRS.openContextualStart",
+        "title": "Abrir inicio contextual",
+        "category": "CLRS",
+        "icon": "$(compass)"
       }
     ],
     "breakpoints": [

@@ -167,7 +167,7 @@ test("el manifiesto publica los pasos de la guía, y todos llevan a algo", () =>
 
         assert.ok(links.length > 0, id);
         for (const command of [...links, ...completionEvents.flatMap(event => event.startsWith("onCommand:") ? event.slice(10) : [])]) {
-            assert.ok(contributed.has(command) || command === "workbench.view.testing.focus", `${id}: ${command}`);
+            assert.ok(contributed.has(command), `${id}: ${command}`);
         }
         // La acción principal va sola en su línea: así VS Code la muestra como un botón.
         assert.match(description, /^\[[^\]]+\]\(command:[^)]+\)$/mu, id);
@@ -197,95 +197,40 @@ test("agrupa las acciones del editor y conserva su orden visual", () => {
         )
     );
 
+    // Cada botón abre un menú, y cada menú, sus comandos en este orden.
     assert.deepEqual(
-        menus["editor/title"].map(item => {
-            const { label, shortTitle, title, icon } =
-                submenus[item.submenu] ??
-                commands[item.command];
+        menus["editor/title"].map(({ submenu, group, when }) => {
+            assert.equal(when, "resourceLangId == clrs-es");
+            const { label, icon } = submenus[submenu];
+            const entries = menus[submenu].toSorted((left, right) => left.group.localeCompare(right.group));
 
-            return [item.group, label ?? shortTitle ?? title, icon];
+            return [group, label, icon, entries.map(({ command }) => commands[command].title)];
         }),
         [
-            ["navigation@0", "Crear", "$(diff-added)"],
-            ["navigation@1", "Ejecutar", "$(play)"],
-            ["navigation@2", "Depurar", "$(bug)"],
-            ["navigation@3", "Diagrama de flujo", "$(type-hierarchy-sub)"],
-            ["navigation@4", "Complejidad algorítmica", "$(graph-line)"],
-            ["navigation@5", "Requisitos", "$(checklist)"]
+            ["navigation@0", "Crear", "$(diff-added)", ["Crear proyecto CLI", "Crear proyecto GUI", "Crear programa", "Crear prueba"]],
+            ["navigation@1", "Ejecutar", "$(play)", ["Ejecutar código fuente", "Detener ejecución de código"]],
+            ["navigation@2", "Herramientas", "$(tools)", [
+                "Depurar algoritmo", "Probar algoritmo", "Editar diagrama de flujo", "Analizar complejidad algorítmica", "Especificar requisitos"
+            ]],
+            ["navigation@3", "Visualización", "$(eye)", ["Mostrar/ocultar costo algorítmico", "Mostrar/ocultar indicaciones (Inlay Hints)"]],
+            ["navigation@4", "Generar", "$(package)", ["Generar archivo compilado", "Generar archivo ejecutable"]]
         ]
     );
-    assert.ok(
-        menus["editor/title"].every(
-            item =>
-                item.when ===
-                    "resourceLangId == clrs-es"
-        )
-    );
-    assert.deepEqual(
-        Object.keys(submenus),
-        ["clrs.editor.create", "clrs.editor.execute"]
-    );
-    assert.deepEqual(
-        menus["clrs.editor.create"].map(
-            item => commands[item.command].title
-        ),
-        [
-            "Crear proyecto CLRS de CLI",
-            "Crear proyecto CLRS de GUI",
-            "Crear programa CLRS",
-            "Crear archivo de pruebas CLRS"
-        ]
-    );
-    assert.deepEqual(
-        menus["clrs.editor.execute"].map(
-            item => commands[item.command].title
-        ),
-        [
-            "Ejecutar código CLRS",
-            "Detener ejecución de código CLRS"
-        ]
-    );
+    assert.equal(Object.keys(submenus).length, menus["editor/title"].length);
 });
 
-test("deja sólo como comando el inicio, los costos y los Inlay Hints", () => {
-    const manifest = JSON.parse(
-        fs.readFileSync(
-            new URL(
-                "../package.json",
-                import.meta.url
-            ),
-            "utf8"
-        )
-    );
-    const contributed = new Set(
-        manifest.contributes.commands.map(
-            item => item.command
-        )
-    );
-    const inMenus = new Set(
-        Object.values(manifest.contributes.menus)
-            .flat()
-            .map(item => item.command)
-    );
+test("los demás comandos sólo están en la paleta, con CLRS delante", () => {
+    const { commands, menus } = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).contributes;
+    const inButtons = new Set(Object.entries(menus).filter(([menu]) => menu.startsWith("clrs.editor.")).flatMap(([, items]) => items).map(({ command }) => command));
 
-    for (const command of [
-        "CLRS.openWalkthrough",
-        "CLRS.openContextualStart",
-        "CLRS.downloadSdk",
-        "CLRS.chooseSdkFolder",
-        "CLRS.installCopilotCliSupport",
-        "CLRS.toggleCost",
-        "CLRS.toggleInlayHints"
-    ]) {
-        assert.ok(contributed.has(command), command);
-        assert.ok(!inMenus.has(command), command);
-    }
-
+    assert.deepEqual(commands.filter(({ command }) => !inButtons.has(command)).map(({ title }) => title), [
+        "Descargar CLRS SDK", "Indicar la carpeta de CLRS SDK", "Instalar soporte para Copilot CLI", "Formatear documento", "Abrir inicio guiado",
+        "Abrir inicio contextual"
+    ]);
+    // VS Code la pone sola delante del nombre: «CLRS: Depurar algoritmo».
+    assert.ok(commands.every(({ category }) => category === "CLRS"));
     // El SVG se exporta desde el diagramador, no con un comando.
-    assert.doesNotMatch(
-        JSON.stringify(manifest),
-        /CLRS\.exportSVG/u
-    );
+    assert.ok(commands.every(({ command }) => command !== "CLRS.exportSVG"));
 });
 
 test("oculta inicialmente el costo algorítmico y muestra los Inlay Hints", () => {

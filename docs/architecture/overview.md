@@ -140,6 +140,8 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.prue
 |---|---|---|
 | `CLRS.runCode` | `CodeCommands` | Ejecuta el documento con [CLRS SDK](sdk.md). |
 | `CLRS.stopCode` | `CodeCommands` | Detiene el programa que se está ejecutando. |
+| `CLRS.testCode` | `CodeCommands` | Abre el explorador de pruebas de VS Code. |
+| `CLRS.compileCode`, `CLRS.exportCode` | `CodeCommands` | [Crean el archivo compilado o el ejecutable](sdk.md#generar-archivos) junto al programa. |
 | `CLRS.toggleCost` | `CodeCommands` | Alterna decoraciones y CodeLens de costo, ocultos al iniciar. |
 | `CLRS.toggleInlayHints` | `LanguageCommands` | Alterna los Inlay Hints, visibles al iniciar. |
 | `CLRS.showComplexityReport` | `ComplexityReportCommands` | Abre el informe por función. |
@@ -148,16 +150,18 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.prue
 | `CLRS.debugCode` | `DebugCommands` | Inicia una configuración DAP `clrs`. |
 | `CLRS.formatDocument` | `LanguageCommands` | Formatea el documento CLRS activo. |
 | `CLRS.openWalkthrough` | `GettingStartedCommands` | Abre el walkthrough nativo de la extensión. |
-| `CLRS.createFirstProgram` | `GettingStartedCommands` | Expone **Crear programa CLRS** y abre una plantilla sin guardar. |
-| `CLRS.createTestFile` | `GettingStartedCommands` | Expone **Crear archivo de pruebas CLRS** y escribe `nombre.prueba.clrs` junto al programa. |
-| `CLRS.createExampleProject` | `GettingStartedCommands` | Expone **Crear proyecto CLRS de CLI** y materializa `programa.clrs` con sus pruebas en una carpeta vacía. |
-| `CLRS.createGuiProject` | `GettingStartedCommands` | Expone **Crear proyecto CLRS de GUI** y materializa el ejemplo gráfico con sus pruebas en una carpeta vacía. |
+| `CLRS.createFirstProgram` | `GettingStartedCommands` | Expone **Crear programa** y abre una plantilla sin guardar. |
+| `CLRS.createTestFile` | `GettingStartedCommands` | Expone **Crear prueba**, escribe `nombre.prueba.clrs` junto al programa y abre el explorador de pruebas. |
+| `CLRS.createExampleProject` | `GettingStartedCommands` | Expone **Crear proyecto CLI** y materializa `programa.clrs` con sus pruebas en una carpeta vacía. |
+| `CLRS.createGuiProject` | `GettingStartedCommands` | Expone **Crear proyecto GUI** y materializa el ejemplo gráfico con sus pruebas en una carpeta vacía. |
 | `CLRS.downloadSdk` | `SdkCommands` | Abre la página de descarga de [CLRS SDK](sdk.md#qué-se-dice-cuando-no-se-puede-usar). |
 | `CLRS.chooseSdkFolder` | `SdkCommands` | Pregunta en qué carpeta está CLRS SDK y la guarda si sirve. |
 | `CLRS.openContextualStart` | `ContextualStartCommands` | Descubre el contexto local y presenta acciones nativas relevantes. |
 | `CLRS.installCopilotCliSupport` | `CopilotCommands` | Instala las [instrucciones de Copilot CLI](../tools/copilot.md). |
 
-`editor/title` muestra, en este orden, los submenús **Crear** y **Ejecutar** y los comandos **Depurar**, **Diagrama de flujo**, **Complejidad algorítmica** y **Requisitos**. Los nombres breves salen de `shortTitle`; la paleta conserva el título completo. Los de CLRS SDK, el inicio guiado y contextual, el soporte para Copilot CLI, el costo en línea y los Inlay Hints sólo tienen comando. La exportación SVG no tiene comando: se solicita desde el diagramador.
+Todos llevan `"category": "CLRS"` y su título no la repite: en la paleta, VS Code los muestra como **CLRS: Depurar algoritmo**.
+
+`editor/title` muestra cinco submenús, en este orden: **Crear**, **Ejecutar**, **Herramientas**, **Visualización** y **Generar**. Los de CLRS SDK, los dos inicios y el soporte para Copilot CLI sólo tienen comando, y **Formatear documento** está además en el menú del clic derecho. La exportación SVG no tiene comando: se solicita desde el diagramador.
 
 `CLRS.explainCorrection` no se contribuye: lo usa la bombilla del editor.
 

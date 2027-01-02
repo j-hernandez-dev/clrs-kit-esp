@@ -51,7 +51,7 @@ test("clasifica espacios vacíos, programas, pruebas y proyectos probados", () =
     );
     assert.match(
         empty.actions[0].label,
-        /Crear proyecto CLRS de CLI/
+        /Crear proyecto CLI/
     );
     assert.equal(
         available.state,
@@ -76,7 +76,7 @@ test("clasifica espacios vacíos, programas, pruebas y proyectos probados", () =
         activeProgram.actions.some(
             action =>
                 action.commandId ===
-                "workbench.view.testing.focus"
+                "CLRS.testCode"
         )
     );
     assert.equal(
@@ -88,7 +88,7 @@ test("clasifica espacios vacíos, programas, pruebas y proyectos probados", () =
         activeTests.actions.map(
             action => action.commandId ?? action.documentUri
         ),
-        ["CLRS.runCode", "CLRS.debugCode", "workbench.view.testing.focus", programUri, "CLRS.openWalkthrough"]
+        ["CLRS.runCode", "CLRS.debugCode", "CLRS.testCode", programUri, "CLRS.openWalkthrough"]
     );
     assert.equal(
         available.actions[1].commandId,

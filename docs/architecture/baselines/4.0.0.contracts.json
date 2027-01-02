@@ -23,12 +23,48 @@
     ],
     "commands": [
       {
+        "command": "CLRS.createExampleProject",
+        "title": "Crear proyecto CLI"
+      },
+      {
+        "command": "CLRS.createGuiProject",
+        "title": "Crear proyecto GUI"
+      },
+      {
+        "command": "CLRS.createFirstProgram",
+        "title": "Crear programa"
+      },
+      {
+        "command": "CLRS.createTestFile",
+        "title": "Crear prueba"
+      },
+      {
         "command": "CLRS.runCode",
-        "title": "Ejecutar código CLRS"
+        "title": "Ejecutar código fuente"
       },
       {
         "command": "CLRS.stopCode",
-        "title": "Detener ejecución de código CLRS"
+        "title": "Detener ejecución de código"
+      },
+      {
+        "command": "CLRS.debugCode",
+        "title": "Depurar algoritmo"
+      },
+      {
+        "command": "CLRS.testCode",
+        "title": "Probar algoritmo"
+      },
+      {
+        "command": "CLRS.toggleDiagram",
+        "title": "Editar diagrama de flujo"
+      },
+      {
+        "command": "CLRS.showComplexityReport",
+        "title": "Analizar complejidad algorítmica"
+      },
+      {
+        "command": "CLRS.showRequirements",
+        "title": "Especificar requisitos"
       },
       {
         "command": "CLRS.toggleCost",
@@ -39,52 +75,12 @@
         "title": "Mostrar/ocultar indicaciones (Inlay Hints)"
       },
       {
-        "command": "CLRS.showComplexityReport",
-        "title": "Mostrar complejidad algorítmica"
+        "command": "CLRS.compileCode",
+        "title": "Generar archivo compilado"
       },
       {
-        "command": "CLRS.showRequirements",
-        "title": "Mostrar especificación de requisitos"
-      },
-      {
-        "command": "CLRS.toggleDiagram",
-        "title": "Mostrar diagrama de flujo"
-      },
-      {
-        "command": "CLRS.debugCode",
-        "title": "Depurar código CLRS"
-      },
-      {
-        "command": "CLRS.formatDocument",
-        "title": "Formatear documento CLRS"
-      },
-      {
-        "command": "CLRS.openWalkthrough",
-        "title": "Abrir inicio guiado CLRS"
-      },
-      {
-        "command": "CLRS.createFirstProgram",
-        "title": "Crear programa CLRS"
-      },
-      {
-        "command": "CLRS.createTestFile",
-        "title": "Crear archivo de pruebas CLRS"
-      },
-      {
-        "command": "CLRS.createExampleProject",
-        "title": "Crear proyecto CLRS de CLI"
-      },
-      {
-        "command": "CLRS.createGuiProject",
-        "title": "Crear proyecto CLRS de GUI"
-      },
-      {
-        "command": "CLRS.openContextualStart",
-        "title": "Abrir inicio contextual de CLRS"
-      },
-      {
-        "command": "CLRS.installCopilotCliSupport",
-        "title": "Instalar soporte para Copilot CLI"
+        "command": "CLRS.exportCode",
+        "title": "Generar archivo ejecutable"
       },
       {
         "command": "CLRS.downloadSdk",
@@ -93,6 +89,22 @@
       {
         "command": "CLRS.chooseSdkFolder",
         "title": "Indicar la carpeta de CLRS SDK"
+      },
+      {
+        "command": "CLRS.installCopilotCliSupport",
+        "title": "Instalar soporte para Copilot CLI"
+      },
+      {
+        "command": "CLRS.formatDocument",
+        "title": "Formatear documento"
+      },
+      {
+        "command": "CLRS.openWalkthrough",
+        "title": "Abrir inicio guiado"
+      },
+      {
+        "command": "CLRS.openContextualStart",
+        "title": "Abrir inicio contextual"
       }
     ],
     "menus": {
@@ -115,23 +127,18 @@
           "when": "resourceLangId == clrs-es"
         },
         {
-          "command": "CLRS.debugCode",
+          "submenu": "clrs.editor.tools",
           "group": "navigation@2",
           "when": "resourceLangId == clrs-es"
         },
         {
-          "command": "CLRS.toggleDiagram",
+          "submenu": "clrs.editor.view",
           "group": "navigation@3",
           "when": "resourceLangId == clrs-es"
         },
         {
-          "command": "CLRS.showComplexityReport",
+          "submenu": "clrs.editor.generate",
           "group": "navigation@4",
-          "when": "resourceLangId == clrs-es"
-        },
-        {
-          "command": "CLRS.showRequirements",
-          "group": "navigation@5",
           "when": "resourceLangId == clrs-es"
         }
       ],
@@ -160,6 +167,48 @@
         },
         {
           "command": "CLRS.stopCode",
+          "group": "navigation@2"
+        }
+      ],
+      "clrs.editor.tools": [
+        {
+          "command": "CLRS.debugCode",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.testCode",
+          "group": "navigation@2"
+        },
+        {
+          "command": "CLRS.toggleDiagram",
+          "group": "navigation@3"
+        },
+        {
+          "command": "CLRS.showComplexityReport",
+          "group": "navigation@4"
+        },
+        {
+          "command": "CLRS.showRequirements",
+          "group": "navigation@5"
+        }
+      ],
+      "clrs.editor.view": [
+        {
+          "command": "CLRS.toggleCost",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.toggleInlayHints",
+          "group": "navigation@2"
+        }
+      ],
+      "clrs.editor.generate": [
+        {
+          "command": "CLRS.compileCode",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.exportCode",
           "group": "navigation@2"
         }
       ]

@@ -75,7 +75,7 @@ test("CodeCommandController guarda el programa, lo ejecuta y lo detiene", async 
         messages,
         [
             "Ejecutando código.",
-            "Ejecución de código CLRS detenida."
+            "Ejecución de código detenida."
         ]
     );
 });

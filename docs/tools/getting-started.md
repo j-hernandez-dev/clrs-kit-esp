@@ -28,10 +28,10 @@ La guía es `contributes.walkthroughs`, en `package.json`:
 | Comando | Comportamiento |
 |---|---|
 | `CLRS.openWalkthrough` | Abre `j-hernandez-dev.clrs-kit-esp#clrsGettingStarted`. |
-| `CLRS.createFirstProgram` | **Crear programa CLRS** crea un `TextDocument` CLRS sin guardar. |
-| `CLRS.createTestFile` | **Crear archivo de pruebas CLRS** escribe `nombre.prueba.clrs` junto al programa y lo abre. |
-| `CLRS.createExampleProject` | **Crear proyecto CLRS de CLI** escribe `programa.clrs` y sus pruebas en una carpeta vacía seleccionada explícitamente. |
-| `CLRS.createGuiProject` | **Crear proyecto CLRS de GUI** escribe `programa.clrs` con la interfaz gráfica inicial y sus pruebas en una carpeta vacía seleccionada explícitamente. |
+| `CLRS.createFirstProgram` | **Crear programa** crea un `TextDocument` CLRS sin guardar. |
+| `CLRS.createTestFile` | **Crear prueba** escribe `nombre.prueba.clrs` junto al programa, abre el explorador de pruebas y deja el foco en el archivo. |
+| `CLRS.createExampleProject` | **Crear proyecto CLI** escribe `programa.clrs` y sus pruebas en una carpeta vacía seleccionada explícitamente. |
+| `CLRS.createGuiProject` | **Crear proyecto GUI** escribe `programa.clrs` con la interfaz gráfica inicial y sus pruebas en una carpeta vacía seleccionada explícitamente. |
 
 El programa inicial queda sin guardar para que el usuario decida su ubicación. Al ejecutarlo o depurarlo, VS Code pide su nombre y deja abierto el archivo guardado. Las pruebas, en cambio, incluyen el programa por su ruta, así que se escriben junto a él (`extension/commands/CreateTestFile.js`):
 
@@ -41,7 +41,7 @@ El programa inicial queda sin guardar para que el usuario decida su ubicación. 
 - Sin ningún programa, se abre un ejemplo completo sin guardar.
 - Escribir exige confianza en el espacio de trabajo, como los proyectos.
 
-Ambos proyectos exigen una carpeta vacía y nunca sobrescriben archivos: materializan únicamente `programa.clrs` y `programa.prueba.clrs`; no generan un README local. Después ofrecen abrir el programa en la ventana vigente o el proyecto completo en otra ventana. El programa CLI y el documento creado por **Crear programa CLRS** contienen sólo `Principal` y el saludo `¡Hola mundo!`; su prueba compara esa salida. El proyecto GUI conserva el ejemplo de ventana, caja, etiqueta, botón y callback, y su prueba comprueba lo que hace el botón.
+Ambos proyectos exigen una carpeta vacía y nunca sobrescriben archivos: materializan únicamente `programa.clrs` y `programa.prueba.clrs`; no generan un README local. Después ofrecen abrir el programa en la ventana vigente o el proyecto completo en otra ventana. El programa CLI y el documento creado por **Crear programa** contienen sólo `Principal` y el saludo `¡Hola mundo!`; su prueba compara esa salida. El proyecto GUI conserva el ejemplo de ventana, caja, etiqueta, botón y callback, y su prueba comprueba lo que hace el botón.
 
 La definición fuente vive en `extension/getting-started/CLRSExampleProject.js`. `test/testing.start.test.js` ejecuta de verdad las pruebas de los dos proyectos, la que crea el comando, los fragmentos `prueba`, `pruebacasos` y `archivopruebas`, y los ejemplos del README y de Copilot.
 
@@ -54,7 +54,7 @@ La definición fuente vive en `extension/getting-started/CLRSExampleProject.js`.
 | `empty` | Crear proyecto, crear programa o abrir el walkthrough. |
 | `program-available` | Abrir el programa, crear sus pruebas o consultar el recorrido. |
 | `program-active` | Ejecutar, diagramar, depurar o abrir/crear pruebas. |
-| `tests-active` | Ejecutar o depurar las pruebas, abrir el panel Pruebas o regresar al programa. |
+| `tests-active` | Ejecutar o depurar las pruebas, abrir el explorador de pruebas o regresar al programa. |
 | `tested-project` | Abrir programa, abrir Pruebas o consultar el walkthrough. |
 
 Si no hay un [CLRS SDK](../architecture/sdk.md) que sirva, lo primero de la lista es arreglarlo, sea cual sea el estado.

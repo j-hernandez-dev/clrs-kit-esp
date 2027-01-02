@@ -1,11 +1,11 @@
 import {
-    ApplicationError,
     applicationFailure,
     applicationSuccess,
     requirePort
 } from "../../src/api/shared/application.js";
 import { isTestFile } from "../../src/api/shared/standard-library.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
+import { prepareProgram } from "./ProgramPreparation.js";
 
 export class CodeCommandController {
 
@@ -34,36 +34,12 @@ export class CodeCommandController {
         document,
         { isCurrent = () => true } = {}
     ) {
-        const denied = this.capabilities.check(WorkspaceCapability.RUN_PROGRAM);
-        if (denied) { return this.presentFailure(denied); }
+        const { sdk, result } = await prepareProgram(document, {
+            capability: WorkspaceCapability.RUN_PROGRAM, capabilities: this.capabilities, sdk: this.sdk, isCurrent,
+            present: error => this.presentFailure(error)
+        });
 
-        if (!document) {
-            return this.presentFailure(
-                ApplicationError
-                    .noActiveDocument()
-            );
-        }
-
-        // Antes de guardar: no se pide un nombre para un programa que no se va a poder ejecutar.
-        let sdk;
-
-        try {
-            sdk = await this.sdk.find();
-        } catch (error) {
-            this.sdk.explain(error);
-            return applicationFailure(error);
-        }
-
-        const saved = await document.save();
-
-        if (saved === false || !isCurrent()) {
-            return applicationSuccess({
-                cancelled: true
-            });
-        }
-
-        const launchDenied = this.capabilities.check(WorkspaceCapability.RUN_PROGRAM);
-        if (launchDenied) { return this.presentFailure(launchDenied); }
+        if (result != null) { return result; }
         try {
             await this.runner.run(sdk, document);
         } catch (error) {
@@ -87,8 +63,8 @@ export class CodeCommandController {
 
         this.presenter.info(
             stopped
-                ? "Ejecución de código CLRS detenida."
-                : "No hay ninguna ejecución de código CLRS activa."
+                ? "Ejecución de código detenida."
+                : "No hay ningún código en ejecución."
         );
 
         return applicationSuccess({

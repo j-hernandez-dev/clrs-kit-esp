@@ -24,7 +24,7 @@ El tipo de depuración contribuido es `clrs`. La configuración inicial equivale
 | `cwd` | La carpeta de la que parten los archivos que usa el programa. Si falta, la abierta en VS Code o, sin ninguna, la del programa |
 
 - **Ejecutar sin depurar** (`noDebug`) inicia el mismo programa sin detenerse en ningún sitio.
-- **En un archivo de pruebas**, F5 y **Depurar código CLRS** depuran las suyas desde el [panel](tests.md#panel-de-pruebas).
+- **En un archivo de pruebas**, F5 y **Depurar algoritmo** depuran las suyas desde el [panel](tests.md#panel-de-pruebas).
 - **Puede haber varias sesiones a la vez**, también del mismo archivo. Cada una tiene su terminal, y detener una no afecta a las demás.
 - **Los pasos de un programa que se depura no llegan al diagrama.** Los de unas pruebas sí, al terminar cada una.
 

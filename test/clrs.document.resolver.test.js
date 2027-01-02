@@ -156,7 +156,7 @@ test("los botones del editor pasan su documento a cada orden; la paleta, ninguno
 
     registerCodeCommands({ vscodeApi, lifecycle, viewState: {}, config: {}, codeLensProvider: provider, costDecorator: provider, controller: {
         runProgram: note("CLRS.runCode"), stopProgram() {}, toggleCost() {}
-    } });
+    }, generationController: { generate: (product, target) => { received[product] = target; } } });
     registerDebugCommands({ vscodeApi, lifecycle, controller: { startDebugging: note("CLRS.debugCode") } });
     registerDiagramCommands({}, { vscodeApi, lifecycle, sdk, controller: { toggleDiagram: note("CLRS.toggleDiagram") } });
     registerRequirementCommands({ vscodeApi, lifecycle, controller: { open: note("CLRS.showRequirements") } });
@@ -167,6 +167,12 @@ test("los botones del editor pasan su documento a cada orden; la paleta, ninguno
 
     assert.deepEqual(actions.map(name => call(name, uri)), actions.map(() => uri));
     assert.deepEqual(actions.map(name => call(name, undefined)), actions.map(() => null));
+    for (const [name, product] of [["CLRS.compileCode", "compilar"], ["CLRS.exportCode", "exportar"]]) {
+        handlers.get(name)(uri);
+        assert.equal(received[product], uri);
+        handlers.get(name)(undefined);
+        assert.equal(received[product], null);
+    }
     // El informe también se abre sobre una función.
     assert.deepEqual(call("CLRS.showComplexityReport", uri), { functionId: null, uri });
     assert.deepEqual(call("CLRS.showComplexityReport", { functionId: "TF" }), { functionId: "TF", uri: null });

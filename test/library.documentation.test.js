@@ -68,10 +68,9 @@ test("el README nombra los comandos como están en la paleta", () => {
     const [, table] = /^## ⌨️ Comandos\n([^]*?)^## /mu.exec(README);
     const named = [...table.matchAll(/^\| ([^|]+) \|/gmu)].map(([, name]) => name).slice(1);
 
-    assert.ok(named.length >= 10);
-    for (const name of [...named, "Indicar la carpeta de CLRS SDK"]) {
-        assert.ok(README.includes(name) && titles.has(name), name);
-    }
+    assert.deepEqual(new Set(named), titles);
+    assert.match(table, /empiezan por \*\*CLRS:\*\*/u);
+    assert.ok(contributes.commands.every(({ category, title }) => category === "CLRS" && !title.startsWith("CLRS:")));
 });
 
 test("las instrucciones de Copilot nombran las bibliotecas que existen", () => {
