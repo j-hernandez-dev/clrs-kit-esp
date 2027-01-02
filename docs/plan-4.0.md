@@ -1,8 +1,7 @@
 # Plan de la versión 4.0.0: CLRS SDK
 
-**Estado:** en marcha. Los bloques 1 a 35 están terminados. La primera beta, la 4.0.0-beta.1, se publicó el 2 de enero de 2027 y se
-descarga de [clrs-lang.org](https://clrs-lang.org/descargar/). Falta el 36, la 4.0.0. La extensión ya lleva ese
-número, porque el Marketplace no admite sufijos.
+**Estado:** terminado. Los 36 bloques están hechos. La 4.0.0 del SDK y de la extensión se publicó el 2 de enero de 2027: el SDK se
+descarga de [clrs-lang.org](https://clrs-lang.org/descargar/) y la extensión se instala desde el Marketplace.
 
 Es el registro de qué se decidió y por qué. Cómo es cada cosa hoy lo dicen los documentos del [SDK](https://github.com/j-hernandez-dev/clrs-sdk/blob/main/docs/README.md) y de la
 [extensión](README.md).
@@ -342,4 +341,4 @@ Se vuelven a medir en los bloques 6, 8 y 14.
 
 | Pregunta | Propuesta | Antes del bloque |
 | --- | --- | ---: |
-| ¿Se publica la 4.0 sólo para Windows y Linux? | Sí. El Marketplace admite un paquete por sistema, aunque los tres (Windows, Windows para ARM y Linux) tengan lo mismo dentro. Así no se ofrece en macOS, donde no puede funcionar. El [aviso](architecture/sdk.md#qué-se-dice-cuando-no-se-puede-usar) del bloque 21 queda para quien la instale a mano | 36 |
+| ¿Se publica la 4.0 sólo para Windows y Linux? | Sí. El Marketplace admite un paquete por sistema, aunque los tres (Windows, Windows para ARM y Linux) tengan lo mismo dentro. Así no se ofrece en macOS, donde no puede funcionar. El [aviso](architecture/sdk.md#qué-se-dice-cuando-no-se-puede-usar) del bloque 21 queda para quien la instale a mano. La 4.0.0 salió con un solo VSIX para todos, así que queda para otra versión | |
